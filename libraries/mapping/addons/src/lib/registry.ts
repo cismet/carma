@@ -36,6 +36,12 @@ import type {
   AnnotationOverlayConfig,
   AnnotationState,
 } from "../addons/Annotation";
+import {
+  FeatureKeyboardNav,
+  featureKeyboardNavTrigger,
+  type FeatureNavigationModeState,
+} from "../addons/FeatureKeyboardNav";
+import type { FeatureKeyboardNavConfig } from "../addons/feature-keyboard-nav/types";
 import { GazetteerMode } from "../addons/GazetteerMode";
 import {
   HighlightFromFilter,
@@ -286,6 +292,7 @@ export type AddonConfigMap = {
    * `DataLayersApi`.
    */
   dataLayersApi: Record<string, never>;
+  featureKeyboardNav: FeatureKeyboardNavConfig;
 };
 
 export type AddonKind = keyof AddonConfigMap;
@@ -369,6 +376,11 @@ export type AddonStateMap = {
    * the host's tree, and written back by them for the user's choices.
    */
   obliqueViewer: ObliqueViewerState;
+  /**
+   * whether arrow-key navigation is running and whether its candidate set is
+   * complete; see `FeatureKeyboardNav`
+   */
+  featureNavigationMode: FeatureNavigationModeState;
   /**
    * image the info box shows instead of the feature photo at the current zoom;
    * see `InfoBoxZoomImage`. Consumed by the host app's info box, not by an addon.
@@ -908,6 +920,14 @@ export const addonRegistry: {
       import("../addons/DataLayersApi").then((m) => m.DataLayersApi)
     ),
     needsStore: true,
+  },
+  // one kind, three deployment shapes: `AddonHost` mounts it from a route's
+  // addon list and it draws its own control, while the trigger puts it on a
+  // workflow group's or a single layer's button
+  featureKeyboardNav: {
+    Component: FeatureKeyboardNav,
+    trigger: featureKeyboardNavTrigger,
+    provides: ["featureNavigationMode"],
   },
 };
 
