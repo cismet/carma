@@ -70,6 +70,8 @@ import {
   InfoBoxHeader,
   utils,
   getActionLinksForFeature,
+  getInfoBoxActionLinks,
+  useInfoBoxActions,
 } from "@carma-appframeworks/portals";
 import { parseColor } from "../../helper/color";
 import { useFeatureFlags } from "@carma-providers/feature-flag";
@@ -156,6 +158,9 @@ const FeatureInfoBox = ({
     fotoHighlight,
     fotoHighlightColor
   );
+  // buttons contributed at runtime through `carma.ui.addInfoBoxAction`, e.g.
+  // the routing addon's "Route anzeigen"; rendered after the app's own
+  const infoBoxActions = useInfoBoxActions();
 
   // Overlapping features of one source under the click (e.g. stacked cracks):
   // the infobox navigator steps through them.
@@ -315,6 +320,10 @@ const FeatureInfoBox = ({
       displayZoomToFeature: true,
       zoomToFeature: requestVolumeZoom,
     });
+  }
+
+  if (selectedFeature) {
+    links.push(...getInfoBoxActionLinks(infoBoxActions));
   }
 
   const loadingRef = useRef(loadingFeatureInfo);
