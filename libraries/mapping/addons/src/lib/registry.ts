@@ -66,6 +66,11 @@ import type { OutletConfig } from "../addons/outlet/Outlet";
 import type { RelayFollowerConfig } from "../addons/RelayFollower";
 import type { ShowScenesConfig } from "../addons/ShowScenes";
 import type {
+  ActiveRouteState,
+  RouteNavigationState,
+  RoutingConfig,
+} from "../addons/Routing";
+import type {
   HighlightModeState,
   VectorHighlightConfig,
   VectorHighlightControlConfig,
@@ -181,6 +186,7 @@ export type AddonConfigMap = {
   nearestFeatureBahnhoefe: NearestFeatureBahnhoefeConfig;
   nearestFeatureKrankenhaeuser: NearestFeatureKrankenhaeuserConfig;
   originSearch: OriginSearchConfig;
+  routing: RoutingConfig;
   vectorHighlight: VectorHighlightConfig;
   vectorHighlightControl: VectorHighlightControlConfig;
   /** dev only; never declare it on a shipped route */
@@ -331,6 +337,18 @@ export type AddonStateMap = {
    * null while the url names no show. See `MapRelay`.
    */
   mapRelay: MapRelayState | null;
+  /**
+   * the route the user is looking at; see `Routing/routeChannel.ts`. "In der
+   * Nähe" publishes the route of the picked hit; anything that produces a
+   * route later writes this same channel. Nothing moves the camera on it.
+   */
+  activeRoute: ActiveRouteState;
+  /**
+   * the offer to go along that route, and whether the camera is on it; see
+   * `Routing`. Read by the host app's info box, which renders the button, and
+   * by `cameraRestriction`, which lets the map turn while navigating.
+   */
+  routeNavigation: RouteNavigationState;
   /** whether the highlighting mode is running; see `VectorHighlight` */
   highlightMode: HighlightModeState;
   /** whether the sketch layer owns the pointer; see `AnnotationOverlay` */
@@ -748,6 +766,7 @@ export const addonRegistry: {
       import("../addons/NearestFeature").then((m) => m.NearestFeature)
     ),
     requires: ["nearestFeatureCategories"],
+    provides: ["activeRoute"],
   },
   nearestFeatureApotheken: {
     Component: lazyAddon(() =>
@@ -774,6 +793,13 @@ export const addonRegistry: {
       import("../addons/OriginSearch").then((m) => m.OriginSearch)
     ),
     provides: ["originLocation"],
+  },
+  routing: {
+    Component: lazyAddon(() =>
+      import("../addons/Routing").then((m) => m.Routing)
+    ),
+    requires: ["activeRoute"],
+    provides: ["routeNavigation"],
   },
   vectorHighlight: {
     Component: lazyAddon(() =>
