@@ -150,6 +150,11 @@ import {
   type SpotHighlightsState,
 } from "../addons/SpotHighlights";
 import {
+  ObliqueViewer,
+  type ObliqueViewerConfig,
+  type ObliqueViewerState,
+} from "../addons/ObliqueViewer";
+import {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "../addons/ZoomToExtent";
@@ -268,6 +273,12 @@ export type AddonConfigMap = {
    * by a layer; see `TrafficAnimation`. The traffic values are invented.
    */
   trafficAnimation: TrafficAnimationConfig;
+  /**
+   * The Schrägluftbild viewer on the MapLibre map: the oblique image nearest
+   * the map centre, its footprint, and a preview aligned with the camera.
+   * Open, no cage involved.
+   */
+  obliqueViewer: ObliqueViewerConfig;
   zoomToExtent: ZoomToExtentConfig;
   /** turns the MapLibre camera around the middle of the current view */
   cameraOrbit: CameraOrbitConfig;
@@ -366,6 +377,13 @@ export type AddonStateMap = {
    * the panel or, on the projection window, by the remote.
    */
   trafficAnimation: TrafficAnimationState;
+  /**
+   * the running oblique viewer: whether it is on, the selected image, the
+   * sector the camera looks into, the siblings, the preview; see
+   * `ObliqueViewer`. Read by the layer-bar row and the ribbon, which sit in
+   * the host's tree, and written back by them for the user's choices.
+   */
+  obliqueViewer: ObliqueViewerState;
   /**
    * image the info box shows instead of the feature photo at the current zoom;
    * see `InfoBoxZoomImage`. Consumed by the host app's info box, not by an addon.
@@ -695,6 +713,10 @@ export const addonRegistry: {
   trafficAnimation: {
     Component: TrafficAnimation,
     provides: ["trafficAnimation"],
+  },
+  obliqueViewer: {
+    Component: ObliqueViewer,
+    provides: ["obliqueViewer"],
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
   cameraOrbit: { Component: CameraOrbit },
