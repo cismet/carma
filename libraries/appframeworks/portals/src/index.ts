@@ -64,7 +64,8 @@ export {
   type CismapRuntimeAnnotationInfoBoxProps,
 } from "./lib/components/CismapRuntimeAnnotationInfoBox";
 export { GenericInfoBoxFromFeature } from "./lib/components/GenericInfoBoxFromFeature.tsx";
-export { ContactMailButton } from "./lib/components/ContactMailButton.tsx";
+// moved to @carma-mapping/components; re-exported so existing imports keep working
+export { ContactMailButton } from "@carma-mapping/components";
 export { FeatureInfobox } from "./lib/components/FeatureInfobox.tsx";
 export { PanoramaLightBox } from "./lib/components/PanoramaLightBox.tsx";
 export { PanoramaViewer } from "./lib/components/PanoramaViewer.tsx";
