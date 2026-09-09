@@ -6,6 +6,11 @@ export const featureFlagConfig: FeatureFlagConfig = {
     default: false,
     alias: "dev",
   },
+  // the Schrägluftbild viewer as an addon on the MapLibre map
+  featureFlagObliqueViewerAddon: {
+    default: false,
+    alias: "oblqml",
+  },
   isDebugMode: {
     // general debug mode
     default: false,
