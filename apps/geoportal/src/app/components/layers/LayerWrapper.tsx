@@ -70,6 +70,7 @@ import { useTrafficAnimationLayerButton } from "../../hooks/useTrafficAnimationL
 import { useSpotHighlightsLayerButton } from "../../hooks/useSpotHighlightsLayerButton";
 import { useObliqueViewerLayerButton } from "../../hooks/useObliqueViewerLayerButton";
 import { useTiltShiftLayerButton } from "../../hooks/useTiltShiftLayerButton";
+import { useRoutingLayerButton } from "../../hooks/useRoutingLayerButton";
 import { useComparingSelectionReset } from "../../hooks/useComparingSelectionReset";
 
 const scrollLayerBarBy = (left: number) => {
@@ -93,6 +94,8 @@ const LayerWrapper = () => {
   useSpotHighlightsLayerButton();
   useObliqueViewerLayerButton();
   useTiltShiftLayerButton();
+  // the navigation's row, with the ribbon that walks the pretend device
+  useRoutingLayerButton();
   useComparingSelectionReset();
   const { routedMapRef } = useContext<typeof TopicMapContext>(TopicMapContext);
   const size = useWindowSize();

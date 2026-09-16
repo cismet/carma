@@ -46,6 +46,10 @@ import {
   ObliqueInteractionPanel,
   OBLIQUE_TOOLS_INTERACTION_ID,
 } from "../addons/ObliqueViewer";
+import {
+  RoutingInteractionPanel,
+  ROUTING_TOOLS_INTERACTION_ID,
+} from "../addons/Routing";
 
 /**
  * Panels addons contribute to the host's interaction view, keyed by the id of
@@ -70,4 +74,5 @@ export const ADDON_INTERACTION_COMPONENTS: Record<
   [SHADOW_TOOLS_INTERACTION_ID]: ShadowInteractionPanel,
   [OBLIQUE_TOOLS_INTERACTION_ID]: ObliqueInteractionPanel,
   [TILT_SHIFT_TOOLS_INTERACTION_ID]: TiltShiftInteractionPanel,
+  [ROUTING_TOOLS_INTERACTION_ID]: RoutingInteractionPanel,
 };
