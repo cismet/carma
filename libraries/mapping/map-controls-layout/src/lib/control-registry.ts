@@ -7,6 +7,8 @@ export type ControlSlot = {
   order: number;
   /** stays on screen while the layout hides its controls */
   keepVisible?: boolean;
+  /** off the screen right now, but still mounted so its content keeps its state */
+  hidden?: boolean;
 };
 
 type Listener = () => void;
@@ -17,7 +19,7 @@ type Listener = () => void;
  * leaves the layout and the other controls alone.
  */
 export type ControlRegistry = {
-  /** the slots to render: all of them, or only the kept ones while hiding */
+  /** the slots to render; while hiding, all but the kept ones are `hidden` */
   getSlots: () => readonly ControlSlot[];
   subscribeSlots: (listener: Listener) => () => void;
   getContent: (id: number) => ReactNode;
@@ -51,7 +53,9 @@ export const createControlRegistry = (): ControlRegistry => {
 
   const publishSlots = () => {
     renderedSlots = hideControls
-      ? slots.filter((slot) => slot.keepVisible)
+      ? slots.map((slot) =>
+          slot.keepVisible ? slot : { ...slot, hidden: true }
+        )
       : slots;
     slotListeners.forEach((listener) => listener());
   };

@@ -1,6 +1,12 @@
-import { memo, useCallback, useEffect, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useState,
+  type CSSProperties,
+} from "react";
 import type { ControlBoxes } from "../control-boxes";
-import type { ControlRegistry } from "../control-registry";
+import type { ControlRegistry, ControlSlot } from "../control-registry";
 import { filterControls, sortControls } from "../utils/controlHelper";
 import { DEFAULT_CONTROL_STYLE_OPTIONS } from "./control-styles";
 
@@ -44,6 +50,16 @@ const ControlSlotContent = memo(function ControlSlotContent({
   return <>{useRegistryValue(subscribe, getContent)}</>;
 });
 
+/**
+ * A hidden control gets `display: none`, which takes it off the screen without
+ * unmounting it. The side groups have no item style of their own; `contents`
+ * keeps their flex layout as if there were no wrapper.
+ */
+const slotStyle = (
+  control: ControlSlot,
+  base: CSSProperties = { display: "contents" }
+): CSSProperties => (control.hidden ? { ...base, display: "none" } : base);
+
 function ControlRenderer({ registry, boxes }: ControlRendererProps) {
   const controls = useRegistryValue(registry.subscribeSlots, registry.getSlots);
   const { renderer } = DEFAULT_CONTROL_STYLE_OPTIONS;
@@ -76,11 +92,9 @@ function ControlRenderer({ registry, boxes }: ControlRendererProps) {
       {topLeftControls.length > 0 && (
         <div style={renderer.topLeft} ref={boxes?.containerRef("topleft")}>
           {topLeftControls.map((control) => (
-            <ControlSlotContent
-              key={control.id}
-              registry={registry}
-              id={control.id}
-            />
+            <div key={control.id} style={slotStyle(control)}>
+              <ControlSlotContent registry={registry} id={control.id} />
+            </div>
           ))}
         </div>
       )}
@@ -88,11 +102,9 @@ function ControlRenderer({ registry, boxes }: ControlRendererProps) {
       {topRightControls.length > 0 && (
         <div style={renderer.topRight} ref={boxes?.containerRef("topright")}>
           {topRightControls.map((control) => (
-            <ControlSlotContent
-              key={control.id}
-              registry={registry}
-              id={control.id}
-            />
+            <div key={control.id} style={slotStyle(control)}>
+              <ControlSlotContent registry={registry} id={control.id} />
+            </div>
           ))}
         </div>
       )}
@@ -100,7 +112,10 @@ function ControlRenderer({ registry, boxes }: ControlRendererProps) {
       {topCenterControls.length > 0 && (
         <div style={renderer.topCenter} ref={boxes?.containerRef("topcenter")}>
           {topCenterControls.map((control) => (
-            <div style={renderer.topCenterItem} key={control.id}>
+            <div
+              style={slotStyle(control, renderer.topCenterItem)}
+              key={control.id}
+            >
               <ControlSlotContent registry={registry} id={control.id} />
             </div>
           ))}
@@ -117,11 +132,9 @@ function ControlRenderer({ registry, boxes }: ControlRendererProps) {
               ref={boxes?.containerRef("bottomleft")}
             >
               {bottomLeftControls.map((control) => (
-                <ControlSlotContent
-                  key={control.id}
-                  registry={registry}
-                  id={control.id}
-                />
+                <div key={control.id} style={slotStyle(control)}>
+                  <ControlSlotContent registry={registry} id={control.id} />
+                </div>
               ))}
             </div>
           )}
@@ -132,7 +145,10 @@ function ControlRenderer({ registry, boxes }: ControlRendererProps) {
               ref={boxes?.containerRef("bottomcenter")}
             >
               {bottomCenterControls.map((control) => (
-                <div style={renderer.bottomCenterItem} key={control.id}>
+                <div
+                  style={slotStyle(control, renderer.bottomCenterItem)}
+                  key={control.id}
+                >
                   <ControlSlotContent registry={registry} id={control.id} />
                 </div>
               ))}
@@ -145,11 +161,9 @@ function ControlRenderer({ registry, boxes }: ControlRendererProps) {
               ref={boxes?.containerRef("bottomright")}
             >
               {bottomRightControls.map((control) => (
-                <ControlSlotContent
-                  key={control.id}
-                  registry={registry}
-                  id={control.id}
-                />
+                <div key={control.id} style={slotStyle(control)}>
+                  <ControlSlotContent registry={registry} id={control.id} />
+                </div>
               ))}
             </div>
           )}

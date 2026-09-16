@@ -20,8 +20,9 @@ interface ControlLayoutProps {
   debugMode?: boolean;
   /**
    * Takes every control off the screen except those marked `keepVisible`, e.g.
-   * while something else has the map to itself. Their content unmounts until
-   * this is switched off again.
+   * while something else has the map to itself. Hidden, not unmounted: their
+   * content keeps its state (a search with a mode open, a panel with its
+   * inputs) until this is switched off again.
    */
   hideControls?: boolean;
 }
