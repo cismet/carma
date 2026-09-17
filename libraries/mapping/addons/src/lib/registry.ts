@@ -65,6 +65,7 @@ import type { MapRelayConfig, MapRelayState } from "../addons/MapRelay";
 import type { OutletConfig } from "../addons/outlet/Outlet";
 import type { RelayFollowerConfig } from "../addons/RelayFollower";
 import type { ShowScenesConfig } from "../addons/ShowScenes";
+import type { RouteModePickerConfig } from "../addons/RouteModePicker";
 import type {
   ActiveRouteState,
   RouteModeState,
@@ -192,6 +193,7 @@ export type AddonConfigMap = {
   nearestFeatureBahnhoefe: NearestFeatureBahnhoefeConfig;
   nearestFeatureKrankenhaeuser: NearestFeatureKrankenhaeuserConfig;
   originSearch: OriginSearchConfig;
+  routeModePicker: RouteModePickerConfig;
   routing: RoutingConfig;
   /** dev only; never declare it on a shipped route (and it no-ops outside a dev build) */
   locationSimulator: LocationSimulatorConfig;
@@ -817,6 +819,12 @@ export const addonRegistry: {
       import("../addons/OriginSearch").then((m) => m.OriginSearch)
     ),
     provides: ["originLocation"],
+  },
+  routeModePicker: {
+    Component: lazyAddon(() =>
+      import("../addons/RouteModePicker").then((m) => m.RouteModePicker)
+    ),
+    provides: ["routeMode"],
   },
   routing: {
     Component: lazyAddon(() =>
