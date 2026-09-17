@@ -67,6 +67,7 @@ import type { RelayFollowerConfig } from "../addons/RelayFollower";
 import type { ShowScenesConfig } from "../addons/ShowScenes";
 import type {
   ActiveRouteState,
+  RouteModeState,
   RouteNavigationState,
   RoutingConfig,
 } from "../addons/Routing";
@@ -344,6 +345,13 @@ export type AddonStateMap = {
    * null while the url names no show. See `MapRelay`.
    */
   mapRelay: MapRelayState | null;
+  /**
+   * how the user travels, and who currently wants the picker on screen; see
+   * `Routing/routeModeChannel.ts`. The "womit?" next to the origin's "von
+   * wo?": "In der Nähe" ranks by it, a routing UI will route by it, and the
+   * `routeModePicker` addon is what writes it.
+   */
+  routeMode: RouteModeState;
   /**
    * the route the user is looking at; see `Routing/routeChannel.ts`. "In der
    * Nähe" publishes the route of the picked hit; anything that produces a
@@ -774,9 +782,10 @@ export const addonRegistry: {
   gazetteerMode: { Component: GazetteerMode },
   homeOverride: { Component: HomeOverride },
   nearestFeature: {
-    // it writes `originLocation` (its request for the input) and reads the
-    // origin from it, but does not require it: without `originSearch` the
-    // channel stays empty and the configured origin is used
+    // it writes `originLocation` and `routeMode` (its requests for the input
+    // and the picker) and reads both, but does not require them: without
+    // `originSearch` the channel stays empty and the configured origin is
+    // used, without `routeModePicker` everything is by car
     Component: lazyAddon(() =>
       import("../addons/NearestFeature").then((m) => m.NearestFeature)
     ),
