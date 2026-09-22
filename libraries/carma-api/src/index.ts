@@ -117,6 +117,8 @@ export type {
   FeatureSelector2D,
   FeatureWhere,
   SelectFeatureRequest,
+  StackEntryPatch,
+  WorkflowGroupSpec,
 } from "./lib/mapping";
 
 export { registerNuke } from "./lib/nuke";
