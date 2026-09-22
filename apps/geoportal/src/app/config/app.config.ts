@@ -4,6 +4,7 @@ import {
   NRW_DGM1_DHHN2016_TERRARIUM_TERRAIN,
   NRW_DOM1_DHHN2016_TERRARIUM_TERRAIN,
 } from "@carma-commons/resources";
+import type { Availability } from "@carma-commons/utils";
 
 import type { LeafletConfig } from "@carma-mapping/engines/leaflet";
 import {
@@ -123,7 +124,21 @@ const SHADOW_TERRAIN_RUNTIME_OPTIONS = {
  * `measurementsApi` and `dataLayersApi` have no UI: they bring the
  * measurements and layers made on the spot into the carma API, for the
  * assistant, the console and tests. Not on the live geoportal either.
+ *
+ * The comparison (its state owner plus the three modes) is mounted bare on
+ * every route: idle, and with no control of its own, so nothing shows. The
+ * button that starts it lives on `/addons`. What the engine is here for is a
+ * comparing workflow layer arriving on any route, from the persisted stack or
+ * from a shared link: the group carries its definition and the addons
+ * library's `WorkflowGroupHost` launches it into the engine. A route that
+ * declares the same kind takes it over with its own config. Not on the live
+ * geoportal yet: a comparing group has nothing to launch into there, so a
+ * shared or persisted one shows as a plain group until this is opened up.
  */
+const NOT_ON_LIVE: Availability = {
+  deployments: ["localDev", "dev", "pr"],
+};
+
 export const DEFAULT_ADDONS: AddonEntry[] = [
   {
     addon: "cameraRestriction",
@@ -212,6 +227,14 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
     addon: "dataLayersApi",
     availability: { deployments: ["localDev", "dev", "pr"] },
   },
+  {
+    addon: "comparingControl",
+    config: { showControl: false },
+    availability: NOT_ON_LIVE,
+  },
+  { addon: "compareSwipe", config: {}, availability: NOT_ON_LIVE },
+  { addon: "compareArena", config: {}, availability: NOT_ON_LIVE },
+  { addon: "compareSpyglass", config: {}, availability: NOT_ON_LIVE },
 ];
 
 /**
