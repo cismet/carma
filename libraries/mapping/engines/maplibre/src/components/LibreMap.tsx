@@ -68,6 +68,7 @@ import {
 import type { FeatureIdentifier } from "../lib/selectionTypes";
 import { isClickClaimed } from "../utils/clickClaims";
 import { resolveProvidedClickHits } from "../utils/clickHitProviders";
+import { getClickTarget, preferClickTarget } from "../utils/clickTargets";
 import {
   queryClickFeatures,
   queryNearbyLines,
@@ -1673,13 +1674,29 @@ export const LibreMap = ({
           : e.point;
 
         const directHits = hits.filter(isSelectableHit);
-        const filteredHits =
+        const selectableHits =
           directHits.length > 0 || providedHits
             ? directHits
             : queryNearbyLines(mapInstance, e.point, isSelectableHit);
 
+        // Stamp effective sourceLayer on geojson hits whose native
+        // sourceLayer is undefined; the convention for FCs that mirror a
+        // vector-tile schema is properties._sourceLayer. Downstream
+        // selection code, sidebar lookups, and forwarding all read
+        // feature.sourceLayer.
+        for (const hit of selectableHits) stampSourceLayerFromProperty(hit);
+        // a click an addon fired for one feature answers for that feature,
+        // even where others are drawn on top of it; see clickTargets.ts
+        const filteredHits = preferClickTarget(
+          selectableHits,
+          getClickTarget(e.originalEvent)
+        );
+        // the same array comes back when no hit is the target
+        const isTargeted = filteredHits !== selectableHits;
+
         const clusterHit = hits.find((hit) => hit.properties?.cluster === true);
         if (
+          !isTargeted &&
           clusterHit &&
           clusterHit.geometry.type === "Point" &&
           (filteredHits.length === 0 ||
@@ -1702,12 +1719,6 @@ export const LibreMap = ({
           }
         }
 
-        // Stamp effective sourceLayer on geojson hits whose native
-        // sourceLayer is undefined; the convention for FCs that mirror a
-        // vector-tile schema is properties._sourceLayer. Downstream
-        // selection code, sidebar lookups, and forwarding all read
-        // feature.sourceLayer.
-        for (const hit of filteredHits) stampSourceLayerFromProperty(hit);
         enrichHitsWithCarmaInfo(mapInstance, filteredHits);
         onSelectionChangedRef.current?.({
           hits: filteredHits,
