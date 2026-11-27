@@ -70,3 +70,15 @@ runs:
         done
         echo "::error::Could not enable GitHub Pages for $REPOSITORY"
         exit 1
+
+    - name: Set website to the GitHub Pages site
+      if: env.CREATED_DEPLOYMENT_REPOSITORY == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ inputs.repository }}
+      run: |
+        # Same value as ticking "Use your GitHub Pages website" in the repository settings
+        pages_url=$(gh api "repos/$REPOSITORY/pages" --jq '.html_url')
+        gh api --method PATCH "repos/$REPOSITORY" -f homepage="$pages_url" > /dev/null
+        echo "Website set to $pages_url"
