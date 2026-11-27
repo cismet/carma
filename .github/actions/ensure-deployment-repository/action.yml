@@ -1,0 +1,72 @@
+name: Ensure deployment repository
+description: >
+  Creates a dev deployment repository from its template when it does not exist yet,
+  then switches on GitHub Pages for the gh-pages branch.
+
+  An existing repository is left untouched. The deploy workflow calls this action
+  only for the dev target.
+
+  GITHUB_TOKEN cannot create repositories or configure Pages, so callers pass
+  a personal access token with those rights in the owner's organisation.
+
+inputs:
+  repository:
+    description: Deployment repository as owner/name, for example carma-dev-deployments/legals.
+    required: true
+  template:
+    description: Template repository the new repository is created from. All its branches are included.
+    required: false
+    default: carma-dev-deployments/deployment_template
+  token:
+    description: Personal access token that may create repositories and configure GitHub Pages.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Create repository from template if missing
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ inputs.repository }}
+        TEMPLATE: ${{ inputs.template }}
+      run: |
+        if lookup_error=$(gh api "repos/$REPOSITORY" 2>&1 > /dev/null); then
+          echo "Deployment repository $REPOSITORY exists, nothing to create"
+          exit 0
+        fi
+        # Only a 404 means the repository is missing. Any other error must not lead to a create.
+        if [[ "$lookup_error" != *"HTTP 404"* ]]; then
+          echo "$lookup_error" >&2
+          echo "::error::Could not look up $REPOSITORY, not creating it"
+          exit 1
+        fi
+        echo "Creating deployment repository $REPOSITORY from $TEMPLATE"
+        # Run outside the checkout, otherwise gh offers to add a git remote
+        cd "$RUNNER_TEMP"
+        gh repo create "$REPOSITORY" --public --template "$TEMPLATE" --include-all-branches
+        echo "CREATED_DEPLOYMENT_REPOSITORY=true" >> "$GITHUB_ENV"
+
+    - name: Switch on GitHub Pages for gh-pages
+      if: env.CREATED_DEPLOYMENT_REPOSITORY == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ inputs.repository }}
+      run: |
+        # The gh-pages branch is copied from the template and may appear a moment after creation, so retry
+        for attempt in 1 2 3 4 5; do
+          if echo '{"source":{"branch":"gh-pages","path":"/"}}' | gh api --method POST "repos/$REPOSITORY/pages" --input - > /dev/null; then
+            echo "GitHub Pages enabled for $REPOSITORY (gh-pages, /)"
+            exit 0
+          fi
+          # A failed enable call can still have switched Pages on (HTTP 422, then HTTP 409 "already enabled")
+          if gh api "repos/$REPOSITORY/pages" > /dev/null; then
+            echo "GitHub Pages is on for $REPOSITORY"
+            exit 0
+          fi
+          echo "Attempt $attempt to enable GitHub Pages for $REPOSITORY failed, retrying"
+          sleep 10
+        done
+        echo "::error::Could not enable GitHub Pages for $REPOSITORY"
+        exit 1
