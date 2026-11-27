@@ -225,42 +225,49 @@ const FlaechenPanel = ({
             </div>
           </>
         ) : (
-          <table style={{ width: "100%" }}>
-            <tbody>
-              <tr>
-                <td>
-                  <b style={{ color: flaechenartColor }}>
-                    {flaechenart + " " + flaeche.flaechenbezeichnung}
-                  </b>
-                </td>
-                <td style={{ textAlign: "right" }}>{beschreibung}</td>
-
-                {editMode === true && (
-                  <td
-                    style={{
-                      textAlign: "right",
-                      color: editButtonColor,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Icon
-                      onClick={(e) => {
-                        showEditCRMenu();
-                        e.stopPropagation();
-                      }}
-                      icon={faEdit}
-                    />
-                  </td>
-                )}
-              </tr>
-              <tr>
-                <td>{area}</td>
-                <td style={{ textAlign: "right", color: anschlussgradColor }}>
-                  {anschlussgrad}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                editMode === true ? "auto auto max-content" : "auto auto",
+              columnGap: 10,
+              alignItems: "baseline",
+            }}
+          >
+            <b style={{ color: flaechenartColor, overflowWrap: "break-word" }}>
+              {flaechenart + " " + flaeche.flaechenbezeichnung}
+            </b>
+            <div style={{ textAlign: "right" }}>{beschreibung}</div>
+            {editMode === true && (
+              <button
+                type="button"
+                title="Fläche bearbeiten"
+                aria-label="Fläche bearbeiten"
+                onClick={(e) => {
+                  showEditCRMenu();
+                  e.stopPropagation();
+                }}
+                style={{
+                  gridColumn: 3,
+                  gridRow: "1 / span 2",
+                  alignSelf: "start",
+                  border: "none",
+                  background: "transparent",
+                  padding: 4,
+                  margin: -4,
+                  lineHeight: 1,
+                  color: editButtonColor,
+                  cursor: "pointer",
+                }}
+              >
+                <Icon icon={faEdit} />
+              </button>
+            )}
+            <div>{area}</div>
+            <div style={{ textAlign: "right", color: anschlussgradColor }}>
+              {anschlussgrad}
+            </div>
+          </div>
         )}
       </div>
     </div>
