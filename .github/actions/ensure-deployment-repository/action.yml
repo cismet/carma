@@ -35,11 +35,12 @@ runs:
           echo "Deployment repository $REPOSITORY exists, nothing to create"
           exit 0
         fi
-        # Only a 404 means the repository is missing. Any other error must not lead to a create.
+        # Only a 404 means the repository is missing. Any other error must not lead to a create,
+        # and must not fail the deploy either: the deploy step runs as it did before this action.
         if [[ "$lookup_error" != *"HTTP 404"* ]]; then
           echo "$lookup_error" >&2
-          echo "::error::Could not look up $REPOSITORY, not creating it"
-          exit 1
+          echo "::warning::Could not look up $REPOSITORY, skipping creation. The deploy continues as before."
+          exit 0
         fi
         echo "Creating deployment repository $REPOSITORY from $TEMPLATE"
         # Run outside the checkout, otherwise gh offers to add a git remote
