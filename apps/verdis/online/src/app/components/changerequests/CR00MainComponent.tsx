@@ -512,26 +512,41 @@ const CR00MainComponent = ({ localErrorMessages = [], height }) => {
                             erhalten können Sie hier eine eMail-Adresse
                             hinterlegen.
                           </p>
-                          <Form inline data-cr-focus-anchor="nearest">
-                            <Form.Group controlId="formInlineEmail">
-                              <Form.Label>eMail-Adresse</Form.Label>{" "}
+                          <Form
+                            data-cr-focus-anchor="nearest"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              changeEmail(contactemailInput);
+                            }}
+                          >
+                            <Form.Label htmlFor="formInlineEmail">
+                              eMail-Adresse
+                            </Form.Label>
+                            <div
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                alignItems: "stretch",
+                                gap: 8,
+                              }}
+                            >
                               <Form.Control
-                                style={{ width: "300px", marginLeft: "3px" }}
+                                id="formInlineEmail"
+                                style={{ flex: "1 1 200px", maxWidth: 300 }}
                                 type="email"
                                 placeholder="ihre@email.de"
                                 onChange={(e) =>
                                   setContactemailInput(e.target.value)
                                 }
-                              />{" "}
-                            </Form.Group>
-                            <Button
-                              variant="default"
-                              onClick={() => {
-                                changeEmail(contactemailInput);
-                              }}
-                            >
-                              Senden
-                            </Button>
+                              />
+                              <Button
+                                type="submit"
+                                variant="primary"
+                                disabled={!contactemailInput}
+                              >
+                                Senden
+                              </Button>
+                            </div>
                           </Form>
                           <p style={{ paddingTop: 15 }}>
                             Nach der Übermittlung Ihrer eMail Adresse schicken
