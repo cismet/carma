@@ -23,6 +23,7 @@ export const resetShadowSimulationState = (
     showMapStyleElevationLabels: false,
     useTransmittanceLut: true,
     useSkyIrradianceLut: true,
+    sunlightTint: 1,
     shadowBufferLayout: undefined,
     shadowBufferFormat: undefined,
     shadowSunDiscSamples: undefined,

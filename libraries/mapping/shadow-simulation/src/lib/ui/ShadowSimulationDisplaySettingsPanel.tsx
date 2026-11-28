@@ -17,6 +17,7 @@ import {
   Collapse,
   Divider,
   Select,
+  Slider,
   Space,
   Switch,
   theme,
@@ -69,6 +70,7 @@ export const ShadowSimulationDisplaySettingsPanel = ({
   const [expandedGroups, setExpandedGroups] = useState<string[]>(["quality"]);
   const quality = resolveShadowQuality(state.shadowQuality);
   const isUltraQuality = quality === SHADOW_QUALITY.ULTRA;
+  const sunlightTint = state.sunlightTint ?? 1;
   const isTiled =
     resolveShadowRenderQuality(state, quality).shadowBufferLayout ===
     SHADOW_BUFFER_LAYOUT.TILED;
@@ -491,6 +493,43 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       >
                         Sky-Irradianz-LUT
                       </Checkbox>
+                      <div className="flex w-full min-w-0 items-center gap-2">
+                        <Typography.Text style={{ whiteSpace: "nowrap" }}>
+                          Rotanteil{" "}
+                          <Tooltip
+                            trigger={["hover", "focus", "click"]}
+                            title="Farbe des direkten Sonnenlichts aus der Atmosphäre. 100 %: physikalischer Farbton, bei tiefer Sonne rötlich. 0 %: neutrales Licht gleicher Helligkeit."
+                          >
+                            <Button
+                              type="text"
+                              size="small"
+                              aria-label="Info zum Rotanteil"
+                              icon={<FontAwesomeIcon icon={faCircleInfo} />}
+                            />
+                          </Tooltip>
+                        </Typography.Text>
+                        {/* AntD 5.19 forwards rc-slider handle ARIA props but omits their types. */}
+                        <Slider
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={sunlightTint}
+                          onChange={(value) =>
+                            setState({ ...state, sunlightTint: value })
+                          }
+                          tooltip={{ formatter: null }}
+                          className="!m-0 min-w-0 flex-1"
+                          {...{
+                            ariaLabelForHandle: "Rotanteil des Sonnenlichts",
+                          }}
+                        />
+                        <Typography.Text
+                          type="secondary"
+                          className="w-10 whitespace-nowrap text-right tabular-nums"
+                        >
+                          {Math.round(sunlightTint * 100)}%
+                        </Typography.Text>
+                      </div>
                     </div>
                   ),
                 },
