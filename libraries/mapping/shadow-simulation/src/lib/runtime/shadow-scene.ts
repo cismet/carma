@@ -169,6 +169,8 @@ export type ShadowSimulationScene = {
   updateMapStyleElevationVisibility: (lines: boolean, labels: boolean) => void;
   updateSunDebugVectorVisibility: (visible: boolean) => void;
   updateAtmosphericLutUsage: (options: AtmosphericSunlightOptions) => void;
+  /** Share of the atmosphere's colour in the sunlight, 0..1 (1 = physical). */
+  updateSunlightTint: (tint: number) => void;
   dispose: () => void;
 };
 
@@ -2271,11 +2273,31 @@ export const buildShadowSimulationScene = (
         return;
       }
       invalidateShadowPresentation();
-      atmosphericSunlightOptions = options;
+      atmosphericSunlightOptions = {
+        ...atmosphericSunlightOptions,
+        ...options,
+      };
       latestAtmosphericSunlight = null;
       if (latestSolarPosition) {
         evaluateAtmosphericSunlightForMap(latestSolarPosition);
         invalidateShadowMap();
+      }
+      map.triggerRepaint();
+    },
+    updateSunlightTint(tint) {
+      const nextTint = Number.isFinite(tint) ? clamp(tint, 0, 1) : 1;
+      if ((atmosphericSunlightOptions.sunlightTint ?? 1) === nextTint) return;
+      // Only the light colour changes: the depth pages stay valid, the page
+      // revisions pick up the new light colour on their own.
+      invalidateShadowPresentation();
+      atmosphericSunlightOptions = {
+        ...atmosphericSunlightOptions,
+        sunlightTint: nextTint,
+      };
+      latestAtmosphericSunlight = null;
+      if (latestSolarPosition) {
+        const sample = evaluateAtmosphericSunlightForMap(latestSolarPosition);
+        if (sample) mapLibreLight.apply(sample);
       }
       map.triggerRepaint();
     },

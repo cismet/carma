@@ -76,6 +76,7 @@ export const createInitialShadowSimulationState = (
     showMapStyleElevationLabels: false,
     useTransmittanceLut: true,
     useSkyIrradianceLut: true,
+    sunlightTint: 1,
     controlStyle: SHADOW_CONTROL_STYLE.QUICK,
     animationMode: SHADOW_ANIMATION_MODE.DAY,
     animationSpeed: 4,

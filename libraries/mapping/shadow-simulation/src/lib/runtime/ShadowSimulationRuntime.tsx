@@ -322,6 +322,11 @@ export const ShadowSimulationRuntime = ({
 
   useEffect(() => {
     if (!state.enabled) return;
+    shadowScene.current?.updateSunlightTint(state.sunlightTint ?? 1);
+  }, [state.enabled, state.sunlightTint, sceneRevision]);
+
+  useEffect(() => {
+    if (!state.enabled) return;
     shadowScene.current?.updateTerrainColor(
       state.terrainColor ?? DEFAULT_SHADOW_SURFACE_COLOR
     );
