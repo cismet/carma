@@ -90,6 +90,8 @@ export const DEFAULT_SHADOW_SURFACE_COLOR = "#d3d3d3";
 export const DEFAULT_SHADOW_BUILDING_COLOR_MIX = 0;
 export const DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION = 1;
 export const DEFAULT_SHADOW_BUILDING_COLOR = "#ffffff";
+/** Share of the atmosphere's colour in the direct sunlight the simulation starts with. */
+export const DEFAULT_SHADOW_SUNLIGHT_TINT = 0.8;
 
 export const SHADOW_BUFFER_LAYOUT = {
   MONO: "mono",

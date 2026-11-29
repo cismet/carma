@@ -2,6 +2,7 @@ import {
   SHADOW_ANIMATION_MODE,
   type ShadowSimulationState,
 } from "../contracts/shadow-simulation";
+import { DEFAULT_SHADOW_SUNLIGHT_TINT } from "./shadow-types";
 
 export const resetShadowSimulationState = (
   state: ShadowSimulationState
@@ -23,7 +24,7 @@ export const resetShadowSimulationState = (
     showMapStyleElevationLabels: false,
     useTransmittanceLut: true,
     useSkyIrradianceLut: true,
-    sunlightTint: 1,
+    sunlightTint: DEFAULT_SHADOW_SUNLIGHT_TINT,
     shadowBufferLayout: undefined,
     shadowBufferFormat: undefined,
     shadowSunDiscSamples: undefined,

@@ -21,6 +21,7 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_SUNLIGHT_TINT,
   DEFAULT_SHADOW_SURFACE_COLOR,
   resolveShadowQuality,
   resolveShadowTerrainQuality,
@@ -322,7 +323,9 @@ export const ShadowSimulationRuntime = ({
 
   useEffect(() => {
     if (!state.enabled) return;
-    shadowScene.current?.updateSunlightTint(state.sunlightTint ?? 1);
+    shadowScene.current?.updateSunlightTint(
+      state.sunlightTint ?? DEFAULT_SHADOW_SUNLIGHT_TINT
+    );
   }, [state.enabled, state.sunlightTint, sceneRevision]);
 
   useEffect(() => {

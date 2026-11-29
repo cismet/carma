@@ -35,6 +35,7 @@ import {
 } from "../contracts/shadow-simulation";
 import { selectShadowQualityPreset } from "../core/create-shadow-simulation-state";
 import {
+  DEFAULT_SHADOW_SUNLIGHT_TINT,
   resolveShadowQuality,
   resolveShadowRenderQuality,
   SHADOW_BUFFER_LAYOUT,
@@ -70,7 +71,7 @@ export const ShadowSimulationDisplaySettingsPanel = ({
   const [expandedGroups, setExpandedGroups] = useState<string[]>(["quality"]);
   const quality = resolveShadowQuality(state.shadowQuality);
   const isUltraQuality = quality === SHADOW_QUALITY.ULTRA;
-  const sunlightTint = state.sunlightTint ?? 1;
+  const sunlightTint = state.sunlightTint ?? DEFAULT_SHADOW_SUNLIGHT_TINT;
   const isTiled =
     resolveShadowRenderQuality(state, quality).shadowBufferLayout ===
     SHADOW_BUFFER_LAYOUT.TILED;
