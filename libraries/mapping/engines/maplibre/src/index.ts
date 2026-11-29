@@ -11,6 +11,11 @@ export type {
   CarmaMapLibreFeatureProperties,
 } from "./lib/contracts/maplibre-style.d";
 export { useMapLoadingProgress } from "./lib/runtime/hooks/use-map-loading-progress";
+export { useMapLoadingPhasesPending } from "./lib/runtime/hooks/use-map-loading-phases-pending";
+export {
+  MAP_LOADING_PHASE,
+  type MapLoadingPhase,
+} from "./lib/core/map-loading-progress";
 
 // Components
 export { LibreMap } from "./components/LibreMap";

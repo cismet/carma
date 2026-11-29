@@ -98,6 +98,8 @@ export interface GeoportalLayerButtonProps {
   background?: boolean;
   hide?: boolean;
   actionSlot?: ReactNode;
+  /** Shown in place of the layer icon, e.g. while the layer is incomplete. */
+  iconSlot?: ReactNode;
   closeButton?: {
     icon?: IconDefinition;
     onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
@@ -115,6 +117,7 @@ const GeoportalLayerButton = ({
   background,
   hide = false,
   actionSlot,
+  iconSlot,
   closeButton,
   closeButtonVariant = "default",
   interactionActivationMode = "action",
@@ -371,13 +374,15 @@ const GeoportalLayerButton = ({
             />
           </button>
         ) : (
-          <DynamicStylingLayerIcon
-            layer={layer}
-            id={id}
-            fallbackIcon={layer.icon}
-            isBackgroundLayer={background}
-            iconClassName={loading && isCurrentlyVisible() ? "icon" : ""}
-          />
+          iconSlot ?? (
+            <DynamicStylingLayerIcon
+              layer={layer}
+              id={id}
+              fallbackIcon={layer.icon}
+              isBackgroundLayer={background}
+              iconClassName={loading && isCurrentlyVisible() ? "icon" : ""}
+            />
+          )
         )}
 
         {visitorLayerCount > 0 && (
