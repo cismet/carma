@@ -518,6 +518,12 @@ const PALM4U_WIND_FLOW: FlowFieldDefinition = {
   layerPostfix: "_ts021",
   uvCorrection: { u: 1, v: 1 },
   minZoom: 15,
+  // 1.80 m above the terrain the map draws. Taken as the PALM level h001,
+  // which is not yet confirmed on #4114.
+  altitudeM: 1.8,
+  // In the 3D frame, so the LoD2 buildings and the mesh hide the wind behind
+  // them and the height above is a real one.
+  renderer: "webgl",
   params: {
     // The Starkregen default `#326C88` is a water blue and would read as
     // running water. White carries over both grounds the wind cards use, the
@@ -538,6 +544,80 @@ const PALM4U_WIND_FLOW_WITH_SPEED: FlowFieldDefinition = {
     opacity: 1,
   },
 };
+
+/**
+ * The same hour of the same run with its third dimension: u, v and w of the
+ * model's lowest levels, so the particles move through the air above the
+ * ground and not along one level of it (wupp #4271).
+ *
+ * The model has 39 levels of 5 m that follow the terrain. How many of them
+ * the geoportal shows is the customer's decision, so there is one card each
+ * for 8, 12 and all 39 levels; the cards differ in the file and in nothing
+ * else. A file is written by cage's `scripts/flow-volume/
+ * palm_to_flow_volume.py` from the model's NetCDF output.
+ *
+ * The files are not in the repository. They are served from
+ * `https://adhocdata.cismet.de/ES_B_FKP/`, which answers with the CORS
+ * header the fetch needs.
+ *
+ * `service`, `scenario` and `layerPostfix` stay those of the flat card. They
+ * name the time step, and they are what a cage without the volume option
+ * draws.
+ */
+const palm4uWindVolume = (
+  levels: number,
+  topM: number
+): FlowFieldDefinition => ({
+  ...PALM4U_WIND_FLOW,
+  title: `Windfeld 3D bis ${String(topM)} m, 21:00 Uhr (PALM-4U)`,
+  volume: {
+    url:
+      `https://adhocdata.cismet.de/ES_B_FKP/` +
+      `wind_ts021_l${String(levels).padStart(2, "0")}.bin`,
+    // By height above the ground, from the ground to the top of the card's
+    // own volume: dark blue at the bottom, where white is lost on the light
+    // map, through yellow and orange to red at the top.
+    heightColors: ["#1E3A8A", "#FFE14D", "#FF9A1F", "#F0342B"],
+  },
+});
+
+const PALM4U_WIND_VOLUME_40M = palm4uWindVolume(8, 40);
+const PALM4U_WIND_VOLUME_60M = palm4uWindVolume(12, 60);
+const PALM4U_WIND_VOLUME_195M = palm4uWindVolume(39, 195);
+
+/** The three volume cards share everything but the height they reach. */
+const palm4uWindVolumeCard = (
+  id: string,
+  config: FlowFieldDefinition,
+  levels: number,
+  topM: number
+): WorkflowDefinition<AddonEntry> => ({
+  // No `layers`, like the flat wind card: the particles are all this card
+  // puts on the map.
+  id,
+  title: config.title,
+  description:
+    `Inhalt: Das simulierte Windfeld um 21:00 Uhr in drei Dimensionen, vom ` +
+    `Boden bis ${String(topM)} Meter Höhe, als Partikelanimation in der ` +
+    `3D-Ansicht. ` +
+    `Sichtbarkeit: öffentlich. ` +
+    `Nutzung: Die Partikel folgen dem Wind auch nach oben und unten. Sie ` +
+    `steigen vor Gebäuden auf und sinken dahinter wieder ab. Die Farbe ` +
+    `zeigt die Höhe über dem Boden, von Dunkelblau am Boden über Gelb und Orange ` +
+    `bis Rot in ${String(topM)} Metern. Die Karte muss dafür geneigt sein. ` +
+    `Die Simulation deckt nur einen Quadratkilometer rund um das Rathaus ` +
+    `ab; außerhalb bleibt die Karte leer.`,
+  metaDataText:
+    `Grundlage ist dieselbe PALM-4U-Simulation wie beim Windfeld in einer ` +
+    `Ebene, ein Gebiet von 1200 mal 1200 Metern um das Rathaus mit 5 Metern ` +
+    `Rasterweite. Verwendet werden die Komponenten u, v und w des ` +
+    `Stundenmittels um 21:00 Uhr aus den unteren ${String(levels)} von 39 ` +
+    `Modellebenen. Jede Ebene ist 5 Meter hoch und folgt dem Gelände; ` +
+    `Gebäude sind im Modell ausgespart. Die Höhen sind Höhen über dem ` +
+    `Boden. Die Daten sind ein Testdatensatz und beschreiben keine ` +
+    `gemessene Nacht.`,
+  tools: [{ addon: "flowField", config }],
+});
 
 /**
  * A flood as a plane of water over the Geobasis NRW DGM1 (wupp #4199). No
@@ -1189,6 +1269,24 @@ export const workflowsFachzwilling: FachzwillingRoute = {
             "Zeitschritt 21:00 Uhr, ein Testdatensatz ohne gemessene Nacht.",
           tools: [{ addon: "flowField", config: PALM4U_WIND_FLOW_WITH_SPEED }],
         },
+        palm4uWindVolumeCard(
+          "windfeld-3d-40m",
+          PALM4U_WIND_VOLUME_40M,
+          8,
+          40
+        ),
+        palm4uWindVolumeCard(
+          "windfeld-3d-60m",
+          PALM4U_WIND_VOLUME_60M,
+          12,
+          60
+        ),
+        palm4uWindVolumeCard(
+          "windfeld-3d-195m",
+          PALM4U_WIND_VOLUME_195M,
+          39,
+          195
+        ),
       ],
     },
     {
