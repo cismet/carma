@@ -23,7 +23,7 @@ import {
 } from "@carma-mapping/annotations/runtime";
 import { useMeasurements } from "@carma-mapping/measurements";
 import {
-  ShadowTextureHeaderControls,
+  SHADOW_TOOLS_INTERACTION_ID,
   useAddonState,
   MEASUREMENT3D_LAYER_ID,
   useMeasurement3dRuntimeServices,
@@ -34,8 +34,12 @@ import { useLibreMapEnabled } from "../../hooks/useLibreMapEnabled";
 import { geoportalAnnotationModeText } from "../../config/geoportalTextConfig";
 
 import {
+  getActiveInteractionButtonID,
+  getActiveInteractionLayerID,
   getSelectedLayerIndex,
   removeLayer,
+  setActiveInteractionButtonID,
+  setActiveInteractionLayerID,
   setSelectedLayerIndexNoSelection,
 } from "../../store/slices/mapping";
 import type { AppDispatch } from "../../store";
@@ -47,9 +51,7 @@ import {
   SHADOW_TEXTURE_LAYER_ID,
 } from "../../hooks/useShadowSimulationLayerButton";
 import { formatShadowSelection } from "@carma-mapping/shadow-simulation/core";
-import {
-  AdhocModelFlyToLayerbarAction,
-} from "./AdhocModelLayerbarControls";
+import { AdhocModelFlyToLayerbarAction } from "./AdhocModelLayerbarControls";
 import GeoportalLayerButton, {
   type GeoportalLayerButtonProps,
 } from "./GeoportalLayerButton";
@@ -57,6 +59,7 @@ import {
   LayerbarActionGroup,
   type LayerbarAction,
 } from "./LayerbarActionGroup";
+import { getGeoportalLayerToolActionButtonClassName } from "./layer-tool-action-button-style";
 import { Measurement3dLayerButton } from "./Measurement3dLayerButton";
 import { LayerAddonTriggerButtons } from "./LayerAddonTriggerButtons";
 import {
@@ -233,12 +236,23 @@ const MeasurementLayerButton = (props: GeoportalLayerButtonProps) => {
   );
 };
 
+/**
+ * The shadow row, the shadow texture row and a style that launches the
+ * texture. A click on the row opens the layer info view like on every other
+ * layer; the date and time readout opens the attached panel with the sun's
+ * settings (`ADDON-UI.md`, surface 3).
+ */
 const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
   const dispatch = useDispatch<AppDispatch>();
   const [shadowState, setShadowState] = useAddonState("shadowSimulation");
   const [shadowDate] = useAddonState("shadowDate");
   const selectedLayerIndex = useSelector(getSelectedLayerIndex);
+  const activeInteractionLayerID = useSelector(getActiveInteractionLayerID);
+  const activeInteractionButtonID = useSelector(getActiveInteractionButtonID);
   const infoViewOpen = selectedLayerIndex === props.index;
+  const panelOpen =
+    activeInteractionLayerID === props.id &&
+    activeInteractionButtonID === SHADOW_TOOLS_INTERACTION_ID;
 
   const handleClose = useCallback(
     (event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -253,9 +267,13 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
       if (infoViewOpen) {
         dispatch(setSelectedLayerIndexNoSelection());
       }
+      if (panelOpen) {
+        dispatch(setActiveInteractionLayerID(null));
+        dispatch(setActiveInteractionButtonID(null));
+      }
       dispatch(removeLayer(props.id));
     },
-    [dispatch, infoViewOpen, setShadowState, shadowState]
+    [dispatch, infoViewOpen, panelOpen, props.id, setShadowState, shadowState]
   );
 
   return (
@@ -263,20 +281,35 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
       {...props}
       title={props.title}
       actionSlot={
-        // the texture row, or a style that launched the texture
-        props.id !== SHADOW_SIMULATION_LAYER_ID ? (
-          <div
-            className="shrink-0 px-1"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <ShadowTextureHeaderControls compact />
-          </div>
-        ) : shadowState && shadowDate ? (
+        shadowState && shadowDate ? (
           <div className="flex items-center">
             <span className="mx-1.5 h-5 w-px bg-neutral-200" />
-            <span className="whitespace-nowrap px-1.5 text-sm tabular-nums text-neutral-600">
+            <button
+              type="button"
+              id={`layerInteractionButton-${props.id}-${SHADOW_TOOLS_INTERACTION_ID}`}
+              className={getGeoportalLayerToolActionButtonClassName(
+                panelOpen,
+                "whitespace-nowrap tabular-nums"
+              )}
+              title={
+                panelOpen ? "Sonnenstand ausblenden" : "Sonnenstand einstellen"
+              }
+              aria-expanded={panelOpen}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                dispatch(
+                  setActiveInteractionLayerID(panelOpen ? null : props.id)
+                );
+                dispatch(
+                  setActiveInteractionButtonID(
+                    panelOpen ? null : SHADOW_TOOLS_INTERACTION_ID
+                  )
+                );
+              }}
+            >
               {formatShadowSelection(shadowDate)}
-            </span>
+            </button>
             <LayerbarActionGroup
               actions={[
                 {

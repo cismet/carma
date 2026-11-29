@@ -30,7 +30,9 @@ export const createShadowTextureLayer = (
     ? {
         id: SHADOW_TEXTURE_LAYER_ID,
         title: "Schatten",
-        description: "Aus GLB-Modellen berechnete Schatten auf der 2D-Karte.",
+        description:
+          "Inhalt: Schatten von 3D-Modellen auf der 2D-Karte für einen wählbaren Tag und eine wählbare Uhrzeit. " +
+          "Nutzung: Datum und Uhrzeit stellen Sie über die Zeitangabe am Schatten-Layer in der Layerleiste ein, dort lässt sich auch der Tagesverlauf abspielen.",
         type: "object",
         icon: "shadow-simulation",
         iconColor: "#d97706",

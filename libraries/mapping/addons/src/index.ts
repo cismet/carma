@@ -397,9 +397,11 @@ export {
 export {
   ShadowSimulation,
   ShadowSimulationHeaderControls,
+  ShadowIntensityHeaderControls,
   type ShadowSimulationConfig,
   type ShadowSimulationState,
 } from "./addons/ShadowSimulation";
+export { SHADOW_TOOLS_INTERACTION_ID } from "./addons/ShadowSimulation/ShadowInteractionPanel";
 export {
   MapRelay,
   RELAY_PARAM,
