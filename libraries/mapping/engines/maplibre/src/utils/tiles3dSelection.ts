@@ -151,8 +151,24 @@ export function synthesizeTiles3dSourceFeature(
   const properties = tileProperties(result);
   const declaring = findTiles3dStyleLayer(map, tilesetUrl);
 
+  const featureSource = (
+    declaring?.carmaConf?.["3d"] as
+      | { featureSource?: Tiles3dFeatureSource }
+      | undefined
+  )?.featureSource;
+  const identity = featureSource?.idProperty
+    ? properties[featureSource.idProperty]
+    : undefined;
+  const hasIdentity =
+    (typeof identity === "string" && identity !== "") ||
+    typeof identity === "number";
+
   const standalone: SynthesizedTiles3dFeature = {
     source: "",
+    // Without its own id every building of the tileset looks like the same
+    // feature to the host, so a click on a second building counts as a click
+    // on the selected one again.
+    ...(hasIdentity ? { id: identity } : {}),
     geometry: {
       type: "Point",
       coordinates: [clickedAt.lng, clickedAt.lat],
@@ -163,15 +179,7 @@ export function synthesizeTiles3dSourceFeature(
     twinIds: [],
   };
 
-  const featureSource = (
-    declaring?.carmaConf?.["3d"] as
-      | { featureSource?: Tiles3dFeatureSource }
-      | undefined
-  )?.featureSource;
-  if (!featureSource?.source || !featureSource.idProperty) return standalone;
-
-  const identity = properties[featureSource.idProperty];
-  if (identity == null || identity === "") return standalone;
+  if (!featureSource?.source || !hasIdentity) return standalone;
 
   const source = resolveMergedSourceId(map, featureSource.source);
   if (!source) return standalone;
