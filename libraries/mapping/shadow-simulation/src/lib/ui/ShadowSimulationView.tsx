@@ -53,6 +53,7 @@ const ACTIVE_CONTROL_COLOR = "#1677ff";
 export const ShadowSimulationView = ({
   config,
   debugEnabled = true,
+  displaySettingsEnabled = true,
   libreMap,
   targeted,
   sharedState,
@@ -62,6 +63,8 @@ export const ShadowSimulationView = ({
 }: {
   config?: ShadowSimulationConfig;
   debugEnabled?: boolean;
+  /** Offer the display settings dialog; hosts may keep it to admins. */
+  displaySettingsEnabled?: boolean;
   libreMap: MaplibreMap | null;
   targeted: boolean;
   sharedState: ShadowSimulationState | undefined;
@@ -143,6 +146,7 @@ export const ShadowSimulationView = ({
         setState={setSharedState}
         dateState={dateState}
         setDateState={setSharedDateState}
+        displaySettingsEnabled={displaySettingsEnabled}
       />
     );
   }
@@ -211,7 +215,7 @@ export const ShadowSimulationView = ({
           />
         </Suspense>
       )}
-      {state.showDisplaySettings && (
+      {displaySettingsEnabled && state.showDisplaySettings && (
         <Suspense fallback={null}>
           <ShadowSimulationDisplaySettingsPanel
             tiledShadows={experimentalTiledShadows}
