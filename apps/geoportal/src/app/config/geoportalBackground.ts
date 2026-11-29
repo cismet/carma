@@ -252,7 +252,8 @@ export const geoportalBackgroundConfig: BackgroundConfig = {
       },
       libre3d: [
         {
-          base: "grundkarteHell",
+          // no base map: the mesh is the ground, a vector map below it only
+          // leaked its street names onto the mesh through the shadow drape
           styles: [MESH_2024_STYLE],
           coversBase: true,
         },
