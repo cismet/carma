@@ -19,7 +19,6 @@ import {
   Select,
   Slider,
   Space,
-  Switch,
   theme,
   Tooltip,
   Typography,
@@ -256,45 +255,14 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                 },
                 {
                   key: "map-style",
-                  label: (
-                    // The group only has meaning with the vector base map: a
-                    // raster background has no separable content to switch.
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <span>Kartenstil</span>
-                      <span
-                        className="flex items-center gap-2"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <Typography.Text type="secondary">
-                          Vektor-Basiskarte
-                        </Typography.Text>
-                        <Switch
-                          size="small"
-                          checked={
-                            state.overrideBaseMapWithVectorStyle === true
-                          }
-                          onChange={(checked) =>
-                            setState({
-                              ...state,
-                              overrideBaseMapWithVectorStyle: checked,
-                            })
-                          }
-                          data-test-id="shadow-simulation-vector-base-override"
-                          aria-label="Vektor-Basiskarte statt Rasterkarte verwenden"
-                        />
-                      </span>
-                    </div>
-                  ),
+                  // The boxes show what the map shows under the shadows: the
+                  // base map and its labels on, the base map's contour lines
+                  // and elevation numbers as without shadows.
+                  label: "Kartenstil",
                   children: (
                     <div className="flex flex-col gap-1">
                       <Checkbox
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true)
-                        }
-                        checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
-                          (state.showMapStyleContent ?? true)
-                        }
+                        checked={state.showMapStyleContent ?? true}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -308,14 +276,10 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       </Checkbox>
                       <Checkbox
                         checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
                           (state.showMapStyleContent ?? true) &&
                           (state.showMapStyleLabels ?? true)
                         }
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true) ||
-                          !(state.showMapStyleContent ?? true)
-                        }
+                        disabled={!(state.showMapStyleContent ?? true)}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -329,14 +293,10 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       </Checkbox>
                       <Checkbox
                         checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
                           (state.showMapStyleContent ?? true) &&
-                          (state.showMapStyleElevationLines ?? false)
+                          (state.showMapStyleElevationLines ?? true)
                         }
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true) ||
-                          !(state.showMapStyleContent ?? true)
-                        }
+                        disabled={!(state.showMapStyleContent ?? true)}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -349,14 +309,10 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       </Checkbox>
                       <Checkbox
                         checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
                           (state.showMapStyleContent ?? true) &&
-                          (state.showMapStyleElevationLabels ?? false)
+                          (state.showMapStyleElevationLabels ?? true)
                         }
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true) ||
-                          !(state.showMapStyleContent ?? true)
-                        }
+                        disabled={!(state.showMapStyleContent ?? true)}
                         onChange={(event) =>
                           setState({
                             ...state,

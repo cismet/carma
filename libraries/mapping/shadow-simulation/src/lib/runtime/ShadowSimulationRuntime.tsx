@@ -252,8 +252,8 @@ export const ShadowSimulationRuntime = ({
   useEffect(() => {
     if (!state.enabled) return;
     shadowScene.current?.updateMapStyleElevationVisibility(
-      state.showMapStyleElevationLines ?? false,
-      state.showMapStyleElevationLabels ?? false
+      state.showMapStyleElevationLines ?? true,
+      state.showMapStyleElevationLabels ?? true
     );
   }, [
     state.enabled,
