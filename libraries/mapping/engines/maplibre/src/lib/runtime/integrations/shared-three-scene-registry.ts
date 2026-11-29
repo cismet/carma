@@ -1369,15 +1369,19 @@ const ensureSharedCaptureOrder = (
   for (const id of locationLabelIds) map.moveLayer(id);
 };
 
-const restoreMapStylePresentation = (
+/**
+ * Point labels (icons and text placed at a point) look the same with and
+ * without the presentation: the shadow scene only adds light and shadow.
+ * This hands back whatever an earlier state left on them (mesh coverage
+ * filter, lift, sun-tinted halo and text, tinted sprites).
+ */
+const restorePointLabelPresentation = (
   map: MaplibreMap,
   entry: SharedSceneEntry
 ): void => {
   restoreMeshIconTint(map, entry);
-  restoreTerrainFrame(entry);
-  restoreMeshDrape(map, entry);
-  restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
   restoreLabelLifts(map, entry.savedLabelLifts);
+  entry.liftLayers = [];
   restoreLocationLabelOffsets(map, entry.savedLocationLabelOffsets);
   restoreLocationLabelPaint(
     map,
@@ -1395,13 +1399,22 @@ const restoreMapStylePresentation = (
     entry.savedLocationLabelTextColors
   );
   restoreLocationLabelFilters(map, entry.savedLocationLabelFilters);
+};
+
+const restoreMapStylePresentation = (
+  map: MaplibreMap,
+  entry: SharedSceneEntry
+): void => {
+  restoreTerrainFrame(entry);
+  restoreMeshDrape(map, entry);
+  restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
+  restorePointLabelPresentation(map, entry);
   setManagedStyleLayersHidden(
     map,
     [],
     entry.savedPointLabelVisibilities,
     false
   );
-  entry.liftLayers = [];
 };
 
 const ensureSharedLayerOrder = (
@@ -1411,11 +1424,6 @@ const ensureSharedLayerOrder = (
   pointLabelOverlayVisible: boolean
 ): void => {
   const sceneLayer = entry.layer;
-  const savedOffsets = entry.savedLocationLabelOffsets;
-  const savedHaloWidths = entry.savedLocationLabelHaloWidths;
-  const savedHaloColors = entry.savedLocationLabelHaloColors;
-  const savedTextColors = entry.savedLocationLabelTextColors;
-  const savedFilters = entry.savedLocationLabelFilters;
   const savedVisibilities = entry.savedPointLabelVisibilities;
   const layerOrder = map.getLayersOrder();
   const layerIndex = layerOrder.indexOf(SHARED_SCENE_LAYER_ID);
@@ -1454,53 +1462,22 @@ const ensureSharedLayerOrder = (
       hiddenByStyle(layer, showElevationLines, showElevationLabels) ||
       (!pointLabelOverlayVisible && isMapStylePointLabelLayer(layer))
   );
-  if (!pointLabelOverlayVisible) {
-    restoreMeshIconTint(map, entry);
+  restorePointLabelPresentation(map, entry);
+  if (!pointLabelOverlayVisible || !meshLabelStyle) {
     restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
-    restoreLabelLifts(map, entry.savedLabelLifts);
-    entry.liftLayers = [];
-    restoreLocationLabelOffsets(map, savedOffsets);
-    restoreLocationLabelPaint(map, "text-halo-width", savedHaloWidths);
-    restoreLocationLabelPaint(map, "text-halo-color", savedHaloColors);
-    restoreLocationLabelPaint(map, "text-color", savedTextColors);
-    restoreLocationLabelFilters(map, savedFilters);
     return;
   }
-  applyLocationLabelCoverageFilters(
+  // Only line labels draped onto the mesh (street names along a line) take
+  // the mesh paint. Saved point-label entries drop out of the wanted set and
+  // applyMeshLabelPaint hands them back.
+  applyMeshLabelPaint(
     map,
-    sceneLayer,
-    locationLabelLayers,
-    savedFilters
+    getMapStyleLineLabelLayers(map, entry, layerOrder).filter(
+      isMeshStyledLabelLayer
+    ),
+    entry.savedMeshLabelPaint,
+    textColor
   );
-  // Hand the mesh paint back before the default rules read the layers, so
-  // they see the authored values and not the mesh colors as "originals".
-  if (!meshLabelStyle) restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
-  applyLocationLabelOffsets(
-    map,
-    locationLabelLayers,
-    savedOffsets,
-    savedHaloWidths,
-    savedHaloColors,
-    savedTextColors,
-    textColor,
-    meshLabelStyle ? isMeshStyledLabelLayer : undefined
-  );
-  if (meshLabelStyle) {
-    applyMeshLabelPaint(
-      map,
-      [
-        ...locationLabelLayers,
-        ...getMapStyleLineLabelLayers(map, entry, layerOrder),
-      ].filter(isMeshStyledLabelLayer),
-      entry.savedMeshLabelPaint,
-      textColor
-    );
-    applyMeshIconTint(map, entry, textColor);
-  } else {
-    restoreMeshIconTint(map, entry);
-  }
-  configureLabelLifts(map, entry, locationLabelLayers);
-  updateLabelLiftPaint(map, entry);
 };
 
 const clearLabelMaintenanceTimer = (entry: SharedSceneEntry): void => {
