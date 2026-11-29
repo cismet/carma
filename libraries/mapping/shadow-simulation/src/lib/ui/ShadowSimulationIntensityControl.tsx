@@ -2,6 +2,7 @@ import { faSliders } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import type { ShadowSimulationState } from "../contracts/shadow-simulation";
+import { DEFAULT_SHADOW_INTENSITY } from "../core/shadow-types";
 import { getRangeProgressStyle } from "./shadow-control-utils";
 
 /**
@@ -19,7 +20,7 @@ export const ShadowSimulationIntensityControl = ({
   /** Offer the button that opens the display settings dialog. */
   displaySettingsEnabled?: boolean;
 }) => {
-  const intensity = state.shadowIntensity ?? 1;
+  const intensity = state.shadowIntensity ?? DEFAULT_SHADOW_INTENSITY;
   return (
     <div
       className="flex w-full min-w-0 items-center gap-2"
