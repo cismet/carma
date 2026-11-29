@@ -30,7 +30,7 @@ import {
 } from "../core/solar-position";
 import { ShadowSimulationRuntime } from "../runtime/ShadowSimulationRuntime";
 import { useMapCenterSolarLocation } from "../runtime/hooks/use-map-center-solar-location";
-import { ShadowSimulationSecondaryPanel } from "./ShadowSimulationSecondaryPanel";
+import { ShadowSimulationRibbon } from "./ShadowSimulationRibbon";
 
 const ShadowProjectionDebugView = lazy(() =>
   import("./ShadowProjectionDebugView").then((module) => ({
@@ -140,13 +140,14 @@ export const ShadowSimulationView = ({
 
   if (targeted) {
     return (
-      <ShadowSimulationSecondaryPanel
+      <ShadowSimulationRibbon
+        config={config}
+        libreMap={libreMap}
         location={location}
         state={state}
         setState={setSharedState}
         dateState={dateState}
         setDateState={setSharedDateState}
-        displaySettingsEnabled={displaySettingsEnabled}
       />
     );
   }

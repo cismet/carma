@@ -31,7 +31,8 @@ export const createShadowSimulationLayer = (
         id: SHADOW_SIMULATION_LAYER_ID,
         title: "Schatten",
         description:
-          "Sonnenstand und Schattenwurf in der gemeinsamen Three.js-Szene.",
+          "Inhalt: Schattenwurf der Gebäude und anderen Objekte in der 3D-Ansicht für einen wählbaren Tag und eine wählbare Uhrzeit. Der Sonnenstand wird für die Kartenmitte berechnet. " +
+          "Nutzung: Datum und Uhrzeit stellen Sie über die Zeitangabe am Schatten-Layer in der Layerleiste ein, dort lässt sich auch der Tagesverlauf abspielen. Der Regler Intensität bestimmt, wie dunkel die Schatten gezeichnet werden.",
         type: "object",
         icon: "shadow-simulation",
         iconColor: "#d97706",

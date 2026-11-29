@@ -10,6 +10,7 @@ import {
   isAddonInMapView,
   resolveShadowTextureAddon,
   SHADOW_TEXTURE_LAYER_ID,
+  SHADOW_TOOLS_INTERACTION_ID,
   useAddonState,
   usePersistedAddonOverrides,
   useRouteAddons,
@@ -26,7 +27,8 @@ import {
   getLayers,
   getLayerStack,
   removeLayer,
-  setSelectedLayerIndex,
+  setActiveInteractionButtonID,
+  setActiveInteractionLayerID,
   updateLayer,
 } from "../store/slices/mapping";
 import { useIs3dView } from "./useIs3dView";
@@ -97,7 +99,10 @@ export const useShadowSimulationLayerButton = () => {
     if (launcherId) {
       // the launching layer's button is the shadows' row
       wasEnabled.current = shadowEnabled;
-      for (const rowId of [SHADOW_SIMULATION_LAYER_ID, SHADOW_TEXTURE_LAYER_ID]) {
+      for (const rowId of [
+        SHADOW_SIMULATION_LAYER_ID,
+        SHADOW_TEXTURE_LAYER_ID,
+      ]) {
         if (layerStack.some((entry) => entry.id === rowId)) {
           dispatch(removeLayer(rowId));
         }
@@ -108,7 +113,10 @@ export const useShadowSimulationLayerButton = () => {
       // The shadows are not mounted in this view: their row goes with them.
       // `enabled` stays as it is, so the row and the shadows come back with
       // the view, and `wasEnabled` too, so coming back is no switching on.
-      for (const rowId of [SHADOW_SIMULATION_LAYER_ID, SHADOW_TEXTURE_LAYER_ID]) {
+      for (const rowId of [
+        SHADOW_SIMULATION_LAYER_ID,
+        SHADOW_TEXTURE_LAYER_ID,
+      ]) {
         if (layerStack.some((entry) => entry.id === rowId)) {
           dispatch(removeLayer(rowId));
         }
@@ -120,6 +128,13 @@ export const useShadowSimulationLayerButton = () => {
     const currentLayer = layerIndex >= 0 ? layerStack[layerIndex] : undefined;
     const justEnabled = shadowEnabled && !wasEnabled.current;
     wasEnabled.current = shadowEnabled;
+    // Switching the shadows on opens the panel with the sun's date and time,
+    // the one their row's readout opens. A row coming back with its map view
+    // leaves the panels alone.
+    const openSunPanel = (id: string) => {
+      dispatch(setActiveInteractionLayerID(id));
+      dispatch(setActiveInteractionButtonID(SHADOW_TOOLS_INTERACTION_ID));
+    };
 
     for (const staleId of [
       SHADOW_SIMULATION_LAYER_ID,
@@ -145,11 +160,8 @@ export const useShadowSimulationLayerButton = () => {
 
     if (shadowEnabled && !currentLayer) {
       dispatch(appendLayer(shadowLayer));
-      // Switching the simulation on opens its info view; the appended entry
-      // lands at the end of the stack. A row coming back with its map view
-      // leaves the selection alone.
       if (justEnabled) {
-        dispatch(setSelectedLayerIndex(layerStack.length));
+        openSunPanel(shadowLayer.id);
       }
       return;
     }
@@ -163,15 +175,21 @@ export const useShadowSimulationLayerButton = () => {
     // and the visible controls can operate on different terrain sources.
     if (
       currentLayer.tools?.[0] !== shadowLayer.tools?.[0] ||
-      currentLayer.title !== shadowLayer.title
+      currentLayer.title !== shadowLayer.title ||
+      currentLayer.description !== shadowLayer.description
     ) {
       dispatch(
         updateLayer({
           ...currentLayer,
           title: shadowLayer.title,
+          description: shadowLayer.description,
           tools: shadowLayer.tools,
         })
       );
+      // `wasEnabled` has moved on, the next run would not see the switch
+      if (justEnabled) {
+        openSunPanel(shadowLayer.id);
+      }
       return;
     }
 
@@ -180,7 +198,7 @@ export const useShadowSimulationLayerButton = () => {
     }
 
     if (justEnabled) {
-      dispatch(setSelectedLayerIndex(layerIndex));
+      openSunPanel(shadowLayer.id);
     }
   }, [
     dispatch,

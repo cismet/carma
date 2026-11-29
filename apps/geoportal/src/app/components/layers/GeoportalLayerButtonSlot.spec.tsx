@@ -5,7 +5,14 @@ import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SELECTED_LAYER_INDEX } from "@carma-appframeworks/portals";
+import {
+  AddonStateSetterContext,
+  AddonStateValueContext,
+} from "@carma-mapping/contexts";
+
 import mappingReducer from "../../store/slices/mapping";
+import { SHADOW_SIMULATION_LAYER_ID } from "../../hooks/useShadowSimulationLayerButton";
 import uiReducer from "../../store/slices/ui";
 import GeoportalLayerButtonSlot from "./GeoportalLayerButtonSlot";
 import type GeoportalLayerButton from "./GeoportalLayerButton";
@@ -426,5 +433,54 @@ describe("GeoportalLayerButtonSlot", () => {
     );
 
     expect(screen.getByText("Adhoc fly-to")).toBeTruthy();
+  });
+
+  it("opens the sun panel from the shadow row's readout and leaves the info view to the title", () => {
+    const store = createTestStore();
+    const addonState = {
+      shadowSimulation: { enabled: true, isAnimating: false },
+      shadowDate: {
+        year: 2026,
+        dayOfYear: 333,
+        minutes: 720,
+        timeZone: "Europe/Berlin",
+      },
+    };
+    const Wrapper = createWrapper(store);
+    render(
+      <AddonStateSetterContext.Provider value={vi.fn()}>
+        <AddonStateValueContext.Provider value={addonState}>
+          <GeoportalLayerButtonSlot
+            id={SHADOW_SIMULATION_LAYER_ID}
+            index={0}
+            title="Schatten"
+            layer={{
+              id: SHADOW_SIMULATION_LAYER_ID,
+              title: "Schatten",
+              type: "object",
+              visible: true,
+            }}
+          />
+        </AddonStateValueContext.Provider>
+      </AddonStateSetterContext.Provider>,
+      { wrapper: Wrapper }
+    );
+
+    const readout = screen.getByRole("button", { name: "29. Nov. · 12:00" });
+    expect(readout.getAttribute("aria-expanded")).toBe("false");
+    expect(readout.title).toBe("Sonnenstand einstellen");
+
+    fireEvent.click(readout);
+    let mapping = store.getState().mapping;
+    expect(mapping.activeInteractionLayerID).toBe(SHADOW_SIMULATION_LAYER_ID);
+    expect(mapping.activeInteractionButtonID).toBe("shadow-tools");
+    expect(mapping.selectedLayerIndex).toBe(SELECTED_LAYER_INDEX.NO_SELECTION);
+    expect(readout.getAttribute("aria-expanded")).toBe("true");
+    expect(readout.title).toBe("Sonnenstand ausblenden");
+
+    fireEvent.click(readout);
+    mapping = store.getState().mapping;
+    expect(mapping.activeInteractionLayerID).toBeNull();
+    expect(mapping.activeInteractionButtonID).toBeNull();
   });
 });

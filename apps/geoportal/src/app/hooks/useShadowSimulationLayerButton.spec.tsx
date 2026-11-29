@@ -55,6 +55,7 @@ vi.mock("@carma-mapping/addons", () => ({
         : []
     ),
   SHADOW_TEXTURE_LAYER_ID: "__shadow_texture__",
+  SHADOW_TOOLS_INTERACTION_ID: "shadow-tools",
   resolveShadowTextureAddon: (
     entries?: Array<{ kind: string; config?: unknown }>,
     overrides?: { suspended: string[] }
@@ -157,7 +158,7 @@ describe("useShadowSimulationLayerButton", () => {
     };
   });
 
-  it("adds the top-level layer and opens its info view when enabled", async () => {
+  it("adds the top-level layer and opens its sun panel when enabled", async () => {
     const store = createTestStore();
     const { rerender } = renderHook(() => useShadowSimulationLayerButton(), {
       wrapper: createWrapper(store),
@@ -187,10 +188,15 @@ describe("useShadowSimulationLayerButton", () => {
       );
       // The entry stays selectable so the info view's arrows reach it.
       expect(findShadowLayer(store)).not.toHaveProperty("skipSelection");
-      const { layers, selectedLayerIndex } = store.getState().mapping;
-      expect(selectedLayerIndex).toBe(
-        layers.findIndex((layer) => layer.id === SHADOW_SIMULATION_LAYER_ID)
-      );
+      // the readout's panel opens; the info view stays for the title click
+      const {
+        activeInteractionButtonID,
+        activeInteractionLayerID,
+        selectedLayerIndex,
+      } = store.getState().mapping;
+      expect(activeInteractionLayerID).toBe(SHADOW_SIMULATION_LAYER_ID);
+      expect(activeInteractionButtonID).toBe("shadow-tools");
+      expect(selectedLayerIndex).toBe(SELECTED_LAYER_INDEX.NO_SELECTION);
     });
   });
 
@@ -250,7 +256,9 @@ describe("useShadowSimulationLayerButton", () => {
       wrapper: createWrapper(store),
     });
 
-    await waitFor(() => expect(store.getState().mapping.layers).toHaveLength(1));
+    await waitFor(() =>
+      expect(store.getState().mapping.layers).toHaveLength(1)
+    );
     expect(
       store
         .getState()
@@ -349,7 +357,8 @@ describe("useShadowSimulationLayerButton", () => {
     });
 
     await waitFor(() => expect(findShadowLayer(store)?.visible).toBe(true));
-    // coming back is no switching on: the info view stays closed
+    // coming back is no switching on: neither the panel nor the info view opens
+    expect(store.getState().mapping.activeInteractionLayerID).toBeNull();
     expect(store.getState().mapping.selectedLayerIndex).toBe(
       SELECTED_LAYER_INDEX.NO_SELECTION
     );
