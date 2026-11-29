@@ -100,12 +100,6 @@ export type ShadowSimulationState = ShadowRenderQualityOptions & {
   meshErrorTarget?: MeshErrorTargetPixels;
   /** Show the host's tile loading manager diagnostics, when it offers them. */
   showTileDiagnostics?: boolean;
-  /**
-   * Replace the host's raster base maps with the vector base that can be
-   * draped on terrain and 3D models. Off by default: the simulation drapes
-   * whatever background is selected. Layers added on top are unaffected.
-   */
-  overrideBaseMapWithVectorStyle?: boolean;
   terrainErrorTarget?: MeshErrorTargetPixels;
   /** Optional explicit resident budget; absent uses adaptive device admission. */
   meshCacheBudgetBytes?: number;
