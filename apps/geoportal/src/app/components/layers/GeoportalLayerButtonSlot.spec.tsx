@@ -1,6 +1,6 @@
 import { type ComponentProps, type PropsWithChildren } from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,9 +11,9 @@ import {
   AddonStateValueContext,
 } from "@carma-mapping/contexts";
 
-import mappingReducer from "../../store/slices/mapping";
+import mappingReducer, { setLayers } from "../../store/slices/mapping";
 import { SHADOW_SIMULATION_LAYER_ID } from "../../hooks/useShadowSimulationLayerButton";
-import uiReducer from "../../store/slices/ui";
+import uiReducer, { setUIShowLayerHideButtons } from "../../store/slices/ui";
 import GeoportalLayerButtonSlot from "./GeoportalLayerButtonSlot";
 import type GeoportalLayerButton from "./GeoportalLayerButton";
 
@@ -113,6 +113,7 @@ vi.mock("../../hooks/useShadowCompletionPending", () => ({
 vi.mock("./GeoportalLayerButton", () => ({
   default: ({
     actionSlot,
+    closeButton,
     iconSlot,
     title,
   }: ComponentProps<typeof GeoportalLayerButton>) => (
@@ -120,6 +121,13 @@ vi.mock("./GeoportalLayerButton", () => ({
       {iconSlot}
       <span>{title}</span>
       {actionSlot}
+      {closeButton && (
+        <button
+          type="button"
+          aria-label={`close:${closeButton.icon.iconName}`}
+          onClick={closeButton.onClick}
+        />
+      )}
     </div>
   ),
 }));
@@ -492,6 +500,74 @@ describe("GeoportalLayerButtonSlot", () => {
     expect(mapping.activeInteractionLayerID).toBeNull();
     expect(mapping.activeInteractionButtonID).toBeNull();
   });
+  it("turns the shadow row's close button into the eye while Shift is held", () => {
+    const store = createTestStore();
+    const shadowDate = {
+      year: 2026,
+      dayOfYear: 333,
+      minutes: 720,
+      timeZone: "Europe/Berlin",
+    };
+    const layerFor = (visible: boolean) => ({
+      id: SHADOW_SIMULATION_LAYER_ID,
+      title: "Schatten",
+      type: "object" as const,
+      visible,
+    });
+    store.dispatch(setLayers([layerFor(true)]));
+    // the row's visibility has to change before the shadows go off, or the
+    // shadow hook takes the still visible row for switched off and removes it
+    const visibleWhenShadowsSwitched: boolean[] = [];
+    const setAddonState = vi.fn(() => {
+      visibleWhenShadowsSwitched.push(
+        store.getState().mapping.layers[0].visible
+      );
+    });
+    const renderShadowRow = (visible: boolean) => (
+      <AddonStateSetterContext.Provider value={setAddonState}>
+        <AddonStateValueContext.Provider
+          value={{
+            shadowSimulation: { enabled: visible, isAnimating: false },
+            shadowDate,
+          }}
+        >
+          <GeoportalLayerButtonSlot
+            id={SHADOW_SIMULATION_LAYER_ID}
+            index={0}
+            title="Schatten"
+            layer={layerFor(visible)}
+          />
+        </AddonStateValueContext.Provider>
+      </AddonStateSetterContext.Provider>
+    );
+    const { rerender } = render(renderShadowRow(true), {
+      wrapper: createWrapper(store),
+    });
+
+    expect(screen.getByRole("button", { name: "close:xmark" })).toBeTruthy();
+
+    act(() => {
+      store.dispatch(setUIShowLayerHideButtons(true));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "close:eye" }));
+    expect(store.getState().mapping.layers).toHaveLength(1);
+    expect(store.getState().mapping.layers[0].visible).toBe(false);
+    expect(setAddonState).toHaveBeenLastCalledWith("shadowSimulation", {
+      enabled: false,
+      isAnimating: false,
+    });
+    expect(visibleWhenShadowsSwitched).toEqual([false]);
+
+    rerender(renderShadowRow(false));
+    fireEvent.click(screen.getByRole("button", { name: "close:eye-slash" }));
+    expect(store.getState().mapping.layers[0].visible).toBe(true);
+    expect(setAddonState).toHaveBeenLastCalledWith("shadowSimulation", {
+      enabled: true,
+      isAnimating: false,
+    });
+    expect(visibleWhenShadowsSwitched).toEqual([false, true]);
+  });
+
   it("shows a spinner in place of the sun while the shadow is still being completed", () => {
     const renderShadowRow = (shadowSimulation: {
       enabled: boolean;
