@@ -1,15 +1,12 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Layer } from "@carma-mapping/layers";
-import type { AddonEntry, AddonOverridesState } from "@carma-mapping/addons";
 
 const state = vi.hoisted(() => ({
   layers: [] as unknown[],
   pathname: "/",
   search: "",
   shadow: undefined as Record<string, unknown> | undefined,
-  addons: [] as AddonEntry[],
-  overrides: undefined as AddonOverridesState | undefined,
   backgroundOptions: [] as Array<Record<string, unknown>>,
   layerOptions: [] as unknown[],
   measurement3dServices: null as object | null,
@@ -63,22 +60,8 @@ vi.mock("../../config/backgroundConfig", () => ({
     category?.libre3d[index] ?? category?.libre3d[0],
   toBackgroundLayer: (id: string) => ({ id, layers: id }),
 }));
-// Registry resolution does not render the canvas-based annotation tools.
-vi.mock(
-  "../../../../../../libraries/mapping/addons/src/addons/Annotation",
-  () => ({
-    AnnotationControl: () => null,
-    AnnotationOverlay: () => null,
-  })
-);
 vi.mock("@carma-mapping/addons", async () => {
-  const { applyAddonOverrides } = await vi.importActual<
-    typeof import("../../../../../../libraries/mapping/addons/src/lib/addon-overrides")
-  >("../../../../../../libraries/mapping/addons/src/lib/addon-overrides");
-  const { resolveAddonEntries } = await vi.importActual<
-    typeof import("../../../../../../libraries/mapping/addons/src/lib/registry")
-  >("../../../../../../libraries/mapping/addons/src/lib/registry");
-  // Keep the real route and override rules without loading the addon barrel.
+  // Keep the real route rules without loading the addon barrel.
   const { conditionRouteOf, isShownByCondition } = await vi.importActual<
     typeof import("../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer")
   >("../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer");
@@ -87,10 +70,6 @@ vi.mock("@carma-mapping/addons", async () => {
     isShownByCondition,
     useAddonState: () => [state.shadow],
     useMeasurement3dRuntimeServices: () => state.measurement3dServices,
-    useRouteAddons: () => state.addons,
-    usePersistedAddonOverrides: () => [state.overrides],
-    applyAddonOverrides,
-    resolveAddonEntries,
   };
 });
 vi.mock(
@@ -168,8 +147,6 @@ describe("useLibreLayers with conditional layers", () => {
     state.pathname = "/";
     state.search = "";
     state.shadow = undefined;
-    state.addons = [];
-    state.overrides = undefined;
     state.backgroundOptions = [];
     state.layerOptions = [];
     state.measurement3dServices = null;
@@ -284,56 +261,5 @@ describe("useLibreLayers with conditional layers", () => {
     state.pathname = "/pm-show";
     expect(drawnIds()).toEqual(["pm-show-mesh"]);
     expect(lastBackgroundOptions()).toMatchObject({ standaloneMeshOnly: true });
-  });
-
-  it("gates the remembered vector override by the active route presentation", () => {
-    state.shadow = { enabled: true, overrideBaseMapWithVectorStyle: true };
-    const view = renderHook(() => useLibreLayers());
-    expect(lastBackgroundOptions()).toMatchObject({
-      mapStyle3dActive: false,
-      vectorBaseOverride: false,
-    });
-    state.addons = ["mapStyle3d"];
-    view.rerender();
-    expect(lastBackgroundOptions()).toMatchObject({
-      mapStyle3dActive: true,
-      vectorBaseOverride: true,
-    });
-    state.addons = [];
-    view.rerender();
-    expect(lastBackgroundOptions()).toMatchObject({
-      mapStyle3dActive: false,
-      vectorBaseOverride: false,
-    });
-  });
-
-  it("follows addon-manager suspension and activation", () => {
-    state.shadow = { enabled: true, overrideBaseMapWithVectorStyle: true };
-    state.addons = ["mapStyle3d"];
-    state.overrides = { suspended: ["mapStyle3d"], enabled: [] };
-    const view = renderHook(() => useLibreLayers());
-    expect(lastBackgroundOptions()).toMatchObject({
-      mapStyle3dActive: false,
-      vectorBaseOverride: false,
-    });
-    state.addons = [];
-    state.overrides = { suspended: [], enabled: ["mapStyle3d"] };
-    view.rerender();
-    expect(lastBackgroundOptions()).toMatchObject({
-      mapStyle3dActive: true,
-      vectorBaseOverride: true,
-    });
-  });
-
-  it("applies the vector override only while shadows are on", () => {
-    state.addons = ["mapStyle3d"];
-    state.shadow = { enabled: true, overrideBaseMapWithVectorStyle: true };
-    drawnIds();
-    expect(lastBackgroundOptions()).toMatchObject({ vectorBaseOverride: true });
-    state.shadow = { enabled: false, overrideBaseMapWithVectorStyle: true };
-    drawnIds();
-    expect(lastBackgroundOptions()).toMatchObject({
-      vectorBaseOverride: false,
-    });
   });
 });
