@@ -21,8 +21,11 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   DEFAULT_SHADOW_SUNLIGHT_TINT,
   DEFAULT_SHADOW_SURFACE_COLOR,
+  MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+  MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   resolveShadowQuality,
   resolveShadowTerrainQuality,
 } from "../core/shadow-types";
@@ -352,6 +355,11 @@ export const ShadowSimulationRuntime = ({
         0,
         1
       ),
+      textureBrightness: clamp(
+        state.meshTextureBrightness ?? DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+        MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+        MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS
+      ),
     });
   }, [
     state.buildingColor,
@@ -359,6 +367,7 @@ export const ShadowSimulationRuntime = ({
     state.buildingsFullOpacity,
     state.enabled,
     state.meshTextureSaturation,
+    state.meshTextureBrightness,
     state.meshTextureColorCorrection,
     sceneRevision,
   ]);

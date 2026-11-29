@@ -267,6 +267,8 @@ export type SharedThreeSceneShadowStyle = Readonly<{
   uniformColorMix?: number;
   /** 0 removes all source-texture saturation, 1 preserves it. */
   textureSaturation?: number;
+  /** Gain on textured albedo while shadows are on; absent or 1 keeps it. */
+  textureBrightness?: number;
   textureColorCorrection?: boolean;
 }>;
 

@@ -53,6 +53,7 @@ uniform sampler2D tProj;
 uniform vec3 uShadowUniformColor;
 uniform float uShadowUniformColorMix;
 uniform float uShadowTextureSaturation;
+uniform float uShadowTextureBrightness;
 uniform bool uShadowTextureColorCorrection;
 uniform vec3 uShadowTextureGamma;
 uniform vec3 uShadowTextureBlackPoint;

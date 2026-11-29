@@ -243,6 +243,7 @@ export interface ThreeTilesRuntimeServices {
       uniformColor: string | null;
       uniformColorMix?: number;
       textureSaturation?: number;
+      textureBrightness?: number;
       textureColorCorrection?: boolean;
     }> | null
   ) => void;
