@@ -2,7 +2,10 @@ import {
   SHADOW_ANIMATION_MODE,
   type ShadowSimulationState,
 } from "../contracts/shadow-simulation";
-import { DEFAULT_SHADOW_SUNLIGHT_TINT } from "./shadow-types";
+import {
+  DEFAULT_SHADOW_INTENSITY,
+  DEFAULT_SHADOW_SUNLIGHT_TINT,
+} from "./shadow-types";
 
 export const resetShadowSimulationState = (
   state: ShadowSimulationState
@@ -12,7 +15,7 @@ export const resetShadowSimulationState = (
     animationMode: SHADOW_ANIMATION_MODE.DAY,
     animationSpeed: 4,
     isAnimating: false,
-    shadowIntensity: 1,
+    shadowIntensity: DEFAULT_SHADOW_INTENSITY,
     meshTextureColorCorrection: true,
     showSunDebugVector: true,
     showTileBounds: true,
