@@ -190,6 +190,56 @@ describe("shadow display panel integration", () => {
     }
   );
 
+  it("offers the display settings only when the host enables them", async () => {
+    const state = {
+      ...createInitialShadowSimulationState(undefined),
+      showDisplaySettings: true,
+    };
+    const props = {
+      libreMap: null,
+      sharedState: state,
+      setSharedState: vi.fn(),
+      sharedDateState: createInitialShadowDateState(
+        undefined,
+        DEFAULT_SHADOW_SIMULATION_LOCATION
+      ),
+      setSharedDateState: vi.fn(),
+    };
+    const { findByRole, queryByLabelText, queryByRole, rerender } = render(
+      <>
+        <ShadowSimulationView
+          {...props}
+          targeted
+          displaySettingsEnabled={false}
+        />
+        <ShadowSimulationView
+          {...props}
+          targeted={false}
+          displaySettingsEnabled={false}
+        />
+      </>
+    );
+    // A stored open dialog stays closed; the intensity slider remains.
+    expect(
+      queryByRole("button", { name: "Darstellungseinstellungen" })
+    ).toBeNull();
+    expect(queryByRole("dialog", { name: "Schattendarstellung" })).toBeNull();
+    expect(queryByLabelText("Schattenintensität")).not.toBeNull();
+
+    rerender(
+      <>
+        <ShadowSimulationView {...props} targeted />
+        <ShadowSimulationView {...props} targeted={false} />
+      </>
+    );
+    expect(
+      queryByRole("button", { name: "Darstellungseinstellungen" })
+    ).not.toBeNull();
+    expect(
+      await findByRole("dialog", { name: "Schattendarstellung" })
+    ).toBeDefined();
+  });
+
   it("keeps settings live after the main panel closes and retains them on reopening", async () => {
     const { findByRole, getByRole, queryByRole, queryByLabelText } = render(
       <ShadowPanels controlStyle={SHADOW_CONTROL_STYLE.QUICK} />

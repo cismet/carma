@@ -22,12 +22,15 @@ export const ShadowSimulationSecondaryPanel = ({
   setState,
   dateState,
   setDateState,
+  displaySettingsEnabled = true,
 }: {
   location: SolarLocation;
   state: ShadowSimulationState;
   setState: (state: ShadowSimulationState) => void;
   dateState: ShadowDateState;
   setDateState: (state: ShadowDateState) => void;
+  /** Offer the button that opens the display settings dialog. */
+  displaySettingsEnabled?: boolean;
 }) => {
   const intensity = state.shadowIntensity ?? 1;
   const position = useMemo(
@@ -67,22 +70,24 @@ export const ShadowSimulationSecondaryPanel = ({
         <section className="min-w-0">
           <h3 className="mb-1.5 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
             Darstellung
-            <button
-              type="button"
-              className="inline-flex items-center justify-center p-1 text-neutral-700 hover:text-amber-700"
-              aria-label="Darstellungseinstellungen"
-              title="Darstellungseinstellungen"
-              aria-expanded={state.showDisplaySettings ?? false}
-              onClick={() =>
-                setState({
-                  ...state,
-                  showDisplaySettings: !state.showDisplaySettings,
-                })
-              }
-              data-test-id="shadow-simulation-display-settings"
-            >
-              <FontAwesomeIcon icon={faSliders} />
-            </button>
+            {displaySettingsEnabled && (
+              <button
+                type="button"
+                className="inline-flex items-center justify-center p-1 text-neutral-700 hover:text-amber-700"
+                aria-label="Darstellungseinstellungen"
+                title="Darstellungseinstellungen"
+                aria-expanded={state.showDisplaySettings ?? false}
+                onClick={() =>
+                  setState({
+                    ...state,
+                    showDisplaySettings: !state.showDisplaySettings,
+                  })
+                }
+                data-test-id="shadow-simulation-display-settings"
+              >
+                <FontAwesomeIcon icon={faSliders} />
+              </button>
+            )}
           </h3>
           <label className="grid grid-cols-[110px_minmax(0,1fr)_42px] items-center gap-3 text-sm text-neutral-700">
             <span>Intensität</span>

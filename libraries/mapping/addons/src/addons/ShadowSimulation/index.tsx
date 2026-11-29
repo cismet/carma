@@ -8,6 +8,7 @@ import type {
   ShadowSimulationState,
 } from "@carma-mapping/shadow-simulation";
 
+import { useIsAdminMode } from "../../lib/admin-mode";
 import { useAddonState } from "../../lib/AddonStateContext";
 import type { AddonComponentProps } from "../../lib/registry";
 import { useShadowStartupPresentation } from "./use-shadow-startup-presentation";
@@ -30,6 +31,8 @@ export const ShadowSimulation = ({
   target,
 }: AddonComponentProps<"shadowSimulation">) => {
   const { isDebugMode } = useFeatureFlags();
+  // The display settings dialog holds knobs of our own pipeline.
+  const isAdminMode = useIsAdminMode();
   const [state, setState] = useAddonState("shadowSimulation");
   const [dateState, setDateState] = useAddonState("shadowDate");
   useShadowStartupPresentation(
@@ -44,6 +47,7 @@ export const ShadowSimulation = ({
       <LazyShadowSimulationView
         config={config}
         debugEnabled={isDebugMode}
+        displaySettingsEnabled={isAdminMode}
         libreMap={libreMap}
         targeted={target !== null}
         sharedState={state}

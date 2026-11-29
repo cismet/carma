@@ -38,6 +38,7 @@ import {
   ADDON_MAP_VIEW,
   AddonHost,
   useAddonState,
+  useIsAdminMode,
 } from "@carma-mapping/addons";
 import { LibFuzzySearch } from "@carma-mapping/fuzzy-search";
 import {
@@ -135,8 +136,10 @@ const MapWrapper = () => {
   const mapView = libre3d ? ADDON_MAP_VIEW.THREE_D : ADDON_MAP_VIEW.FLAT;
   // The map-frame loading bar reports terrain and shadow work, so it only
   // belongs on screen while the shadow simulation is switched on and mounted.
+  // It is a readout of our own pipeline, so only admin sessions see it.
   const shadowsInMapView = useShadowsInMapView(mapView);
-  const showLoadingProgress = shadowEnabled && shadowsInMapView;
+  const isAdminMode = useIsAdminMode();
+  const showLoadingProgress = isAdminMode && shadowEnabled && shadowsInMapView;
   useLibre3dMapModeController({
     enabled: showLibreMap,
     libre3d,
