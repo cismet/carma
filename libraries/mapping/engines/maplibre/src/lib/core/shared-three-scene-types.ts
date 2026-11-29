@@ -158,6 +158,13 @@ export interface SharedThreeSceneRuntime {
    * reference, local-frame fit and refits included. Null until mounted.
    */
   getEcefFrame?: () => THREE.Object3D | null;
+  /**
+   * Opacity, 0..1, this runtime draws its surfaces at right now, for a
+   * runtime whose surfaces can be translucent. Such a surface still writes
+   * full depth, so an overlay that wants to show through it by that degree
+   * cannot read it from the depth buffer and asks here.
+   */
+  getOpacity?: () => number;
   /** Draw live after accumulation using world depth; the root tag excludes its subtree from shadows. */
   renderAsOverlay?: boolean;
   /** Optional scoped drawing for an overlay; the host retains its render guards. */
