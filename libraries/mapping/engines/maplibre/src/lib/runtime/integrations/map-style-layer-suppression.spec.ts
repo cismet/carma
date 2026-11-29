@@ -2,9 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   acquireMapLibreTerrainMeshComposition,
-  getMapStyleLocationLabelFlatOffset,
   getMapLibreLayerOpacityProperties,
-  isMapStyleLocationLabelLayer,
   isMapStyleHouseNumberLabelLayer,
   isMapStylePointLabelLayer,
   isMapStyleWaterLabelLayer,
@@ -94,56 +92,6 @@ const createMap = (initialLayers: TestLayer[]) => {
 };
 
 describe("MapLibre regular style layer suppression", () => {
-  it("keeps only point-based location labels above Three", () => {
-    expect(isMapStyleLocationLabelLayer({ id: "roads", type: "line" })).toBe(
-      false
-    );
-    expect(
-      isMapStyleLocationLabelLayer({
-        id: "place-city",
-        type: "symbol",
-        "source-layer": "place",
-      })
-    ).toBe(true);
-    expect(
-      isMapStyleLocationLabelLayer({
-        id: "road-labels",
-        type: "symbol",
-        "source-layer": "transportation_name",
-        layout: { "symbol-placement": "line" },
-      })
-    ).toBe(false);
-    expect(
-      isMapStyleLocationLabelLayer({
-        id: "raster-dop-overlay-1-raster",
-        type: "raster",
-        source: "rvrSchriftNT",
-      })
-    ).toBe(false);
-    expect(
-      isMapStyleLocationLabelLayer({
-        id: "bg-basemap_relief::Name_Stadtgemeinde_bis_500000",
-        type: "symbol",
-        "source-layer": "Name_Punkt",
-      })
-    ).toBe(true);
-    expect(
-      isMapStyleLocationLabelLayer({
-        id: "bg-basemap_relief::Name_Staatsgrenze",
-        type: "symbol",
-        "source-layer": "Name_Linie",
-        layout: { "symbol-placement": "line" },
-      })
-    ).toBe(false);
-    expect(
-      isMapStyleLocationLabelLayer({
-        id: "bg-basemap_relief::Name_Wald",
-        type: "symbol",
-        "source-layer": "Name_Punkt",
-      })
-    ).toBe(false);
-  });
-
   it("classifies every point symbol as an overlay label", () => {
     expect(
       isMapStylePointLabelLayer({
@@ -236,37 +184,6 @@ describe("MapLibre regular style layer suppression", () => {
         "source-layer": "place",
       })
     ).toBe(false);
-  });
-
-  it("lifts place labels by their encoded basemap.de prominence", () => {
-    const layer = (id: string): TestLayer => ({
-      id: `bg-basemap_relief::${id}`,
-      type: "symbol",
-      "source-layer": "Name_Punkt",
-    });
-
-    expect(
-      getMapStyleLocationLabelFlatOffset(layer("Name_Landeshauptstadt"))
-    ).toEqual([0, -3]);
-    expect(
-      getMapStyleLocationLabelFlatOffset(layer("Name_Stadtgemeinde_bis_500000"))
-    ).toEqual([0, -2.5]);
-    expect(
-      getMapStyleLocationLabelFlatOffset(layer("Name_Stadtgemeinde_bis_50000"))
-    ).toEqual([0, -2]);
-    expect(
-      getMapStyleLocationLabelFlatOffset(
-        layer("Name_Landgemeinde_groesser_10000")
-      )
-    ).toEqual([0, -1.5]);
-    expect(
-      getMapStyleLocationLabelFlatOffset(
-        layer("Name_Ortsteil_Stadtteil_bis_1000")
-      )
-    ).toEqual([0, -1]);
-    expect(
-      getMapStyleLocationLabelFlatOffset(layer("Name_Wohnplatz_bis_20"))
-    ).toEqual([0, -0.65]);
   });
 
   it("makes every opacity-capable regular layer transparent and restores exact values", () => {

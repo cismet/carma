@@ -2,15 +2,13 @@ import type { StyleSpecification } from "maplibre-gl";
 import {
   isMapStyleContourLineLayer,
   isMapStyleElevationLabelLayer,
-  isMapStyleRoadLabelLayer,
-  isMapStyleRoadShieldLayer,
   type RuntimeStyleLayer,
 } from "../runtime/integrations/map-style-layer-suppression";
 
 /**
- * Terrain/LoD2 map style policy: preserve basemap colors and road shields;
- * tint light label halos with the current sun. Elevation details are opt-in.
- * Mesh uses the same elevation gates, but owns its separate paint policy.
+ * Terrain/LoD2 map style policy: preserve basemap colors and labels.
+ * Elevation details are opt-in. Mesh uses the same elevation gates, but owns
+ * its separate paint policy for line labels.
  */
 export const isTerrainMapStyleLayerHidden = (
   layer: RuntimeStyleLayer,
@@ -20,33 +18,6 @@ export const isTerrainMapStyleLayerHidden = (
   !layer.id.startsWith("carma-") &&
   ((!showElevationLines && isMapStyleContourLineLayer(layer)) ||
     (!showElevationLabels && isMapStyleElevationLabelLayer(layer)));
-
-/** White and near-white halos (basemap.de uses rgb(255,253,238)) count as white. */
-export const isWhiteLabelHalo = (value: unknown): boolean => {
-  if (typeof value !== "string") return false;
-  const compact = value.toLowerCase().replace(/\s+/g, "");
-  if (compact === "white") return true;
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(compact);
-  if (hex) {
-    const digits =
-      hex[1].length === 3
-        ? hex[1].split("").map((digit) => digit + digit)
-        : [hex[1].slice(0, 2), hex[1].slice(2, 4), hex[1].slice(4, 6)];
-    return digits.every((digit) => Number.parseInt(digit, 16) >= 235);
-  }
-  const rgb = /^rgba?\((\d+),(\d+),(\d+)(?:,[\d.]+)?\)$/.exec(compact);
-  return (
-    rgb !== null && rgb.slice(1, 4).every((channel) => Number(channel) >= 235)
-  );
-};
-
-export const shouldTintTerrainLabelHalo = (
-  layer: RuntimeStyleLayer,
-  authoredHaloColor: unknown
-): boolean =>
-  !isMapStyleRoadShieldLayer(layer) &&
-  authoredHaloColor != null &&
-  (isMapStyleRoadLabelLayer(layer) || isWhiteLabelHalo(authoredHaloColor));
 
 type StyleLayerIdentity = {
   id: string;
