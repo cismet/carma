@@ -223,6 +223,7 @@ export const buildShadowSimulationScene = (
     uniformColor: null,
     uniformColorMix: 0,
     textureSaturation: 1,
+    textureBrightness: 1,
     textureColorCorrection: true,
   };
   let latestShadowIntensity = 1;
@@ -2086,6 +2087,8 @@ export const buildShadowSimulationScene = (
           (appearance.uniformColorMix ?? 1) &&
         (latestBuildingAppearance.textureSaturation ?? 1) ===
           (appearance.textureSaturation ?? 1) &&
+        (latestBuildingAppearance.textureBrightness ?? 1) ===
+          (appearance.textureBrightness ?? 1) &&
         (latestBuildingAppearance.textureColorCorrection ?? false) ===
           (appearance.textureColorCorrection ?? false)
       ) {

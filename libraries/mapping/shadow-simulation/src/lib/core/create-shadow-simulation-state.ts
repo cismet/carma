@@ -21,6 +21,7 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   DEFAULT_SHADOW_QUALITY,
   DEFAULT_SHADOW_SUNLIGHT_TINT,
   SHADOW_QUALITY,
@@ -58,6 +59,7 @@ export const createInitialShadowSimulationState = (
     buildingsFullOpacity: true,
     buildingColorMix: DEFAULT_SHADOW_BUILDING_COLOR_MIX,
     meshTextureSaturation: DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+    meshTextureBrightness: DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
     meshTextureColorCorrection: true,
     buildingColor: DEFAULT_SHADOW_BUILDING_COLOR,
     shadowQuality: mobileBaseline

@@ -303,8 +303,7 @@ export function createThreeTilesMaterialManagement(
       };
       // The tiles renderer disposes a tile's materials when it unloads it,
       // and a clay or lit swap disposes the generated ones it replaces.
-      for (const source of sources)
-        source.addEventListener("dispose", release);
+      for (const source of sources) source.addEventListener("dispose", release);
       prepass = { twin, sources, release };
       depthPrepasses.set(mesh, prepass);
     }
@@ -365,6 +364,13 @@ export function createThreeTilesMaterialManagement(
       );
     runtimeState.shadowAppearanceUniforms.uShadowTextureColorCorrection.value =
       correctionEnabled;
+    // Not behind the style opt-in: the lit swap that darkens unlit photo
+    // textures is not either, so its counterweight follows shadow mode.
+    const brightness = runtimeState.shadowSimulationStyle?.textureBrightness;
+    runtimeState.shadowAppearanceUniforms.uShadowTextureBrightness.value =
+      brightness !== undefined && Number.isFinite(brightness)
+        ? Math.max(brightness, 0)
+        : 1;
     const forceOpaque = appearance?.fullOpacity === true;
     const translucent = runtimeState.opacity < 0.999;
     root.traverse((object) => {

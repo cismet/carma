@@ -7,6 +7,10 @@
  * shadows. Applying the mix after vertex colors also removes baked vertex tint
  * at 100% color, instead of modulating the selected albedo a second time.
  *
+ * The brightness gain only touches textured albedo (USE_MAP): it lifts a
+ * photo texture that carries the capture day's shading, so it does not look
+ * much darker than the untextured buildings once it is lit again.
+ *
  * The optional Cesium 2024 transfer is tone/color correction, not de-lighting.
  * Recovering true albedo from baked photography needs capture illumination and
  * visibility; dividing by today's N dot L would amplify noise and invent data.
@@ -21,5 +25,8 @@ if (uShadowTextureColorCorrection) {
 }
 float shadowTextureLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 diffuseColor.rgb = mix(vec3(shadowTextureLuma), diffuseColor.rgb, uShadowTextureSaturation);
+#ifdef USE_MAP
+diffuseColor.rgb *= uShadowTextureBrightness;
+#endif
 diffuseColor.rgb = mix(diffuseColor.rgb, uShadowUniformColor, uShadowUniformColorMix);
 `;

@@ -89,6 +89,11 @@ export type ShadowSimulationState = ShadowRenderQualityOptions & {
   terrainGeometryProjection?: RasterDemTerrainRuntimeOptions["geometryProjection"];
   buildingColorMix: number;
   meshTextureSaturation?: number;
+  /**
+   * Gain on the mesh photo texture, 1 keeps it. The photo already carries
+   * the capture day's shading and is lit again by the simulated sun.
+   */
+  meshTextureBrightness?: number;
   meshTextureColorCorrection?: boolean;
   buildingColor: string;
   shadowQuality: ShadowQualityMultiplier;
