@@ -21,6 +21,7 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_INTENSITY,
   DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   DEFAULT_SHADOW_QUALITY,
   DEFAULT_SHADOW_SUNLIGHT_TINT,
@@ -84,7 +85,7 @@ export const createInitialShadowSimulationState = (
     animationMode: SHADOW_ANIMATION_MODE.DAY,
     animationSpeed: 4,
     isAnimating: false,
-    shadowIntensity: 1,
+    shadowIntensity: DEFAULT_SHADOW_INTENSITY,
   };
 };
 
