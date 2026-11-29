@@ -390,17 +390,28 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
     };
   }, [routedMapRef]);
 
+  // Both flags are stored. An addon's info view used to switch the text off
+  // while expanding, and the next layer then opened expanded but empty; a
+  // stored pair out of step is put back in step when the view opens.
+  const infoFlagsChecked = useRef(false);
+  useEffect(() => {
+    if (infoFlagsChecked.current) return;
+    infoFlagsChecked.current = true;
+    if (showInfo !== showInfoText) {
+      dispatch(setUIShowInfoText(showInfo));
+    }
+  }, [dispatch, showInfo, showInfoText]);
+
   const iconId = `secview-icon-${entry.id}`;
   const toggleInfo = () => {
-    dispatch(setUIShowInfo(!showInfo));
-    if (infoViewAddon) {
-      dispatch(setUIShowInfoText(false));
+    const nextShowInfo = !showInfo;
+    dispatch(setUIShowInfo(nextShowInfo));
+    // the text follows the flag, late while the view grows
+    if (infoViewAddon || !nextShowInfo) {
+      dispatch(setUIShowInfoText(nextShowInfo));
       return;
     }
-    setTimeout(
-      () => dispatch(setUIShowInfoText(!showInfoText)),
-      showInfoText || isBaseLayer ? 0 : 80
-    );
+    setTimeout(() => dispatch(setUIShowInfoText(true)), isBaseLayer ? 0 : 80);
   };
 
   return (
