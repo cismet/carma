@@ -59,6 +59,31 @@ export const ShadowSimulation = ({
   );
 };
 
+const LazyShadowSimulationIntensityControl = lazy(async () => {
+  const module = await import("@carma-mapping/shadow-simulation");
+  return { default: module.ShadowSimulationIntensityControl };
+});
+
+/**
+ * The shadow row's slot in the layer info view, where other layers show their
+ * transparency. The display settings it can open are knobs of our own
+ * pipeline, so their button is there for admins only.
+ */
+export const ShadowIntensityHeaderControls = () => {
+  const isAdminMode = useIsAdminMode();
+  const [state, setState] = useAddonState("shadowSimulation");
+  if (!state) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyShadowSimulationIntensityControl
+        state={state}
+        setState={setState}
+        displaySettingsEnabled={isAdminMode}
+      />
+    </Suspense>
+  );
+};
+
 export const ShadowSimulationHeaderControls = ({
   config,
 }: {

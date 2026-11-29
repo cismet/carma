@@ -38,6 +38,10 @@ import {
   TiltShiftInteractionPanel,
   TILT_SHIFT_TOOLS_INTERACTION_ID,
 } from "../addons/TiltShift";
+import {
+  ShadowInteractionPanel,
+  SHADOW_TOOLS_INTERACTION_ID,
+} from "../addons/ShadowSimulation/ShadowInteractionPanel";
 
 /**
  * Panels addons contribute to the host's interaction view, keyed by the id of
@@ -59,4 +63,6 @@ export const ADDON_INTERACTION_COMPONENTS: Record<
   [TRAFFIC_TOOLS_INTERACTION_ID]: TrafficInteractionPanel,
   [SPOT_HIGHLIGHTS_TOOLS_INTERACTION_ID]: SpotHighlightsPanel,
   [TILT_SHIFT_TOOLS_INTERACTION_ID]: TiltShiftInteractionPanel,
+  // opened from the date and time readout on a shadow row
+  [SHADOW_TOOLS_INTERACTION_ID]: ShadowInteractionPanel,
 };

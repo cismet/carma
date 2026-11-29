@@ -24,6 +24,7 @@ import {
   createInitialShadowSimulationState,
 } from "../core/create-shadow-simulation-state";
 import { DEFAULT_SHADOW_SIMULATION_LOCATION } from "../core/solar-position";
+import { ShadowSimulationIntensityControl } from "./ShadowSimulationIntensityControl";
 import { ShadowSimulationView } from "./ShadowSimulationView";
 
 const debugLifecycle = vi.hoisted(() => ({
@@ -92,7 +93,14 @@ const ShadowPanels = ({
       <button type="button" onClick={() => setShowMainPanel(!showMainPanel)}>
         Hauptpanel umschalten
       </button>
-      {showMainPanel && <ShadowSimulationView {...props} targeted />}
+      {/* the info view's Intensität slot and the attached panel, as the
+          host lays them out */}
+      {showMainPanel && state && (
+        <>
+          <ShadowSimulationIntensityControl state={state} setState={setState} />
+          <ShadowSimulationView {...props} targeted />
+        </>
+      )}
       <ShadowSimulationView {...props} targeted={false} />
     </>
   );
@@ -134,6 +142,8 @@ describe("shadow display panel integration", () => {
     expect(
       queryByRole("button", { name: "Kurvenansicht", exact: true })
     ).toBeNull();
+    // the presets sit in the attached panel's expanded pane
+    fireEvent.click(getByRole("button", { name: "Einstellungen anzeigen" }));
     fireEvent.click(getByRole("button", { name: "Darstellungseinstellungen" }));
     const panel = await findByRole("dialog", { name: "Schattendarstellung" });
     fireEvent.click(
@@ -154,7 +164,7 @@ describe("shadow display panel integration", () => {
   });
 
   it.each([SHADOW_CONTROL_STYLE.QUICK, SHADOW_CONTROL_STYLE.CURVE])(
-    "keeps intensity and a visible display opener on the %s main panel",
+    "keeps intensity and a visible display opener next to it with the %s style",
     async (controlStyle) => {
       const { findByRole, getByRole, getByLabelText, queryByRole } = render(
         <ShadowPanels controlStyle={controlStyle} />
@@ -166,9 +176,10 @@ describe("shadow display panel integration", () => {
       });
       const opener = getByRole("button", { name: "Darstellungseinstellungen" });
       expect(opener.getAttribute("aria-expanded")).toBe("false");
+      // the opener sits right of the slider, where the info view has room
       expect(
         opener.compareDocumentPosition(intensity) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+          Node.DOCUMENT_POSITION_PRECEDING
       ).toBeTruthy();
       expect(opener.textContent).not.toContain("Darstellungseinstellungen");
       fireEvent.change(intensity, { target: { value: "0.42" } });
@@ -207,9 +218,9 @@ describe("shadow display panel integration", () => {
     };
     const { findByRole, queryByLabelText, queryByRole, rerender } = render(
       <>
-        <ShadowSimulationView
-          {...props}
-          targeted
+        <ShadowSimulationIntensityControl
+          state={state}
+          setState={props.setSharedState}
           displaySettingsEnabled={false}
         />
         <ShadowSimulationView
@@ -228,7 +239,10 @@ describe("shadow display panel integration", () => {
 
     rerender(
       <>
-        <ShadowSimulationView {...props} targeted />
+        <ShadowSimulationIntensityControl
+          state={state}
+          setState={props.setSharedState}
+        />
         <ShadowSimulationView {...props} targeted={false} />
       </>
     );
