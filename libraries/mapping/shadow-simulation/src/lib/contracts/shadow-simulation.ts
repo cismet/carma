@@ -118,7 +118,7 @@ export type ShadowSimulationState = ShadowRenderQualityOptions & {
   /**
    * Share of the atmosphere's colour in the direct sunlight, 0..1: 1 is the
    * physical tint (red with a low sun), 0 neutral light of the same
-   * brightness. Absent means 1.
+   * brightness. Absent means `DEFAULT_SHADOW_SUNLIGHT_TINT` (0.8).
    */
   sunlightTint?: number;
   /** CURVE opens the independent curve panel; quick controls remain available. */
