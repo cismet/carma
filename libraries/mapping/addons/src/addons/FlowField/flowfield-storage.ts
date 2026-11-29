@@ -3,7 +3,11 @@ import {
   type AddonEntry,
   type AddonKind,
 } from "../../lib/registry";
-import type { FlowFieldParams, UvCorrection } from "../../lib/caged-addons";
+import type {
+  FlowFieldParams,
+  FlowVolumeOptions,
+  UvCorrection,
+} from "../../lib/caged-addons";
 import {
   FLOW_FIELD_STATE_DEFAULT,
   hasFlowFieldSource,
@@ -89,6 +93,21 @@ const readPreload = (value: unknown): FlowFieldPreload | null =>
     ? { u: value.u, v: value.v }
     : null;
 
+const readVolume = (value: unknown): FlowVolumeOptions | null => {
+  if (!isRecord(value) || !nonEmptyString(value.url)) return null;
+  const colors = Array.isArray(value.heightColors)
+    ? value.heightColors.filter(nonEmptyString)
+    : [];
+  const height = (raw: unknown): number | undefined =>
+    finiteNumber(raw) && raw >= 0 ? raw : undefined;
+  return {
+    url: value.url,
+    heightColors: colors.length > 1 ? colors : undefined,
+    minHeightM: height(value.minHeightM),
+    maxHeightM: height(value.maxHeightM),
+  };
+};
+
 /**
  * The stored launch, or undefined when there is none or it names no
  * scenario. `isCaged` is the build's answer, not the store's: the animation
@@ -137,6 +156,22 @@ export const loadFlowFieldState = (
         ? parsed.debounceMs
         : FLOW_FIELD_STATE_DEFAULT.debounceMs,
       occlusion: parsed.occlusion !== false,
+      altitudeM:
+        finiteNumber(parsed.altitudeM) && parsed.altitudeM >= 0
+          ? parsed.altitudeM
+          : FLOW_FIELD_STATE_DEFAULT.altitudeM,
+      levels:
+        finiteNumber(parsed.levels) && parsed.levels >= 1
+          ? Math.floor(parsed.levels)
+          : FLOW_FIELD_STATE_DEFAULT.levels,
+      levelSpacingM:
+        finiteNumber(parsed.levelSpacingM) && parsed.levelSpacingM >= 0
+          ? parsed.levelSpacingM
+          : FLOW_FIELD_STATE_DEFAULT.levelSpacingM,
+      renderer:
+        parsed.renderer === "webgl" || parsed.renderer === "canvas"
+          ? parsed.renderer
+          : FLOW_FIELD_STATE_DEFAULT.renderer,
       maxFps:
         finiteNumber(parsed.maxFps) && parsed.maxFps > 0
           ? parsed.maxFps
@@ -145,6 +180,7 @@ export const loadFlowFieldState = (
       backdrop: readBackdrop(parsed.backdrop),
       fallback: readBackdrop(parsed.fallback),
       preload,
+      volume: readVolume(parsed.volume),
       permanent: parsed.permanent === true,
       anchorLayerId: nonEmptyString(parsed.anchorLayerId)
         ? parsed.anchorLayerId
@@ -167,6 +203,7 @@ export const saveFlowFieldState = (
     const launch: Partial<FlowFieldState> = { ...state };
     delete launch.isActive;
     delete launch.isLoading;
+    delete launch.volumeState;
     delete launch.isHidden;
     window.localStorage.setItem(storageKey, JSON.stringify(launch));
   } catch (error) {
