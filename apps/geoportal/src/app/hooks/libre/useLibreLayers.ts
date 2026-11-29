@@ -3,14 +3,10 @@ import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 
 import {
-  applyAddonOverrides,
   conditionRouteOf,
   isShownByCondition,
-  resolveAddonEntries,
   useAddonState,
   useMeasurement3dRuntimeServices,
-  usePersistedAddonOverrides,
-  useRouteAddons,
 } from "@carma-mapping/addons";
 import type { LibreLayer } from "@carma-mapping/core";
 
@@ -48,16 +44,6 @@ export const useLibreLayers = (): LibreLayer[] => {
   const background3dMainOpacity = useSelector(getBackground3dMainOpacity);
   const { namedLayers } = backgroundConfig;
   const [shadowState] = useAddonState("shadowSimulation");
-  const routeAddons = useRouteAddons();
-  const [addonOverrides] = usePersistedAddonOverrides();
-  const mapStyle3dActive = useMemo(
-    () =>
-      applyAddonOverrides(
-        resolveAddonEntries(routeAddons),
-        addonOverrides
-      ).some(({ kind }) => kind === "mapStyle3d"),
-    [routeAddons, addonOverrides]
-  );
   const { pathname, search } = useLocation();
   // Saved 3D measurement sets leave the flat map only while the 3D
   // measurement runtime draws them (a mesh is drawn); without it their flat
@@ -119,11 +105,6 @@ export const useLibreLayers = (): LibreLayer[] => {
       ? []
       : geoportalBackgroundToLibreLayers(shownBackground, namedLayers, {
           shadowTerrainActive: shadowState?.enabled === true,
-          mapStyle3dActive,
-          vectorBaseOverride:
-            mapStyle3dActive &&
-            shadowState?.enabled === true &&
-            shadowState?.overrideBaseMapWithVectorStyle === true,
           standaloneMeshOnly,
         });
     const background: LibreLayer[] = [
@@ -155,10 +136,8 @@ export const useLibreLayers = (): LibreLayer[] => {
     background3dMainOpacity,
     namedLayers,
     drawnLayers,
-    mapStyle3dActive,
     measurement3dDrawsSavedSets,
     shadowState?.enabled,
-    shadowState?.overrideBaseMapWithVectorStyle,
   ]);
 
   const libreLayersRef = useRef(computedLibreLayers);
