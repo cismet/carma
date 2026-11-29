@@ -1,4 +1,4 @@
-import { FC } from "react";
+import { FC, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import type { Layer, LayerGroup } from "@carma-mapping/layers";
@@ -20,6 +20,7 @@ import {
   COMPARING_TOOLS_INTERACTION_ID,
   ComparingPanel,
   MEASUREMENT3D_SAVE_INTERACTION_ID,
+  SHADOW_TOOLS_INTERACTION_ID,
   TargetAddonHost,
   resolveActiveTargetAddon,
 } from "@carma-mapping/addons";
@@ -59,6 +60,49 @@ const INTERACTION_COMPONENTS: Record<string, FC<{ layer: Layer }>> = {
   [COMPARING_TOOLS_INTERACTION_ID]: ComparingInteractionPanel,
 };
 
+/**
+ * Panels that a press anywhere outside them closes. Exempt are the panel
+ * itself, its layer's whole row (the readout toggles the panel, the title opens
+ * the info view beside it), the info view, and antd portals (date picker,
+ * dropdowns) that belong to controls inside the panel.
+ */
+const CLOSE_ON_OUTSIDE_PRESS: ReadonlySet<string> = new Set([
+  SHADOW_TOOLS_INTERACTION_ID,
+]);
+
+const INTERACTION_PANEL_ATTRIBUTE = "data-interaction-panel";
+
+const useCloseOnOutsidePress = (
+  layerId: string | null,
+  interactionId: string | null
+) => {
+  const dispatch = useDispatch();
+  const closes =
+    !!layerId && !!interactionId && CLOSE_ON_OUTSIDE_PRESS.has(interactionId);
+
+  useEffect(() => {
+    if (!closes) return;
+    const rowId = `layer-${layerId}`;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (
+        target?.closest?.(
+          `[${INTERACTION_PANEL_ATTRIBUTE}], .secondary-view, .ant-dropdown, .ant-picker-dropdown`
+        ) ||
+        document.getElementById(rowId)?.contains(target)
+      ) {
+        return;
+      }
+      dispatch(setActiveInteractionButtonID(null));
+      dispatch(setActiveInteractionLayerID(null));
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [closes, dispatch, interactionId, layerId]);
+};
+
 export const InteractionContent: FC<{
   layer: Layer;
   showFilterLabel?: boolean;
@@ -70,7 +114,13 @@ export const InteractionContent: FC<{
     : undefined;
 
   if (InteractionComponent) {
-    return <InteractionComponent layer={layer} />;
+    // marks the panel wherever it renders (also inside the info view on
+    // narrow screens), so a press inside it does not count as outside
+    return (
+      <div {...{ [INTERACTION_PANEL_ATTRIBUTE]: "" }} className="contents">
+        <InteractionComponent layer={layer} />
+      </div>
+    );
   }
 
   if (hasLayerFilterControl(layer)) {
@@ -100,6 +150,8 @@ const InteractionView = ({ isDragging }: { isDragging?: boolean }) => {
     activeInteractionLayerID,
     isDragging
   );
+
+  useCloseOnOutsidePress(activeInteractionLayerID, activeInteractionButtonID);
 
   const hasInteractionComponent = activeInteractionButtonID
     ? Boolean(INTERACTION_COMPONENTS[activeInteractionButtonID])

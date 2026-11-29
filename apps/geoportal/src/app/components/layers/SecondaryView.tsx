@@ -19,6 +19,7 @@ import { SELECTED_LAYER_INDEX } from "@carma-appframeworks/portals";
 import { cn } from "@carma-commons/utils";
 import {
   resolveSecondaryViewTargetAddon,
+  SHADOW_TOOLS_INTERACTION_ID,
   ShadowIntensityHeaderControls,
   TargetAddonHost,
   useAddonState,
@@ -290,6 +291,8 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
       let removedOtherLayer = false;
       let returnFunction = false;
       let clickedInteractionButton = false;
+      // the shadow row's date readout opens its settings beside the info view
+      let clickedPanelBesideInfoView = false;
       const layerButtons = document.querySelectorAll('[id^="layer-"]');
       const removeLayerButtons = document.querySelectorAll(
         '[id^="removeLayerButton-"]'
@@ -311,6 +314,9 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
       interactionLayerButtons.forEach((interactionButton) => {
         if (interactionButton.contains(event.target as Node)) {
           clickedInteractionButton = true;
+          clickedPanelBesideInfoView = interactionButton.id.endsWith(
+            `-${SHADOW_TOOLS_INTERACTION_ID}`
+          );
         }
       });
 
@@ -351,6 +357,10 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
           newLayerIndex = entryIndex;
         }
       });
+
+      if (clickedPanelBesideInfoView && newLayerIndex === selectedLayerIndex) {
+        return;
+      }
 
       if (removedOtherLayer) {
         if (newLayerIndex === selectedLayerIndex) {
