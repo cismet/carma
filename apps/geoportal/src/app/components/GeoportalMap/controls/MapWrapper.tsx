@@ -38,7 +38,6 @@ import {
   ADDON_MAP_VIEW,
   AddonHost,
   useAddonState,
-  useIsAdminMode,
 } from "@carma-mapping/addons";
 import { LibFuzzySearch } from "@carma-mapping/fuzzy-search";
 import {
@@ -53,12 +52,10 @@ import { useLibreMapEnabled } from "../../../hooks/useLibreMapEnabled";
 import { useLibre3dToggle } from "../../../hooks/libre/useLibre3dToggle";
 import { useLibre3dMapModeController } from "../../../hooks/libre/useLibre3dMapModeController";
 import { useEnterLibre3dForMeshLayers } from "../../../hooks/libre/useMeshStyleLayers";
-import { useShadowsInMapView } from "../../../hooks/useShadowSimulationLayerButton";
 import { MeasurementControl } from "@carma-commons/measurements";
 import { useLibreContext } from "@carma-mapping/contexts";
 
 import { GeoportalMap } from "../GeoportalMap.tsx";
-import { MapLoadingProgress } from "../MapLoadingProgress";
 import LayerWrapper from "../../layers/LayerWrapper.tsx";
 import { VehicleAnimationInfoBoxSync } from "../../../hooks/useVehicleAnimationInfoBox";
 
@@ -134,12 +131,6 @@ const MapWrapper = () => {
   const { libre3d, toggle: toggleLibre3d } = useLibre3dToggle(libreMap);
   // addons limited to one view (`mapViews`) are mounted only while it is on
   const mapView = libre3d ? ADDON_MAP_VIEW.THREE_D : ADDON_MAP_VIEW.FLAT;
-  // The map-frame loading bar reports terrain and shadow work, so it only
-  // belongs on screen while the shadow simulation is switched on and mounted.
-  // It is a readout of our own pipeline, so only admin sessions see it.
-  const shadowsInMapView = useShadowsInMapView(mapView);
-  const isAdminMode = useIsAdminMode();
-  const showLoadingProgress = isAdminMode && shadowEnabled && shadowsInMapView;
   useLibre3dMapModeController({
     enabled: showLibreMap,
     libre3d,
@@ -515,11 +506,6 @@ const MapWrapper = () => {
           }}
         >
           <GeoportalMap height={height} width={width} />
-          {showLibreMap && showLoadingProgress && !isRidingVehicle && (
-            <MapLoadingProgress
-              navbarVisible={!zenMode && visibleControls.navbar}
-            />
-          )}
         </div>
       </ControlLayoutCanvas>
     </ControlLayout>

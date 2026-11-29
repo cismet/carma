@@ -63,6 +63,7 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
   | "mainViewProjectionChanged"
   | "mainViewSourceTiles"
   | "map"
+  | "layerId"
   | "memoryAdmissionPaused"
   | "memoryErrorTarget"
   | "loadingPaused"
