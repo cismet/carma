@@ -66,9 +66,4 @@ export const prepareTerrainDrapeStyle = (
 export const TERRAIN_MAP_STYLE = {
   baseColor: "#ffffff",
   opacity: 1,
-  opaqueDrapeProperties: new Map<string, string>([
-    ["background", "background-opacity"],
-    ["fill", "fill-opacity"],
-    ["raster", "raster-opacity"],
-  ]),
 } as const;

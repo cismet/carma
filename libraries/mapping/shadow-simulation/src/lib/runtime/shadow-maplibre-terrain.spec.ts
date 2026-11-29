@@ -181,13 +181,14 @@ describe("shadow scene MapLibre terrain", () => {
     expect(layout.has("three:visibility")).toBe(false);
     expect(paint.get("basemap:raster-opacity")).toBe(0.9);
 
-    // The mesh leaves the scene: the opaque basemap drape takes over again.
+    // The mesh leaves the scene: the whole basemap is painted onto the bare
+    // terrain again, on the white base layer and with its authored opacity.
     drapeMode = "opaque";
     release.refresh();
     expect(terrain).toEqual({ source: "terrain-source", exaggeration: 1 });
     expect(layout.get("roads:visibility")).toBe("visible");
     expect(layout.has("basemap:visibility")).toBe(false);
-    expect(paint.get("basemap:raster-opacity")).toBe(1);
+    expect(paint.get("basemap:raster-opacity")).toBe(0.9);
     expect(layers[0]).toMatchObject({ id: "carma-shadow-map-style-base" });
 
     drapeMode = "labels";
@@ -202,8 +203,9 @@ describe("shadow scene MapLibre terrain", () => {
     release();
     expect(layout.get("roads:visibility")).toBe("visible");
     expect(layout.has("basemap:visibility")).toBe(false);
+    expect(map.setPaintProperty).not.toHaveBeenCalled();
   });
-  it("keeps the native terrain enabled and restores the previous setting", () => {
+  it("keeps the native terrain enabled and every layer at its authored opacity", () => {
     type Handler = () => void;
     const handlers = new Map<string, Set<Handler>>();
     const previousTerrain = { source: "previous-terrain", exaggeration: 0.75 };
@@ -308,8 +310,10 @@ describe("shadow scene MapLibre terrain", () => {
       id: "carma-shadow-map-style-base",
       type: "background",
     });
-    expect(paint.get("basemap:raster-opacity")).toBe(1);
-    expect(paint.get("landcover:fill-opacity")).toBe(1);
+    // See-through layers stay see-through; the white base layer below them
+    // keeps every captured pixel fully covered.
+    expect(paint.get("basemap:raster-opacity")).toBe(0.9);
+    expect(paint.get("landcover:fill-opacity")).toBe(0.6);
     expect(layout.get("terrain-shading:visibility")).toBe("none");
     expect(layout.get("terrain-relief:visibility")).toBe("none");
     expect(layout.get("bg-basemap_relief::Schummerung_Col:visibility")).toBe(
@@ -322,16 +326,16 @@ describe("shadow scene MapLibre terrain", () => {
     terrain = null;
     for (const handler of handlers.get("terrain") ?? []) handler();
     expect(terrain).toEqual({ source: "terrain-source", exaggeration: 1 });
+    // An opacity control changing a layer while shadows run keeps its value.
     mapStyleContentVisible = false;
     paint.set("basemap:raster-opacity", 0.75);
-    const paintUpdateCount = map.setPaintProperty.mock.calls.length;
     for (const handler of handlers.get("styledata") ?? []) handler();
     expect(paint.get("basemap:raster-opacity")).toBe(0.75);
-    expect(map.setPaintProperty).toHaveBeenCalledTimes(paintUpdateCount);
     expect(terrain).toEqual({ source: "terrain-source", exaggeration: 1 });
     mapStyleContentVisible = true;
     for (const handler of handlers.get("styledata") ?? []) handler();
-    expect(paint.get("basemap:raster-opacity")).toBe(1);
+    expect(paint.get("basemap:raster-opacity")).toBe(0.75);
+    expect(map.setPaintProperty).not.toHaveBeenCalled();
 
     release();
 
@@ -416,7 +420,8 @@ describe("shadow scene MapLibre terrain", () => {
 
     releaseInitialMesh();
     expect(terrain).toEqual({ source: "terrain-source", exaggeration: 1 });
-    expect(paint.get("basemap:raster-opacity")).toBe(1);
+    expect(paint.get("basemap:raster-opacity")).toBe(0.6);
+    expect(map.getLayer("carma-shadow-map-style-base")).toBeDefined();
     expect(layout.get("hillshade:visibility")).toBe("none");
     const releaseLateMesh = claimStandaloneTerrain(map as never, "late-mesh");
     const styleReadCount = map.getStyle.mock.calls.length;
