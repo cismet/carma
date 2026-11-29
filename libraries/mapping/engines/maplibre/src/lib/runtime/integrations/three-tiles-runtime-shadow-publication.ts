@@ -8,6 +8,10 @@ import {
 } from "../../core/mesh-shadow-retrieval";
 import { createCasterVolumeDemand } from "./three-tiles-runtime-caster-demand";
 import {
+  casterPlanLoadingFraction,
+  publishShadowCasterLoading,
+} from "./three-tiles-runtime-caster-loading";
+import {
   createShadowReceiverMask,
   maximumSweepDistanceWithinBox,
   type ShadowReceiverSource,
@@ -343,6 +347,7 @@ export function createThreeTilesShadowPublication(
           blocked: plan.blocked.size,
         },
       };
+      publishShadowCasterLoading(runtimeState, casterPlanLoadingFraction(plan));
       for (const tile of plan.support) tiles.markTileUsed(tile);
       for (const parent of plan.unpreparedParents)
         tiles.ensureChildrenArePreprocessed(parent);

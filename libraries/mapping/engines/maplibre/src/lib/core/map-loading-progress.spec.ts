@@ -18,6 +18,7 @@ describe("combined map loading cycles", () => {
       active: true,
       percent: 40,
       phases: [PHASE.SHADOW],
+      pendingPhases: [PHASE.SHADOW],
     });
   });
   it("weights phase progress by estimated duration, not by worker/tile count", () => {
@@ -69,7 +70,26 @@ describe("combined map loading cycles", () => {
       active: true,
       percent: 20,
       phases: [PHASE.SHADOW],
+      pendingPhases: [PHASE.SHADOW],
     });
+  });
+  it("names only the phases with open work, while finished ones keep their share", () => {
+    const work: MapLoadingWork[] = [
+      { phase: PHASE.CONTENT, id: "map", fraction: 1 },
+      { phase: PHASE.TERRAIN, id: "a", fraction: 1 },
+      { phase: PHASE.SHADOW, id: "sun", fraction: 1 },
+      { phase: PHASE.SHADOW, id: "mesh:casters", fraction: 0.5 },
+    ];
+    expect(getCombinedMapLoadingProgress(work)).toMatchObject({
+      active: true,
+      phases: [PHASE.CONTENT, PHASE.TERRAIN, PHASE.SHADOW],
+      pendingPhases: [PHASE.SHADOW],
+    });
+    expect(
+      getCombinedMapLoadingProgress(
+        work.map((task) => ({ ...task, fraction: 1 }))
+      )
+    ).toMatchObject({ active: false, pendingPhases: [] });
   });
   it("learns bounded duration estimates without accepting invalid timings", () => {
     expect(updateMapLoadingDuration(1000, 2000)).toBe(1250);

@@ -18,6 +18,7 @@ import GeoportalLayerButtonSlot from "./GeoportalLayerButtonSlot";
 import type GeoportalLayerButton from "./GeoportalLayerButton";
 
 const useAnnotationsRuntimeMock = vi.hoisted(() => vi.fn());
+const useShadowCompletionPendingMock = vi.hoisted(() => vi.fn(() => false));
 const exportAllAnnotationsGeoJsonMock = vi.hoisted(() => vi.fn());
 const flyToAnnotationIdsMock = vi.hoisted(() => vi.fn());
 const setSelectedAnnotationIdMock = vi.hoisted(() => vi.fn());
@@ -105,12 +106,18 @@ vi.mock("@carma-commons/measurements", () => ({
   }),
 }));
 
+vi.mock("../../hooks/useShadowCompletionPending", () => ({
+  useShadowCompletionPending: useShadowCompletionPendingMock,
+}));
+
 vi.mock("./GeoportalLayerButton", () => ({
   default: ({
     actionSlot,
+    iconSlot,
     title,
   }: ComponentProps<typeof GeoportalLayerButton>) => (
     <div>
+      {iconSlot}
       <span>{title}</span>
       {actionSlot}
     </div>
@@ -139,6 +146,8 @@ const createWrapper =
 describe("GeoportalLayerButtonSlot", () => {
   beforeEach(() => {
     useAnnotationsRuntimeMock.mockReset();
+    useShadowCompletionPendingMock.mockReset();
+    useShadowCompletionPendingMock.mockReturnValue(false);
     exportAllAnnotationsGeoJsonMock.mockReset();
     flyToAnnotationIdsMock.mockReset();
     setSelectedAnnotationIdMock.mockReset();
@@ -482,5 +491,60 @@ describe("GeoportalLayerButtonSlot", () => {
     mapping = store.getState().mapping;
     expect(mapping.activeInteractionLayerID).toBeNull();
     expect(mapping.activeInteractionButtonID).toBeNull();
+  });
+  it("shows a spinner in place of the sun while the shadow is still being completed", () => {
+    const renderShadowRow = (shadowSimulation: {
+      enabled: boolean;
+      isAnimating: boolean;
+    }) => {
+      const addonState = {
+        shadowSimulation,
+        shadowDate: {
+          year: 2026,
+          dayOfYear: 333,
+          minutes: 720,
+          timeZone: "Europe/Berlin",
+        },
+      };
+      return render(
+        <AddonStateSetterContext.Provider value={vi.fn()}>
+          <AddonStateValueContext.Provider value={addonState}>
+            <GeoportalLayerButtonSlot
+              id={SHADOW_SIMULATION_LAYER_ID}
+              index={0}
+              title="Schatten"
+              layer={{
+                id: SHADOW_SIMULATION_LAYER_ID,
+                title: "Schatten",
+                type: "object",
+                visible: true,
+              }}
+            />
+          </AddonStateValueContext.Provider>
+        </AddonStateSetterContext.Provider>,
+        { wrapper: createWrapper() }
+      );
+    };
+
+    const quiet = renderShadowRow({ enabled: true, isAnimating: false });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(useShadowCompletionPendingMock).toHaveBeenLastCalledWith(null, true);
+    quiet.unmount();
+
+    useShadowCompletionPendingMock.mockReturnValue(true);
+    const pending = renderShadowRow({ enabled: true, isAnimating: false });
+    expect(
+      screen.getByRole("status", {
+        name: "Schatten werden noch vervollständigt",
+      })
+    ).toBeTruthy();
+    pending.unmount();
+
+    // an animated sun changes the shadow on purpose, so the row says nothing
+    renderShadowRow({ enabled: true, isAnimating: true });
+    expect(useShadowCompletionPendingMock).toHaveBeenLastCalledWith(
+      null,
+      false
+    );
   });
 });

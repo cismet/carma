@@ -7,12 +7,14 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 
 import {
+  faCircleNotch,
   faPause,
   faPlay,
   faTimes,
   faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Tooltip } from "antd";
 import Icon from "react-cismap/commons/Icon";
 
 import { useMapMeasurementsContext } from "@carma-commons/measurements";
@@ -30,6 +32,8 @@ import {
 } from "@carma-mapping/addons";
 import { MEASUREMENT_SERVICE_NAME } from "../../helper/adhoc-feature-utils";
 import { useLibreMapEnabled } from "../../hooks/useLibreMapEnabled";
+import { useShadowCompletionPending } from "../../hooks/useShadowCompletionPending";
+import { useLibreContext } from "@carma-mapping/contexts";
 
 import { geoportalAnnotationModeText } from "../../config/geoportalTextConfig";
 
@@ -236,6 +240,26 @@ const MeasurementLayerButton = (props: GeoportalLayerButtonProps) => {
   );
 };
 
+export const SHADOW_INCOMPLETE_TEXT = "Schatten werden noch vervollständigt";
+
+/** In place of the sun while the shadow is still being completed. */
+const ShadowIncompleteIcon = () => (
+  <Tooltip title={SHADOW_INCOMPLETE_TEXT}>
+    <span
+      role="status"
+      aria-label={SHADOW_INCOMPLETE_TEXT}
+      className="flex items-center"
+    >
+      <FontAwesomeIcon
+        icon={faCircleNotch}
+        spin
+        className="text-base"
+        style={{ color: "#d97706" }}
+      />
+    </span>
+  </Tooltip>
+);
+
 /**
  * The shadow row, the shadow texture row and a style that launches the
  * texture. A click on the row opens the layer info view like on every other
@@ -253,6 +277,11 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
   const panelOpen =
     activeInteractionLayerID === props.id &&
     activeInteractionButtonID === SHADOW_TOOLS_INTERACTION_ID;
+  const { map } = useLibreContext();
+  const shadowIncomplete = useShadowCompletionPending(
+    map,
+    !!shadowState?.enabled && !shadowState.isAnimating
+  );
 
   const handleClose = useCallback(
     (event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -280,6 +309,7 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
     <GeoportalLayerButton
       {...props}
       title={props.title}
+      iconSlot={shadowIncomplete ? <ShadowIncompleteIcon /> : undefined}
       actionSlot={
         shadowState && shadowDate ? (
           <div className="flex items-center">
