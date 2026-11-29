@@ -164,6 +164,60 @@ describe("terrain materials runtime integration", () => {
     layer.scene.dispose();
   });
 
+  it("lifts textured albedo by the shadow brightness without the style opt-in", () => {
+    const layer = buildThreeTilesRuntime(
+      "mesh",
+      "tileset.json",
+      [7.15, 51.25],
+      {
+        providesTerrain: true,
+      }
+    );
+    const sourceMaterial = new THREE.MeshBasicMaterial({
+      map: new THREE.Texture(),
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sourceMaterial);
+    layer.scene.root.add(mesh);
+
+    layer.scene.setShadowSimulationStyle?.({
+      fullOpacity: true,
+      uniformColor: null,
+      textureBrightness: 1.4,
+    });
+    const shadowMaterial =
+      mesh.material as unknown as THREE.MeshStandardMaterial;
+    expect(shadowMaterial).toBeInstanceOf(THREE.MeshStandardMaterial);
+    const shader = {
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <worldpos_vertex>",
+      fragmentShader: THREE.ShaderLib.physical.fragmentShader,
+    } as Parameters<typeof shadowMaterial.onBeforeCompile>[0];
+    shadowMaterial.onBeforeCompile(
+      shader,
+      {} as Parameters<typeof shadowMaterial.onBeforeCompile>[1]
+    );
+    const uniforms = shader.uniforms as Record<string, { value: unknown }>;
+    expect(uniforms.uShadowTextureBrightness.value).toBe(1.4);
+    const gain = shader.fragmentShader.indexOf(
+      "diffuseColor.rgb *= uShadowTextureBrightness;"
+    );
+    expect(gain).toBeGreaterThan(
+      shader.fragmentShader.indexOf("uShadowTextureSaturation);")
+    );
+    expect(gain).toBeLessThan(
+      shader.fragmentShader.indexOf("uShadowUniformColorMix);")
+    );
+    expect(
+      shader.fragmentShader.lastIndexOf("#ifdef USE_MAP", gain)
+    ).toBeGreaterThan(shader.fragmentShader.indexOf("shadowTextureLuma"));
+
+    layer.scene.setShadowSimulationStyle?.(null);
+    expect(mesh.material).toBe(sourceMaterial);
+    expect(uniforms.uShadowTextureBrightness.value).toBe(1);
+
+    layer.scene.dispose();
+  });
+
   it("projects the map style onto terrain but not separated LoD2 surfaces", () => {
     const layer = buildThreeTilesRuntime(
       "lod2-native",

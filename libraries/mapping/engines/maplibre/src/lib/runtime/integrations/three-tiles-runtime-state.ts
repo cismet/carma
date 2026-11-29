@@ -276,6 +276,7 @@ export function createThreeTilesRuntimeState(
     uShadowUniformColor: { value: shadowClayColor },
     uShadowUniformColorMix: { value: 0 },
     uShadowTextureSaturation: { value: 1 },
+    uShadowTextureBrightness: { value: 1 },
     uShadowTextureColorCorrection: { value: false },
     uShadowTextureGamma: {
       value: new THREE.Vector3().fromArray(
