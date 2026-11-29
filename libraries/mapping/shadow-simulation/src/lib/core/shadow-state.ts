@@ -23,8 +23,9 @@ export const resetShadowSimulationState = (
     showDisplaySettings: false,
     showMapStyleContent: true,
     showMapStyleLabels: true,
-    showMapStyleElevationLines: false,
-    showMapStyleElevationLabels: false,
+    // the base map's contour lines and elevation numbers show as without shadows
+    showMapStyleElevationLines: true,
+    showMapStyleElevationLabels: true,
     useTransmittanceLut: true,
     useSkyIrradianceLut: true,
     sunlightTint: DEFAULT_SHADOW_SUNLIGHT_TINT,
