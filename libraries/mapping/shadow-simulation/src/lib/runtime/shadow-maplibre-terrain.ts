@@ -80,10 +80,6 @@ export const acquireShadowMapLibreTerrain = (
     return Object.assign(() => undefined, { refresh: () => undefined });
   }
   const previousTerrain = terrainMap.getTerrain();
-  const savedDrapeOpacities = new Map<
-    string,
-    { signature: string; property: string; value: unknown }
-  >();
   const savedTerrainShadingVisibilities = new Map<
     string,
     { signature: string; value: unknown }
@@ -180,35 +176,10 @@ export const acquireShadowMapLibreTerrain = (
       );
       createdBaseLayer = true;
     }
-
-    for (const layer of layers) {
-      if (
-        layer.id === SHADOW_MAP_STYLE_BASE_LAYER_ID ||
-        layer.type === "custom"
-      ) {
-        continue;
-      }
-      const property = TERRAIN_MAP_STYLE.opaqueDrapeProperties.get(layer.type);
-      if (!property) continue;
-      const signature = getLayerSignature(layer);
-      let saved = savedDrapeOpacities.get(layer.id);
-      const currentOpacity = map.getPaintProperty(layer.id, property);
-      if (!saved || saved.signature !== signature) {
-        saved = {
-          signature,
-          property,
-          value: currentOpacity,
-        };
-        savedDrapeOpacities.set(layer.id, saved);
-      } else if (currentOpacity !== 1) {
-        // StyleComposer and opacity controls may replace the authored value
-        // while shadows are active. Preserve the newest value for teardown.
-        saved.value = currentOpacity;
-      }
-      if (currentOpacity !== 1) {
-        map.setPaintProperty(layer.id, property, 1);
-      }
-    }
+    // Every style layer keeps its authored opacity. The base layer alone makes
+    // each captured pixel fully covered: MapLibre renders it into every
+    // terrain tile texture as the bottom layer, so see-through layers blend
+    // onto white instead of leaving premultiplied gaps in the ground albedo.
   };
 
   const restoreSavedVisibilities = (
@@ -238,27 +209,6 @@ export const acquireShadowMapLibreTerrain = (
   };
 
   const restoreOpaqueDrape = () => {
-    for (const [layerId, saved] of savedDrapeOpacities) {
-      try {
-        const layer = map
-          .getStyle()
-          .layers?.find(({ id }) => id === layerId) as DrapeLayer | undefined;
-        if (
-          layer &&
-          getLayerSignature(layer) === saved.signature &&
-          map.getPaintProperty(layerId, saved.property) === 1
-        ) {
-          map.setPaintProperty(
-            layerId,
-            saved.property,
-            saved.value === undefined ? null : saved.value
-          );
-        }
-      } catch {
-        // A style replacement may already have removed the layer.
-      }
-    }
-    savedDrapeOpacities.clear();
     if (createdBaseLayer) {
       createdBaseLayer = false;
       try {
