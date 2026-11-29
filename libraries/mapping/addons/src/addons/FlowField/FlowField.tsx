@@ -24,6 +24,7 @@ import {
   createFlowSlotLayer,
   type FlowSlotLayerHandle,
 } from "./flow-slot-layer";
+import { attachToSharedScene } from "./flow-scene-host";
 import { getSharedRasterCache } from "./raster-cache";
 import {
   hasFlowFieldSource,
@@ -129,11 +130,16 @@ export const FlowField = ({
     viewportBuffer: configViewportBuffer,
     debounceMs: configDebounceMs,
     occlusion: configOcclusion,
+    altitudeM: configAltitudeM,
+    levels: configLevels,
+    levelSpacingM: configLevelSpacingM,
+    renderer: configRenderer,
     maxFps: configMaxFps,
     params: configParams,
     backdrop: configBackdrop,
     fallback: configFallback,
     preload: configPreload,
+    volume: configVolume,
     permanent: configPermanent,
     anchorLayerId: configAnchorLayerId,
     startEnabled = true,
@@ -157,16 +163,22 @@ export const FlowField = ({
     viewportBuffer,
     debounceMs,
     occlusion,
+    altitudeM,
+    levels,
+    levelSpacingM,
+    renderer,
     maxFps,
     params,
     backdrop,
     fallback,
     preload,
+    volume,
     anchorLayerId,
     isHidden,
     setOn,
     setActive,
     setLoading,
+    setVolumeState,
   } = useFlowFieldActions();
 
   const { startField } = useFlowFieldLauncher();
@@ -175,6 +187,20 @@ export const FlowField = ({
   // same files does not count as a change and rebuild the layer
   const preloadU = preload?.u;
   const preloadV = preload?.v;
+  // the same for the volume: its file, its colours and its height range, as
+  // values. Only the file reaches the mount effect; the rest goes to the
+  // running layer (`setVolume`), so trying a colour does not load the file
+  // again.
+  const volumeUrl = volume?.url;
+  const volumeColors = volume?.heightColors?.join("|");
+  const volumeMinHeightM = volume?.minHeightM;
+  const volumeMaxHeightM = volume?.maxHeightM;
+  const volumeTuningRef = useRef({
+    volumeColors,
+    volumeMinHeightM,
+    volumeMaxHeightM,
+  });
+  volumeTuningRef.current = { volumeColors, volumeMinHeightM, volumeMaxHeightM };
 
   // the flag-aware factory, so `?ff=nocage` exercises the absent case without
   // unlinking the cage submodule
@@ -211,6 +237,14 @@ export const FlowField = ({
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
+  // And for the height, which only the webgl drawing has and takes on a
+  // running layer (`setAltitudeM`). The canvas draws on the ground.
+  const altitudeRef = useRef(altitudeM);
+  altitudeRef.current = altitudeM;
+  // The stacked copies of the field go the same way (`setLevels`).
+  const levelsRef = useRef({ levels, levelSpacingM });
+  levelsRef.current = { levels, levelSpacingM };
+
   /**
    * A route that declares its scenario in full gets it on the map at mount;
    * the teardown takes it off again, so suspending the kind in the addon
@@ -238,11 +272,16 @@ export const FlowField = ({
       viewportBuffer: configViewportBuffer,
       debounceMs: configDebounceMs,
       occlusion: configOcclusion,
+      altitudeM: configAltitudeM,
+      levels: configLevels,
+      levelSpacingM: configLevelSpacingM,
+      renderer: configRenderer,
       maxFps: configMaxFps,
       params: configParams,
       backdrop: configBackdrop,
       fallback: configFallback,
       preload: configPreload,
+      volume: configVolume,
       permanent: configPermanent,
       anchorLayerId: configAnchorLayerId,
     });
@@ -260,11 +299,16 @@ export const FlowField = ({
     configViewportBuffer,
     configDebounceMs,
     configOcclusion,
+    configAltitudeM,
+    configLevels,
+    configLevelSpacingM,
+    configRenderer,
     configMaxFps,
     configParams,
     configBackdrop,
     configFallback,
     configPreload,
+    configVolume,
     configPermanent,
     configAnchorLayerId,
     startField,
@@ -339,10 +383,34 @@ export const FlowField = ({
       viewportBuffer,
       debounceMs,
       occlusion,
+      altitudeM: altitudeRef.current,
+      levels: levelsRef.current.levels,
+      levelSpacingM: levelsRef.current.levelSpacingM,
+      renderer,
+      // the shared scene clears its depth when it is done, so the particles
+      // are only hidden by buildings when drawn from inside its frame; a
+      // volume is always drawn in the 3D frame
+      attach:
+        renderer === "webgl" || volumeUrl
+          ? attachToSharedScene(libreMap)
+          : undefined,
       params: paramsRef.current,
       id: PARTICLES_CANVAS_CLASS,
       fetchBuffer: cacheRasters ? getSharedRasterCache() : undefined,
       preload: preloadU && preloadV ? { u: preloadU, v: preloadV } : undefined,
+      volume: volumeUrl
+        ? {
+            url: volumeUrl,
+            heightColors: volumeTuningRef.current.volumeColors
+              ? volumeTuningRef.current.volumeColors.split("|")
+              : undefined,
+            minHeightM: volumeTuningRef.current.volumeMinHeightM,
+            maxHeightM: volumeTuningRef.current.volumeMaxHeightM,
+          }
+        : undefined,
+      onVolumeState: (next) => {
+        if (!disposed) setVolumeState(next);
+      },
       onActiveChange: (active) => {
         if (!disposed) setActive(active);
       },
@@ -372,6 +440,7 @@ export const FlowField = ({
       // the gate state belongs to a layer that no longer exists
       setActive(false);
       setLoading(false);
+      setVolumeState(null);
     };
   }, [
     libreMap,
@@ -386,11 +455,14 @@ export const FlowField = ({
     viewportBuffer,
     debounceMs,
     occlusion,
+    renderer,
     cacheRasters,
     preloadU,
     preloadV,
+    volumeUrl,
     setActive,
     setLoading,
+    setVolumeState,
   ]);
 
   /**
@@ -402,6 +474,25 @@ export const FlowField = ({
   useEffect(() => {
     layerRef.current?.setParams(params);
   }, [params]);
+
+  useEffect(() => {
+    layerRef.current?.setAltitudeM?.(altitudeM);
+  }, [altitudeM]);
+
+  useEffect(() => {
+    layerRef.current?.setLevels?.(levels, levelSpacingM);
+  }, [levels, levelSpacingM]);
+
+  // A volume's colours and height range, on the running layer. Sent whole,
+  // like the parameters: a key that goes back to its default has to arrive
+  // as absent.
+  useEffect(() => {
+    layerRef.current?.setVolume?.({
+      heightColors: volumeColors ? volumeColors.split("|") : undefined,
+      minHeightM: volumeMinHeightM,
+      maxHeightM: volumeMaxHeightM,
+    });
+  }, [volumeColors, volumeMinHeightM, volumeMaxHeightM]);
 
   useEffect(() => {
     slotLayerRef.current?.setMaxFps(maxFps);
@@ -447,8 +538,10 @@ export const FlowField = ({
   // in the layer order. Without one it stays the overlay it always was: a
   // layer placed nowhere would sit wherever it was added, under every layer
   // added after it. If cage ever stops putting the canvas where it is looked
-  // for, the particles stay the overlay as well.
-  const hasSlot = placeholderId !== undefined;
+  // for, the particles stay the overlay as well. The webgl drawing has no
+  // canvas: its place is the 3D scene, whatever the slot says.
+  const hasSlot =
+    placeholderId !== undefined && renderer !== "webgl" && !volumeUrl;
   useEffect(() => {
     if (!libreMap || !particles || !hasSlot) {
       return undefined;

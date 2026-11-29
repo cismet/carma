@@ -178,6 +178,7 @@ export const useFlowFieldLayerRow = ({
     backdrop,
     fallback,
     preload,
+    volume,
     permanent,
     isHidden,
     setHidden,
@@ -228,6 +229,7 @@ export const useFlowFieldLayerRow = ({
                 backdrop: backdrop ?? undefined,
                 fallback: fallback ?? undefined,
                 preload: preload ?? undefined,
+                volume: volume ?? undefined,
               } satisfies FlowFieldDefinition,
             },
           ]
@@ -249,6 +251,7 @@ export const useFlowFieldLayerRow = ({
       backdrop,
       fallback,
       preload,
+      volume,
     ]
   );
 

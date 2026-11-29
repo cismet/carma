@@ -24,6 +24,7 @@ import {
   FLOW_FIELD_PARAM_DEFAULTS,
   type FlowFieldParams,
   type FlowFieldZoomProfileEntry,
+  type FlowVolumeOptions,
   type UvCorrection,
 } from "../../lib/caged-addons";
 import { useFlowFieldActions } from "./flowfield-actions";
@@ -44,9 +45,25 @@ import { useFlowFieldActions } from "./flowfield-actions";
  * constructor-only: changing it tears the layer down and builds a new one,
  * which asks the rasterfari for the velocity field again. Those controls
  * therefore commit on release, never during a drag.
+ *
+ * The panel has two faces. A card whose wind is a volume (`volume` on the
+ * definition) has a height of its own, so the rows that place a flat field
+ * (height above the ground, stacked copies) and the ones that steer the
+ * per-view requests (tile margin, wait, u/v signs) are not shown for it: the
+ * volume layer reads none of them. It gets the section "Volumen" instead,
+ * with the colours by height, the height range and the particle count.
  */
 
 const ACCENT = "#1677ff";
+
+/** top of the height slider, in metres above the ground */
+const ALTITUDE_MAX_M = 50;
+/** most copies of the field one above the other; cage caps at the same */
+const LEVELS_MAX = 10;
+/** top of the slider for the distance between two copies, in metres */
+const LEVEL_SPACING_MAX_M = 10;
+/** colours a volume's height ramp has at most; cage draws no more */
+const HEIGHT_COLORS_MAX = 4;
 
 /** how far the profile editor lets a row go */
 const ZOOM_RANGE: [number, number] = [8, 24];
@@ -242,6 +259,42 @@ const ReleaseSlider = ({
       onChangeComplete={(next) => {
         setDraft(null);
         onCommit(next);
+      }}
+      style={{ margin: 0 }}
+    />
+  );
+};
+
+/**
+ * The same for a range with two handles, the height range of a volume: a new
+ * range starts the particles over, so it is committed once per drag.
+ */
+const ReleaseRangeSlider = ({
+  value,
+  min,
+  max,
+  step,
+  onCommit,
+}: {
+  value: [number, number];
+  min: number;
+  max: number;
+  step: number;
+  onCommit: (next: [number, number]) => void;
+}) => {
+  const [draft, setDraft] = useState<[number, number] | null>(null);
+  return (
+    <Slider
+      range
+      className="grow"
+      min={min}
+      max={max}
+      step={step}
+      value={draft ?? value}
+      onChange={(next: number[]) => setDraft([next[0], next[1]])}
+      onChangeComplete={(next: number[]) => {
+        setDraft(null);
+        onCommit([next[0], next[1]]);
       }}
       style={{ margin: 0 }}
     />
@@ -453,10 +506,16 @@ export const FlowFieldTuningPanel = () => {
     viewportBuffer,
     debounceMs,
     occlusion,
+    altitudeM,
+    levels,
+    levelSpacingM,
+    renderer,
     params,
     backdrop,
     fallback,
     preload,
+    volume,
+    volumeState,
     isCaged,
     isActive,
     isLoading,
@@ -482,6 +541,31 @@ export const FlowFieldTuningPanel = () => {
     [params]
   );
   const uv = uvCorrection ?? FLOW_FIELD_OPTION_DEFAULTS.uvCorrection;
+
+  /** the card's wind is a volume: the panel shows its second face */
+  const isVolume = Boolean(volume?.url);
+  const heightColors = volume?.heightColors ?? [];
+  /** with a ramp the strokes take their colour from it, not from `color` */
+  const hasRamp = isVolume && heightColors.length > 1;
+  /** height of the volume, known once the layer has loaded its file */
+  const topM = volumeState?.topM ?? null;
+  const minHeightM =
+    topM === null ? 0 : Math.min(volume?.minHeightM ?? 0, topM);
+  const maxHeightM =
+    topM === null ? 0 : Math.min(volume?.maxHeightM ?? topM, topM);
+
+  /**
+   * Replaces keys of the volume. A key set to `undefined` is dropped, for the
+   * reason `patchProfile` gives: the paste would print it.
+   */
+  const patchVolume = (patch: Partial<FlowVolumeOptions>) => {
+    if (!volume) return;
+    const merged = { ...volume, ...patch } as Record<string, unknown>;
+    for (const key of Object.keys(merged)) {
+      if (merged[key] === undefined) delete merged[key];
+    }
+    setTuning({ volume: merged as unknown as FlowVolumeOptions });
+  };
 
   /**
    * Sends the parameters whole. `setParams` in cage merges, so a key that goes
@@ -720,6 +804,11 @@ export const FlowFieldTuningPanel = () => {
       tuning.debounceMs = debounceMs;
     }
     if (all || occlusion !== defaults.occlusion) tuning.occlusion = occlusion;
+    if (all || altitudeM !== defaults.altitudeM) tuning.altitudeM = altitudeM;
+    if (all || levels !== defaults.levels) tuning.levels = levels;
+    if (all || levelSpacingM !== defaults.levelSpacingM) {
+      tuning.levelSpacingM = levelSpacingM;
+    }
 
     const drawing: Record<string, unknown> = {};
     if (all || resolved.pathFactor !== FLOW_FIELD_PARAM_DEFAULTS.pathFactor) {
@@ -752,13 +841,15 @@ export const FlowFieldTuningPanel = () => {
           ...(layerPostfix ? { layerPostfix } : {}),
         }
       : {};
-    const sources = all
-      ? {
-          ...(backdrop ? { backdrop } : {}),
-          ...(fallback ? { fallback } : {}),
-          ...(preload ? { preload } : {}),
-        }
-      : {};
+    // The volume has no default to differ from, and its colours and height
+    // range are what this panel tunes on such a card, so it is in the delta
+    // as well.
+    const sources = {
+      ...(all && backdrop ? { backdrop } : {}),
+      ...(all && fallback ? { fallback } : {}),
+      ...(all && preload ? { preload } : {}),
+      ...(volume ? { volume } : {}),
+    };
 
     return literal({ ...identity, ...tuning, ...sources }, 0);
   }, [
@@ -774,10 +865,14 @@ export const FlowFieldTuningPanel = () => {
     viewportBuffer,
     debounceMs,
     occlusion,
+    altitudeM,
+    levels,
+    levelSpacingM,
     resolved,
     backdrop,
     fallback,
     preload,
+    volume,
   ]);
 
   const copy = () => {
@@ -809,6 +904,9 @@ export const FlowFieldTuningPanel = () => {
       viewportBuffer: FLOW_FIELD_OPTION_DEFAULTS.viewportBuffer,
       debounceMs: FLOW_FIELD_OPTION_DEFAULTS.debounceMs,
       occlusion: FLOW_FIELD_OPTION_DEFAULTS.occlusion,
+      altitudeM: FLOW_FIELD_OPTION_DEFAULTS.altitudeM,
+      levels: FLOW_FIELD_OPTION_DEFAULTS.levels,
+      levelSpacingM: FLOW_FIELD_OPTION_DEFAULTS.levelSpacingM,
     });
 
   const status = !isCaged
@@ -833,6 +931,7 @@ export const FlowFieldTuningPanel = () => {
 
       <div className="flex flex-col gap-3">
         <Section title="Zeichnung">
+          {!hasRamp && (
           <Row
             label="Farbe"
             hint="color"
@@ -853,6 +952,7 @@ export const FlowFieldTuningPanel = () => {
               size="small"
             />
           </Row>
+          )}
           <Row
             label="Strichbreite"
             hint="width"
@@ -956,7 +1056,236 @@ export const FlowFieldTuningPanel = () => {
             />
             <NumberReadout>{Math.round(opacity * 100)}%</NumberReadout>
           </Row>
+          {/* Only the webgl drawing takes the height on a running layer; on
+              the canvas every step of a drag would be a new layer and a new
+              request, and the height is not a real one there anyway. */}
+          {renderer === "webgl" && !isVolume && (
+            <Row
+              label="Höhe über Gelände"
+              hint="altitudeM"
+              reset={
+                <ResetButton
+                  label="Höhe zurücksetzen"
+                  disabled={altitudeM === FLOW_FIELD_OPTION_DEFAULTS.altitudeM}
+                  onClick={() =>
+                    setTuning({
+                      altitudeM: FLOW_FIELD_OPTION_DEFAULTS.altitudeM,
+                    })
+                  }
+                />
+              }
+            >
+              <Slider
+                className="grow"
+                min={0}
+                max={ALTITUDE_MAX_M}
+                step={0.1}
+                value={altitudeM}
+                onChange={(next) => setTuning({ altitudeM: next })}
+                style={{ margin: 0 }}
+              />
+              <NumberReadout>{altitudeM.toFixed(1)} m</NumberReadout>
+            </Row>
+          )}
+          {/* The same field drawn several times, one above the other: the
+              lowest at the height above, each next one a distance higher.
+              Every copy is one more draw over all strokes. */}
+          {renderer === "webgl" && !isVolume && (
+            <Row
+              label="Anzahl Ebenen"
+              hint="levels"
+              reset={
+                <ResetButton
+                  label="Anzahl Ebenen zurücksetzen"
+                  disabled={levels === FLOW_FIELD_OPTION_DEFAULTS.levels}
+                  onClick={() =>
+                    setTuning({ levels: FLOW_FIELD_OPTION_DEFAULTS.levels })
+                  }
+                />
+              }
+            >
+              <Slider
+                className="grow"
+                min={1}
+                max={LEVELS_MAX}
+                step={1}
+                value={levels}
+                onChange={(next) => setTuning({ levels: next })}
+                style={{ margin: 0 }}
+              />
+              <NumberReadout>{levels}</NumberReadout>
+            </Row>
+          )}
+          {renderer === "webgl" && !isVolume && (
+            <Row
+              label="Abstand der Ebenen"
+              hint="levelSpacingM"
+              reset={
+                <ResetButton
+                  label="Abstand der Ebenen zurücksetzen"
+                  disabled={
+                    levelSpacingM === FLOW_FIELD_OPTION_DEFAULTS.levelSpacingM
+                  }
+                  onClick={() =>
+                    setTuning({
+                      levelSpacingM: FLOW_FIELD_OPTION_DEFAULTS.levelSpacingM,
+                    })
+                  }
+                />
+              }
+            >
+              <Slider
+                className="grow"
+                min={0.1}
+                max={LEVEL_SPACING_MAX_M}
+                step={0.1}
+                value={levelSpacingM}
+                onChange={(next) => setTuning({ levelSpacingM: next })}
+                style={{ margin: 0 }}
+              />
+              <NumberReadout>{levelSpacingM.toFixed(1)} m</NumberReadout>
+            </Row>
+          )}
         </Section>
+
+        {isVolume && (
+          <Section
+            title="Volumen"
+            note="Der Wind hat auf dieser Karte eine eigene Höhe. Die Farben laufen vom Boden bis zur Oberkante der Daten. Der Höhenbereich legt fest, zwischen welchen Höhen Partikel entstehen; ein Partikel, das ihn verlässt, verschwindet. Die Dichte gilt je 10 m gezeichneter Höhe."
+          >
+            <Row label="Farben nach Höhe" hint="heightColors">
+              <span className="text-[11px] text-gray-400">Boden</span>
+              {heightColors.map((stop, index) => (
+                <span
+                  // the stops have no identity beyond their place on the ramp
+                  key={index}
+                  className="flex items-center gap-0.5"
+                >
+                  <ColorPicker
+                    value={stop}
+                    size="small"
+                    onChangeComplete={(color) =>
+                      patchVolume({
+                        heightColors: heightColors.map((was, at) =>
+                          at === index ? color.toHexString() : was
+                        ),
+                      })
+                    }
+                  />
+                  {heightColors.length > 2 && (
+                    <Tooltip title="Farbe entfernen">
+                      <button
+                        type="button"
+                        aria-label="Farbe entfernen"
+                        className="flex h-5 w-4 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[10px] text-gray-400 hover:text-gray-700"
+                        onClick={() =>
+                          patchVolume({
+                            heightColors: heightColors.filter(
+                              (_, at) => at !== index
+                            ),
+                          })
+                        }
+                      >
+                        <FontAwesomeIcon icon={faTrash} />
+                      </button>
+                    </Tooltip>
+                  )}
+                </span>
+              ))}
+              <span className="text-[11px] text-gray-400">oben</span>
+              {heightColors.length < HEIGHT_COLORS_MAX && (
+                <Tooltip
+                  title={
+                    hasRamp
+                      ? "Farbe oben anfügen"
+                      : "Farbverlauf anlegen; bis dahin gilt die Farbe aus der Zeichnung"
+                  }
+                >
+                  <button
+                    type="button"
+                    aria-label="Farbe anfügen"
+                    className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-[11px] text-gray-500 hover:bg-black/5 hover:text-gray-800"
+                    onClick={() => {
+                      // a new stop starts as the colour below it; a ramp
+                      // needs two, so the first click makes both
+                      const last =
+                        heightColors[heightColors.length - 1] ?? resolved.color;
+                      patchVolume({
+                        heightColors:
+                          heightColors.length === 0
+                            ? [last, last]
+                            : [...heightColors, last],
+                      });
+                    }}
+                  >
+                    <FontAwesomeIcon icon={faPlus} />
+                  </button>
+                </Tooltip>
+              )}
+            </Row>
+            <Row
+              label="Höhenbereich"
+              hint="min/maxHeightM"
+              reset={
+                <ResetButton
+                  label="Höhenbereich zurücksetzen"
+                  disabled={
+                    volume?.minHeightM === undefined &&
+                    volume?.maxHeightM === undefined
+                  }
+                  onClick={() =>
+                    patchVolume({ minHeightM: undefined, maxHeightM: undefined })
+                  }
+                />
+              }
+            >
+              {topM === null ? (
+                <span className="text-[12px] text-gray-400">
+                  Die Winddatei ist noch nicht geladen.
+                </span>
+              ) : (
+                <>
+                  <ReleaseRangeSlider
+                    value={[minHeightM, maxHeightM]}
+                    min={0}
+                    max={topM}
+                    step={0.5}
+                    // the two ends of the slider are the defaults, and a
+                    // default is written as an absent key
+                    onCommit={([low, high]) =>
+                      patchVolume({
+                        minHeightM: low <= 0 ? undefined : low,
+                        maxHeightM: high >= topM ? undefined : high,
+                      })
+                    }
+                  />
+                  <span className="w-[92px] shrink-0 text-right text-[12px] tabular-nums text-gray-500">
+                    {short(minHeightM)} bis {short(maxHeightM)} m
+                  </span>
+                </>
+              )}
+            </Row>
+            <Row label="Partikel im Bild">
+              {volumeState === null ? (
+                <span className="text-[12px] text-gray-400">
+                  noch nicht bekannt
+                </span>
+              ) : (
+                <span className="text-[12px] tabular-nums text-gray-700">
+                  {volumeState.particles.toLocaleString("de-DE")}
+                  {volumeState.wantedParticles > volumeState.maxParticles && (
+                    <span style={{ color: LADDER_OVERRIDE }}>
+                      {" "}
+                      Obergrenze erreicht: Dichte und Höhenbereich ergäben{" "}
+                      {volumeState.wantedParticles.toLocaleString("de-DE")},
+                      mehr Dichte ändert hier nichts.
+                    </span>
+                  )}
+                </span>
+              )}
+            </Row>
+          </Section>
+        )}
 
         <Section
           title="Zoomprofil"
@@ -1315,7 +1644,11 @@ export const FlowFieldTuningPanel = () => {
 
         <Section
           title="Datenfeld"
-          note="Diese Werte gehen in den Aufbau der Ebene. Eine Änderung baut sie neu auf und holt das Geschwindigkeitsfeld erneut vom Server, deshalb greifen die Regler erst beim Loslassen."
+          note={
+            isVolume
+              ? "Diese Werte gehen in den Aufbau der Ebene. Eine Änderung baut sie neu auf und lädt die Winddatei erneut, deshalb greift der Regler erst beim Loslassen."
+              : "Diese Werte gehen in den Aufbau der Ebene. Eine Änderung baut sie neu auf und holt das Geschwindigkeitsfeld erneut vom Server, deshalb greifen die Regler erst beim Loslassen."
+          }
         >
           <Row
             label="Zoomschwelle"
@@ -1339,6 +1672,11 @@ export const FlowFieldTuningPanel = () => {
             />
             <NumberReadout>{short(minZoom)}</NumberReadout>
           </Row>
+          {/* Margin, wait and the u/v signs steer the per-view requests of a
+              flat field. A volume is one file, and its layer reads none of
+              the three. */}
+          {!isVolume && (
+          <>
           <Row
             label="Kachelpuffer"
             hint="viewportBuffer"
@@ -1425,6 +1763,8 @@ export const FlowFieldTuningPanel = () => {
               }
             />
           </Row>
+          </>
+          )}
           <Row
             label="Während der Bewegung"
             hint="animateWhileMoving"
