@@ -88,6 +88,9 @@ vi.mock("@carma-mapping/addons", () => ({
 
 import mappingReducer, {
   appendLayer,
+  changeVisibility,
+  setActiveInteractionButtonID,
+  setActiveInteractionLayerID,
   setSelectedLayerIndex,
 } from "../store/slices/mapping";
 import uiReducer, { setLibre3d } from "../store/slices/ui";
@@ -158,7 +161,7 @@ describe("useShadowSimulationLayerButton", () => {
     };
   });
 
-  it("adds the top-level layer and opens its sun panel when enabled", async () => {
+  it("adds the top-level layer with its panels closed when enabled", async () => {
     const store = createTestStore();
     const { rerender } = renderHook(() => useShadowSimulationLayerButton(), {
       wrapper: createWrapper(store),
@@ -188,14 +191,14 @@ describe("useShadowSimulationLayerButton", () => {
       );
       // The entry stays selectable so the info view's arrows reach it.
       expect(findShadowLayer(store)).not.toHaveProperty("skipSelection");
-      // the readout's panel opens; the info view stays for the title click
+      // the settings panel waits for the readout, the info view for the title
       const {
         activeInteractionButtonID,
         activeInteractionLayerID,
         selectedLayerIndex,
       } = store.getState().mapping;
-      expect(activeInteractionLayerID).toBe(SHADOW_SIMULATION_LAYER_ID);
-      expect(activeInteractionButtonID).toBe("shadow-tools");
+      expect(activeInteractionLayerID).toBeNull();
+      expect(activeInteractionButtonID).toBeNull();
       expect(selectedLayerIndex).toBe(SELECTED_LAYER_INDEX.NO_SELECTION);
     });
   });
@@ -268,7 +271,7 @@ describe("useShadowSimulationLayerButton", () => {
     expect(addonStateMock.setShadowState).not.toHaveBeenCalled();
   });
 
-  it("keeps the layer entry but hides it when the simulation is disabled", async () => {
+  it("keeps the row hidden when the eye in the info view switches the shadows off", async () => {
     const store = createTestStore();
     addonStateMock.shadowState = {
       ...addonStateMock.shadowState!,
@@ -280,6 +283,51 @@ describe("useShadowSimulationLayerButton", () => {
 
     await waitFor(() => expect(findShadowLayer(store)).toBeDefined());
 
+    // the eye hides the row first, then switches the shadows off
+    act(() => {
+      store.dispatch(
+        changeVisibility({ id: SHADOW_SIMULATION_LAYER_ID, visible: false })
+      );
+      addonStateMock.shadowState = {
+        ...addonStateMock.shadowState!,
+        enabled: false,
+      };
+      rerender();
+    });
+
+    await waitFor(() => {
+      expect(findShadowLayer(store)).toEqual(
+        expect.objectContaining({ visible: false })
+      );
+    });
+  });
+
+  it("removes the row and closes its panels when the shadows are switched off elsewhere", async () => {
+    const store = createTestStore();
+    addonStateMock.shadowState = {
+      ...addonStateMock.shadowState!,
+      enabled: true,
+    };
+    const { rerender } = renderHook(() => useShadowSimulationLayerButton(), {
+      wrapper: createWrapper(store),
+    });
+
+    await waitFor(() => expect(findShadowLayer(store)).toBeDefined());
+    // the settings panel (as from the row's date) and the info view are open
+    const rowIndex = store
+      .getState()
+      .mapping.layers.findIndex(
+        (layer) => layer.id === SHADOW_SIMULATION_LAYER_ID
+      );
+    act(() => {
+      store.dispatch(setActiveInteractionLayerID(SHADOW_SIMULATION_LAYER_ID));
+      store.dispatch(setActiveInteractionButtonID("shadow-tools"));
+      store.dispatch(setSelectedLayerIndex(rowIndex));
+    });
+    expect(store.getState().mapping.activeInteractionLayerID).toBe(
+      SHADOW_SIMULATION_LAYER_ID
+    );
+
     act(() => {
       addonStateMock.shadowState = {
         ...addonStateMock.shadowState!,
@@ -289,7 +337,15 @@ describe("useShadowSimulationLayerButton", () => {
     });
 
     await waitFor(() => {
-      expect(findShadowLayer(store)?.visible).toBe(false);
+      expect(findShadowLayer(store)).toBeUndefined();
+      const {
+        activeInteractionButtonID,
+        activeInteractionLayerID,
+        selectedLayerIndex,
+      } = store.getState().mapping;
+      expect(activeInteractionLayerID).toBeNull();
+      expect(activeInteractionButtonID).toBeNull();
+      expect(selectedLayerIndex).toBe(SELECTED_LAYER_INDEX.NO_SELECTION);
     });
   });
 

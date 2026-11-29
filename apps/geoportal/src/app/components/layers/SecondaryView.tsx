@@ -604,17 +604,20 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
               disabled={ownsOwnVisibility}
               labels={DEFAULT_LAYER_VISIBILITY_TOGGLE_LABELS}
               onToggleVisibility={(nextVisible) => {
+                // The row's visibility goes first: a shadow row still visible
+                // when the shadows go off counts as switched off on the map
+                // and is removed (useShadowSimulationLayerButton).
+                dispatch(
+                  isBaseLayer
+                    ? changeBackgroundVisibility(nextVisible)
+                    : changeVisibility({ id: entry.id, visible: nextVisible })
+                );
                 if (isShadowRow && shadowState) {
                   setShadowState({ ...shadowState, enabled: nextVisible });
                 }
                 if (entry.id === MODEL_COLLECTION_LAYER_ID && modelState) {
                   setModelState({ ...modelState, visible: nextVisible });
                 }
-                dispatch(
-                  isBaseLayer
-                    ? changeBackgroundVisibility(nextVisible)
-                    : changeVisibility({ id: entry.id, visible: nextVisible })
-                );
               }}
             />
             <button

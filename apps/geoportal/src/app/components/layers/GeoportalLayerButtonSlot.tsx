@@ -38,6 +38,7 @@ import { useLibreContext } from "@carma-mapping/contexts";
 import { geoportalAnnotationModeText } from "../../config/geoportalTextConfig";
 
 import {
+  changeVisibility,
   getActiveInteractionButtonID,
   getActiveInteractionLayerID,
   getSelectedLayerIndex,
@@ -46,7 +47,9 @@ import {
   setActiveInteractionLayerID,
   setSelectedLayerIndexNoSelection,
 } from "../../store/slices/mapping";
+import { getUIShowLayerHideButtons } from "../../store/slices/ui";
 import type { AppDispatch } from "../../store";
+import { resolveGeoportalLayerButtonCloseIcon } from "../../hooks/use-geoportal-layer-button-actions";
 import { MeasurementDeleteConfirmationModal } from "../annotations/MeasurementDeleteConfirmationModal";
 import { MEASUREMENT_LAYER_ID } from "../../hooks/useMeasurementLayerButton";
 import {
@@ -273,6 +276,7 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
   const selectedLayerIndex = useSelector(getSelectedLayerIndex);
   const activeInteractionLayerID = useSelector(getActiveInteractionLayerID);
   const activeInteractionButtonID = useSelector(getActiveInteractionButtonID);
+  const showLayerHideButtons = useSelector(getUIShowLayerHideButtons);
   const infoViewOpen = selectedLayerIndex === props.index;
   const panelOpen =
     activeInteractionLayerID === props.id &&
@@ -303,6 +307,32 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
       dispatch(removeLayer(props.id));
     },
     [dispatch, infoViewOpen, panelOpen, props.id, setShadowState, shadowState]
+  );
+
+  // Held Shift turns the ✕ into the eye, as on every other row. It does what
+  // the eye in the info view does: the row's visibility goes first, so the
+  // hidden row stays when the shadows go off (useShadowSimulationLayerButton).
+  // A launching style's eye hides the style only, like in the info view.
+  const switchesShadows =
+    props.id === SHADOW_SIMULATION_LAYER_ID ||
+    props.id === SHADOW_TEXTURE_LAYER_ID;
+  const handleToggleVisibility = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      const nextVisible = !props.layer.visible;
+      dispatch(changeVisibility({ id: props.id, visible: nextVisible }));
+      if (switchesShadows && shadowState) {
+        setShadowState({ ...shadowState, enabled: nextVisible });
+      }
+    },
+    [
+      dispatch,
+      props.id,
+      props.layer.visible,
+      setShadowState,
+      shadowState,
+      switchesShadows,
+    ]
   );
 
   return (
@@ -365,7 +395,17 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
           </div>
         ) : null
       }
-      closeButton={{ icon: faTimes, onClick: handleClose }}
+      closeButton={
+        showLayerHideButtons
+          ? {
+              icon: resolveGeoportalLayerButtonCloseIcon({
+                showLayerHideButtons,
+                visible: props.layer.visible,
+              }),
+              onClick: handleToggleVisibility,
+            }
+          : { icon: faTimes, onClick: handleClose }
+      }
       closeButtonVariant="compact"
       overflowVisible
     />
