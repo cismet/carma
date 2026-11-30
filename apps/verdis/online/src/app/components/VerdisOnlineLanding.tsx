@@ -301,6 +301,9 @@ const VerdisOnlineLanding = () => {
                                 autoFocus
                                 key={"MaskedFormControl.with"}
                                 style={{
+                                  boxSizing: "border-box",
+                                  width: "calc(15ch + 12px)",
+                                  maxWidth: "100%",
                                   height: "50px",
                                   border: "1px solid #9999992",
                                   padding: "5px",
