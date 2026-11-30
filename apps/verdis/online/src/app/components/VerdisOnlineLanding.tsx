@@ -214,7 +214,10 @@ const VerdisOnlineLanding = () => {
 
   return (
     <div style={{ position: "relative" }}>
-      <div style={{ width: "100%", height: "100%", position: "absolute" }}>
+      <div
+        className="verdis-landing-alerts"
+        style={{ width: "100%", height: "100%", position: "absolute" }}
+      >
         {!isPhone && (
           <AlertContainer position="top-right">
             <div>

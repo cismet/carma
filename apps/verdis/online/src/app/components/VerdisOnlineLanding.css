@@ -192,3 +192,40 @@
 .verdis-landing-notifications:not(:empty) {
   margin-bottom: 8px;
 }
+
+.verdis-landing-alerts .alert {
+  position: relative;
+  padding: 10px 40px 12px 14px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  font: 14px/1.4 "Helvetica Neue", Arial, Helvetica, sans-serif;
+}
+
+.verdis-landing-alerts .alert h4 {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+  white-space: nowrap;
+}
+
+/* the one-line title sets the width, the text wraps below it */
+.verdis-landing-alerts .alert h4 + div {
+  width: 0;
+  min-width: 100%;
+}
+
+.verdis-landing-alerts .alert .close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}
+
+/* the global border-box would take the library's 16px padding out of the 18px icon */
+.verdis-landing-alerts .alert > svg {
+  box-sizing: content-box;
+}
+
+.verdis-landing-alerts .alert > div {
+  min-width: 300px;
+}
