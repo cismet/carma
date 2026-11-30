@@ -2,7 +2,7 @@ import { Alert, AlertContainer } from "react-bs-notifier";
 import { Form, FormGroup, Row, Col, Button, Container } from "react-bootstrap";
 import Loadable from "react-loading-overlay-ts";
 import MaskedFormControl from "react-bootstrap-maskedinput";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { getKassenzeichenbySTAC } from "../../store/slices/kassenzeichen";
 import {
@@ -30,6 +30,10 @@ const VerdisOnlineLanding = () => {
   const [stac, setStac] = useState("");
   const [loginAlertVisible, setLoginAlertVisible] = useState(false);
   const [connectionProblem, setConnectionProblem] = useState(false);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const loginPanelRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
   const { width, height } = useSelector(getUiState);
   // same breakpoints as the phone rules in VerdisOnlineLanding.css
   const isPhone = width < 576 || (width > height && height <= 500);
@@ -130,26 +134,81 @@ const VerdisOnlineLanding = () => {
     return () => clearTimeout(timeout);
   }, [isPhone, loginAlertVisible]);
 
-  // iOS pushes the page up for the keyboard and does not always scroll back once it closes,
-  // which cuts off the header and shows the empty body below the page
+  // lift the login card to the top while the keyboard is open; the bottom padding gives the
+  // page room to scroll that far. iOS also does not always scroll back once it closes.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) {
       return;
     }
-    const scrollBackWhenKeyboardClosed = () => {
+    const notificationsHeight = () =>
+      notificationsRef.current?.offsetHeight ?? 0;
+    // keeps a free slot for one more pill (28px + 8px gap) above the card, so an error
+    // can appear or hide without moving the card
+    let spaceAbove = 40;
+    const placeCard = () => {
+      const scroller = scrollerRef.current;
+      const panel = loginPanelRef.current;
+      if (!scroller || !panel) {
+        return;
+      }
+      const space = Math.max(spaceAbove, notificationsHeight() + 8);
+      const visibleTop = panel.getBoundingClientRect().top - vv.offsetTop;
+      scroller.scrollTop += visibleTop - 16 - space;
+    };
+    // not clientHeight: Firefox on Android shrinks the layout with the keyboard
+    let heightWithoutKeyboard = vv.height;
+    let lastWidth = vv.width;
+    let lifted = false;
+    const touchDevice = window.matchMedia("(pointer: coarse)").matches;
+    const onViewportResize = () => {
       if (vv.scale > 1.01) {
         return;
       }
+      const scroller = scrollerRef.current;
+      const content = contentRef.current;
+      const panel = loginPanelRef.current;
+      const fieldFocused = !!panel && panel.contains(document.activeElement);
+      // the keyboard never changes the width, a rotation does
+      if (!fieldFocused || vv.width !== lastWidth) {
+        heightWithoutKeyboard = vv.height;
+        lastWidth = vv.width;
+      }
       const keyboardOpen =
+        touchDevice && fieldFocused && heightWithoutKeyboard - vv.height > 100;
+      if (keyboardOpen && scroller && content && panel) {
+        if (!lifted) {
+          const height = notificationsHeight();
+          spaceAbove = height > 0 ? height + 44 : 40;
+        }
+        lifted = true;
+        content.style.paddingBottom = `${Math.round(vv.height)}px`;
+        placeCard();
+        return;
+      }
+      if (lifted && scroller && content) {
+        lifted = false;
+        content.style.paddingBottom = "";
+        scroller.scrollTop = 0;
+      }
+      const iosKeyboardOpen =
         document.documentElement.clientHeight - vv.height > 100;
-      if (!keyboardOpen && (window.scrollY !== 0 || vv.offsetTop !== 0)) {
+      if (!iosKeyboardOpen && (window.scrollY !== 0 || vv.offsetTop !== 0)) {
         window.scrollTo(0, 0);
       }
     };
-    vv.addEventListener("resize", scrollBackWhenKeyboardClosed);
+    const notificationsObserver = new ResizeObserver(() => {
+      if (lifted) {
+        placeCard();
+      }
+    });
+    if (notificationsRef.current) {
+      notificationsObserver.observe(notificationsRef.current);
+    }
+    vv.addEventListener("resize", onViewportResize);
     return () => {
-      vv.removeEventListener("resize", scrollBackWhenKeyboardClosed);
+      vv.removeEventListener("resize", onViewportResize);
+      notificationsObserver.disconnect();
     };
   }, []);
 
@@ -209,10 +268,11 @@ const VerdisOnlineLanding = () => {
       </div>
 
       <div
+        ref={scrollerRef}
         className="verdis-landing"
         style={{ backgroundImage: `url(${baseUrl}images/background.jpg)` }}
       >
-        <div className="verdis-landing-content">
+        <div ref={contentRef} className="verdis-landing-content">
           <div className="verdis-landing-header">
             <Container>
               <img
@@ -241,52 +301,57 @@ const VerdisOnlineLanding = () => {
             <Container>
               <Row>
                 <Col xs={12} md={6} className="verdis-landing-login-col">
-                  {isPhone && (
-                    <div className="verdis-landing-notifications">
-                      {connectionProblem && (
-                        <StatusNotification
-                          variant="danger"
-                          compact
-                          defaultExpanded
-                          title="Verbindungsprobleme"
-                          onClose={() => setConnectionProblem(false)}
-                        />
-                      )}
-                      {loginAlertVisible && (
-                        <StatusNotification
-                          variant="danger"
-                          compact
-                          defaultExpanded
-                          title="Code fehlerhaft oder abgelaufen"
-                          onClose={() => setLoginAlertVisible(false)}
-                        />
-                      )}
-                      {confData?.messages?.map((message) => (
-                        <StatusNotification
-                          key={"pill" + message.key}
-                          variant={
-                            message.type === "danger" ||
-                            message.type === "warning" ||
-                            message.type === "success"
-                              ? message.type
-                              : "info"
-                          }
-                          compact
-                          defaultExpanded
-                          title={message.headline}
-                        >
-                          {message.content}
-                        </StatusNotification>
-                      ))}
-                    </div>
-                  )}
+                  <div
+                    ref={notificationsRef}
+                    className="verdis-landing-notifications"
+                  >
+                    {isPhone && (
+                      <>
+                        {connectionProblem && (
+                          <StatusNotification
+                            variant="danger"
+                            compact
+                            defaultExpanded
+                            title="Verbindungsprobleme"
+                            onClose={() => setConnectionProblem(false)}
+                          />
+                        )}
+                        {loginAlertVisible && (
+                          <StatusNotification
+                            variant="danger"
+                            compact
+                            defaultExpanded
+                            title="Code fehlerhaft oder abgelaufen"
+                            onClose={() => setLoginAlertVisible(false)}
+                          />
+                        )}
+                        {confData?.messages?.map((message) => (
+                          <StatusNotification
+                            key={"pill" + message.key}
+                            variant={
+                              message.type === "danger" ||
+                              message.type === "warning" ||
+                              message.type === "success"
+                                ? message.type
+                                : "info"
+                            }
+                            compact
+                            defaultExpanded
+                            title={message.headline}
+                          >
+                            {message.content}
+                          </StatusNotification>
+                        ))}
+                      </>
+                    )}
+                  </div>
                   <div className="verdis-landing-login-box">
                     <Loadable
                       active={loginInProgress}
                       spinner
                       text={loginInfoText}
                     >
-                      <div className="verdis-landing-panel">
+                      <div ref={loginPanelRef} className="verdis-landing-panel">
                         <div className="verdis-landing-panel-inner">
                           <h3>Zugangscode:</h3>
                           <Form
