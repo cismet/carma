@@ -97,12 +97,6 @@
     width: auto;
   }
 
-  /* size the field by its size attribute (code length) like on desktop, not to the card width */
-  .verdis-landing-panel input {
-    width: auto;
-    max-width: 100%;
-  }
-
   .verdis-landing-panel {
     padding: 10px 16px;
   }
