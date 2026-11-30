@@ -104,11 +104,6 @@ const CR00 = ({
 
   if (visible !== false) {
     const crInfo = getProcessedFlaechenCR(flaeche, flaechenCR);
-    const current = getProcessedFlaechenCR(flaeche, {});
-    const hasChanges =
-      crInfo.groesse !== current.groesse ||
-      crInfo.art !== current.art ||
-      crInfo.anschlussgrad !== current.anschlussgrad;
     const fieldBackground = (color: string) =>
       new Color(color === "black" ? "white" : color).alpha(0.1).string();
     const changeFlaechenart = (artAbkuerzung: string) => {
@@ -189,22 +184,16 @@ const CR00 = ({
                 {!isPhone && <div style={{ flex: "1 1 auto" }} />}
                 <div style={{ flex: "1 1 auto" }}>
                   <div style={titleStyle}>Ihr Änderungswunsch</div>
-                  {isPhone && !hasChanges ? (
-                    <div style={{ color: "#6c757d" }}>
-                      Noch keine Änderungen
-                    </div>
-                  ) : (
-                    <FlaechenPanel
-                      key={"cr"}
-                      flaeche={flaeche}
-                      editMode={false}
-                      display={"cr"}
-                      flaechenCR={flaechenCR}
-                      proofNeeded={proofNeeded}
-                      compact={isPhone}
-                      showDraftBorder
-                    />
-                  )}
+                  <FlaechenPanel
+                    key={"cr"}
+                    flaeche={flaeche}
+                    editMode={false}
+                    display={"cr"}
+                    flaechenCR={flaechenCR}
+                    proofNeeded={proofNeeded}
+                    compact={isPhone}
+                    showDraftBorder
+                  />
                 </div>
               </div>
             }
