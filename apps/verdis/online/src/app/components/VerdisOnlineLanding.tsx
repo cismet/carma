@@ -31,7 +31,7 @@ const VerdisOnlineLanding = () => {
   const [loginAlertVisible, setLoginAlertVisible] = useState(false);
   const [connectionProblem, setConnectionProblem] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
   const loginPanelRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
   const { width, height } = useSelector(getUiState);
@@ -134,13 +134,24 @@ const VerdisOnlineLanding = () => {
     return () => clearTimeout(timeout);
   }, [isPhone, loginAlertVisible]);
 
-  // lift the login card to the top while the keyboard is open; the bottom padding gives the
-  // page room to scroll that far. iOS also does not always scroll back once it closes.
+  // Lift the login card to the top while the keyboard is open. The extra padding in the dark
+  // bottom block gives the page room to scroll that far. iOS also does not always scroll back
+  // once the keyboard closes.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) {
       return;
     }
+    // Safari scrolls the field up itself and our lift would add to that. Other iOS browsers
+    // share its engine but not this behaviour, so only the user agent tells them apart.
+    const ua = navigator.userAgent;
+    const isIos =
+      /iP(hone|ad|od)/.test(ua) ||
+      (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+    const isIosSafari =
+      isIos &&
+      /Version\/[\d.]+.*Safari/.test(ua) &&
+      !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
     const notificationsHeight = () =>
       notificationsRef.current?.offsetHeight ?? 0;
     // keeps a free slot for one more pill (28px + 8px gap) above the card, so an error
@@ -166,7 +177,7 @@ const VerdisOnlineLanding = () => {
         return;
       }
       const scroller = scrollerRef.current;
-      const content = contentRef.current;
+      const bottom = bottomRef.current;
       const panel = loginPanelRef.current;
       const fieldFocused = !!panel && panel.contains(document.activeElement);
       // the keyboard never changes the width, a rotation does
@@ -175,20 +186,23 @@ const VerdisOnlineLanding = () => {
         lastWidth = vv.width;
       }
       const keyboardOpen =
-        touchDevice && fieldFocused && heightWithoutKeyboard - vv.height > 100;
-      if (keyboardOpen && scroller && content && panel) {
+        !isIosSafari &&
+        touchDevice &&
+        fieldFocused &&
+        heightWithoutKeyboard - vv.height > 100;
+      if (keyboardOpen && scroller && bottom && panel) {
         if (!lifted) {
           const height = notificationsHeight();
           spaceAbove = height > 0 ? height + 44 : 40;
         }
         lifted = true;
-        content.style.paddingBottom = `${Math.round(vv.height)}px`;
+        bottom.style.paddingBottom = `${Math.round(vv.height)}px`;
         placeCard();
         return;
       }
-      if (lifted && scroller && content) {
+      if (lifted && scroller && bottom) {
         lifted = false;
-        content.style.paddingBottom = "";
+        bottom.style.paddingBottom = "";
         scroller.scrollTop = 0;
       }
       const iosKeyboardOpen =
@@ -275,7 +289,7 @@ const VerdisOnlineLanding = () => {
         className="verdis-landing"
         style={{ backgroundImage: `url(${baseUrl}images/background.jpg)` }}
       >
-        <div ref={contentRef} className="verdis-landing-content">
+        <div className="verdis-landing-content">
           <div className="verdis-landing-header">
             <Container>
               <img
@@ -300,7 +314,7 @@ const VerdisOnlineLanding = () => {
             </Container>
           </div>
 
-          <div className="verdis-landing-bottom">
+          <div ref={bottomRef} className="verdis-landing-bottom">
             <Container>
               <Row>
                 <Col xs={12} md={6} className="verdis-landing-login-col">
