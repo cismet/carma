@@ -95,16 +95,26 @@ const readPreload = (value: unknown): FlowFieldPreload | null =>
 
 const readVolume = (value: unknown): FlowVolumeOptions | null => {
   if (!isRecord(value) || !nonEmptyString(value.url)) return null;
-  const colors = Array.isArray(value.heightColors)
-    ? value.heightColors.filter(nonEmptyString)
-    : [];
+  const ramp = (raw: unknown): string[] | undefined => {
+    const colors = Array.isArray(raw) ? raw.filter(nonEmptyString) : [];
+    return colors.length > 1 ? colors : undefined;
+  };
   const height = (raw: unknown): number | undefined =>
     finiteNumber(raw) && raw >= 0 ? raw : undefined;
   return {
     url: value.url,
-    heightColors: colors.length > 1 ? colors : undefined,
+    heightColors: ramp(value.heightColors),
     minHeightM: height(value.minHeightM),
     maxHeightM: height(value.maxHeightM),
+    colorBy:
+      value.colorBy === "speed" || value.colorBy === "height"
+        ? value.colorBy
+        : undefined,
+    speedColors: ramp(value.speedColors),
+    maxSpeedMps:
+      finiteNumber(value.maxSpeedMps) && value.maxSpeedMps > 0
+        ? value.maxSpeedMps
+        : undefined,
   };
 };
 
