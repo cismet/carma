@@ -46,7 +46,8 @@ describe("mobile shadow admission", () => {
     expect(
       constrainMobileShadowTerrain(terrain, true, SHADOW_DEVICE_CLASS.TABLET)
     ).toMatchObject({
-      requestConcurrency: 6,
+      requestConcurrency: 12,
+      minimumWorkerConcurrency: 6,
       maxCachedMeshBytes: 48 * 1024 ** 2,
     });
     expect(

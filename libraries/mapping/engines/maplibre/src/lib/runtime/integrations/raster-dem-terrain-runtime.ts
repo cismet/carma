@@ -135,7 +135,10 @@ import {
   advanceTerrainTileFrontier,
   terrainTileContains,
 } from "./terrain-tile-frontier";
-import { runTerrainWorkerTask } from "./terrain-worker-client";
+import {
+  holdTerrainWorkerFloor,
+  runTerrainWorkerTask,
+} from "./terrain-worker-client";
 import type { TerrainWorkerResult } from "./terrain-worker-task";
 
 // The runtime chunk owns preparation orchestration outside the worker graph.
@@ -208,6 +211,8 @@ export type RasterDemTerrainRuntimeOptions = Readonly<{
   maximumLevel?: number;
   maxSelectionTiles?: number;
   requestConcurrency?: number;
+  /** Terrain workers kept while this runtime lives; the shared pool may grow above it. */
+  minimumWorkerConcurrency?: number;
   maxCacheBytes?: number;
   maxCachedMeshes?: number;
   /** Prepared CPU/GPU cache budget; published and requested coverage stays pinned. */
@@ -436,6 +441,12 @@ export const buildRasterDemTerrainRuntime = (
     MAXIMUM_REQUEST_CONCURRENCY,
     clampInteger(options.requestConcurrency, DEFAULT_REQUEST_CONCURRENCY, 1)
   );
+  const releaseWorkerFloor =
+    options.minimumWorkerConcurrency !== undefined
+      ? holdTerrainWorkerFloor(
+          clampInteger(options.minimumWorkerConcurrency, 1, 1)
+        )
+      : undefined;
   const maxCachedMeshes = clampInteger(
     options.maxCachedMeshes,
     DEFAULT_MAX_CACHED_MESHES,
@@ -3617,6 +3628,7 @@ export const buildRasterDemTerrainRuntime = (
     dispose() {
       if (disposed) return;
       disposed = true;
+      releaseWorkerFloor?.();
       cancelIdleStitch();
       if (motionSettleTimer !== null) clearTimeout(motionSettleTimer);
       motionSettleTimer = null;
