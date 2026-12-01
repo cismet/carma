@@ -510,16 +510,16 @@ describe("terrain worker queue", () => {
       vi.advanceTimersByTime(50);
       TestWorker.instances[index % 2].respond();
     }
-    // Capacity backoff leaves both running jobs intact, then drains on one slot.
+    // Capacity backoff keeps both healthy workers and drains the queue on them.
     expect(TestWorker.instances).toHaveLength(2);
-    TestWorker.instances[0].respond();
-    for (let index = 0; index < 13; index++) TestWorker.instances[1].respond();
+    for (let index = 0; index < 14; index++)
+      TestWorker.instances[index % 2].respond();
     await expect(Promise.all(pending)).resolves.toHaveLength(40);
     vi.advanceTimersByTime(30_000);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("shrinks on UI pressure without terminating busy jobs or losing queued work", async () => {
+  it("keeps two workers through a main-thread stall", async () => {
     let now = 0;
     vi.stubGlobal("performance", { now: () => now });
     vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
@@ -528,6 +528,29 @@ describe("terrain worker queue", () => {
       runTerrainWorkerTask(task())
     );
     now = 200;
+    vi.advanceTimersByTime(100);
+    TestWorker.instances[0].respond();
+    TestWorker.instances[1].respond();
+    expect(TestWorker.instances[0].terminate).not.toHaveBeenCalled();
+    expect(TestWorker.instances[0].postMessage).toHaveBeenCalledTimes(2);
+    expect(TestWorker.instances[1].postMessage).toHaveBeenCalledTimes(2);
+    TestWorker.instances[0].respond();
+    TestWorker.instances[1].respond();
+    await Promise.all(pending);
+    vi.advanceTimersByTime(30_000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shrinks for a hidden tab without terminating busy jobs or losing queued work", async () => {
+    let now = 0;
+    vi.stubGlobal("performance", { now: () => now });
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
+    const { runTerrainWorkerTask } = await import("./terrain-worker-client");
+    const pending = Array.from({ length: 4 }, () =>
+      runTerrainWorkerTask(task())
+    );
+    vi.stubGlobal("document", { hidden: true });
+    now = 100;
     vi.advanceTimersByTime(100);
     expect(
       TestWorker.instances.every(
