@@ -1068,6 +1068,14 @@ export const buildRasterDemTerrainRuntime = (
   let requiredPreparationKeys: ReadonlySet<string> = new Set();
   let terrainMemoryDeferred = false;
   let deferredResidentBytes = Infinity;
+  // Released memory is a drop below the resident size at the refusal. Set
+  // both together: a frame that sees the deferral before its mark reads the
+  // initial Infinity as a release and re-plans the same refused selection,
+  // which cancels the plan that would have set the mark, without end.
+  const deferTerrainMemory = () => {
+    terrainMemoryDeferred = true;
+    deferredResidentBytes = cachedMeshBytes();
+  };
   let reserveSelectionEntries: readonly TerrainSelectionEntry[] = [];
   let siblingCompletionEntries: readonly TerrainSelectionEntry[] = [];
   const cancelMeshRequest = (key: string, controller: AbortController) => {
@@ -1879,8 +1887,7 @@ export const buildRasterDemTerrainRuntime = (
   };
   const canRetainTerrainBytes = (bytes: number) => {
     if (terrainMemoryAdmission.canInstall("", Math.max(0, bytes))) return true;
-    terrainMemoryDeferred = true;
-    deferredResidentBytes = cachedMeshBytes();
+    deferTerrainMemory();
     return false;
   };
   const rejectTerrainMemoryFamily = (key: string) => {
@@ -2289,8 +2296,7 @@ export const buildRasterDemTerrainRuntime = (
         // previous complete surface; retry only after a resource/demand change.
         for (const key of activeKeys)
           if (!activeMeshKeys.has(key)) rejectTerrainMemoryFamily(key);
-        terrainMemoryDeferred = true;
-        deferredResidentBytes = cachedMeshBytes();
+        deferTerrainMemory();
         return;
       }
       if (!current()) return;
@@ -2509,7 +2515,7 @@ export const buildRasterDemTerrainRuntime = (
     })
       .then(async ({ failures, memoryDeferred }) => {
         if (!current()) return;
-        terrainMemoryDeferred ||= memoryDeferred;
+        if (memoryDeferred) deferTerrainMemory();
         let transientFailure: unknown = null;
         for (const { value, error } of failures) {
           if (isConfirmedTerrainServerError(error)) {
