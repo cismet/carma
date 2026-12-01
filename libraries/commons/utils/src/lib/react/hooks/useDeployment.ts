@@ -13,11 +13,10 @@ export type DeploymentTarget = (typeof Deployment)[keyof typeof Deployment];
 
 type ResolveDeploymentOptions = {
   hostname?: string | null;
-  pathname?: string | null;
 };
 
-const PR_HOSTNAMES = "cismet.github.io";
-const PR_PATH_PREFIX = "/carma-pr-deployments";
+// Every PR and app has its own repository in this organisation: pr-<number>-<app>
+const PR_HOSTNAMES = "carma-pr-deployments.github.io";
 const DEV_HOSTNAMES = [
   "carma-dev-deployments.github.io",
   "carma-dev-playground-deployments.github.io",
@@ -40,15 +39,11 @@ export const resolveDeployment = ({
   hostname = typeof window !== "undefined"
     ? window.location.hostname
     : undefined,
-  pathname = typeof window !== "undefined"
-    ? window.location.pathname
-    : undefined,
 }: ResolveDeploymentOptions = {}): DeploymentTarget | null => {
   switch (true) {
     case isLocalhostHostname(hostname):
       return Deployment.LOCAL_DEV;
-    case matchesHostname(hostname, PR_HOSTNAMES) &&
-      (pathname ?? "").startsWith(PR_PATH_PREFIX):
+    case matchesHostname(hostname, PR_HOSTNAMES):
       return Deployment.PR;
     case matchesHostname(hostname, DEV_HOSTNAMES):
       return Deployment.DEV;
@@ -62,13 +57,8 @@ export const resolveDeployment = ({
 export const useDeployment = (): DeploymentTarget | null => {
   const hostname =
     typeof window !== "undefined" ? window.location.hostname : undefined;
-  const pathname =
-    typeof window !== "undefined" ? window.location.pathname : undefined;
 
-  return useMemo(
-    () => resolveDeployment({ hostname, pathname }),
-    [hostname, pathname]
-  );
+  return useMemo(() => resolveDeployment({ hostname }), [hostname]);
 };
 
 export const useLiveDeployment = (): boolean =>
