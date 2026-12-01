@@ -1,0 +1,89 @@
+name: PR Preview Overview
+
+run-name: 📋 Update the PR preview overview
+
+# Rewrites the table of open PR previews on the home page of the preview organization
+# (repository <org>/.github, file profile/README.md). The live dashboard at
+# https://<org>.github.io/ reads the GitHub API itself and needs no update.
+on:
+  workflow_run:
+    workflows: ["PR Deployment", "PR Deployment Cleanup", "PR Deployment Sweep"]
+    types: [completed]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+# One writer at a time; a newer pending run replaces an older pending one.
+concurrency:
+  group: pr-preview-overview
+  cancel-in-progress: false
+
+jobs:
+  overview:
+    name: 📋 Write the organization profile README
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout generator and deployment configuration
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/scripts/pr_preview_overview.py
+            deployment-config.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read the preview organization
+        id: config
+        run: echo "org=$(jq -r '.["pr-deployment-project"].org' deployment-config.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the profile repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.config.outputs.org }}/.github
+          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          path: profile-repository
+
+      - name: Generate the README
+        env:
+          GH_TOKEN: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          PREVIEW_ORG: ${{ steps.config.outputs.org }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p profile-repository/profile
+          python3 .github/scripts/pr_preview_overview.py > README.new
+          mv README.new profile-repository/profile/README.md
+
+      - name: Commit and push when the overview changed
+        id: push
+        working-directory: profile-repository
+        run: |
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "README unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/README.md
+          git commit -m "Update the PR preview overview"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## 📋 PR Preview Overview"
+            echo ""
+            if [ "${{ steps.push.outputs.changed }}" = "true" ]; then
+              echo "Updated https://github.com/${{ steps.config.outputs.org }}"
+            else
+              echo "No change"
+            fi
+            echo ""
+            echo "Dashboard: https://${{ steps.config.outputs.org }}.github.io/"
+          } >> "$GITHUB_STEP_SUMMARY"
