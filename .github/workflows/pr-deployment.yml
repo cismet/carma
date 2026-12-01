@@ -357,7 +357,9 @@ jobs:
           publish_dir: ${{ env.PROJECT_PATH }}
           force_orphan: true
 
-      # The push only updates gh-pages. The preview is live once GitHub Pages has built that commit.
+      # The push only updates gh-pages. The preview is live once the repository's own
+      # "pages build and deployment" run for that commit has succeeded. The legacy Pages builds
+      # API is no use here: it reported "errored" for a build whose deployment went through.
       - name: Wait for GitHub Pages to publish the preview
         env:
           GH_TOKEN: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
@@ -365,21 +367,19 @@ jobs:
         run: |
           pushed_sha=$(gh api "repos/$REPOSITORY/branches/gh-pages" --jq '.commit.sha')
           for attempt in $(seq 1 60); do
-            build=$(gh api "repos/$REPOSITORY/pages/builds/latest" --jq '[.commit, .status, (.error.message // "")] | @tsv' 2>/dev/null || true)
-            IFS=$'\t' read -r build_sha build_status build_error <<< "$build"
-            if [[ "$build_sha" == "$pushed_sha" ]]; then
-              case "$build_status" in
-                built)
-                  echo "GitHub Pages published $pushed_sha for $REPOSITORY"
-                  exit 0
-                  ;;
-                errored)
-                  echo "::error::GitHub Pages build of $REPOSITORY failed: ${build_error:-no message}"
-                  exit 1
-                  ;;
-              esac
+            run=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$pushed_sha" \
+              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment")][0] | [.status, (.conclusion // ""), .html_url] | @tsv' \
+              2>/dev/null || true)
+            IFS=$'\t' read -r run_status run_conclusion run_url <<< "$run"
+            if [[ "$run_status" == "completed" ]]; then
+              if [[ "$run_conclusion" == "success" ]]; then
+                echo "GitHub Pages published $pushed_sha for $REPOSITORY"
+                exit 0
+              fi
+              echo "::error::GitHub Pages run for $REPOSITORY ended with ${run_conclusion:-no conclusion}: $run_url"
+              exit 1
             fi
-            echo "Waiting for GitHub Pages to build $pushed_sha (${build_status:-not started}), attempt $attempt"
+            echo "Waiting for GitHub Pages to publish $pushed_sha (${run_status:-no run yet}), attempt $attempt"
             sleep 10
           done
           echo "::error::GitHub Pages did not publish $pushed_sha for $REPOSITORY within 10 minutes"
