@@ -7,6 +7,7 @@ import { debugTilesRuntimes } from "./three-tiles-runtime-debug";
 import type { createThreeTilesPayloadQueues } from "./three-tiles-runtime-payload-queues";
 import { publishShadowCasterLoading } from "./three-tiles-runtime-caster-loading";
 import { disposeTilesRenderer } from "./three-tiles-runtime-vendor";
+import { leaveTilesWindowPool } from "./three-tiles-window-pool";
 import type { TilesetDeferredMaterialsPlugin } from "./tileset-deferred-materials-plugin";
 
 export function disposeThreeTilesAttachment(
@@ -16,6 +17,7 @@ export function disposeThreeTilesAttachment(
   payloadQueues: ReturnType<typeof createThreeTilesPayloadQueues>
 ): void {
   runtimeState.disposed = true;
+  leaveTilesWindowPool(runtimeState);
   runtimeState.retainedShadowRequests.clear();
   runtimeState.shadowCasterRequests.clear();
   deferredMaterials.dispose();
