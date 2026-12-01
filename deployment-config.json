@@ -1,7 +1,7 @@
 {
   "pr-deployment-project": {
-    "org": "cismet",
-    "prj": "carma-pr-deployments"
+    "org": "carma-pr-deployments",
+    "template": "carma-pr-deployments/deployment_template"
   },
   "projects": {
     "stadtplan": {
