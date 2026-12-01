@@ -48,6 +48,7 @@ describe("mobile shadow admission", () => {
     ).toMatchObject({
       requestConcurrency: 12,
       minimumWorkerConcurrency: 6,
+      maxSelectionTiles: 32,
       maxCachedMeshBytes: 48 * 1024 ** 2,
     });
     expect(
