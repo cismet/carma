@@ -89,6 +89,7 @@ export type {
   CageIndicatorBadgeConfig,
   FlowFieldParams,
   FlowFieldZoomProfileEntry,
+  FlowVolumeInfo,
   UvCorrection,
 } from "./lib/caged-addons";
 export { ADMIN_MODE_FLAG, useIsAdminMode } from "./lib/admin-mode";
@@ -178,6 +179,7 @@ export {
   hasFlowFieldSource,
   FLOW_FIELD_LAYER,
   FLOW_FIELD_LAYER_ID,
+  FLOW_FIELD_ICON_COLOR,
   FLOW_FIELD_STATUS_ID,
   FLOW_FIELD_TUNING_INTERACTION_ID,
   FLOW_FIELD_COLOR_BY_ID,

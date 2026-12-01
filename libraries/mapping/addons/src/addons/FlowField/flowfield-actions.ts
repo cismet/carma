@@ -6,6 +6,7 @@ import {
   FLOW_FIELD_OPTION_DEFAULTS,
   type FlowFieldParams,
   type FlowLayerRenderer,
+  type FlowVolumeInfo,
   type FlowVolumeOptions,
   type FlowVolumeState,
   type UvCorrection,
@@ -213,6 +214,17 @@ export type FlowFieldState = {
    */
   volumeState: FlowVolumeState | null;
   /**
+   * Only with a `volume`: what the volume is, set when a click on its box
+   * started the run, for the host's info box. The host clears it when its
+   * box closes or shows something else; the addon when the layer goes.
+   */
+  pickedVolume: FlowVolumeInfo | null;
+  /**
+   * Counts the host's requests to zoom to the volume (its info box's zoom
+   * link); the addon zooms whenever it goes up.
+   */
+  volumeZoomRequest: number;
+  /**
    * Whether the caged implementation is in this build. Unlike the crossfade
    * there is no fallback, so a false here means the row has nothing to show.
    */
@@ -268,6 +280,8 @@ export const FLOW_FIELD_STATE_DEFAULT: FlowFieldState = {
   isActive: false,
   isLoading: false,
   volumeState: null,
+  pickedVolume: null,
+  volumeZoomRequest: 0,
   isCaged: false,
 };
 
@@ -411,6 +425,25 @@ export const useFlowFieldActions = () => {
     [setState]
   );
 
+  const setPickedVolume = useCallback(
+    (next: FlowVolumeInfo | null) =>
+      setState((previous) =>
+        previous.pickedVolume === next
+          ? previous
+          : { ...previous, pickedVolume: next }
+      ),
+    [setState]
+  );
+
+  const requestVolumeZoom = useCallback(
+    () =>
+      setState((previous) => ({
+        ...previous,
+        volumeZoomRequest: previous.volumeZoomRequest + 1,
+      })),
+    [setState]
+  );
+
   return {
     ...state,
     setOn,
@@ -421,6 +454,8 @@ export const useFlowFieldActions = () => {
     setHidden,
     setLoading,
     setVolumeState,
+    setPickedVolume,
+    requestVolumeZoom,
   };
 };
 
@@ -526,7 +561,8 @@ export const useFlowFieldLauncher = () => {
    * the map offers to remove it rather than to add it again.
    */
   const isFieldRunning = useCallback(
-    (def: FlowFieldDefinition): boolean => state.isOn && sameDefinition(state, def),
+    (def: FlowFieldDefinition): boolean =>
+      state.isOn && sameDefinition(state, def),
     [state]
   );
 
