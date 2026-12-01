@@ -123,7 +123,11 @@ import {
 } from "./shared-three-terrain-registry";
 import type { TerrainStitchInput } from "./terrain-boundary-stitch";
 import { createTerrainHeightMetadataIndex } from "./terrain-height-metadata-index";
-import { prepareEqualLevelTerrainBoundaries } from "./raster-dem-terrain-equal-level-seams";
+import {
+  prepareEqualLevelTerrainBoundaries,
+  prepareEqualLevelTerrainShell,
+  terrainShellByteLength,
+} from "./raster-dem-terrain-equal-level-seams";
 import { createRasterDemTerrainSeamCoordinator } from "./raster-dem-terrain-seam-coordinator";
 import { loadRasterDemTerrainStages } from "./raster-dem-terrain-stage-loading";
 import {
@@ -1156,11 +1160,8 @@ export const buildRasterDemTerrainRuntime = (
     const controller = new AbortController();
     const job = { entry, controller, adopted: true };
     meshJobs.set(key, job);
-    const work = loadTerrainEntry(
-      source,
-      entry,
-      AbortSignal.any([controller.signal, conversionAbort.signal])
-    )
+    const signal = AbortSignal.any([controller.signal, conversionAbort.signal]);
+    const work = loadTerrainEntry(source, entry, signal)
       .then((result) => {
         const {
           tile,
@@ -1180,6 +1181,7 @@ export const buildRasterDemTerrainRuntime = (
             cachedEcefGeometry
           );
           trimMeshCache(activeMeshKeys);
+          return prepareEdgeShell(key, signal);
         }
       })
       .catch((error) => {
@@ -1197,6 +1199,47 @@ export const buildRasterDemTerrainRuntime = (
       });
     pendingMeshes.set(key, work);
     return work;
+  };
+
+  // Only pieces with a same-level neighbour, planned or built, are joined.
+  const hasSameLevelNeighbour = (key: string, id: TerrainTileId) => {
+    const tiles = new Set<string>();
+    for (const other of [...requiredPreparationKeys, ...meshes.keys()])
+      if (other !== key) tiles.add(other.slice(other.indexOf(":") + 1));
+    return [-1, 0, 1].some((dx) =>
+      [-1, 0, 1].some(
+        (dy) =>
+          (dx || dy) &&
+          tiles.has(terrainTileKey({ ...id, x: id.x + dx, y: id.y + dy }))
+      )
+    );
+  };
+  // Join preparation per piece while other pieces still load, so publishing
+  // a cut only stitches. Best effort: publication prepares any missing shell,
+  // and a shell that does not fit waits for it instead of deferring memory.
+  const prepareEdgeShell = async (key: string, signal: AbortSignal) => {
+    const record = meshes.get(key);
+    if (
+      !record ||
+      record.equalLevelShell ||
+      !hasSameLevelNeighbour(key, record.id)
+    )
+      return;
+    try {
+      const shell = await prepareEqualLevelTerrainShell(key, record, signal);
+      if (
+        !shell ||
+        disposed ||
+        signal.aborted ||
+        meshes.get(key) !== record ||
+        record.equalLevelShell ||
+        !terrainMemoryAdmission.canInstall("", terrainShellByteLength(shell))
+      )
+        return;
+      record.equalLevelShell = shell;
+    } catch {
+      /* Publication prepares the shell itself. */
+    }
   };
 
   /** Published keys whose display stage was already closed. */
