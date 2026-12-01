@@ -11,10 +11,16 @@ import {
 } from "./three-tiles-cache-ceiling-memory";
 import {
   resolveTilesCacheBounds,
-  resolveTilesCacheCeiling,
   resolveTilesCacheMaximum,
-  nextTilesCacheCeiling,
 } from "../../core/tile-cache-policy";
+import {
+  isTilesWindowTrimmed,
+  joinTilesWindowPool,
+  refreshTilesWindowPool,
+  resolveTilesWindowShare,
+  tilesWindowCachedBytes,
+  tilesWindowOthersCachedBytes,
+} from "./three-tiles-window-pool";
 import { LOADED_LOADING_STATE } from "./three-tiles-runtime-vendor";
 import { TILES_LOAD_POLICY } from "../../core/tile-load-config";
 import type { ThreeTilesCacheState } from "./three-tiles-runtime-cache";
@@ -26,11 +32,20 @@ import {
 import type { ThreeTilesRuntimeServices } from "./three-tiles-runtime-context";
 import type {
   CacheBudgetOptions,
+  RuntimeLruCache,
   RuntimePriorityQueue,
   RuntimeTile,
 } from "./three-tiles-runtime-types";
 
-/** Applies cache limits and learns a lower ceiling after memory failures. */
+/** A larger window share reopens finer quality at most this often. */
+const POOL_GROWTH_COOLDOWN_MS = 10_000;
+/** Share changes below this only move the admission limit, not the bounds. */
+const POOL_SHARE_HYSTERESIS_BYTES = 32 * 1024 ** 2;
+
+/**
+ * Applies cache limits from this tileset's share of the window budget and
+ * learns a lower window budget after memory failures.
+ */
 export function createThreeTilesCacheBudget(
   runtimeState: ThreeTilesCacheState,
   dependencies: Pick<
@@ -49,10 +64,103 @@ export function createThreeTilesCacheBudget(
   // This episode stays local and ends only when the context is restored.
   let contextLossLearned = false;
   let lastSharedCeilingCheck = Number.NEGATIVE_INFINITY;
+  let appliedTrim = false;
+
+  /** The budget all tilesets of this window share. */
+  const windowBudgetBytes = () =>
+    resolveTilesCacheMaximum(
+      runtimeState.deviceProfile,
+      undefined,
+      runtimeState.learnedCeilingBytes
+    );
+  /** This tileset's limit: its style's own and its share of the window. */
+  const resolvePooledCeiling = () =>
+    Math.min(
+      resolveTilesCacheMaximum(
+        runtimeState.deviceProfile,
+        {
+          cacheBudgetBytes: runtimeState.styleCacheBudgetBytes,
+          cacheOverflowBytes: runtimeState.styleCacheOverflowBytes,
+        },
+        runtimeState.learnedCeilingBytes
+      ),
+      resolveTilesWindowShare(runtimeState, windowBudgetBytes())
+    );
+
+  const refreshPoolShare = () => {
+    if (!runtimeState.tiles || runtimeState.disposed) return;
+    const previous = runtimeState.ceilingBytes;
+    const next = resolvePooledCeiling();
+    const trimmed = isTilesWindowTrimmed();
+    const trimChanged = trimmed !== appliedTrim;
+    const recovery = runtimeState.allocationRecovery;
+    // A tileset recovering from a memory failure keeps its lowered limit.
+    const healthy =
+      !runtimeState.memoryAdmissionPaused &&
+      (!recovery ||
+        recovery.phase === MESH_ALLOCATION_RECOVERY_PHASE.RECOVERED);
+    if (
+      !trimChanged &&
+      ((next > previous && !healthy) ||
+        (next < previous + POOL_SHARE_HYSTERESIS_BYTES &&
+          next > previous - POOL_SHARE_HYSTERESIS_BYTES))
+    )
+      return;
+    runtimeState.ceilingBytes = healthy ? next : Math.min(next, previous);
+    applyCacheBudget();
+    if (trimmed) {
+      // Unfocused: keep what the window draws, nothing for a later view.
+      dependencies.evictUnusedCacheItems();
+      return;
+    }
+    const grew = runtimeState.ceilingBytes > previous;
+    const now = performance.now();
+    if (
+      grew &&
+      now - runtimeState.lastCacheGrowthAt >= POOL_GROWTH_COOLDOWN_MS
+    ) {
+      runtimeState.lastCacheGrowthAt = now;
+      // New cache headroom justifies one finer quality attempt. Repeated
+      // audits without a larger share cannot reopen the same request burst.
+      runtimeState.memoryErrorTarget = Math.max(
+        runtimeState.requestedErrorTarget,
+        runtimeState.memoryErrorTarget / TILES_LOAD_POLICY.memoryTargetStep
+      );
+      runtimeState.memoryErrorTargetChangedAt = now;
+    }
+    runtimeState.meshDemandSweepPending = true;
+    if (grew || trimChanged) {
+      // More room, or focus is back: load what the view wants again.
+      dependencies.requestShadowSelectionRefresh();
+      runtimeState.tiles.dispatchEvent({ type: "needs-update" });
+    } else dependencies.scheduleSettledMeshAudit();
+    dependencies.requestRender();
+  };
+
+  const poolMember = {
+    // The LRU directly: `getRuntimeCache` also publishes coverage.
+    cachedBytes: () =>
+      (runtimeState.tiles?.lruCache as RuntimeLruCache | undefined)
+        ?.cachedBytes ?? 0,
+    refresh: refreshPoolShare,
+  };
+
+  /** Disposal leaves the pool (`three-tiles-runtime-attachment-disposal`). */
+  const joinWindowPool: ThreeTilesRuntimeServices["joinWindowPool"] = () => {
+    if (runtimeState.disposed) return;
+    // The first budget starts from the share the window has left.
+    if (joinTilesWindowPool(runtimeState, poolMember))
+      runtimeState.ceilingBytes = Math.min(
+        runtimeState.ceilingBytes,
+        resolvePooledCeiling()
+      );
+  };
+
   const applyCacheBudget: ThreeTilesRuntimeServices["applyCacheBudget"] =
     () => {
       const cache = dependencies.getRuntimeCache();
       if (!cache) return;
+      appliedTrim = isTilesWindowTrimmed();
       const ceiling = runtimeState.ceilingBytes;
       const bounds = resolveTilesCacheBounds({
         ceilingBytes: ceiling,
@@ -64,7 +172,8 @@ export function createThreeTilesCacheBudget(
       // in-flight tiles once the real bytes drift far beyond the estimates.
       cache.minSize = DEFAULT_CACHE_MIN_ITEMS;
       cache.maxSize = DEFAULT_CACHE_MAX_ITEMS;
-      cache.minBytesSize = bounds.minBytesSize;
+      // An unfocused window retains nothing beyond what it draws.
+      cache.minBytesSize = appliedTrim ? 0 : bounds.minBytesSize;
       cache.maxBytesSize = bounds.maxBytesSize;
       cache.unloadPercent = TILES_LOAD_POLICY.cacheUnloadPercent;
       cache.isFull = () =>
@@ -83,8 +192,9 @@ export function createThreeTilesCacheBudget(
         estimateBytes: runtimeState.bytesPredictor.globalEstimate(),
       });
       if (
+        appliedTrim !== isTilesWindowTrimmed() ||
         Math.abs(bounds.maxBytesSize - cache.maxBytesSize) >
-        TILES_LOAD_POLICY.cacheBoundsReapplyBytes
+          TILES_LOAD_POLICY.cacheBoundsReapplyBytes
       ) {
         applyCacheBudget();
       }
@@ -113,14 +223,7 @@ export function createThreeTilesCacheBudget(
         if (shared && shared !== runtimeState.cacheCeilingMemory) {
           runtimeState.cacheCeilingMemory = shared;
           runtimeState.learnedCeilingBytes = shared.learnedBytes;
-          const ceiling = resolveTilesCacheMaximum(
-            runtimeState.deviceProfile,
-            {
-              cacheBudgetBytes: runtimeState.styleCacheBudgetBytes,
-              cacheOverflowBytes: runtimeState.styleCacheOverflowBytes,
-            },
-            shared.learnedBytes
-          );
+          const ceiling = resolvePooledCeiling();
           if (ceiling < runtimeState.ceilingBytes) {
             runtimeState.ceilingBytes = ceiling;
             runtimeState.meshDemandSweepPending = true;
@@ -204,51 +307,12 @@ export function createThreeTilesCacheBudget(
           )
             loadedResidentBytes += residentCache.getMemoryUsage(tile);
         runtimeState.loadedResidentBytes = loadedResidentBytes;
-        const grown = nextTilesCacheCeiling({
-          current: runtimeState.ceilingBytes,
-          maximum: resolveTilesCacheMaximum(
-            runtimeState.deviceProfile,
-            {
-              cacheBudgetBytes: runtimeState.styleCacheBudgetBytes,
-              cacheOverflowBytes: runtimeState.styleCacheOverflowBytes,
-            },
-            runtimeState.learnedCeilingBytes
-          ),
-          loadedResidentBytes,
-          workOutstanding:
-            !(
-              runtimeState.lastActiveViewsConverged ??
-              runtimeState.lastMainViewConverged
-            ) ||
-            runtimeState.memoryErrorTarget >
-              runtimeState.requestedErrorTarget ||
-            (runtimeState.extentGeometricError > 0 &&
-              (!runtimeState.extentFloorArmed ||
-                runtimeState.extentFloorPending > 0)),
-          healthy:
-            !runtimeState.memoryAdmissionPaused &&
-            (!recovery ||
-              recovery.phase === MESH_ALLOCATION_RECOVERY_PHASE.RECOVERED),
-          now,
-          lastGrowthAt: runtimeState.lastCacheGrowthAt,
-        });
-        if (grown > runtimeState.ceilingBytes) {
-          runtimeState.ceilingBytes = grown;
-          runtimeState.lastCacheGrowthAt = now;
-          // New cache headroom justifies one finer quality attempt. Repeated
-          // audits without a larger grant cannot reopen the same request burst.
-          runtimeState.memoryErrorTarget = Math.max(
-            runtimeState.requestedErrorTarget,
-            runtimeState.memoryErrorTarget / TILES_LOAD_POLICY.memoryTargetStep
-          );
-          runtimeState.memoryErrorTargetChangedAt = now;
-          runtimeState.meshDemandSweepPending = true;
-          applyCacheBudget();
-          dependencies.requestShadowSelectionRefresh();
-          runtimeState.tiles?.dispatchEvent({ type: "needs-update" });
-          dependencies.requestRender();
-        }
       }
+      refreshPoolShare();
+      // Over budget together: the others shrink to their shares now, not at
+      // their next own sample (an idle window samples nothing).
+      if (tilesWindowCachedBytes() > windowBudgetBytes())
+        refreshTilesWindowPool(runtimeState);
       if (wasPaused && !runtimeState.memoryAdmissionPaused) {
         runtimeState.tiles?.dispatchEvent({ type: "needs-update" });
         dependencies.requestRender();
@@ -306,11 +370,19 @@ export function createThreeTilesCacheBudget(
         return;
       }
       if (runtimeState.contextLost && contextLossLearned) return;
+      // The lesson is about the window: what its tilesets were granted
+      // together, this one's limit plus what the others hold. A small tileset
+      // failing next to a full mesh must not shrink the window to its share.
+      const othersCached = tilesWindowOthersCachedBytes(runtimeState);
+      const granted = Math.min(
+        windowBudgetBytes(),
+        runtimeState.ceilingBytes + othersCached
+      );
       // A lost context with a mostly empty cache is a GPU reset or a
-      // backgrounded tab, not a memory signal; only a well-filled cache learns.
+      // backgrounded tab, not a memory signal; only a well-filled window learns.
       if (
         reason === CACHE_CEILING_REASON.CONTEXT_LOST &&
-        cached < runtimeState.ceilingBytes * 0.5
+        cached + othersCached < granted * 0.5
       )
         return;
       if (runtimeState.contextLost) contextLossLearned = true;
@@ -318,7 +390,7 @@ export function createThreeTilesCacheBudget(
         runtimeState.cacheCeilingStorage
           ? readCacheCeilingMemory(runtimeState.cacheCeilingStorage)
           : runtimeState.cacheCeilingMemory ?? EMPTY_CACHE_CEILING_MEMORY,
-        runtimeState.ceilingBytes * CACHE_CEILING_FAILURE_FRACTION,
+        granted * CACHE_CEILING_FAILURE_FRACTION,
         reason
       );
       if (lesson.learnedBytes === runtimeState.learnedCeilingBytes) return;
@@ -332,14 +404,7 @@ export function createThreeTilesCacheBudget(
       }
       runtimeState.ceilingBytes = Math.min(
         runtimeState.ceilingBytes,
-        resolveTilesCacheMaximum(
-          runtimeState.deviceProfile,
-          {
-            cacheBudgetBytes: runtimeState.styleCacheBudgetBytes,
-            cacheOverflowBytes: runtimeState.styleCacheOverflowBytes,
-          },
-          runtimeState.learnedCeilingBytes
-        )
+        resolvePooledCeiling()
       );
       applyCacheBudget();
     };
@@ -391,12 +456,7 @@ export function createThreeTilesCacheBudget(
     runtimeState.lastMemoryCheck = Number.NEGATIVE_INFINITY;
     runtimeState.styleCacheBudgetBytes = budget;
     runtimeState.styleCacheOverflowBytes = overflow;
-    const style = { cacheBudgetBytes: budget, cacheOverflowBytes: overflow };
-    runtimeState.ceilingBytes = resolveTilesCacheCeiling(
-      runtimeState.deviceProfile,
-      style,
-      runtimeState.learnedCeilingBytes
-    );
+    runtimeState.ceilingBytes = resolvePooledCeiling();
     runtimeState.lastCacheGrowthAt = performance.now();
     dependencies.resetEffectiveErrorTarget();
     dependencies.requestShadowSelectionRefresh();
@@ -407,6 +467,7 @@ export function createThreeTilesCacheBudget(
 
   return {
     applyCacheBudget,
+    joinWindowPool,
     reapplyCacheBoundsIfDrifted,
     sampleMemoryPressure,
     handleContextLost,

@@ -402,6 +402,7 @@ export function createThreeTilesCache(
 
   const {
     applyCacheBudget,
+    joinWindowPool,
     reapplyCacheBoundsIfDrifted,
     sampleMemoryPressure,
     handleContextLost,
@@ -425,6 +426,7 @@ export function createThreeTilesCache(
     sweepSettledMeshDemand,
     scheduleSettledMeshAudit,
     applyCacheBudget,
+    joinWindowPool,
     reapplyCacheBoundsIfDrifted,
     sampleMemoryPressure,
     handleContextLost,
