@@ -101,4 +101,39 @@ describe("terrain allocation recovery", () => {
       f.runtime.dispose();
     }
   });
+  it("finishes a refused selection while frames keep arriving", async () => {
+    const f = createIdlePrefetchFixture("refused-selection-frames", 11, {
+      maxCachedMeshBytes: 1024,
+      requestConcurrency: 1,
+    });
+    try {
+      await f.start();
+      await f.runtime.ready;
+      await vi.waitFor(() => expect(f.runtime.isBaseViewReady?.()).toBe(true));
+      f.runtime.setErrorTarget(0.00001);
+      // A live map draws through the refusal. A frame between the refusal and
+      // the end of its selection must not read as released memory.
+      const frames = setInterval(() => f.runtime.update(f.frame), 1);
+      try {
+        await vi.waitFor(() =>
+          expect(f.runtime.getTerrainCacheStats().memoryDeferred).toBe(true)
+        );
+        await vi.waitFor(() => expect(f.runtime.getRequestDemand?.()).toBe(0), {
+          timeout: 2000,
+        });
+        const demand: (number | undefined)[] = [];
+        for (let i = 0; i < 20; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          demand.push(f.runtime.getRequestDemand?.());
+        }
+        expect(demand).toEqual(Array(20).fill(0));
+        expect(f.runtime.getTerrainCacheStats().memoryDeferred).toBe(true);
+      } finally {
+        clearInterval(frames);
+      }
+      expect(f.onError).not.toHaveBeenCalled();
+    } finally {
+      f.runtime.dispose();
+    }
+  });
 });
