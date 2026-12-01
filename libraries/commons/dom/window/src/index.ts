@@ -27,4 +27,10 @@ export {
   type ReloadOnStaleChunkOptions,
 } from "./lib/reload-on-stale-chunk";
 
+export {
+  hasLostGraphics,
+  isLostGraphicsError,
+  watchLostGraphics,
+} from "./lib/lost-graphics";
+
 export { WindowEventNames, type WindowEventName } from "./lib/events";
