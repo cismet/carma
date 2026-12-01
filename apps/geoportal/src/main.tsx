@@ -18,6 +18,7 @@ import { carma } from "@carma-api";
 import {
   preventPinchZoom,
   reloadOnStaleChunk,
+  watchLostGraphics,
 } from "@carma-commons/dom/window";
 import { cjsGlobalShim, suppressReactCismapErrors } from "@carma-commons/utils";
 import { ImageList, ServiceList } from "@carma-mapping/layers";
@@ -172,6 +173,9 @@ enableAntdMessageClickToClose();
 const NO_AUTO_RELOAD_PATHS = [projectionMappingFachzwilling.path].map(
   (path) => `/${path}`
 );
+
+// lets the error page tell a map whose graphics the browser took away
+watchLostGraphics();
 
 reloadOnStaleChunk("carma::geoportal", {
   shouldReload: () =>
