@@ -161,6 +161,7 @@ export function createThreeTilesLifecycle(
     | "handleWireBytes"
     | "syncTileDebugOverlay"
     | "applyCacheBudget"
+    | "joinWindowPool"
     | "getTileCameraDemand"
     | "getTileRequestPriority"
     | "isTileNeededForMeshCoverage"

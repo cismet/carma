@@ -114,6 +114,7 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
 export type ThreeTilesRuntimeAttachmentDependencies = Pick<
   ThreeTilesRuntimeServices,
   | "applyCacheBudget"
+  | "joinWindowPool"
   | "applyMaterialFlags"
   | "applyRequestConcurrency"
   | "applyTileDeferral"
@@ -334,6 +335,7 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.tiles.processNodeQueue.maxJobs = 4;
     // 1,000 nodes delayed input/publication; 64 advances the cut between frames.
     runtimeState.tiles.maxTilesProcessed = 64;
+    dependencies.joinWindowPool();
     dependencies.applyCacheBudget();
     runtimeState.effectiveErrorTarget =
       dependencies.initialEffectiveErrorTarget();

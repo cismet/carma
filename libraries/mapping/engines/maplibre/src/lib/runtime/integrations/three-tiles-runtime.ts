@@ -295,6 +295,7 @@ export function buildThreeTilesRuntime(
     handleWireBytes: (...args) => loading.handleWireBytes(...args),
     syncTileDebugOverlay: (...args) => debug.syncTileDebugOverlay(...args),
     applyCacheBudget: (...args) => loading.applyCacheBudget(...args),
+    joinWindowPool: (...args) => loading.joinWindowPool(...args),
     initialEffectiveErrorTarget: (...args) =>
       loading.initialEffectiveErrorTarget(...args),
     applyEffectiveErrorTarget: (...args) =>
