@@ -44,8 +44,8 @@ describe("mobile shadow admission", () => {
     } as ShadowTerrainOptions;
     expect(constrainMobileShadowTerrain(terrain, true)).toEqual({
       ...terrain,
-      meshSegments: 128,
-      maximumMeshSegments: 128,
+      meshSegments: 64,
+      maximumMeshSegments: 64,
       maxSelectionTiles: 48,
       maxCachedMeshes: 64,
       maxCachedMeshBytes: 32 * 1024 ** 2,

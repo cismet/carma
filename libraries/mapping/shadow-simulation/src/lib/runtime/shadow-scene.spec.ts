@@ -66,8 +66,8 @@ describe("shadow scene resource and idle coverage", () => {
       expect(
         vi.mocked(buildRasterDemTerrainRuntime).mock.lastCall?.[3]
       ).toMatchObject({
-        meshSegments: 128,
-        maximumMeshSegments: 128,
+        meshSegments: 64,
+        maximumMeshSegments: 64,
         maxSelectionTiles: 48,
         requestConcurrency: 2,
         maxCachedMeshBytes: 32 * 1024 ** 2,
@@ -94,8 +94,8 @@ describe("shadow scene resource and idle coverage", () => {
       expect(
         vi.mocked(buildRasterDemTerrainRuntime).mock.lastCall?.[3]
       ).toMatchObject({
-        meshSegments: 128,
-        maximumMeshSegments: 128,
+        meshSegments: 64,
+        maximumMeshSegments: 64,
         maxCachedMeshBytes: 32 * 1024 ** 2,
       });
       expect(f.postTask).not.toHaveBeenCalled();

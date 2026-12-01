@@ -53,6 +53,10 @@ export const resolveShadowDeviceClass = (
 export const usesMobileShadowBaseline = () =>
   resolveShadowDeviceClass() !== SHADOW_DEVICE_CLASS.DESKTOP;
 export const MOBILE_MESH_CACHE_BYTES = 96 * 1024 ** 2;
+// A 128-segment piece retains about 2.5 MB, so the 32 MiB grant held twelve
+// and refused every refinement: the cut stayed at the level-9 base, metres
+// below the buildings. 64 segments retain about a quarter of that.
+const MOBILE_TERRAIN_MESH_SEGMENTS = 64;
 
 // Decision: ../../../three/README.md#mobile-shadow-baseline
 // Bound both resident geometry and in-flight builds; a texture-size cap alone
@@ -65,8 +69,14 @@ export const constrainMobileShadowTerrain = (
     ? terrain
     : {
         ...terrain,
-        meshSegments: Math.min(terrain.meshSegments ?? terrain.tileSize, 128),
-        maximumMeshSegments: Math.min(terrain.maximumMeshSegments ?? 128, 128),
+        meshSegments: Math.min(
+          terrain.meshSegments ?? terrain.tileSize,
+          MOBILE_TERRAIN_MESH_SEGMENTS
+        ),
+        maximumMeshSegments: Math.min(
+          terrain.maximumMeshSegments ?? MOBILE_TERRAIN_MESH_SEGMENTS,
+          MOBILE_TERRAIN_MESH_SEGMENTS
+        ),
         maxSelectionTiles: Math.min(terrain.maxSelectionTiles ?? 48, 48),
         maxCachedMeshes: Math.min(terrain.maxCachedMeshes ?? 64, 64),
         maxCachedMeshBytes: Math.min(
