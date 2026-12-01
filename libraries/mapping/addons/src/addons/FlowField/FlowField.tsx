@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWater } from "@fortawesome/free-solid-svg-icons";
 import { Tooltip } from "antd";
 
+import { claimClick } from "@carma-mapping/engines/maplibre";
 import {
   Control,
   ControlButtonStyler,
@@ -112,6 +113,9 @@ const SLOT_LAYER_IDS = [
 /** the name of the placeholder a style marks the particles' place with */
 const FLOW_FIELD_SLOT = "flowField";
 
+/** a press that moved further than this, in CSS pixels, was a drag */
+const CLICK_TOLERANCE_PX = 3;
+
 const ON_COLOR = "#1677ff";
 const OFF_COLOR = "#000000";
 
@@ -180,6 +184,9 @@ export const FlowField = ({
     setActive,
     setLoading,
     setVolumeState,
+    pickedVolume,
+    setPickedVolume,
+    volumeZoomRequest,
   } = useFlowFieldActions();
 
   const { startField } = useFlowFieldLauncher();
@@ -443,6 +450,7 @@ export const FlowField = ({
       setActive(false);
       setLoading(false);
       setVolumeState(null);
+      setPickedVolume(null);
     };
   }, [
     libreMap,
@@ -465,6 +473,7 @@ export const FlowField = ({
     setActive,
     setLoading,
     setVolumeState,
+    setPickedVolume,
   ]);
 
   /**
@@ -509,6 +518,63 @@ export const FlowField = ({
     layerRef.current?.setVisible(!isHidden);
     slotLayerRef.current?.setVisible(!isHidden);
   }, [isHidden]);
+
+  // The box looks selected for as long as the host shows the picked volume.
+  const isVolumePicked = pickedVolume !== null;
+  const pickedRef = useRef(isVolumePicked);
+  pickedRef.current = isVolumePicked;
+  useEffect(() => {
+    particles?.setVolumeSelected?.(isVolumePicked);
+  }, [particles, isVolumePicked]);
+
+  // A click anywhere in a volume's box is answered here, before MapLibre
+  // dispatches it, so the engine's own selection (WMS feature info and all)
+  // leaves it alone. Like any other object on the map, the first click
+  // selects it (the host's info box gets the volume) and a click on the
+  // selected box zooms to it: the whole box in view.
+  // A capture listener on the canvas container runs ahead of MapLibre's own;
+  // a press that moved is a drag ending on the canvas, not a click.
+  useEffect(() => {
+    if (!libreMap || !particles?.pickVolumeAt) return undefined;
+    const container = libreMap.getCanvasContainer();
+    let pressedAt: { x: number; y: number } | null = null;
+    const onPointerDown = (event: PointerEvent): void => {
+      pressedAt = { x: event.clientX, y: event.clientY };
+    };
+    const onClick = (event: MouseEvent): void => {
+      if (
+        pressedAt &&
+        Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) >
+          CLICK_TOLERANCE_PX
+      ) {
+        return;
+      }
+      const rect = libreMap.getCanvas().getBoundingClientRect();
+      const info = particles.pickVolumeAt?.({
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      });
+      if (!info) return;
+      claimClick(event);
+      if (pickedRef.current) particles.zoomToVolume?.();
+      else setPickedVolume(info);
+    };
+    container.addEventListener("pointerdown", onPointerDown, true);
+    container.addEventListener("click", onClick, true);
+    return () => {
+      container.removeEventListener("pointerdown", onPointerDown, true);
+      container.removeEventListener("click", onClick, true);
+    };
+  }, [libreMap, particles, setPickedVolume]);
+
+  // The host's zoom link on the picked volume; only a new request zooms, not
+  // the count a remounted layer finds in the channel.
+  const zoomRequestRef = useRef(volumeZoomRequest);
+  useEffect(() => {
+    if (volumeZoomRequest === zoomRequestRef.current) return;
+    zoomRequestRef.current = volumeZoomRequest;
+    particles?.zoomToVolume?.();
+  }, [particles, volumeZoomRequest]);
 
   // Push opacity down separately, so changing it never rebuilds the layer.
   useEffect(() => {

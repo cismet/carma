@@ -214,6 +214,8 @@ export const saveFlowFieldState = (
     delete launch.isActive;
     delete launch.isLoading;
     delete launch.volumeState;
+    delete launch.pickedVolume;
+    delete launch.volumeZoomRequest;
     delete launch.isHidden;
     window.localStorage.setItem(storageKey, JSON.stringify(launch));
   } catch (error) {

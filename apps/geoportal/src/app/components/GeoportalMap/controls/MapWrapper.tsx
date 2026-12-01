@@ -58,6 +58,7 @@ import { useLibreContext } from "@carma-mapping/contexts";
 import { GeoportalMap } from "../GeoportalMap.tsx";
 import LayerWrapper from "../../layers/LayerWrapper.tsx";
 import { VehicleAnimationInfoBoxSync } from "../../../hooks/useVehicleAnimationInfoBox";
+import { FlowFieldInfoBoxSync } from "../../../hooks/useFlowFieldInfoBox";
 
 import { useDispatchSachdatenInfoText } from "../../../hooks/useDispatchSachdatenInfoText.ts";
 import { useFeatureInfoModeCursorStyle } from "../../../hooks/useFeatureInfoModeCursorStyle.ts";
@@ -264,6 +265,7 @@ const MapWrapper = () => {
       <AddonHost mapView={mapView} />
       <Measurement3dModeSync />
       <VehicleAnimationInfoBoxSync />
+      <FlowFieldInfoBoxSync />
       {zenMode ? (
         <Control position="topcenter" order={10}>
           <button

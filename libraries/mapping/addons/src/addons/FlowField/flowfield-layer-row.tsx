@@ -32,6 +32,8 @@ export const FLOW_FIELD_TUNING_INTERACTION_ID = "flow-field-tuning";
 export const FLOW_FIELD_COLOR_BY_ID = "flow-field-color-by";
 
 const ICON_COLOR = { running: "#1677ff", idle: "#8c8c8c" };
+/** the row's icon colour while the animation runs, for hosts that echo it */
+export const FLOW_FIELD_ICON_COLOR = ICON_COLOR.running;
 
 /** pulls the readout away from the title and towards the buttons */
 const READOUT_STYLE: CSSProperties = {
