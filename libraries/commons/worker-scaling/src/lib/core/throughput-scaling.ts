@@ -93,7 +93,7 @@ export const relieveWorkerPressure = (
   concurrency: hidden
     ? 1
     : Math.max(
-        1,
+        Math.min(2, state.maximum),
         Math.min(getHeadroomConcurrency(state.optimum), state.concurrency - 1)
       ),
   // Never persist transient contention as the machine's learned optimum.
