@@ -12,6 +12,7 @@ import {
 import {
   useCreateFlowLayer,
   type FlowLayerHandle,
+  type FlowVolumeTuning,
 } from "../../lib/caged-addons";
 import type { AddonComponentProps } from "../../lib/registry";
 import { placeAtSlot, useStyleSlot } from "../../lib/style-slot";
@@ -195,12 +196,20 @@ export const FlowField = ({
   const volumeColors = volume?.heightColors?.join("|");
   const volumeMinHeightM = volume?.minHeightM;
   const volumeMaxHeightM = volume?.maxHeightM;
-  const volumeTuningRef = useRef({
-    volumeColors,
-    volumeMinHeightM,
-    volumeMaxHeightM,
+  const volumeColorBy = volume?.colorBy;
+  const volumeSpeedColors = volume?.speedColors?.join("|");
+  const volumeMaxSpeedMps = volume?.maxSpeedMps;
+  /** the volume's tuning rebuilt from the values above */
+  const volumeTuning = (): FlowVolumeTuning => ({
+    heightColors: volumeColors ? volumeColors.split("|") : undefined,
+    minHeightM: volumeMinHeightM,
+    maxHeightM: volumeMaxHeightM,
+    colorBy: volumeColorBy,
+    speedColors: volumeSpeedColors ? volumeSpeedColors.split("|") : undefined,
+    maxSpeedMps: volumeMaxSpeedMps,
   });
-  volumeTuningRef.current = { volumeColors, volumeMinHeightM, volumeMaxHeightM };
+  const volumeTuningRef = useRef(volumeTuning);
+  volumeTuningRef.current = volumeTuning;
 
   // the flag-aware factory, so `?ff=nocage` exercises the absent case without
   // unlinking the cage submodule
@@ -399,14 +408,7 @@ export const FlowField = ({
       fetchBuffer: cacheRasters ? getSharedRasterCache() : undefined,
       preload: preloadU && preloadV ? { u: preloadU, v: preloadV } : undefined,
       volume: volumeUrl
-        ? {
-            url: volumeUrl,
-            heightColors: volumeTuningRef.current.volumeColors
-              ? volumeTuningRef.current.volumeColors.split("|")
-              : undefined,
-            minHeightM: volumeTuningRef.current.volumeMinHeightM,
-            maxHeightM: volumeTuningRef.current.volumeMaxHeightM,
-          }
+        ? { url: volumeUrl, ...volumeTuningRef.current() }
         : undefined,
       onVolumeState: (next) => {
         if (!disposed) setVolumeState(next);
@@ -487,12 +489,15 @@ export const FlowField = ({
   // like the parameters: a key that goes back to its default has to arrive
   // as absent.
   useEffect(() => {
-    layerRef.current?.setVolume?.({
-      heightColors: volumeColors ? volumeColors.split("|") : undefined,
-      minHeightM: volumeMinHeightM,
-      maxHeightM: volumeMaxHeightM,
-    });
-  }, [volumeColors, volumeMinHeightM, volumeMaxHeightM]);
+    layerRef.current?.setVolume?.(volumeTuningRef.current());
+  }, [
+    volumeColors,
+    volumeMinHeightM,
+    volumeMaxHeightM,
+    volumeColorBy,
+    volumeSpeedColors,
+    volumeMaxSpeedMps,
+  ]);
 
   useEffect(() => {
     slotLayerRef.current?.setMaxFps(maxFps);

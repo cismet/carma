@@ -566,7 +566,8 @@ const PALM4U_WIND_FLOW_WITH_SPEED: FlowFieldDefinition = {
  */
 const palm4uWindVolume = (
   levels: number,
-  topM: number
+  topM: number,
+  redFromMps: number
 ): FlowFieldDefinition => ({
   ...PALM4U_WIND_FLOW,
   title: `Windfeld 3D bis ${String(topM)} m, 21:00 Uhr (PALM-4U)`,
@@ -578,12 +579,22 @@ const palm4uWindVolume = (
     // own volume: dark blue at the bottom, where white is lost on the light
     // map, through yellow and orange to red at the top.
     heightColors: ["#1E3A8A", "#FFE14D", "#FF9A1F", "#F0342B"],
+    // The card opens coloured by the wind's speed, all three parts of it:
+    // dark blue for standing air, through turquoise and yellow to red from
+    // `redFromMps` on. The height colours stay one click away on the row.
+    colorBy: "speed",
+    speedColors: ["#1E3A8A", "#2BB3C0", "#FFE14D", "#F0342B"],
+    maxSpeedMps: redFromMps,
   },
 });
 
-const PALM4U_WIND_VOLUME_40M = palm4uWindVolume(8, 40);
-const PALM4U_WIND_VOLUME_60M = palm4uWindVolume(12, 60);
-const PALM4U_WIND_VOLUME_195M = palm4uWindVolume(39, 195);
+// Red from 2.5 m/s on the two low cards: 98 % of their air is slower. The
+// 195 m card's air above 140 m is up to 6.8 m/s; at its own 98 % (5.7 m/s)
+// everything below 120 m would be one dark blue, so its red starts at 3 m/s
+// and the top of the volume is red throughout.
+const PALM4U_WIND_VOLUME_40M = palm4uWindVolume(8, 40, 2.5);
+const PALM4U_WIND_VOLUME_60M = palm4uWindVolume(12, 60, 2.5);
+const PALM4U_WIND_VOLUME_195M = palm4uWindVolume(39, 195, 3);
 
 /** The three volume cards share everything but the height they reach. */
 const palm4uWindVolumeCard = (
@@ -603,8 +614,13 @@ const palm4uWindVolumeCard = (
     `Sichtbarkeit: öffentlich. ` +
     `Nutzung: Die Partikel folgen dem Wind auch nach oben und unten. Sie ` +
     `steigen vor Gebäuden auf und sinken dahinter wieder ab. Die Farbe ` +
-    `zeigt die Höhe über dem Boden, von Dunkelblau am Boden über Gelb und Orange ` +
-    `bis Rot in ${String(topM)} Metern. Die Karte muss dafür geneigt sein. ` +
+    `zeigt die Windgeschwindigkeit, von Dunkelblau bei Windstille über ` +
+    `Türkis und Gelb bis Rot ab ` +
+    `${(config.volume?.maxSpeedMps ?? 0).toLocaleString("de-DE")} m/s. ` +
+    `Ein Klick auf „Farbe“ in der Zeile der Animation schaltet auf die ` +
+    `Höhe über dem Boden um, von Dunkelblau am Boden über Gelb und Orange ` +
+    `bis Rot in ${String(topM)} Metern. ` +
+    `Die Karte muss dafür geneigt sein. ` +
     `Die Simulation deckt nur einen Quadratkilometer rund um das Rathaus ` +
     `ab; außerhalb bleibt die Karte leer.`,
   metaDataText:

@@ -544,9 +544,17 @@ export const FlowFieldTuningPanel = () => {
 
   /** the card's wind is a volume: the panel shows its second face */
   const isVolume = Boolean(volume?.url);
-  const heightColors = volume?.heightColors ?? [];
+  /** what the strokes' colour shows, and the ramp that goes with it */
+  const bySpeed = volume?.colorBy === "speed";
+  const rampKey = bySpeed ? "speedColors" : "heightColors";
+  const rampColors = volume?.[rampKey] ?? [];
   /** with a ramp the strokes take their colour from it, not from `color` */
-  const hasRamp = isVolume && heightColors.length > 1;
+  const hasRamp = isVolume && rampColors.length > 1;
+  /** the volume's speeds, known once the layer has loaded its file */
+  const fastestMps = volumeState?.maxSpeedMps ?? null;
+  const typicalMps = volumeState?.typicalSpeedMps ?? null;
+  /** the speed of the last colour: the card's value, else the volume's */
+  const topSpeedMps = volume?.maxSpeedMps ?? typicalMps;
   /** height of the volume, known once the layer has loaded its file */
   const topM = volumeState?.topM ?? null;
   const minHeightM =
@@ -1151,11 +1159,31 @@ export const FlowFieldTuningPanel = () => {
         {isVolume && (
           <Section
             title="Volumen"
-            note="Der Wind hat auf dieser Karte eine eigene Höhe. Die Farben laufen vom Boden bis zur Oberkante der Daten. Der Höhenbereich legt fest, zwischen welchen Höhen Partikel entstehen; ein Partikel, das ihn verlässt, verschwindet. Die Dichte gilt je 10 m gezeichneter Höhe."
+            note="Der Wind hat auf dieser Karte eine eigene Höhe. Die Farben zeigen entweder die Höhe, vom Boden bis zur Oberkante der Daten, oder die Geschwindigkeit des Windes in allen drei Richtungen, von Windstille bis zur letzten Farbe; ohne eigene Angabe liegt die bei dem Tempo, das 98 % der Luft nicht überschreiten. Der Höhenbereich legt fest, zwischen welchen Höhen Partikel entstehen; ein Partikel, das ihn verlässt, verschwindet. Die Dichte gilt je 10 m gezeichneter Höhe."
           >
-            <Row label="Farben nach Höhe" hint="heightColors">
-              <span className="text-[11px] text-gray-400">Boden</span>
-              {heightColors.map((stop, index) => (
+            <Row label="Farbe nach" hint="colorBy">
+              <Segmented
+                size="small"
+                value={bySpeed ? "speed" : "height"}
+                onChange={(next) =>
+                  patchVolume({
+                    colorBy: next === "speed" ? "speed" : "height",
+                  })
+                }
+                options={[
+                  { label: "Höhe", value: "height" },
+                  { label: "Geschwindigkeit", value: "speed" },
+                ]}
+              />
+            </Row>
+            <Row
+              label={bySpeed ? "Farben nach Tempo" : "Farben nach Höhe"}
+              hint={rampKey}
+            >
+              <span className="text-[11px] text-gray-400">
+                {bySpeed ? "0 m/s" : "Boden"}
+              </span>
+              {rampColors.map((stop, index) => (
                 <span
                   // the stops have no identity beyond their place on the ramp
                   key={index}
@@ -1166,13 +1194,13 @@ export const FlowFieldTuningPanel = () => {
                     size="small"
                     onChangeComplete={(color) =>
                       patchVolume({
-                        heightColors: heightColors.map((was, at) =>
+                        [rampKey]: rampColors.map((was, at) =>
                           at === index ? color.toHexString() : was
                         ),
                       })
                     }
                   />
-                  {heightColors.length > 2 && (
+                  {rampColors.length > 2 && (
                     <Tooltip title="Farbe entfernen">
                       <button
                         type="button"
@@ -1180,7 +1208,7 @@ export const FlowFieldTuningPanel = () => {
                         className="flex h-5 w-4 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[10px] text-gray-400 hover:text-gray-700"
                         onClick={() =>
                           patchVolume({
-                            heightColors: heightColors.filter(
+                            [rampKey]: rampColors.filter(
                               (_, at) => at !== index
                             ),
                           })
@@ -1192,8 +1220,14 @@ export const FlowFieldTuningPanel = () => {
                   )}
                 </span>
               ))}
-              <span className="text-[11px] text-gray-400">oben</span>
-              {heightColors.length < HEIGHT_COLORS_MAX && (
+              <span className="text-[11px] text-gray-400">
+                {bySpeed
+                  ? topSpeedMps === null
+                    ? "schnell"
+                    : `${topSpeedMps.toFixed(1)} m/s`
+                  : "oben"}
+              </span>
+              {rampColors.length < HEIGHT_COLORS_MAX && (
                 <Tooltip
                   title={
                     hasRamp
@@ -1209,12 +1243,12 @@ export const FlowFieldTuningPanel = () => {
                       // a new stop starts as the colour below it; a ramp
                       // needs two, so the first click makes both
                       const last =
-                        heightColors[heightColors.length - 1] ?? resolved.color;
+                        rampColors[rampColors.length - 1] ?? resolved.color;
                       patchVolume({
-                        heightColors:
-                          heightColors.length === 0
+                        [rampKey]:
+                          rampColors.length === 0
                             ? [last, last]
-                            : [...heightColors, last],
+                            : [...rampColors, last],
                       });
                     }}
                   >
@@ -1223,6 +1257,36 @@ export const FlowFieldTuningPanel = () => {
                 </Tooltip>
               )}
             </Row>
+            {bySpeed && (
+              <Row
+                label="Letzte Farbe ab"
+                hint="maxSpeedMps"
+                reset={
+                  <ResetButton
+                    label="Geschwindigkeit der letzten Farbe zurücksetzen"
+                    disabled={volume?.maxSpeedMps === undefined}
+                    onClick={() => patchVolume({ maxSpeedMps: undefined })}
+                  />
+                }
+              >
+                {fastestMps === null || topSpeedMps === null ? (
+                  <span className="text-[12px] text-gray-400">
+                    Die Winddatei ist noch nicht geladen.
+                  </span>
+                ) : (
+                  <>
+                    <ReleaseSlider
+                      value={Math.min(topSpeedMps, fastestMps)}
+                      min={0.1}
+                      max={Math.max(0.1, Number(fastestMps.toFixed(1)))}
+                      step={0.1}
+                      onCommit={(next) => patchVolume({ maxSpeedMps: next })}
+                    />
+                    <NumberReadout>{topSpeedMps.toFixed(1)} m/s</NumberReadout>
+                  </>
+                )}
+              </Row>
+            )}
             <Row
               label="Höhenbereich"
               hint="min/maxHeightM"

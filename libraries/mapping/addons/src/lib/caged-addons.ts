@@ -230,12 +230,33 @@ export type FlowVolumeOptions = {
    * colours stay those of the whole volume whatever range is drawn.
    */
   maxHeightM?: number;
+  /**
+   * What the colour of a stroke shows: its height above the ground
+   * (`heightColors`) or the speed of the wind that moves it (`speedColors`).
+   * Left out, the height. A cage older than 0.0.13 knows only the height.
+   */
+  colorBy?: "height" | "speed";
+  /**
+   * Colours of the strokes by the wind's speed: 2 to 4 CSS colours, the
+   * first at standing air, the last at `maxSpeedMps` and above.
+   */
+  speedColors?: string[];
+  /**
+   * The speed of the last of `speedColors`, metres per second. Left out, the
+   * speed 98 % of the volume's air stays at or below.
+   */
+  maxSpeedMps?: number;
 };
 
 /** What of a volume a running layer takes, see `FlowLayerHandle.setVolume`. */
 export type FlowVolumeTuning = Pick<
   FlowVolumeOptions,
-  "heightColors" | "minHeightM" | "maxHeightM"
+  | "heightColors"
+  | "minHeightM"
+  | "maxHeightM"
+  | "colorBy"
+  | "speedColors"
+  | "maxSpeedMps"
 >;
 
 /**
@@ -250,6 +271,10 @@ export type FlowVolumeState = {
   /** particles the view asks for; more than `particles` when the limit cut it */
   wantedParticles: number;
   maxParticles: number;
+  /** the fastest wind in the volume, metres per second; absent before cage 0.0.13 */
+  maxSpeedMps?: number;
+  /** the speed 98 % of the volume's air stays at or below, metres per second */
+  typicalSpeedMps?: number;
 };
 
 /**
