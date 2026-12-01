@@ -57,10 +57,14 @@ export const MOBILE_MESH_CACHE_BYTES = 96 * 1024 ** 2;
 // and refused every refinement: the cut stayed at the level-9 base, metres
 // below the buildings. 64 segments retain about a quarter of that.
 const MOBILE_TERRAIN_MESH_SEGMENTS = 64;
-// Phones keep two pieces in flight. On tablets two slots, not the network or
-// the main thread, paced the first full ground at about five pieces a second.
+// Phones keep two pieces in flight. On tablets each piece needs about 185 ms
+// of worker time (decode, flat and globe projection, edges); two workers were
+// saturated and six pieces in flight left more workers waiting. Six workers
+// with twelve pieces in flight brought the correct ground about a third
+// sooner; twenty-four pieces in flight were slower again.
 const PHONE_TERRAIN_REQUEST_CONCURRENCY = 2;
-const TABLET_TERRAIN_REQUEST_CONCURRENCY = 6;
+const TABLET_TERRAIN_REQUEST_CONCURRENCY = 12;
+const TABLET_TERRAIN_MINIMUM_WORKERS = 6;
 // A 64-segment piece retains 0.6 to 0.7 MB plus about 0.1 MB of edge shell,
 // so 48 pieces need 36 to 38 MiB. On an iPad 32 MiB refused the edges of the
 // full cut and the level-9 base stayed for good, the shadow detached from
@@ -108,6 +112,10 @@ export const constrainMobileShadowTerrain = (
       terrain.requestConcurrency ?? requestConcurrency,
       requestConcurrency
     ),
+    ...(tablet && {
+      minimumWorkerConcurrency:
+        terrain.minimumWorkerConcurrency ?? TABLET_TERRAIN_MINIMUM_WORKERS,
+    }),
   };
 };
 
