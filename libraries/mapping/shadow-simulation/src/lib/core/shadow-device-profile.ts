@@ -61,6 +61,12 @@ const MOBILE_TERRAIN_MESH_SEGMENTS = 64;
 // the main thread, paced the first full ground at about five pieces a second.
 const PHONE_TERRAIN_REQUEST_CONCURRENCY = 2;
 const TABLET_TERRAIN_REQUEST_CONCURRENCY = 6;
+// A 64-segment piece retains 0.6 to 0.7 MB plus about 0.1 MB of edge shell,
+// so 48 pieces need 36 to 38 MiB. On an iPad 32 MiB refused the edges of the
+// full cut and the level-9 base stayed for good, the shadow detached from
+// the Toelleturm. Tablets get room for the whole 48-piece cut.
+const PHONE_TERRAIN_MESH_BYTES = 32 * 1024 ** 2;
+const TABLET_TERRAIN_MESH_BYTES = 48 * 1024 ** 2;
 
 // Decision: ../../../three/README.md#mobile-shadow-baseline
 // Bound both resident geometry and in-flight builds; a texture-size cap alone
@@ -71,10 +77,13 @@ export const constrainMobileShadowTerrain = (
   deviceClass = resolveShadowDeviceClass()
 ): ShadowTerrainOptions | undefined => {
   if (!terrain || !mobile) return terrain;
-  const requestConcurrency =
-    deviceClass === SHADOW_DEVICE_CLASS.TABLET
-      ? TABLET_TERRAIN_REQUEST_CONCURRENCY
-      : PHONE_TERRAIN_REQUEST_CONCURRENCY;
+  const tablet = deviceClass === SHADOW_DEVICE_CLASS.TABLET;
+  const requestConcurrency = tablet
+    ? TABLET_TERRAIN_REQUEST_CONCURRENCY
+    : PHONE_TERRAIN_REQUEST_CONCURRENCY;
+  const meshBytes = tablet
+    ? TABLET_TERRAIN_MESH_BYTES
+    : PHONE_TERRAIN_MESH_BYTES;
   return {
     ...terrain,
     meshSegments: Math.min(
@@ -88,8 +97,8 @@ export const constrainMobileShadowTerrain = (
     maxSelectionTiles: Math.min(terrain.maxSelectionTiles ?? 48, 48),
     maxCachedMeshes: Math.min(terrain.maxCachedMeshes ?? 64, 64),
     maxCachedMeshBytes: Math.min(
-      terrain.maxCachedMeshBytes ?? 32 * 1024 ** 2,
-      32 * 1024 ** 2
+      terrain.maxCachedMeshBytes ?? meshBytes,
+      meshBytes
     ),
     maxCacheBytes: Math.min(
       terrain.maxCacheBytes ?? 16 * 1024 ** 2,
