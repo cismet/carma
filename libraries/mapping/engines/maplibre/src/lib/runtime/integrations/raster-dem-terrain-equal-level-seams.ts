@@ -20,6 +20,54 @@ export type TerrainSeamMeshRecord = {
   equalLevelSignature?: string;
 };
 
+const shellArrays = (shell: TerrainStitchInput) => [
+  shell.positions,
+  shell.normals,
+  shell.indices,
+  shell.sourceIndices,
+  shell.normalTargets,
+  ...Object.values(shell.boundaryEdges),
+  ...Object.values(shell.boundaryBaseHeights),
+];
+
+/** Bytes a prepared edge shell retains (its own buffers, each counted once). */
+export const terrainShellByteLength = (shell: TerrainStitchInput): number => {
+  const buffers = new Set<ArrayBufferLike>();
+  for (const array of shellArrays(shell)) if (array) buffers.add(array.buffer);
+  return [...buffers].reduce((sum, buffer) => sum + buffer.byteLength, 0);
+};
+
+/**
+ * Prepare one piece's edge shell, the full-payload input for joining it with
+ * its same-level neighbours. Pieces without relief have no shell.
+ */
+export const prepareEqualLevelTerrainShell = async (
+  key: string,
+  record: TerrainSeamMeshRecord,
+  signal: AbortSignal
+): Promise<TerrainStitchInput | null> => {
+  if (!record.stitchBase || !record.reliefMesh) return null;
+  const result = await runTerrainWorkerTask(
+    {
+      kind: TERRAIN_WORKER_TASK_KIND.STITCH,
+      prepareEqualLevelShells: true,
+      inputs: [
+        {
+          key,
+          id: record.id,
+          ...record.stitchBase,
+          boundaryEdges: record.boundaryEdges,
+          boundaryBaseHeights: record.boundaryBaseHeights,
+        },
+      ],
+    },
+    signal
+  );
+  if (result.kind !== TERRAIN_WORKER_TASK_KIND.STITCH)
+    throw new Error("Unexpected terrain shell result");
+  return result.shells?.[0] ?? null;
+};
+
 export const prepareEqualLevelTerrainBoundaries = async (
   meshes: ReadonlyMap<string, TerrainSeamMeshRecord>,
   keys: ReadonlySet<string>,
@@ -51,25 +99,8 @@ export const prepareEqualLevelTerrainBoundaries = async (
       while (next < adjacent.length && current()) {
         const { key, record } = adjacent[next++];
         if (record.equalLevelShell) continue;
-        const result = await runTerrainWorkerTask(
-          {
-            kind: TERRAIN_WORKER_TASK_KIND.STITCH,
-            prepareEqualLevelShells: true,
-            inputs: [
-              {
-                key,
-                id: record.id,
-                ...record.stitchBase!,
-                boundaryEdges: record.boundaryEdges,
-                boundaryBaseHeights: record.boundaryBaseHeights,
-              },
-            ],
-          },
-          signal
-        );
-        if (result.kind !== TERRAIN_WORKER_TASK_KIND.STITCH)
-          throw new Error("Unexpected terrain shell result");
-        if (result.shells?.[0]) preparedShells.set(key, result.shells[0]);
+        const shell = await prepareEqualLevelTerrainShell(key, record, signal);
+        if (shell) preparedShells.set(key, shell);
       }
     })
   );
@@ -124,15 +155,7 @@ export const prepareEqualLevelTerrainBoundaries = async (
   // Never mutate the old cut, or pin a partial shell batch, before it fits.
   const retainedBuffers = new Set<ArrayBufferLike>();
   const addShellBuffers = (shell: TerrainStitchInput) => {
-    for (const array of [
-      shell.positions,
-      shell.normals,
-      shell.indices,
-      shell.sourceIndices,
-      shell.normalTargets,
-      ...Object.values(shell.boundaryEdges),
-      ...Object.values(shell.boundaryBaseHeights),
-    ])
+    for (const array of shellArrays(shell))
       if (array) retainedBuffers.add(array.buffer);
   };
   for (const record of meshes.values()) {
