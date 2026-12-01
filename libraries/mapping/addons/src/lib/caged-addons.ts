@@ -277,6 +277,16 @@ export type FlowVolumeState = {
   typicalSpeedMps?: number;
 };
 
+/** What a picked volume is, see `pickVolumeAt`. Mirrors cage's `FlowVolumeInfo`. */
+export type FlowVolumeInfo = {
+  /** height of the volume above the ground, metres */
+  topM: number;
+  /** the fastest wind in the volume, metres per second */
+  maxSpeedMps: number;
+  /** the speed 98 % of the volume's air stays at or below, metres per second */
+  typicalSpeedMps: number;
+};
+
 /**
  * Options for the caged flow-field animation. Mirrored rather than imported,
  * same reason as the types above. Matched structurally against cage's
@@ -391,6 +401,20 @@ export type FlowLayerHandle = {
    * are replaced; new colours restart nothing, a new range does.
    */
   setVolume?: (next: FlowVolumeTuning) => void;
+  /**
+   * The volume's height and speeds when a point of the map's container (CSS
+   * pixels) is on its box (a wall, the top, or the ground inside it), running
+   * or not, else null. Volume drawing
+   * only; absent before cage 0.0.14.
+   */
+  pickVolumeAt?: (point: { x: number; y: number }) => FlowVolumeInfo | null;
+  /**
+   * Zoom to the volume: the whole box in view, from the current bearing and
+   * tilt. Volume drawing only.
+   */
+  zoomToVolume?: () => void;
+  /** Draw the volume's box as selected (blue edges). Volume drawing only. */
+  setVolumeSelected?: (selected: boolean) => void;
   isActive: () => boolean;
   getStats: () => {
     count: number;
