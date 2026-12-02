@@ -107,7 +107,8 @@ const SHADOW_TERRAIN_RUNTIME_OPTIONS = {
  * frees the camera on its own: a model alone leaves the map flat.
  *
  * `shadowSimulation` adds the sun and shadow layer. While it runs, the LoD2
- * buildings switch to their white style (`shadowStyles` in geoportalBackground).
+ * buildings are drawn as white lit clay and their baked ground shadows hide
+ * (`bakedLighting` in geoportalBackground).
  * It belongs to the 3D view only: in 2D its button, its layer row and the
  * shadows themselves are gone. Shadows left on come back with the 3D view.
  */

@@ -9,6 +9,7 @@ import {
   useMeasurement3dRuntimeServices,
 } from "@carma-mapping/addons";
 import type { LibreLayer } from "@carma-mapping/core";
+import { markBakedLightingStyle } from "@carma-mapping/engines/maplibre";
 
 import { geoportalBackgroundToLibreLayers } from "../../components/GeoportalMap/geoportalBackgroundToLibreLayers";
 import {
@@ -120,6 +121,12 @@ export const useLibreLayers = (): LibreLayer[] => {
           style,
           // a style's tileset reads its opacity from here, see LibreMap
           opacity: (opacity3d?.opacity ?? 1) * main3d,
+          // read once when the tileset is built, so it must not follow the
+          // shadow state: the runtime switches to clay by itself
+          ...(option3d?.bakedLighting && {
+            userStyleTransform: markBakedLightingStyle,
+            userStyleTransformKey: "baked-lighting-v1",
+          }),
         })
       ),
     ];
