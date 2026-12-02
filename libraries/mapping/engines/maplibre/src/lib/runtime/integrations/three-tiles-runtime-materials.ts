@@ -21,6 +21,9 @@ import {
   TILE_OUTLINE_FLAG,
 } from "./three-tiles-runtime-vendor";
 
+/** Clay of a baked-lighting tileset under the sun: plain white, lit. */
+const BAKED_LIGHTING_CLAY_COLOR = new THREE.Color(0xffffff);
+
 /** Owns per-material substitutions, restoration, and render flags. */
 export function createThreeTilesMaterialManagement(
   runtimeState: Pick<
@@ -51,6 +54,11 @@ export function createThreeTilesMaterialManagement(
     | "patchMaterialForProjection"
   >
 ) {
+  // Baked light and shade give way to the real sun while shadows are on.
+  const usesBakedLightingClay = () =>
+    runtimeState.options.bakedLighting === true &&
+    runtimeState.shadowSimulationStyle !== null &&
+    !runtimeState.whiteShading;
   const buildClayMaterial: ThreeTilesRuntimeServices["buildClayMaterial"] = (
     source: THREE.Material
   ) => {
@@ -59,6 +67,8 @@ export function createThreeTilesMaterialManagement(
         runtimeState.options.shadowBuildingStyle &&
         runtimeState.shadowSimulationStyle?.uniformColor
           ? runtimeState.shadowClayColor
+          : usesBakedLightingClay()
+          ? BAKED_LIGHTING_CLAY_COLOR
           : runtimeState.clayColor,
       roughness: runtimeState.clayRoughness,
       metalness: runtimeState.clayMetalness,
@@ -341,8 +351,10 @@ export function createThreeTilesMaterialManagement(
     const appearance = runtimeState.options.shadowBuildingStyle
       ? runtimeState.shadowSimulationStyle
       : null;
-    const useClayShading = runtimeState.whiteShading;
-    const effectiveClayColor = runtimeState.clayColor;
+    const useClayShading = runtimeState.whiteShading || usesBakedLightingClay();
+    const effectiveClayColor = usesBakedLightingClay()
+      ? BAKED_LIGHTING_CLAY_COLOR
+      : runtimeState.clayColor;
     runtimeState.shadowAppearanceUniforms.uShadowUniformColorMix.value =
       appearance?.uniformColor
         ? clamp(appearance.uniformColorMix ?? 1, 0, 1)

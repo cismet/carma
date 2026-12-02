@@ -353,6 +353,13 @@ export interface SharedThreeSceneLayer extends CustomLayerInterface {
   addRuntime: (runtime: SharedThreeSceneRuntime) => void;
   removeRuntime: (runtimeId: string) => void;
   hasRuntime: (runtimeId: string) => boolean;
+  /**
+   * Keep an attached runtime out of the picture while it prepares: it is
+   * updated and loads as usual, but it is not drawn, and a held terrain does
+   * not take the ground from MapLibre yet. Releasing the hold shows it in the
+   * next frame, so a new ground replaces the old one in a single step.
+   */
+  setRuntimePresentationHeld?: (runtimeId: string, held: boolean) => void;
   getScene: () => THREE.Scene;
   /** Runtimes currently attached to the shared scene, including local terrain. */
   getRuntimes: () => readonly SharedThreeSceneRuntime[];
