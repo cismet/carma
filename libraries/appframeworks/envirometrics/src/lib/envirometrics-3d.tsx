@@ -38,6 +38,8 @@ export type Envirometrics3dContextValue = {
    * camera has tilted (or is flat again)
    */
   transition: boolean;
+  /** the tilt limit of the 3D view (the top of the ramp, if there is one) */
+  maxPitch: number;
   /** the one MapLibre map, 2D and 3D */
   map: maplibregl.Map | null;
   setMap: (map: maplibregl.Map | null) => void;
@@ -49,69 +51,78 @@ const Envirometrics3dContext =
 
 const TERRAIN_EXAGGERATION = 1;
 
-const PITCH_DOWN_DURATION_MS = 600;
+/** a tilt limit that grows with the zoom, see `Envirometrics3dProvider` `tiltRamp` */
+export type EnvirometricsTiltRamp = {
+  /** MapLibre zoom (512 px tiles, the url's zoom minus 1) where the ramp starts */
+  fromZoom: number;
+  /** the limit at the map's closest zoom */
+  maxPitch: number;
+};
+
+/** how close to the ramp a camera counts as sitting on it */
+const RAMP_EDGE_TOLERANCE_DEG = 0.5;
 
 /**
- * The tilt limit in 3D: `maxPitchNear` from `nearZoom` on, the geoportal's
- * limit further out, where a view to the horizon would load half the region.
- * Zooming in raises the limit at once (a higher limit clamps nothing);
- * zooming out past `nearZoom` eases a steeper camera down first, so the lower
- * limit never cuts the pitch with a jump.
+ * The tilt ramp of the 3D view, applied to every camera update (wheel, drag,
+ * animation) through MapLibre's `transformCameraUpdate`, so it never stops a
+ * running zoom. Below `fromZoom` the limit is the geoportal's; from there it
+ * grows evenly to `maxPitch` at the map's max zoom.
+ *
+ * - No update may tilt past the ramp at its zoom, so zooming out brings a
+ *   steep camera down along the ramp.
+ * - A camera sitting on the ramp follows it while the zoom changes and
+ *   nothing else asks for a new tilt: zooming in tilts up towards the
+ *   horizon, zooming out tilts down. An animation with a tilt of its own
+ *   (home, the 3D entry) keeps it, capped by the ramp.
+ * - A flatter camera stays as it is.
+ *
+ * Returns the hard limit the camera restriction has to allow.
  */
-const useZoomDependentMaxPitch = (
+const useTiltRamp = (
   map: maplibregl.Map | null,
   active: boolean,
-  maxPitchNear: number | undefined,
-  nearZoom: number | undefined
+  ramp: EnvirometricsTiltRamp | undefined
 ): number => {
-  const [near, setNear] = useState(false);
+  const fromZoom = ramp?.fromZoom;
+  const rampMaxPitch = ramp?.maxPitch;
   useEffect(() => {
-    if (!map || !active || maxPitchNear === undefined || nearZoom === undefined) {
-      setNear(false);
+    if (!map || !active || fromZoom === undefined || rampMaxPitch === undefined) {
       return;
     }
-    let easingDown = false;
-    const onZoom = () => {
-      if (map.getZoom() >= nearZoom) setNear(true);
+    const limitAt = (zoom: number) => {
+      const toZoom = map.getMaxZoom();
+      if (zoom <= fromZoom || toZoom <= fromZoom) return DEFAULT_MAX_PITCH;
+      const t = Math.min(1, (zoom - fromZoom) / (toZoom - fromZoom));
+      return DEFAULT_MAX_PITCH + (rampMaxPitch - DEFAULT_MAX_PITCH) * t;
     };
-    const onZoomEnd = () => {
-      if (map.getZoom() >= nearZoom || easingDown) return;
-      if (map.getPitch() <= DEFAULT_MAX_PITCH) {
-        setNear(false);
-        return;
-      }
-      easingDown = true;
-      map.easeTo({ pitch: DEFAULT_MAX_PITCH, duration: PITCH_DOWN_DURATION_MS });
-      map.once("moveend", onSettled);
+    // the tilt the last update asked for, before the ramp changed it; with
+    // terrain on, MapLibre keeps that request apart from the drawn camera
+    let lastRequestedPitch: number | undefined;
+    map.transformCameraUpdate = (next) => {
+      const { zoom: zoomBefore, pitch: pitchBefore } = map.transform;
+      const limit = limitAt(next.zoom);
+      const tiltRequested =
+        lastRequestedPitch !== undefined &&
+        Math.abs(next.pitch - lastRequestedPitch) > 1e-6;
+      lastRequestedPitch = next.pitch;
+      const onRamp =
+        pitchBefore >= limitAt(zoomBefore) - RAMP_EDGE_TOLERANCE_DEG;
+      // also without a zoom change: a wheel zoom over terrain ends with one
+      // more update that carries the tilt asked for at its start
+      if (onRamp && !tiltRequested) return { pitch: limit };
+      if (next.pitch > limit) return { pitch: limit };
+      return {};
     };
-    // the zoom's own moveend comes right after zoomend, while the pitch is
-    // still easing down; the limit drops only once the camera is down
-    const onSettled = () => {
-      if (map.getZoom() >= nearZoom) {
-        easingDown = false;
-        return;
-      }
-      if (map.getPitch() > DEFAULT_MAX_PITCH + 0.5) {
-        if (!map.isMoving()) {
-          map.easeTo({ pitch: DEFAULT_MAX_PITCH, duration: PITCH_DOWN_DURATION_MS });
-        }
-        map.once("moveend", onSettled);
-        return;
-      }
-      easingDown = false;
-      setNear(false);
+    const onMoveEnd = () => {
+      lastRequestedPitch = undefined;
     };
-    onZoom();
-    onZoomEnd();
-    map.on("zoom", onZoom);
-    map.on("zoomend", onZoomEnd);
+    map.on("moveend", onMoveEnd);
     return () => {
-      map.off("zoom", onZoom);
-      map.off("zoomend", onZoomEnd);
-      map.off("moveend", onSettled);
+      map.off("moveend", onMoveEnd);
+      map.transformCameraUpdate = null;
     };
-  }, [map, active, maxPitchNear, nearZoom]);
-  return near && maxPitchNear !== undefined ? maxPitchNear : DEFAULT_MAX_PITCH;
+  }, [map, active, fromZoom, rampMaxPitch]);
+  return rampMaxPitch ?? DEFAULT_MAX_PITCH;
 };
 
 /**
@@ -124,8 +135,7 @@ const useZoomDependentMaxPitch = (
 export const Envirometrics3dProvider = ({
   initial3d = false,
   terrainSource = WUPPERTAL_TERRAIN_SOURCE_ID,
-  maxPitchNear,
-  nearZoom,
+  tiltRamp,
   children,
 }: {
   /** open in 3D, e.g. from the `3d` flag of a link */
@@ -133,12 +143,10 @@ export const Envirometrics3dProvider = ({
   /** the terrain source the 3D styles bring */
   terrainSource?: string;
   /**
-   * a steeper tilt limit close in; without it (or `nearZoom`) the limit is
-   * the geoportal's everywhere
+   * a tilt limit that grows with the zoom; without it the limit is the
+   * geoportal's everywhere
    */
-  maxPitchNear?: number;
-  /** MapLibre zoom (512 px tiles, the url's zoom minus 1) from which `maxPitchNear` applies */
-  nearZoom?: number;
+  tiltRamp?: EnvirometricsTiltRamp;
   children: ReactNode;
 }) => {
   const [is3d, setIs3d] = useState(initial3d);
@@ -148,7 +156,7 @@ export const Envirometrics3dProvider = ({
   const { updateHashState } = useHashState();
 
   const cameraFree = is3d || transition;
-  const maxPitch = useZoomDependentMaxPitch(map, cameraFree, maxPitchNear, nearZoom);
+  const maxPitch = useTiltRamp(map, cameraFree, tiltRamp);
 
   const { toggle } = useLibre3dToggle(map, {
     libre3d: is3d,
@@ -156,6 +164,10 @@ export const Envirometrics3dProvider = ({
     setLibre3d: setIs3d,
     setTransition,
     maxPitch,
+    // at the end of a gesture MapLibre would move the center to the terrain
+    // under the screen middle; in a steep view that is a hill kilometres
+    // away and the camera is thrown there (FreeCamera turns it off as well)
+    centerClampedToGround: false,
   });
   useTerrainWhileCameraFree(map, true, terrainSource, TERRAIN_EXAGGERATION);
 
@@ -164,13 +176,14 @@ export const Envirometrics3dProvider = ({
   // geoportal's cameraRestriction addon does with "unless3dLayersActive"
   const cameraOwner = useRef(Symbol("envirometrics3d")).current;
   // a new limit replaces the request in place; dropping it in between would
-  // let the flat 2D restriction win for a moment and snap the camera flat
+  // let the flat 2D restriction win for a moment and snap the camera flat.
+  // The center stays off the ground here too, for a gesture while leaving
   useEffect(() => {
     if (!map || !cameraFree) return;
     setAddonCameraRestriction(
       map,
       cameraOwner,
-      { restricted: false, maxPitch },
+      { restricted: false, maxPitch, centerClampedToGround: false },
       ADDON_CAMERA_RESTRICTION_PRIORITY.ROUTE
     );
   }, [map, cameraFree, cameraOwner, maxPitch]);
@@ -218,8 +231,15 @@ export const Envirometrics3dProvider = ({
   );
 
   const value = useMemo(
-    () => ({ is3d, transition, map, setMap: handleSetMap, toggle3d: toggle }),
-    [is3d, transition, map, handleSetMap, toggle]
+    () => ({
+      is3d,
+      transition,
+      maxPitch,
+      map,
+      setMap: handleSetMap,
+      toggle3d: toggle,
+    }),
+    [is3d, transition, maxPitch, map, handleSetMap, toggle]
   );
 
   return (

@@ -53,11 +53,11 @@ export const TILESET_COLOR_CORRECTIONS: Readonly<
   ])
 );
 
-/** Cesium let the camera tilt to 85°; MapLibre allows the same close in */
-export const LIBRE_MAX_PITCH = 85;
-
-/** MapLibre zoom from which `LIBRE_MAX_PITCH` applies (21 in the url) */
-export const LIBRE_NEAR_ZOOM = 20;
+/**
+ * The tilt limit in 3D grows from the geoportal's 60° at MapLibre zoom 19
+ * (20 in the url) to the 85° Cesium allowed at the closest zoom.
+ */
+export const LIBRE_TILT_RAMP = Object.freeze({ fromZoom: 19, maxPitch: 85 });
 
 /** the tilt the 3D view eases to when it opens on a flat view */
 export const LIBRE_ENTRY_PITCH = 60;
