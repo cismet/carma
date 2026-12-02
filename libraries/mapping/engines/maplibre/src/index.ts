@@ -346,6 +346,7 @@ export {
 } from "./lib/runtime/integrations/shared-three-scene-camera-preview";
 export {
   acquireSharedThreeScene,
+  getSharedThreeSceneLayer,
   getSharedThreeSceneLayerRuntimes,
 } from "./lib/runtime/integrations/shared-three-scene-registry";
 export {
@@ -489,6 +490,7 @@ export type {
   TilesRuntimeDebugState,
 } from "./lib/runtime/diagnostics/tile-diagnostic-state";
 export {
+  getMapPlaneHeight,
   getTiles3dRuntimeHandles,
   subscribeTiles3dRuntimeHandles,
 } from "./lib/runtime/integrations/tiles3d-runtime-handles";
