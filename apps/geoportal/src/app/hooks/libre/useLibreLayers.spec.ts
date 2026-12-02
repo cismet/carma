@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   layerOptions: [] as unknown[],
   measurement3dServices: null as object | null,
   libre3d: false,
+  libre3dTransition: false,
   selected3d: {} as Record<string, number>,
   background3dOpacityByCategory: {} as Record<string, number>,
   background3dMainOpacity: 1,
@@ -51,7 +52,7 @@ vi.mock("../../store/slices/mapping", () => ({
 }));
 vi.mock("../../store/slices/ui", () => ({
   getLibre3d: () => state.libre3d,
-  getLibre3dTransition: () => false,
+  getLibre3dTransition: () => state.libre3dTransition,
 }));
 vi.mock("../../config/backgroundConfig", () => ({
   backgroundConfig: { namedLayers: {} },
@@ -151,6 +152,7 @@ describe("useLibreLayers with conditional layers", () => {
     state.layerOptions = [];
     state.measurement3dServices = null;
     state.libre3d = false;
+    state.libre3dTransition = false;
     state.selected3d = {};
     state.background3dOpacityByCategory = {};
     state.background3dMainOpacity = 1;
@@ -182,6 +184,37 @@ describe("useLibreLayers with conditional layers", () => {
       expect.objectContaining({ style: "models-a", opacity: 0.2 }),
     ]);
     expect(lastBaseOpacity()).toBe(0.5);
+  });
+
+  it("draws the 3D base map from the first frame of entering 3D", () => {
+    state.libre3d = true;
+    state.libre3dTransition = true;
+    renderHook(() => useLibreLayers());
+
+    expect(state.drawnBackgrounds.at(-1)).toEqual(
+      expect.objectContaining({ id: "background", layers: "base-a" })
+    );
+  });
+
+  it("keeps the 3D base map under the 3D models while leaving 3D", () => {
+    state.libre3dTransition = true;
+    const styles = renderHook(() => useLibreLayers()).result.current.map(
+      (layer) => (layer as { style?: string }).style
+    );
+
+    expect(styles).toEqual(["models-a"]);
+    expect(state.drawnBackgrounds.at(-1)).toEqual(
+      expect.objectContaining({ id: "background", layers: "base-a" })
+    );
+  });
+
+  it("draws the 2D background once the way back to 2D is over", () => {
+    renderHook(() => useLibreLayers());
+
+    expect(state.drawnBackgrounds.at(-1)).toEqual({
+      id: "background",
+      visible: true,
+    });
   });
 
   it("draws the picked 3D option's base map and models in place of the 2D one", () => {
