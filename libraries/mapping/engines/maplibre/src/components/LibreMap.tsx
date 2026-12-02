@@ -116,6 +116,10 @@ import {
   withTilesetColorCorrection,
 } from "./Tiles3dLayerManager";
 import type { Tiles3dConfig } from "./Tiles3dLayerManager";
+import {
+  holdTilesetGroundShadows,
+  releaseTilesetGroundShadows,
+} from "../lib/style-composition/tileset-ground-shadows";
 import { PointCloudLayerManager } from "./PointCloudLayerManager";
 import { PointCloudElevatedSymbolsManager } from "./PointCloudElevatedSymbolsManager";
 import {
@@ -649,6 +653,25 @@ export const LibreMap = ({
     [layers]
   );
   const hidingManagerRef = useRef<HidingForwardingManager | null>(null);
+  // Baked ground shadows wait for their buildings, see tileset-ground-shadows:
+  // the tilesets that have shown theirs, and the style before the hold.
+  const groundShadowTilesetsShownRef = useRef(new Set<string>());
+  const composedStyleRef = useRef<StyleSpecification | null>(null);
+  const handleBuildingsShownChange = useCallback(
+    (tilesetUrl: string, shown: boolean) => {
+      const shownTilesets = groundShadowTilesetsShownRef.current;
+      if (!shown) {
+        shownTilesets.delete(tilesetUrl);
+        return;
+      }
+      shownTilesets.add(tilesetUrl);
+      const mapInstance = map.current;
+      const composedStyle = composedStyleRef.current;
+      if (mapInstance && composedStyle)
+        releaseTilesetGroundShadows(mapInstance, composedStyle, tilesetUrl);
+    },
+    []
+  );
   const detachNonTiledRef = useRef<(() => void) | null>(null);
   const detachTerrainZoomRef = useRef<(() => void) | null>(null);
   const selectedFeaturesRef = useRef<
@@ -2032,11 +2055,16 @@ export const LibreMap = ({
           // that command into every single diff. The map's terrain is what
           // counts anyway, restored further down, so the style is handed
           // exactly what the map already has.
-          let styleForMap = style;
+          composedStyleRef.current = style;
+          const heldStyle = holdTilesetGroundShadows(
+            style,
+            groundShadowTilesetsShownRef.current
+          );
+          let styleForMap = heldStyle;
           if (currentTerrain) {
-            styleForMap = { ...style, terrain: currentTerrain };
-          } else if (style.terrain) {
-            const { terrain: _unusedTerrain, ...withoutTerrain } = style;
+            styleForMap = { ...heldStyle, terrain: currentTerrain };
+          } else if (heldStyle.terrain) {
+            const { terrain: _unusedTerrain, ...withoutTerrain } = heldStyle;
             styleForMap = withoutTerrain as StyleSpecification;
           }
 
@@ -2919,6 +2947,7 @@ export const LibreMap = ({
           key={config.tilesetUrl}
           config={config}
           layerOpacity={config.layerOpacity}
+          onBuildingsShownChange={handleBuildingsShownChange}
         />
       ))}
       {/* Point clouds named by a style's own metadata, see PointCloudLayerManager */}
