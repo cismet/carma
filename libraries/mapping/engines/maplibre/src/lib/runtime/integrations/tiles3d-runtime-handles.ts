@@ -1,4 +1,5 @@
 import type { Map as MaplibreMap } from "maplibre-gl";
+import { getStandaloneTerrainClaims } from "./shared-three-terrain-registry";
 import type { ThreeTilesRuntime } from "./three-tiles-runtime-types";
 
 /**
@@ -64,4 +65,22 @@ export const subscribeTiles3dRuntimeHandles = (
   return () => {
     entry.listeners.delete(listener);
   };
+};
+
+/**
+ * The terrain height (metres in the terrain's frame, NHN for Wuppertal) at
+ * which the map plane lies. A standalone tileset (the mesh) is lowered until
+ * its ground under the layer origin meets the plane, so geometry that carries
+ * absolute heights has to be lowered by the same amount to stand on it. With
+ * MapLibre terrain, or flat, the plane is at 0. Read it per frame: the
+ * tileset refines its ground reference while finer tiles arrive.
+ */
+export const getMapPlaneHeight = (map: MaplibreMap): number => {
+  const handles = entries.get(map)?.handles;
+  if (!handles) return 0;
+  for (const id of getStandaloneTerrainClaims(map)) {
+    const runtime = handles.get(id);
+    if (runtime) return -runtime.placement.getHeightOffset();
+  }
+  return 0;
 };
