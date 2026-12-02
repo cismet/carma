@@ -103,6 +103,44 @@ describe("shared three scene layer.ground", () => {
     }
   });
 
+  it("starts the shadow display transform with the shadow view, not while it is held", () => {
+    const host = createProgressiveHost();
+    const renderer = host.layer.getRenderer!()!;
+    const addGround = () =>
+      host.layer.addRuntime({
+        id: "shadow-ground",
+        originLngLat: [7.15, 51.25],
+        root: new THREE.Group(),
+        update: vi.fn(),
+        dispose: vi.fn(),
+      });
+    try {
+      expect(renderer.toneMapping).toBe(THREE.AgXToneMapping);
+      addGround();
+      host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+      // The plain view is still on screen: its baked colours stay as they are.
+      expect(renderer.toneMapping).toBe(THREE.NoToneMapping);
+      host.layer.setAccumulationController(null);
+      host.layer.setAccumulationController(host.controller);
+      expect(renderer.toneMapping).toBe(THREE.NoToneMapping);
+
+      host.layer.setRuntimePresentationHeld!("shadow-ground", false);
+      expect(renderer.toneMapping).toBe(THREE.AgXToneMapping);
+
+      host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+      host.layer.removeRuntime("shadow-ground");
+      expect(renderer.toneMapping).toBe(THREE.AgXToneMapping);
+
+      addGround();
+      host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+      host.layer.setAccumulationController(null);
+      host.layer.setRuntimePresentationHeld!("shadow-ground", false);
+      expect(renderer.toneMapping).toBe(THREE.NoToneMapping);
+    } finally {
+      host.layer.onRemove!(host.map as never, host.gl as never);
+    }
+  });
+
   it("projects the captured MapLibre ground pass before terrain lighting", () => {
     const material = new THREE.MeshLambertMaterial();
     const texture = new THREE.Texture();
