@@ -71,8 +71,8 @@ export const useLibreLayers = (): LibreLayer[] => {
     );
     const standaloneMeshOnly =
       userLayers.length > 0 && userLayers.every(layerIsStandaloneMesh);
-    // while entering or leaving, the 3D styles lie on the 2D background so
-    // the map never goes blank and the camera stays free until it is flat
+    // while leaving, the 3D styles and their base map stay so the camera
+    // stays free until it is flat
     const category3d =
       (libre3d || libre3dTransition) && backgroundLayer
         ? findBackgroundCategory(backgroundLayer.id)
@@ -92,15 +92,17 @@ export const useLibreLayers = (): LibreLayer[] => {
         )
       : undefined;
     const main3d = opacity3d?.main ?? 1;
-    const shownBackground =
-      option3d && !libre3dTransition
-        ? option3d.base && {
-            ...toBackgroundLayer(option3d.base),
-            id: backgroundLayer.id,
-            opacity: (backgroundLayer.opacity ?? 1) * main3d,
-            visible: backgroundLayer.visible,
-          }
-        : backgroundLayer;
+    // 3D has base maps of its own, and the 2D one never lies under the 3D
+    // styles: entering, the 3D base is there from the first frame; leaving,
+    // it stays until the camera is flat and the 3D styles go
+    const shownBackground = option3d
+      ? option3d.base && {
+          ...toBackgroundLayer(option3d.base),
+          id: backgroundLayer.id,
+          opacity: (backgroundLayer.opacity ?? 1) * main3d,
+          visible: backgroundLayer.visible,
+        }
+      : backgroundLayer;
     const background2d = !shownBackground
       ? []
       : geoportalBackgroundToLibreLayers(shownBackground, namedLayers, {
