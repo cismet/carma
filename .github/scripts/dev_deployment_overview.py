@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write the overview of the carma-dev-deployments org.
+"""Write the overview of a carma dev deployment org (DEV_ORG, default carma-dev-deployments;
+also used for carma-dev-playground-deployments).
 
 Two files, both into the directory given as the only argument:
 
-- profile/README.md: the table on https://github.com/carma-dev-deployments
-- deployments.json: the same data for the dashboard at https://carma-dev-deployments.github.io/,
+- profile/README.md: the table on https://github.com/<org>
+- deployments.json: the same data for the dashboard at https://<org>.github.io/,
   which reads it from raw.githubusercontent.com and so needs no GitHub API calls for it
 
 For every repository that deployment-config.json deploys to the dev org (targets auto.dev,
@@ -14,7 +15,9 @@ the commit message), plus the live target of the same project with its version: 
 "version" of the app's src/version.json in the live build. The commit message names the commit
 the deploy run started from; a live deploy with a version bump commits the new version.json
 right on top of it and builds that, so the bump commit whose parent is the named commit holds
-the deployed version.
+the deployed version. The Live column only appears when at least one project has a live target
+outside its own dev repository (has_live in deployments.json); playgrounds deploy live into the
+dev repository itself. Projects whose name starts with "__disabled" are skipped.
 
 Output is deterministic (no "generated at" stamp), so the workflow only commits when a
 deployment changed.
@@ -37,6 +40,21 @@ DASHBOARD = f"https://{ORG}.github.io/"
 TZ = ZoneInfo("Europe/Berlin")
 DEPLOY_COMMIT = re.compile(r"cismet/carma@([0-9a-f]{40})")
 
+# Heading, intro and first column of the README per org.
+SITES = {
+    "carma-dev-deployments": {
+        "title": "carma dev deployments",
+        "intro": "The apps of [{repo}](https://github.com/{repo}) as built from its `dev` branch, one repository per app. A push to `dev` rebuilds the apps it touches; a single app can also be deployed by hand from the Deployment workflow.",
+        "column": "App",
+    },
+    "carma-dev-playground-deployments": {
+        "title": "carma playground deployments",
+        "intro": "The playgrounds of [{repo}](https://github.com/{repo}) as built from its `dev` branch, one repository per playground. A push to `dev` rebuilds the playgrounds it touches; a single playground can also be deployed by hand from the Deployment workflow.",
+        "column": "Playground",
+    },
+}
+SITE = SITES.get(ORG, {**SITES["carma-dev-deployments"], "title": ORG})
+
 
 def pages_url(org, name, homepage=None):
     url = homepage or f"https://{org}.github.io/{name}/"
@@ -47,6 +65,8 @@ def read_targets(config):
     """Map dev org repository -> {project, target} from deployment-config.json."""
     targets = {}
     for project, entry in config["projects"].items():
+        if project.startswith("__disabled"):
+            continue
         deployment = entry.get("deployment", {})
         for kind, name in (("auto", "dev"), ("manual", "dev"), ("manual", "stable")):
             pages = deployment.get(kind, {}).get(name, {}).get("pages") or {}
@@ -162,7 +182,8 @@ def collect():
         for name, r in sorted(repos.items())
         if name not in targets and name != ".github" and not name.endswith(".github.io")
     ]
-    return {"org": ORG, "source": REPO, "deployments": deployments, "missing": missing, "others": others}
+    has_live = any(d["live"] and d["live"]["kind"] != "same" for d in deployments)
+    return {"org": ORG, "source": REPO, "has_live": has_live, "deployments": deployments, "missing": missing, "others": others}
 
 
 # ---------- README ----------
@@ -203,8 +224,12 @@ def live_cell(live):
 
 
 def readme(data):
+    has_live = data["has_live"]
+    header = [f"| {SITE['column']} | Deployed | carma commit |" + (" Live |" if has_live else ""),
+              "|---|---|---|" + ("---|" if has_live else "")]
     rows = lambda items: [
-        f"| [{cell(d['project'])}]({d['url']}) | {when(d['deployed']['at']) if d['deployed'] else 'not built yet'} | {commit_cell(d['deployed'])} | {live_cell(d['live'])} |"
+        f"| [{cell(d['project'])}]({d['url']}) | {when(d['deployed']['at']) if d['deployed'] else 'not built yet'} | {commit_cell(d['deployed'])} |"
+        + (f" {live_cell(d['live'])} |" if has_live else "")
         for d in items
     ]
     dev = [d for d in data["deployments"] if d["target"] == "dev"]
@@ -216,14 +241,13 @@ def readme(data):
     out.append(f'  <img alt="cismet" height="28" src="{DASHBOARD}cismet-wordmark-light.svg">')
     out.append('</picture>')
     out.append("")
-    out.append("### carma dev deployments")
+    out.append(f"### {SITE['title']}")
     out.append("")
-    out.append(f"The apps of [{REPO}](https://github.com/{REPO}) as built from its `dev` branch, one repository per app. A push to `dev` rebuilds the apps it touches; a single app can also be deployed by hand from the Deployment workflow. Times are German local time.")
+    out.append(SITE["intro"].format(repo=REPO) + " Times are German local time.")
     out.append("")
     out.append(f"**[Dashboard with search, QR codes and the latest deploy runs]({DASHBOARD})**")
     out.append("")
-    out.append("| App | Deployed | carma commit | Live |")
-    out.append("|---|---|---|---|")
+    out.extend(header)
     out.extend(rows(dev))
     out.append("")
     if stable:
@@ -231,8 +255,7 @@ def readme(data):
         out.append("")
         out.append("Deployed by hand with target `stable`, for demos that must not change with every push.")
         out.append("")
-        out.append("| App | Deployed | carma commit | Live |")
-        out.append("|---|---|---|---|")
+        out.extend(header)
         out.extend(rows(stable))
         out.append("")
     if data["missing"]:

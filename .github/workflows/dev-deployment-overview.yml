@@ -2,7 +2,7 @@ name: Dev Deployment Overview
 
 run-name: 📋 Update the dev deployment overview
 
-# Rewrites the overview of the dev deployment organization in its repository <org>/.github:
+# Rewrites the overview of each dev deployment organization (apps, playgrounds) in its repository <org>/.github:
 # profile/README.md (the table on https://github.com/<org>) and deployments.json, which the
 # dashboard at https://<org>.github.io/ reads. Live deploys run through the same Deployment
 # workflow, so the live column follows them as well.
@@ -19,13 +19,18 @@ concurrency:
   group: dev-deployment-overview
   cancel-in-progress: false
 
-env:
-  DEV_ORG: carma-dev-deployments
-
 jobs:
   overview:
-    name: 📋 Write the organization profile README and deployments.json
+    name: 📋 ${{ matrix.org }}
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        org: [carma-dev-deployments, carma-dev-playground-deployments]
+
+    env:
+      DEV_ORG: ${{ matrix.org }}
 
     permissions:
       contents: read
@@ -74,7 +79,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## 📋 Dev Deployment Overview"
+            echo "## 📋 Dev Deployment Overview: ${{ env.DEV_ORG }}"
             echo ""
             if [ "${{ steps.push.outputs.changed }}" = "true" ]; then
               echo "Updated https://github.com/${{ env.DEV_ORG }}"
