@@ -11,32 +11,16 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
+from github_api import get_all as gh
 
 ORG = os.environ.get("PREVIEW_ORG", "carma-pr-deployments")
 REPO = os.environ.get("SOURCE_REPO", "cismet/carma")
 OLD_BASE = "https://cismet.github.io/carma-pr-deployments"
 DASHBOARD = f"https://{ORG}.github.io/"
 TZ = ZoneInfo("Europe/Berlin")
-
-
-def gh(path):
-    """GET a list endpoint, following the Link header across all pages."""
-    url = "https://api.github.com" + path
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    items = []
-    while url:
-        req = urllib.request.Request(url)
-        req.add_header("Accept", "application/vnd.github+json")
-        if token:
-            req.add_header("Authorization", f"Bearer {token}")
-        with urllib.request.urlopen(req, timeout=30) as res:
-            items.extend(json.load(res))
-            nxt = re.search(r'<([^>]+)>;\s*rel="next"', res.headers.get("Link") or "")
-        url = nxt.group(1) if nxt else None
-    return items
 
 
 def deploy_apps(body):

@@ -31,6 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           sparse-checkout: |
+            .github/scripts/github_api.py
             .github/scripts/pr_preview_overview.py
             deployment-config.json
           sparse-checkout-cone-mode: false
