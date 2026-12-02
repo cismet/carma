@@ -30,6 +30,13 @@ export type Libre3dOption = {
   styles: string[];
   /** drawn instead of `styles` while the shadow simulation runs */
   shadowStyles?: string[];
+  /**
+   * the styles' lighting is baked: their building colours are precomputed
+   * light, their other layers precomputed shadows. Under the shadow
+   * simulation the buildings are drawn as white lit clay and the other layers
+   * are hidden, so the same building set serves both views.
+   */
+  bakedLighting?: boolean;
   /** the models' opacity until the visitor moves their slider, 0 to 1 */
   opacity?: number;
   /** replaces the category's `description3d`, e.g. for other buildings */
@@ -110,8 +117,6 @@ export type BackgroundConfigOverride = {
 
 const LOD2_3D_HELL_STYLE =
   "https://tiles.cismet.de/lod2_3d_hell/lod2-3d-hell.style.json";
-const LOD2_3D_WEISS_STYLE =
-  "https://tiles.cismet.de/lod2_3d_hell/lod2-3d-weiss.style.json";
 const MESH_2024_STYLE = "https://tiles.cismet.de/mesh2024/style.json";
 
 /** the app-wide base maps of the plain geoportal */
@@ -230,13 +235,13 @@ export const geoportalBackgroundConfig: BackgroundConfig = {
         {
           base: "grundkarteHell",
           styles: [LOD2_3D_HELL_STYLE],
-          shadowStyles: [LOD2_3D_WEISS_STYLE],
+          bakedLighting: true,
           opacity: 0.9,
         },
         {
           base: "alkisStrassenRvr",
           styles: [LOD2_3D_HELL_STYLE],
-          shadowStyles: [LOD2_3D_WEISS_STYLE],
+          bakedLighting: true,
           opacity: 0.9,
         },
       ],
