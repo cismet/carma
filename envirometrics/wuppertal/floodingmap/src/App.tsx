@@ -5,6 +5,7 @@ import GenericModalApplicationMenu from "react-cismap/topicmaps/menu/ModalApplic
 
 import {
   EnvirometricsMap,
+  useEnvirometrics3d,
   type EnvirometricsControlState,
   type EnvirometricsMapProps,
 } from "@carma-appframeworks/envirometrics";
@@ -24,9 +25,10 @@ import {
   LIBRE_HOME_PITCH,
   LIBRE_HOME_ZOOM,
   LIBRE_MAP_BACKGROUND_COLOR,
+  TILESET_COLOR_CORRECTIONS,
+  getLibre3dLayers,
 } from "./config/libre.config";
 import { DEFAULT_HOME_VIEW_REF } from "./config/view.config";
-import { useFlooding3d } from "./hooks/useFlooding3d";
 import { useFloodingmapInitialValues } from "./hooks/useFloodingmapInitialValues";
 import { useFloodingSelection } from "./hooks/useFloodingSelection";
 import versionData from "./version.json";
@@ -41,13 +43,11 @@ const onToggleState = (
 
 /**
  * Without HW-Schutz the scenario's hazard layer, with it the notes on the
- * protection structures. In 3D the water surface stands for both.
+ * protection structures. In 3D both lie on the ground, as in 2D.
  */
 const getAdditionalLibreLayers = (
-  state: EnvirometricsControlState,
-  { is3d }: { is3d: boolean }
+  state: EnvirometricsControlState
 ): LibreLayer[] => {
-  if (is3d) return [];
   const simulation = config.config.simulations[state.selectedSimulation];
   if (!state.customInfoBoxToggleState) {
     const layers = simulation?.gefaehrdungsLayer as string | undefined;
@@ -70,6 +70,10 @@ const getAdditionalLibreLayers = (
   return state.selectedSimulation !== 2 ? [NOTES_LAYER] : [];
 };
 
+/** the 3D background of the chosen info box background, as in geoportal 1.5 */
+const libre3dLayers = (state: EnvirometricsControlState) =>
+  getLibre3dLayers(state.selectedBackground);
+
 const LIBRE_MAP_PROPS: EnvirometricsMapProps["libreMapProps"] = {
   backgroundColor: LIBRE_MAP_BACKGROUND_COLOR,
 };
@@ -81,7 +85,9 @@ function FloodingmapAppContent({ is3dSupported }: { is3dSupported: boolean }) {
   const { homeCenter, homeLeafletZoom, initialEnviroMetricState } =
     useFloodingmapInitialValues();
 
-  const { is3d, map, setMap } = useFlooding3d();
+  const view3d = useEnvirometrics3d();
+  const is3d = view3d?.is3d ?? false;
+  const map = view3d?.map ?? null;
   const { onGazetteerSelection } = useFloodingSelection(map);
 
   const onHomeClick = useCallback(() => {
@@ -134,12 +140,12 @@ function FloodingmapAppContent({ is3dSupported }: { is3dSupported: boolean }) {
           customInfoBoxDerivedToggleState={onToggleState}
           customInfoBoxDerivedToggleClickable={enableControlStateToggle}
           additionalLibreLayers={getAdditionalLibreLayers}
-          setLibreMap={setMap}
+          libre3dLayers={libre3dLayers}
+          tilesetColorCorrections={TILESET_COLOR_CORRECTIONS}
           libreMapProps={LIBRE_MAP_PROPS}
         >
           <MapControls
-            // 2D first; the 3D switch comes back once 2D matches the old map
-            is3dSupported={false}
+            is3dSupported={is3dSupported}
             onHomeClick={onHomeClick}
             onGazetteerSelection={onGazetteerSelection}
           />

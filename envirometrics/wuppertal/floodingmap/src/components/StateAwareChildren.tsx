@@ -1,42 +1,32 @@
 import { useContext } from "react";
 
-import { EnviroMetricMapContext } from "@carma-appframeworks/envirometrics";
-
-import { HGK_KEYS } from "../config/app.config";
 import {
-  useFeatureInfo3d,
+  EnviroMetricMapContext,
+  useEnvirometrics3d,
+} from "@carma-appframeworks/envirometrics";
+
+import {
   useFeatureInfoQueryHashSync,
   useRestoreFeatureInfoQuery,
 } from "../hooks/feature-info";
-import { useFlooding3d } from "../hooks/useFlooding3d";
-import { useFloodWater3d } from "../hooks/useFloodWater3d";
 import { useNotesInteraction } from "./notes-layer";
 
 /**
  * Context-reading child of EnvirometricsMap: the feature info query in the
- * url, the notes' clicks, and in 3D the model's water and the staff gauge.
+ * url and the notes' clicks. In 3D the model layers lie on the ground as in
+ * 2D (geoportal 1.5 behaviour); the 3D water surface and the staff gauge
+ * (useFloodWater3d, useFeatureInfo3d) are not mounted.
  */
 export const StateAwareChildren = () => {
   const { controlState } = useContext(EnviroMetricMapContext);
   const isHWS = Boolean(controlState.customInfoBoxToggleState);
 
-  const { map, is3d } = useFlooding3d();
-  const map3d = is3d ? map : null;
+  const map = useEnvirometrics3d()?.map ?? null;
 
   useRestoreFeatureInfoQuery();
   useFeatureInfoQueryHashSync();
-  useFeatureInfo3d(map3d);
 
-  useNotesInteraction(
-    is3d ? null : map,
-    isHWS && controlState.selectedSimulation !== 2
-  );
-
-  // the model's water of the chosen scenario in 3D
-  const scenarioKeys = HGK_KEYS[controlState.selectedSimulation as 0 | 1 | 2];
-  const scenarioKey =
-    isHWS && "hws" in scenarioKeys ? scenarioKeys.hws : scenarioKeys?.noHws;
-  useFloodWater3d(map3d, scenarioKey);
+  useNotesInteraction(map, isHWS && controlState.selectedSimulation !== 2);
 
   return null;
 };

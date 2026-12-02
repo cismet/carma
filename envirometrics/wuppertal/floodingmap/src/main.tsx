@@ -28,6 +28,8 @@ import {
   SCENE_VIEW_STATE_ALTITUDE_HASH_KEYS,
 } from "@carma-providers/hash-state";
 
+import { Envirometrics3dProvider } from "@carma-appframeworks/envirometrics";
+
 import App from "./App";
 import { SYNC_TOKEN } from "./config/app.config";
 import { gazDataConfig } from "./config/gazData";
@@ -35,14 +37,13 @@ import {
   FLOODINGMAP_HASH_PARAM_NAME_ORDER,
   FLOODINGMAP_STATE_KEY_TO_HASH_PARAM_VALUE_CODEC_MAP,
 } from "./config/hash-state.config";
-import { Flooding3dProvider } from "./hooks/useFlooding3d";
 suppressReactCismapErrors();
 
 const enableSync = true;
 
-// WebGL detected synchronously at module load: an options-free URL launches 3D
-// only when the device can draw it; otherwise 2D. This is the single source of
-// truth for the launch mode, resolved from the URL before the app mounts.
+// WebGL detected synchronously at module load: a 3D link opens the 3D view only
+// when the device can draw it. Without a mode in the url the map opens in 2D,
+// as the geoportal does. Resolved from the URL before the app mounts.
 let hasWebGL = false;
 detectWebGLContext((flag) => {
   hasWebGL = flag;
@@ -50,7 +51,7 @@ detectWebGLContext((flag) => {
 
 const readInitial3dFromHash = (): boolean => {
   const mode = resolveHashLaunchMode(getHashParams(), {
-    defaultMode: hasWebGL ? HASH_LAUNCH_MODE.THREE_D : HASH_LAUNCH_MODE.TWO_D,
+    defaultMode: HASH_LAUNCH_MODE.TWO_D,
     // Wire the codec's altitude key(s) into the 3D check so this app — not the
     // shared util — owns the codec coupling.
     altitudeKeys: SCENE_VIEW_STATE_ALTITUDE_HASH_KEYS,
@@ -90,13 +91,9 @@ const appWithContext = (
           >
             <LibreContextProvider>
               <MapSelectionProvider>
-                <Flooding3dProvider initial3d={initial3d}>
-                  {enableSync ? (
-                    syncedApp
-                  ) : (
-                    <App is3dSupported={hasWebGL} />
-                  )}
-                </Flooding3dProvider>
+                <Envirometrics3dProvider initial3d={initial3d}>
+                  {enableSync ? syncedApp : <App is3dSupported={hasWebGL} />}
+                </Envirometrics3dProvider>
               </MapSelectionProvider>
             </LibreContextProvider>
           </MapFrameworkSwitcherProvider>
