@@ -240,6 +240,9 @@ export {
   formatLevel,
   resolveLook,
   resolveTerrainSource,
+  sampleTerrainHeight,
+  createFloodLayer,
+  mountStaffGauge,
   floodStateStorageKey,
   NRW_DGM1_TERRAIN,
   FLOOD_ICON_COLOR,
@@ -254,9 +257,14 @@ export {
   type FloodDefinition,
   type FloodLook,
   type FloodRange,
+  type FloodLayerHandle,
+  type FloodLayerOptions,
   type FloodSimulationConfig,
   type FloodState,
+  type FloodSurfaceSource,
   type FloodTerrainSource,
+  type StaffGaugeHandle,
+  type StaffGaugePlacement,
   type UseFloodLayerRowOptions,
 } from "./addons/FloodSimulation";
 export {
@@ -438,7 +446,11 @@ export {
   LayerVisibility,
   type LayerVisibilityConfig,
 } from "./addons/LayerVisibility";
-export { LibreTerrain, type LibreTerrainConfig } from "./addons/LibreTerrain";
+export {
+  LibreTerrain,
+  useTerrainWhileCameraFree,
+  type LibreTerrainConfig,
+} from "./addons/LibreTerrain";
 export { TiltedModels, type TiltedModelsConfig } from "./addons/TiltedModels";
 export {
   MEASUREMENT3D_LAYER_ID,

@@ -6,7 +6,26 @@ import {
 } from "maplibre-gl";
 import * as THREE from "three";
 
+import {
+  getMapPlaneHeight,
+  getSharedThreeSceneLayer,
+  hasStandaloneTerrain,
+  type SharedThreeSceneLayer,
+  type SharedThreeSceneRuntime,
+} from "@carma-mapping/engines/maplibre";
+
 import type { FloodLook } from "./flood-actions";
+import {
+  buildSurfaceSoup,
+  loadSurfaceLayer,
+  loadSurfaceTile,
+  surfaceTileId,
+  surfaceTilesForView,
+  type FloodSurfaceSource,
+  type SurfaceLayer,
+  type SurfaceTileKey,
+} from "./model-surface";
+import type { QuantizedMeshTile } from "./quantized-mesh";
 import {
   loadTerrainPatch,
   NO_DATA_BELOW,
@@ -37,6 +56,12 @@ import {
  * All of it is tuned by a `FloodLook` and fades out towards overview scale,
  * where a wave would be smaller than a screen pixel. This is a city's map, so
  * the defaults stay well short of a rendering demo.
+ *
+ * Where it is drawn depends on the map. On its own the water is a custom layer
+ * in the style, placed by `beforeId`. Once the map has a shared three.js scene
+ * (a city mesh, LoD2 tiles), that scene draws last over everything below it in
+ * the style, so the water moves into it as an overlay runtime and is tested
+ * against the depth the mesh and the buildings have just written.
  */
 
 export const FLOOD_LAYER_ID = "carma-flood-simulation";
@@ -47,6 +72,12 @@ export type FloodLayerOptions = {
   terrain: ResolvedFloodTerrainSource;
   /** water level in the DEM's height frame (DHHN2016 metres for the NRW DGM1) */
   level: number;
+  /**
+   * A flood model's water surface. With it the water stands where and as high
+   * as the model says, place by place, and `level` is ignored; without it the
+   * water is the flat `level` everywhere.
+   */
+  surface?: FloodSurfaceSource;
   /** 0..1 */
   opacity: number;
   /** how the water looks and moves */
@@ -64,6 +95,8 @@ export type FloodLayerOptions = {
     maxHeight: number;
     hasData: boolean;
   }) => void;
+  /** the lowest and highest water level of the model surface in view */
+  onSurface?: (stats: { minLevel: number; maxLevel: number; hasWater: boolean }) => void;
   onLoadingChange?: (loading: boolean) => void;
   onError?: (error: unknown) => void;
 };
@@ -75,9 +108,13 @@ export type FloodLayerHandle = {
   destroy: () => void;
 };
 
-/** the swatches, muted rather than saturated: shallow water and deep water */
-const SHALLOW_COLOR = "#a6d3ee";
-const DEEP_COLOR = "#3f83c4";
+/**
+ * The swatches: shallow water and deep water. Shallow is the blue of the
+ * Cesium flooding map (0.4, 0.4, 0.85), which reads as water over asphalt and
+ * roofs alike; deep is a darker shade of it.
+ */
+const SHALLOW_COLOR = "#6666d9";
+const DEEP_COLOR = "#3a3aa6";
 
 /** repaints per second while the water moves */
 const ANIMATION_FPS = 30;
@@ -91,10 +128,25 @@ const GLINT_EXPONENT = 60;
 
 const VERTEX_SHADER = /* glsl */ `
   varying vec2 vLocal;
+  #ifdef MODEL_SURFACE
+    attribute float aSurface;
+    attribute float aWet;
+    uniform float uHeightScale;
+    varying float vSurface;
+    varying float vWet;
+  #endif
   void main() {
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    vLocal = world.xz;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec3 p = position;
+    #ifdef MODEL_SURFACE
+      // each vertex stands at the model's water level; 0 on a flat map
+      p.y = aSurface * uHeightScale;
+      vSurface = aSurface;
+      vWet = aWet;
+    #endif
+    // scene-local metres from the layer's origin; the group above the mesh
+    // only places them in whatever scene draws them
+    vLocal = p.xz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
 
@@ -125,6 +177,10 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uDrift;     // metres the pattern has drifted with the current
 
   varying vec2 vLocal;
+  #ifdef MODEL_SURFACE
+    varying float vSurface;
+    varying float vWet;
+  #endif
 
   const float TAU = 6.28318530718;
   const float GRAVITY = 9.81;
@@ -158,6 +214,16 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 
   void main() {
+    #ifdef MODEL_SURFACE
+      // where the model is dry, past the middle of a shoreline triangle
+      if (vWet < 0.5) {
+        discard;
+      }
+      float level = vSurface;
+    #else
+      float level = uLevel;
+    #endif
+
     vec2 p = uPixelOrigin + vLocal * uPixelsPerMeter;
     if (p.x < 0.5 || p.y < 0.5 || p.x > uTexSize.x - 0.5 || p.y > uTexSize.y - 0.5) {
       discard;
@@ -177,7 +243,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     }
     float ground = mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 
-    float depth = uLevel - ground;
+    float depth = level - ground;
     if (depth <= 0.0) {
       discard;
     }
@@ -254,10 +320,14 @@ const FRAGMENT_SHADER = /* glsl */ `
     }
     color = mix(color, vec3(0.96, 0.98, 1.0), foam * 0.5);
 
-    // the map has to stay legible under the water, so the ceiling is low;
+    // dense enough to read as water even where it is shallow, light enough
+    // that kerbs and road markings still show through;
     // the very edge is feathered so the shoreline is not a jagged texel stair
     float edge = smoothstep(0.0, 0.15, depth);
-    float alpha = mix(0.32, 0.55, deepness) + glint * 0.3 + foam * 0.15;
+    #ifdef MODEL_SURFACE
+      edge *= smoothstep(0.5, 0.6, vWet);
+    #endif
+    float alpha = mix(0.62, 0.78, deepness) + glint * 0.3 + foam * 0.15;
     alpha = min(alpha, 0.85) * edge * uOpacity;
     gl_FragColor = vec4(color, alpha);
   }
@@ -274,10 +344,13 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     terrain,
     beforeId,
     animate = true,
+    surface,
     onPatch,
+    onSurface,
     onLoadingChange,
     onError,
   } = options;
+  const isModel = surface !== undefined;
   const id = options.id ?? FLOOD_LAYER_ID;
 
   // Scene origin: the map centre at creation, fixed for the layer's life so
@@ -291,6 +364,12 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   let moving = look.waveSpeed > 0 || look.flowSpeed > 0;
   let disposed = false;
   let patch: TerrainPatch | null = null;
+  /** model mode: the surface triangles are in the geometry */
+  let hasSoup = false;
+  let surfaceLayer: SurfaceLayer | null = null;
+  /** model mode: the tiles the geometry was built from, or are being loaded */
+  let surfaceTilesId = "";
+  let surfaceToken = 0;
   let pendingRect: TileRect | null = null;
   let loadToken = 0;
   let renderer: THREE.WebGLRenderer | null = null;
@@ -322,8 +401,10 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     uLevel: { value: level },
     uOpacity: { value: options.opacity },
     uMetersPerScreenPixel: { value: 1 },
-    uShallow: { value: new THREE.Color(SHALLOW_COLOR) },
-    uDeep: { value: new THREE.Color(DEEP_COLOR) },
+    // three keeps colours linear, and this shader writes them out without
+    // converting back, so the uniforms carry the sRGB values the hex names
+    uShallow: { value: new THREE.Color(SHALLOW_COLOR).convertLinearToSRGB() },
+    uDeep: { value: new THREE.Color(DEEP_COLOR).convertLinearToSRGB() },
     uWaveHeight: { value: 0 },
     uWaveLength: { value: 1 },
     uShoreWidth: { value: 0 },
@@ -333,6 +414,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     uWaveTime: { value: 0 },
     uFlowTime: { value: 0 },
     uDrift: { value: drift },
+    uHeightScale: { value: 0 },
   };
 
   /** the look into its uniforms; the clocks keep running from where they are */
@@ -351,6 +433,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   applyLook(look);
 
   const material = new THREE.ShaderMaterial({
+    defines: isModel ? { MODEL_SURFACE: "" } : {},
     uniforms,
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
@@ -365,23 +448,44 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
 
-  const mesh = new THREE.Mesh(geometry, material);
+  /** model mode: the wet triangles of the surface tiles, rebuilt as the view moves */
+  const soupGeometry = new THREE.BufferGeometry();
+
+  const mesh = new THREE.Mesh(isModel ? soupGeometry : geometry, material);
   // the camera's projection is MapLibre's, and three's bounding-sphere test
   // does not understand it
   mesh.frustumCulled = false;
   mesh.visible = false;
-  scene.add(mesh);
+  /** the mesh's parent: identity in the own scene, placed by the shared one */
+  const root = new THREE.Group();
+  root.name = id;
+  root.add(mesh);
+  scene.add(root);
 
   /**
    * Where the quad sits vertically. With MapLibre terrain on, the basemap is
    * draped at its true height and the water has to be at its own; without it
-   * the basemap is flat at zero and so is the water. Either way the shoreline
-   * comes from the shader, not from this.
+   * the basemap is flat at zero and so is the water. A standalone mesh keeps
+   * its true heights but is lowered until its ground meets the map plane, and
+   * the water goes down with it. Either way the shoreline comes from the
+   * shader, not from this.
    */
   const updateHeight = (): void => {
     const mapTerrain = map.getTerrain();
-    mesh.position.y = mapTerrain ? level * (mapTerrain.exaggeration ?? 1) : 0;
+    const standalone = !mapTerrain && hasStandaloneTerrain(map);
+    const scale = mapTerrain ? mapTerrain.exaggeration ?? 1 : standalone ? 1 : 0;
+    const plane = standalone ? getMapPlaneHeight(map) : 0;
+    // the model's vertices carry their own level; the flat quad is moved whole
+    const y = (isModel ? 0 : level * scale) - plane;
+    if (uniforms.uHeightScale.value === scale && mesh.position.y === y) return;
+    uniforms.uHeightScale.value = scale;
+    mesh.position.y = y;
     mesh.updateMatrixWorld();
+  };
+
+  /** the ground is needed for both; model mode also waits for its triangles */
+  const updateVisibility = (): void => {
+    mesh.visible = Boolean(patch?.hasData) && (!isModel || hasSoup);
   };
 
   const applyPatch = (next: TerrainPatch): void => {
@@ -421,8 +525,69 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     geometry.attributes.position.needsUpdate = true;
 
     patch = next;
-    mesh.visible = next.hasData;
+    updateVisibility();
     map.triggerRepaint();
+  };
+
+  const applySoup = (
+    tiles: { key: SurfaceTileKey; tile: QuantizedMeshTile | null }[]
+  ): void => {
+    const soup = buildSurfaceSoup(
+      tiles.flatMap(({ key, tile }) => (tile ? [{ key, tile }] : [])),
+      originMerc,
+      mScale
+    );
+    soupGeometry.setAttribute("position", new THREE.BufferAttribute(soup.positions, 3));
+    soupGeometry.setAttribute("aSurface", new THREE.BufferAttribute(soup.surface, 1));
+    soupGeometry.setAttribute("aWet", new THREE.BufferAttribute(soup.wet, 1));
+    hasSoup = soup.surface.length > 0;
+    updateVisibility();
+    onSurface?.({
+      minLevel: soup.minLevel,
+      maxLevel: soup.maxLevel,
+      hasWater: hasSoup,
+    });
+    map.triggerRepaint();
+  };
+
+  /**
+   * Model mode: load the surface tiles of the current view and rebuild the
+   * triangles once all of them are in. The old triangles stay up meanwhile;
+   * a load overtaken by a newer one is dropped.
+   */
+  const ensureSurface = async (): Promise<void> => {
+    if (disposed || !surface) return;
+    try {
+      surfaceLayer ??= await loadSurfaceLayer(surface);
+      if (disposed) return;
+      const keys = surfaceTilesForView(map, surfaceLayer);
+      const id = keys.map(surfaceTileId).join(",");
+      if (id === surfaceTilesId) return;
+      surfaceTilesId = id;
+      const token = ++surfaceToken;
+      const layerForLoad = surfaceLayer;
+      const tiles = await Promise.all(
+        keys.map((key) =>
+          loadSurfaceTile(layerForLoad, key)
+            .then((tile) => ({ key, tile }))
+            .catch((error: unknown) => {
+              onError?.(error);
+              return { key, tile: null };
+            })
+        )
+      );
+      if (disposed || token !== surfaceToken) return;
+      applySoup(tiles);
+    } catch (error) {
+      // the next move tries again
+      surfaceTilesId = "";
+      if (!disposed) onError?.(error);
+    }
+  };
+
+  const onMoveEnd = (): void => {
+    ensurePatch();
+    void ensureSurface();
   };
 
   /**
@@ -459,6 +624,68 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
       });
   };
 
+  /** the clocks and the pixel scale, once per drawn frame whoever draws it */
+  const advanceFrame = (): void => {
+    // the mesh refines its ground reference while finer tiles arrive
+    updateHeight();
+    // advance the clocks by real time, each at its own speed; a long gap
+    // (a hidden tab) is capped so the pattern does not leap
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    waveTime += dt * look.waveSpeed;
+    flowTime += dt * look.flowSpeed;
+    drift.addScaledVector(flowDir, dt * look.flowSpeed);
+    uniforms.uWaveTime.value = waveTime;
+    uniforms.uFlowTime.value = flowTime;
+
+    // 512 px tiles: the world is 512 * 2^zoom css pixels wide
+    uniforms.uMetersPerScreenPixel.value =
+      1 / (512 * 2 ** map.getZoom()) / mScale;
+  };
+
+  const originLngLat = originMerc.toLngLat();
+  /**
+   * The water inside the shared scene. The scene places the root at the
+   * origin and scales it from metres to its own units; the mesh below keeps
+   * the same local metres as in the own layer.
+   */
+  const runtime: SharedThreeSceneRuntime = {
+    id,
+    originLngLat: [originLngLat.lng, originLngLat.lat],
+    root,
+    providesTerrain: false,
+    receivesMapStyleTexture: false,
+    renderAsOverlay: true,
+    update: () => {
+      if (mesh.visible) advanceFrame();
+    },
+    // the shared scene disposes its runtimes when it goes; the water's
+    // resources belong to this layer and go with `destroy`
+    dispose: () => undefined,
+  };
+
+  /** the shared scene the water is drawn in, if any */
+  let sharedHost: SharedThreeSceneLayer | undefined;
+
+  /** move the water to the shared scene when there is one, back when it went */
+  const syncHost = (): void => {
+    if (disposed) return;
+    const next = getSharedThreeSceneLayer(map);
+    if (next === sharedHost && (!next || next.hasRuntime(id))) return;
+    if (sharedHost?.hasRuntime(id)) sharedHost.removeRuntime(id);
+    sharedHost = next;
+    if (next) {
+      next.addRuntime(runtime);
+    } else {
+      root.position.set(0, 0, 0);
+      root.scale.setScalar(1);
+      root.updateMatrixWorld(true);
+      scene.add(root);
+    }
+    map.triggerRepaint();
+  };
+
   const layer: CustomLayerInterface = {
     id,
     type: "custom",
@@ -486,7 +713,11 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
       gl: WebGLRenderingContext | WebGL2RenderingContext,
       renderOptions: CustomRenderMethodInput
     ) {
+      syncHost();
+      // the shared scene draws the water, after its own content
+      if (sharedHost) return;
       if (!renderer || !patch || !mesh.visible) return;
+      advanceFrame();
 
       const m = new THREE.Matrix4().fromArray(
         renderOptions.defaultProjectionData.mainMatrix as unknown as number[]
@@ -497,21 +728,6 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
         .multiply(ROTATION_X);
       camera.projectionMatrix = m.multiply(l);
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-
-      // advance the clocks by real time, each at its own speed; a long gap
-      // (a hidden tab) is capped so the pattern does not leap
-      const now = performance.now();
-      const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000));
-      lastFrame = now;
-      waveTime += dt * look.waveSpeed;
-      flowTime += dt * look.flowSpeed;
-      drift.addScaledVector(flowDir, dt * look.flowSpeed);
-      uniforms.uWaveTime.value = waveTime;
-      uniforms.uFlowTime.value = flowTime;
-
-      // 512 px tiles: the world is 512 * 2^zoom css pixels wide
-      uniforms.uMetersPerScreenPixel.value =
-        1 / (512 * 2 ** map.getZoom()) / mScale;
 
       // three's resetState drops the depth range MapLibre set for 3D layers;
       // hand it back so later layers test against the same depth space
@@ -537,14 +753,26 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
    * completely, so every style change puts the water back where it belongs.
    * `moveLayer` fires `styledata` again; the position check makes that second
    * pass a no-op rather than a loop.
+   *
+   * The shared three.js scene keeps itself last, so "on top" means right
+   * under it while it is there. Moving to the very end would make the two
+   * layers swap places on every `styledata`, which keeps the style dirty for
+   * good: the map never reports `loaded` or `idle` again.
    */
   const ensureOrder = (): void => {
     if (disposed || !map.getStyle() || !map.getLayer(id)) return;
     const order = map.getLayersOrder();
     const at = order.indexOf(id);
-    if (beforeId && map.getLayer(beforeId)) {
-      const target = order.indexOf(beforeId);
-      if (at !== target - 1) map.moveLayer(id, beforeId);
+    const sharedId = getSharedThreeSceneLayer(map)?.id;
+    const ceilingId =
+      beforeId && map.getLayer(beforeId)
+        ? beforeId
+        : sharedId && map.getLayer(sharedId)
+          ? sharedId
+          : undefined;
+    if (ceilingId) {
+      const target = order.indexOf(ceilingId);
+      if (at !== target - 1) map.moveLayer(id, ceilingId);
     } else if (at !== order.length - 1) {
       map.moveLayer(id);
     }
@@ -565,7 +793,10 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     }
   };
 
-  const onStyleData = (): void => attach();
+  const onStyleData = (): void => {
+    attach();
+    syncHost();
+  };
 
   const tick = (now: number): void => {
     if (disposed) return;
@@ -578,10 +809,11 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
 
   updateHeight();
   attach();
+  syncHost();
   map.on("styledata", onStyleData);
-  map.on("moveend", ensurePatch);
+  map.on("moveend", onMoveEnd);
   map.on("terrain", updateHeight);
-  ensurePatch();
+  onMoveEnd();
   if (animate) {
     rafHandle = requestAnimationFrame(tick);
   }
@@ -610,14 +842,17 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
       loadToken += 1;
       cancelAnimationFrame(rafHandle);
       map.off("styledata", onStyleData);
-      map.off("moveend", ensurePatch);
+      map.off("moveend", onMoveEnd);
       map.off("terrain", updateHeight);
+      if (sharedHost?.hasRuntime(id)) sharedHost.removeRuntime(id);
+      sharedHost = undefined;
       if (map.getStyle() && map.getLayer(id)) {
         map.removeLayer(id);
       }
       texture?.dispose();
       texture = null;
       geometry.dispose();
+      soupGeometry.dispose();
       material.dispose();
       renderer?.dispose();
       renderer = null;
