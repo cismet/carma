@@ -10,4 +10,4 @@ export * from "./lib/query-cell-layer";
 export * from "./lib/components/ModeSwitcher";
 export * from "./lib/EnvirometricsMap";
 export * from "./lib/HeavyRainHazardMap";
-export * from "./lib/use-envirometrics-3d";
+export * from "./lib/envirometrics-3d";
