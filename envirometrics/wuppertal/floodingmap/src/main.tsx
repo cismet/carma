@@ -33,7 +33,7 @@ import { Envirometrics3dProvider } from "@carma-appframeworks/envirometrics";
 import App from "./App";
 import { SYNC_TOKEN } from "./config/app.config";
 import { gazDataConfig } from "./config/gazData";
-import { LIBRE_MAX_PITCH, LIBRE_NEAR_ZOOM } from "./config/libre.config";
+import { LIBRE_TILT_RAMP } from "./config/libre.config";
 import {
   FLOODINGMAP_HASH_PARAM_NAME_ORDER,
   FLOODINGMAP_STATE_KEY_TO_HASH_PARAM_VALUE_CODEC_MAP,
@@ -94,8 +94,7 @@ const appWithContext = (
               <MapSelectionProvider>
                 <Envirometrics3dProvider
                   initial3d={initial3d}
-                  maxPitchNear={LIBRE_MAX_PITCH}
-                  nearZoom={LIBRE_NEAR_ZOOM}
+                  tiltRamp={LIBRE_TILT_RAMP}
                 >
                   {enableSync ? syncedApp : <App is3dSupported={hasWebGL} />}
                 </Envirometrics3dProvider>

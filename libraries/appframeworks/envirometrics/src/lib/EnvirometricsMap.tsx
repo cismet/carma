@@ -566,8 +566,12 @@ export const EnvirometricsMap = ({
         selectionEnabled={false}
         disableInternalSelection={true}
         gazetteerInfoOnClick={false}
-        // north-up and flat, as the Leaflet map was; the 3D view frees it
-        restrictCamera={true}
+        // north-up and flat, as the Leaflet map was; the 3D view frees it.
+        // The map takes the tilt and heading of a link only when it is built,
+        // under this limit: a 3D link must find it free and at the 3D limit,
+        // or it opens flat and the 3D enter tilts it to the default
+        restrictCamera={!is3d}
+        {...(is3d && view3d ? { maxPitch: view3d.maxPitch } : {})}
         {...(has3dView
           ? {
               threeRuntimeParams: THREE_RUNTIME_PARAMS,
