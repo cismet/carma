@@ -439,13 +439,15 @@ export const EnvirometricsMap = ({
   const show3dLayers = is3d || transition3d;
   const keep2dBackground = !is3d || transition3d;
 
+  // the model layers and the query cell are 2D only; in 3D the app shows the
+  // model its own way (in the floodingmap: the water surface and the gauge)
   const layers = useMemo(() => {
     const result: LibreLayer[] = [
       ...(show3dLayers ? libre3dLayers?.(state) ?? [] : []),
-      ...getModelLayers(config, state),
+      ...(is3d ? [] : getModelLayers(config, state)),
     ];
     result.push(...(additionalLibreLayers?.(state, { is3d }) ?? []));
-    const queryCell = getQueryCellLayer(config, state);
+    const queryCell = is3d ? undefined : getQueryCellLayer(config, state);
     if (queryCell) result.push(queryCell);
     return result;
   }, [config, state, additionalLibreLayers, libre3dLayers, show3dLayers, is3d]);
