@@ -1,9 +1,13 @@
-import { MercatorCoordinate } from "maplibre-gl";
 import {
   createLocalEcefFrame,
   createRasterEcefProjector,
 } from "@carma-geo/proj";
 import type { TerrainEcefConversionInput } from "./terrain-ecef-conversion";
+import {
+  mercatorFromLngLat,
+  mercatorZFromAltitude,
+  meterInMercatorUnits,
+} from "./mercator-math";
 
 const MAXIMUM_CONTEXTS = 8;
 const MAXIMUM_LOOKUP_ENTRIES = 2048;
@@ -21,8 +25,8 @@ export const createTerrainEcefConversionContext = (
   const project = createRasterEcefProjector({
     maximumCacheEntries: MAXIMUM_LOOKUP_ENTRIES,
   });
-  const mercator = MercatorCoordinate.fromLngLat([...input.origin], 0);
-  const scale = mercator.meterInMercatorCoordinateUnits();
+  const mercator = mercatorFromLngLat(input.origin[0], input.origin[1]);
+  const scale = meterInMercatorUnits(mercator.y);
   const verticalScales = new Map<number, number>();
   return {
     frame,
@@ -33,7 +37,7 @@ export const createTerrainEcefConversionContext = (
     verticalScale: (latitude: number) => {
       let value = verticalScales.get(latitude);
       if (value === undefined) {
-        value = MercatorCoordinate.fromLngLat([0, latitude], 1).z / scale;
+        value = mercatorZFromAltitude(1, latitude) / scale;
         if (verticalScales.size >= MAXIMUM_LOOKUP_ENTRIES)
           verticalScales.clear();
         verticalScales.set(latitude, value);
