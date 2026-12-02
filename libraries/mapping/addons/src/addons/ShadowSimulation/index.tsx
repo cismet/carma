@@ -11,7 +11,6 @@ import type {
 import { useIsAdminMode } from "../../lib/admin-mode";
 import { useAddonState } from "../../lib/AddonStateContext";
 import type { AddonComponentProps } from "../../lib/registry";
-import { useShadowStartupPresentation } from "./use-shadow-startup-presentation";
 
 export type { ShadowDateState, ShadowSimulationConfig, ShadowSimulationState };
 
@@ -35,10 +34,6 @@ export const ShadowSimulation = ({
   const isAdminMode = useIsAdminMode();
   const [state, setState] = useAddonState("shadowSimulation");
   const [dateState, setDateState] = useAddonState("shadowDate");
-  useShadowStartupPresentation(
-    libreMap,
-    state?.enabled === true && target === null
-  );
   // An explicit shadow launch can load its module alongside the map. Ordinary
   // routes retain lazy loading and do not pay for the shadow renderer upfront.
   if (!libreMap && !state?.enabled) return null;
