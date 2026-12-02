@@ -1235,7 +1235,8 @@
               "envs": [
                 "VITE_LAGIS_DESKTOP_DMS_DOCUMENT_SERVER=http://dokumente.sl0548.wuppertal-intra.de",
                 "VITE_REST_SERVICE_LAGIS=https://lagis-api.cismet.de",
-                "VITE_REST_SERVICE_WUNDA=https://wunda-api.cismet.de"
+                "VITE_REST_SERVICE_WUNDA=https://wunda-api.cismet.de",
+                "VITE_REST_SERVICE_VERDIS=https://verdis-api.cismet.de"
               ]
             }
           }
