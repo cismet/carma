@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => ({
     getTerrain: () => null,
     getSource: () => ({}),
     setTerrain: vi.fn(),
+    isMoving: () => false,
     on: vi.fn(),
     off: vi.fn(),
   },
@@ -93,7 +94,7 @@ vi.mock("../utils/threeDPresence", () => ({
 }));
 
 const buildFakeRuntime = (id: string) => ({
-  scene: { id },
+  scene: { id, isMainViewReady: vi.fn(() => false) },
   appearance: {
     setOpacity: vi.fn(),
     setOutlineVisible: vi.fn(),
@@ -103,6 +104,7 @@ const buildFakeRuntime = (id: string) => ({
     setErrorTarget: vi.fn(),
     setTilesetMinResolution: vi.fn(),
     setCacheBudget: vi.fn(),
+    getRequestDemand: vi.fn(() => 1),
   },
   picking: {
     raycast: vi.fn(() => null),
@@ -461,6 +463,37 @@ describe("Tiles3dLayerManager", () => {
     });
     unmount();
     expect(mocks.map.setTerrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the host once the buildings are shown, and again when they go", () => {
+    vi.useFakeTimers();
+    mocks.buildRuntime.mockImplementation((id: string) => {
+      const runtime = buildFakeRuntime(id);
+      runtime.scene.isMainViewReady.mockReturnValue(true);
+      runtime.loading.getRequestDemand.mockReturnValue(0);
+      return runtime;
+    });
+    const onBuildingsShownChange = vi.fn();
+    const { unmount } = render(
+      createElement(Tiles3dLayerManager, {
+        config: baseConfig,
+        onBuildingsShownChange,
+      })
+    );
+    expect(onBuildingsShownChange).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(300);
+    expect(onBuildingsShownChange).toHaveBeenCalledWith(
+      baseConfig.tilesetUrl,
+      true
+    );
+
+    unmount();
+    expect(onBuildingsShownChange).toHaveBeenLastCalledWith(
+      baseConfig.tilesetUrl,
+      false
+    );
+    vi.useRealTimers();
   });
 
   it("offers the tileset to the click handler for as long as it is mounted", () => {
