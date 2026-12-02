@@ -95,6 +95,17 @@ export const buildSharedThreeSceneLayer = (
     if (!renderer || disposed || renderingPaused) return;
     for (const render of screenRenderPasses) render();
   };
+  // Direct/point-sun frames and the final HDR accumulation use the same
+  // display transform. Ordinary unshaded tiles retain their original look,
+  // and so does the plain view while a runtime is held: its baked colours
+  // stay on screen until the shadow view replaces them in one frame.
+  const syncToneMapping = () => {
+    if (!renderer) return;
+    renderer.toneMapping =
+      accumulationRuntime.controller && heldRuntimeIds.size === 0
+        ? THREE.AgXToneMapping
+        : THREE.NoToneMapping;
+  };
   const tileCameraViews = new Map<string, TileCameraView>();
   const zoomPrefetch = createSharedSceneZoomPrefetch(
     layerId,
@@ -187,6 +198,7 @@ export const buildSharedThreeSceneLayer = (
       if (!runtime) return;
       runtimes.delete(runtimeId);
       heldRuntimeIds.delete(runtimeId);
+      syncToneMapping();
       mapStyleProjection.removeRuntime(runtimeId);
       runtimeUpdateOrder = runtimeUpdateOrder.filter(
         (candidate) => candidate !== runtime
@@ -204,6 +216,7 @@ export const buildSharedThreeSceneLayer = (
       if (heldRuntimeIds.has(runtimeId) === held) return;
       if (held) heldRuntimeIds.add(runtimeId);
       else heldRuntimeIds.delete(runtimeId);
+      syncToneMapping();
       map?.triggerRepaint();
     },
 
@@ -242,7 +255,8 @@ export const buildSharedThreeSceneLayer = (
     },
 
     setAccumulationController(controller) {
-      accumulationRuntime.setController(controller, map, renderer);
+      accumulationRuntime.setController(controller, map);
+      syncToneMapping();
     },
 
     getMapStyleProjectionState() {
@@ -317,11 +331,7 @@ export const buildSharedThreeSceneLayer = (
       mapStyleProjection.attach(mapInstance, renderer);
       depthRangeBridge = installRenderTargetDepthRangeBridge(renderer, gl);
       renderer.autoClear = false;
-      // Direct/point-sun frames and the final HDR accumulation use the same
-      // display transform. Ordinary unshaded tiles retain their original look.
-      renderer.toneMapping = accumulationRuntime.controller
-        ? THREE.AgXToneMapping
-        : THREE.NoToneMapping;
+      syncToneMapping();
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       for (const runtime of runtimes.values()) {
