@@ -1,5 +1,7 @@
 import { useContext } from "react";
 
+import { Tooltip } from "antd";
+
 import { faHouseChimney } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
@@ -59,17 +61,23 @@ export const MapControls = ({
       {is3dSupported && (
         <Control position="topleft" order={30}>
           <div className="flex flex-col">
-            <ControlButtonStyler
-              useDisabledStyle={false}
-              className="!border-b-0 !rounded-b-none font-bold !z-[9999999]"
-              disabled={!is3d}
-              dataTestId="compass-control"
-              title="Nach Norden ausrichten"
+            <Tooltip
+              title="mit gedrückter Maustaste drehen und kippen"
+              placement="right"
             >
-              <LibrePitchingCompass map={is3d ? libreMap : null} />
-            </ControlButtonStyler>
+              <ControlButtonStyler
+                useDisabledStyle={false}
+                className="!border-b-0 !rounded-b-none font-bold !z-[9999999]"
+                disabled={!is3d}
+                dataTestId="compass-control"
+              >
+                <LibrePitchingCompass map={is3d ? libreMap : null} />
+              </ControlButtonStyler>
+            </Tooltip>
+            {/* joined to the compass, as in the geoportal (MapWrapper) */}
             <MapFrameworkSwitcher
-              nativeTooltip={true}
+              className="!rounded-t-none !border-t-[1px]"
+              useDisabledStyle={false}
               onToggleOverride={view3d?.toggle3d}
               is3d={is3d}
             />

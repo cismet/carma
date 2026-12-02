@@ -7,6 +7,14 @@ body {
   overscroll-behavior: contain;
 }
 
+/* the geoportal's body font (apps/geoportal/src/app/index.css); react-cismap's
+   topicMaps.css loads later and sets plain sans-serif on body, hence html body */
+html body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
+    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
+    sans-serif;
+}
+
 /* override tailwind base img display: image reset for proper infobox layout */
 .leaflet-control * img {
   display: initial;
