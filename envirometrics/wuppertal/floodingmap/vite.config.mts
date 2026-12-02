@@ -4,8 +4,6 @@ import path from 'path';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { viteStaticCopy } from "vite-plugin-static-copy";
-const CESIUM_PATHNAME = "__cesium__";
 
 export default defineConfig({
   root: __dirname,
@@ -27,18 +25,26 @@ export default defineConfig({
     host: 'localhost',
   },
 
-  plugins: [
-    react(),
-     nxViteTsPaths(),
-     viteStaticCopy({
-    targets: [
-      {
-        src: "../../../node_modules/cesium/Build/Cesium/*",
-        dest: CESIUM_PATHNAME,
+  plugins: [react(), nxViteTsPaths()],
+
+  // maplibre-gl turns functions into worker code; esbuild must leave class
+  // fields alone, or the workers call a `__publicField` helper they lack
+  optimizeDeps: {
+    esbuildOptions: {
+      target: "es2022",
+      supported: {
+        "class-field": true,
+        "class-static-field": true,
       },
-    ],
-    silent: false,
-  }),],
+    },
+  },
+
+  esbuild: {
+    supported: {
+      "class-field": true,
+      "class-static-field": true,
+    },
+  },
 
   // Uncomment this if you are using workers.
   // worker: {
