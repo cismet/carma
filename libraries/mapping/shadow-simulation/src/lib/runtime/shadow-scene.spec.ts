@@ -68,7 +68,7 @@ describe("shadow scene resource and idle coverage", () => {
       ).toMatchObject({
         meshSegments: 64,
         maximumMeshSegments: 64,
-        maxSelectionTiles: 48,
+        maxSelectionTiles: 32,
         requestConcurrency: 2,
         maxCachedMeshBytes: 32 * 1024 ** 2,
         maxCacheBytes: 16 * 1024 ** 2,

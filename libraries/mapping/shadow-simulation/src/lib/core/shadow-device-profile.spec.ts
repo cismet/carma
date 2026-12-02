@@ -55,13 +55,14 @@ describe("mobile shadow admission", () => {
       constrainMobileShadowTerrain(terrain, true, SHADOW_DEVICE_CLASS.PHONE)
     ).toMatchObject({
       requestConcurrency: 2,
+      maxSelectionTiles: 32,
       maxCachedMeshBytes: 32 * 1024 ** 2,
     });
     expect(constrainMobileShadowTerrain(terrain, true)).toEqual({
       ...terrain,
       meshSegments: 64,
       maximumMeshSegments: 64,
-      maxSelectionTiles: 48,
+      maxSelectionTiles: 32,
       maxCachedMeshes: 64,
       maxCachedMeshBytes: 32 * 1024 ** 2,
       maxCacheBytes: 16 * 1024 ** 2,
