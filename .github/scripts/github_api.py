@@ -32,6 +32,19 @@ def get_all(path):
     return items
 
 
+def raw_json(repo, ref, path):
+    """A JSON file of a public repository at a commit, from raw.githubusercontent.com (no API quota).
+    Returns None when the file does not exist there."""
+    url = f"https://raw.githubusercontent.com/{repo}/{ref}/{path}"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as res:
+            return json.load(res)
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise
+
+
 def get(path):
     """GET one object. Returns None when it does not exist (404) or the repository is empty (409)."""
     try:

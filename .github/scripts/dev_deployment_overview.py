@@ -10,7 +10,11 @@ Two files, both into the directory given as the only argument:
 For every repository that deployment-config.json deploys to the dev org (targets auto.dev,
 manual.dev, manual.stable) it lists the address, when the gh-pages branch was last written
 and which commit of cismet/carma it holds (the deploy writes "deploy: cismet/carma@<sha>" as
-the commit message), plus the live target of the same project.
+the commit message), plus the live target of the same project with its version: the
+"version" of the app's src/version.json in the live build. The commit message names the commit
+the deploy run started from; a live deploy with a version bump commits the new version.json
+right on top of it and builds that, so the bump commit whose parent is the named commit holds
+the deployed version.
 
 Output is deterministic (no "generated at" stamp), so the workflow only commits when a
 deployment changed.
@@ -24,7 +28,7 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from github_api import get, get_all
+from github_api import get, get_all, raw_json
 
 ORG = os.environ.get("DEV_ORG", "carma-dev-deployments")
 REPO = os.environ.get("SOURCE_REPO", "cismet/carma")
@@ -62,11 +66,39 @@ def live_target(config, project):
     return None
 
 
+def src_path(config, project):
+    """Source folder of a project, derived from projectPath the way deployment.yml does it:
+    ./dist/apps/geoportal -> apps/geoportal/src"""
+    path = config["projects"][project].get("projectPath", "")
+    return path.removeprefix("./dist/").removeprefix("dist/").strip("/") + "/src"
+
+
 commit_titles = {}
+versions = {}
+version_history = {}
 
 
-def deployed(org, repo):
-    """Date and carma commit of the newest gh-pages commit, or None without a gh-pages branch."""
+def version_at(sha, src):
+    if (sha, src) not in versions:
+        data = raw_json(REPO, sha, f"{src}/version.json")
+        versions[(sha, src)] = data.get("version") if isinstance(data, dict) else None
+    return versions[(sha, src)]
+
+
+def deployed_version(sha, src):
+    """Version a deploy started from commit sha has built: the bump commit on top of sha if the
+    run made one, else the version at sha."""
+    if src not in version_history:
+        version_history[src] = get(f"/repos/{REPO}/commits?path={src}/version.json&per_page=30") or []
+    for c in version_history[src]:
+        if any(p["sha"] == sha for p in c.get("parents", [])):
+            return version_at(c["sha"], src)
+    return version_at(sha, src)
+
+
+def deployed(org, repo, src=None):
+    """Date and carma commit of the newest gh-pages commit, or None without a gh-pages branch.
+    With src, also the app version at that commit."""
     head = get(f"/repos/{org}/{repo}/commits/gh-pages")
     if not head:
         return None
@@ -75,11 +107,14 @@ def deployed(org, repo):
     if sha and sha not in commit_titles:
         commit = get(f"/repos/{REPO}/commits/{sha}")
         commit_titles[sha] = commit["commit"]["message"].split("\n", 1)[0] if commit else None
-    return {
+    result = {
         "at": head["commit"]["committer"]["date"],
         "commit": sha,
         "title": commit_titles.get(sha) if sha else None,
     }
+    if src:
+        result["version"] = deployed_version(sha, src) if sha else None
+    return result
 
 
 def collect():
@@ -117,7 +152,7 @@ def collect():
                     "repo": f"{live['org']}/{live['repo']}",
                     # No repository yet: the first live deploy creates it.
                     "url": pages_url(live["org"], live["repo"], live_repo.get("homepage")) if live_repo else None,
-                    "deployed": deployed(live["org"], live["repo"]) if live_repo else None,
+                    "deployed": deployed(live["org"], live["repo"], src_path(config, project)) if live_repo else None,
                 }
         entry["live"] = live
         deployments.append(entry)
@@ -160,7 +195,8 @@ def live_cell(live):
         return f"container `{cell(live['image'])}`"
     if not live["url"]:
         return "not deployed yet"
-    text = f"[live]({live['url']})"
+    version = (live["deployed"] or {}).get("version")
+    text = f"[{cell(version)}]({live['url']})" if version else f"[live]({live['url']})"
     if live["deployed"]:
         text += f" {when(live['deployed']['at'])[:10]}"
     return text
