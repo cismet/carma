@@ -17,9 +17,12 @@ import {
   LibFuzzySearch,
   type SearchResultItem,
 } from "@carma-mapping/fuzzy-search";
-import { Control, ControlButtonStyler } from "@carma-mapping/map-controls-layout";
+import {
+  Control,
+  ControlButtonStyler,
+} from "@carma-mapping/map-controls-layout";
 
-import { useFlooding3d } from "../hooks/useFlooding3d";
+import { useEnvirometrics3d } from "@carma-appframeworks/envirometrics";
 
 type MapControlsProps = {
   is3dSupported: boolean;
@@ -44,7 +47,9 @@ export const MapControls = ({
     responsiveState === "normal" ? "300px" : windowSize.width - gap - 2;
 
   const { gazData } = useGazData();
-  const { is3d, map: libreMap, toggle3d } = useFlooding3d();
+  const view3d = useEnvirometrics3d();
+  const is3d = view3d?.is3d ?? false;
+  const libreMap = view3d?.map ?? null;
 
   return (
     <>
@@ -65,7 +70,7 @@ export const MapControls = ({
             </ControlButtonStyler>
             <MapFrameworkSwitcher
               nativeTooltip={true}
-              onToggleOverride={toggle3d}
+              onToggleOverride={view3d?.toggle3d}
               is3d={is3d}
             />
           </div>
