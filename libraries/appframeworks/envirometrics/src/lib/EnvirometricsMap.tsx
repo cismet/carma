@@ -22,6 +22,7 @@ import {
 import { Control } from "@carma-mapping/map-controls-layout";
 
 import { ControlInfoBox } from "./components/ControlInfoBox";
+import { useEnvirometrics3d } from "./envirometrics-3d";
 import { FeatureInfoControls } from "./components/FeatureInfoControls";
 import { ModeSwitcher } from "./components/ModeSwitcher";
 import { starkregenConstants, type DisplayMode } from "./constants";
@@ -91,6 +92,9 @@ const writeHashIndex = (key: string, index: number) => {
   });
 };
 
+/** mounting the three.js layer manager is the opt-in for the 3D styles */
+const THREE_RUNTIME_PARAMS = {};
+
 /** MapLibre counts zoom in 512 px tiles, the configs in Leaflet's 256 px tiles */
 const libreZoomAs256 = (zoom: number) => zoom + 1;
 
@@ -145,6 +149,14 @@ export type EnvirometricsMapProps = {
     options: { is3d: boolean }
   ) => LibreLayer[];
   setLibreMap?: (map: maplibregl.Map | null) => void;
+  /**
+   * What the 3D view draws in place of the 2D background (base map, LoD2,
+   * mesh), bottom first. With it and an `Envirometrics3dProvider` above, the
+   * map has a 3D view.
+   */
+  libre3dLayers?: (state: EnvirometricsControlState) => LibreLayer[];
+  /** colour corrections of 3D tilesets, by tileset url */
+  tilesetColorCorrections?: LibreMapProps["tilesetColorCorrections"];
   /** passed through to CarmaMap's LibreMap: backgroundColor, minZoom, maxZoom */
   libreMapProps?: Pick<Partial<LibreMapProps>, "backgroundColor" | "maxZoom">;
 };
@@ -155,7 +167,8 @@ export type EnvirometricsMapProps = {
  * `EnviroMetricMap` of `@cismet-dev/react-cismap-envirometrics-maps` and
  * gives its children the same contexts.
  *
- * 2D only for now. Not ported yet: velocity directions, the animation and
+ * The 3D view (see `Envirometrics3dProvider`) behaves as in geoportal 1.5.
+ * Not ported yet: velocity directions, the animation and
  * time series.
  */
 export const EnvirometricsMap = ({
@@ -184,6 +197,8 @@ export const EnvirometricsMap = ({
   appKey: appKeyProp,
   additionalLibreLayers,
   setLibreMap,
+  libre3dLayers,
+  tilesetColorCorrections,
   libreMapProps,
 }: EnvirometricsMapProps) => {
   const { appKey: contextAppKey } =
@@ -193,6 +208,11 @@ export const EnvirometricsMap = ({
     useContext<typeof UIDispatchContext>(UIDispatchContext) ?? {};
 
   const [map, setMap] = useState<maplibregl.Map | null>(null);
+  const view3d = useEnvirometrics3d();
+  const has3dView = Boolean(view3d && libre3dLayers);
+  const is3d = has3dView && Boolean(view3d?.is3d);
+  const transition3d = has3dView && Boolean(view3d?.transition);
+  const set3dMap = view3d?.setMap;
 
   const [state, dispatch] = useImmer<EnvirometricsControlState>(() => ({
     valueMode: starkregenConstants.SHOW_MAXVALUES,
@@ -348,10 +368,17 @@ export const EnvirometricsMap = ({
     (instance: maplibregl.Map | null) => {
       setMap(instance);
       setLibreMap?.(instance);
+      set3dMap?.(instance);
     },
-    [setLibreMap]
+    [setLibreMap, set3dMap]
   );
-  useEffect(() => () => setLibreMap?.(null), [setLibreMap]);
+  useEffect(
+    () => () => {
+      setLibreMap?.(null);
+      set3dMap?.(null);
+    },
+    [setLibreMap, set3dMap]
+  );
 
   // clicks in query mode ask the model; too far out, the map zooms in first
   useEffect(() => {
@@ -407,13 +434,21 @@ export const EnvirometricsMap = ({
   const background =
     config.backgrounds[state.selectedBackground] ?? config.backgrounds[0];
 
+  // as in geoportal 1.5: entering or leaving, the 3D layers lie on the 2D
+  // background so the map never goes blank; in 3D they replace it
+  const show3dLayers = is3d || transition3d;
+  const keep2dBackground = !is3d || transition3d;
+
   const layers = useMemo(() => {
-    const result: LibreLayer[] = [...getModelLayers(config, state)];
-    result.push(...(additionalLibreLayers?.(state, { is3d: false }) ?? []));
+    const result: LibreLayer[] = [
+      ...(show3dLayers ? libre3dLayers?.(state) ?? [] : []),
+      ...getModelLayers(config, state),
+    ];
+    result.push(...(additionalLibreLayers?.(state, { is3d }) ?? []));
     const queryCell = getQueryCellLayer(config, state);
     if (queryCell) result.push(queryCell);
     return result;
-  }, [config, state, additionalLibreLayers]);
+  }, [config, state, additionalLibreLayers, libre3dLayers, show3dLayers, is3d]);
 
   const showModalMenu = useCallback(
     (section: string) => {
@@ -503,7 +538,9 @@ export const EnvirometricsMap = ({
       <CarmaMap
         mapEngine="maplibre"
         appKey={appKey}
-        backgroundLayers={background?.layerkey ?? null}
+        backgroundLayers={
+          keep2dBackground ? background?.layerkey ?? null : null
+        }
         libreLayers={layers}
         setLibreMap={handleLibreMap}
         zoomControls={zoomControls}
@@ -522,7 +559,15 @@ export const EnvirometricsMap = ({
         selectionEnabled={false}
         disableInternalSelection={true}
         gazetteerInfoOnClick={false}
-        restrictCamera={false}
+        // north-up and flat, as the Leaflet map was; the 3D view frees it
+        restrictCamera={true}
+        {...(has3dView
+          ? {
+              threeRuntimeParams: THREE_RUNTIME_PARAMS,
+              hashKeepLaunchFlag3d: is3d,
+            }
+          : {})}
+        {...(tilesetColorCorrections ? { tilesetColorCorrections } : {})}
         {...(minZoom !== undefined ? { minZoom: minZoom - 1 } : {})}
         {...libreMapProps}
         extraControls={extraControls}
