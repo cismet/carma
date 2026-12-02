@@ -71,10 +71,11 @@ const TABLET_TERRAIN_MINIMUM_WORKERS = 6;
 // the Toelleturm. Tablets get room for the whole 48-piece cut.
 const PHONE_TERRAIN_MESH_BYTES = 32 * 1024 ** 2;
 const TABLET_TERRAIN_MESH_BYTES = 48 * 1024 ** 2;
-// Every piece costs the same worker time wherever it lies. Tablets stop
+// Every piece costs the same worker time wherever it lies. Mobile devices stop
 // refining the far ground a third earlier; the near pieces are chosen first.
-const PHONE_TERRAIN_SELECTION_TILES = 48;
-const TABLET_TERRAIN_SELECTION_TILES = 32;
+// On phones 48 pieces also overflowed the 32 MiB grant when their edges were
+// joined, and the level-9 base stayed; 32 pieces retain about 23 MiB.
+const MOBILE_TERRAIN_SELECTION_TILES = 32;
 
 // Decision: ../../../three/README.md#mobile-shadow-baseline
 // Bound both resident geometry and in-flight builds; a texture-size cap alone
@@ -92,9 +93,6 @@ export const constrainMobileShadowTerrain = (
   const meshBytes = tablet
     ? TABLET_TERRAIN_MESH_BYTES
     : PHONE_TERRAIN_MESH_BYTES;
-  const selectionTiles = tablet
-    ? TABLET_TERRAIN_SELECTION_TILES
-    : PHONE_TERRAIN_SELECTION_TILES;
   return {
     ...terrain,
     meshSegments: Math.min(
@@ -106,8 +104,8 @@ export const constrainMobileShadowTerrain = (
       MOBILE_TERRAIN_MESH_SEGMENTS
     ),
     maxSelectionTiles: Math.min(
-      terrain.maxSelectionTiles ?? selectionTiles,
-      selectionTiles
+      terrain.maxSelectionTiles ?? MOBILE_TERRAIN_SELECTION_TILES,
+      MOBILE_TERRAIN_SELECTION_TILES
     ),
     maxCachedMeshes: Math.min(terrain.maxCachedMeshes ?? 64, 64),
     maxCachedMeshBytes: Math.min(
