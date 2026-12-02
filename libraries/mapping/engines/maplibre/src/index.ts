@@ -357,6 +357,7 @@ export { createMapViewSyncGroup } from "./lib/runtime/integrations/map-view-sync
 export {
   TERRAIN_MAP_STYLE,
   isTerrainShadingStyleLayer,
+  markBakedLightingStyle,
   prepareTerrainDrapeStyle,
 } from "./lib/core/terrain-map-style";
 export {

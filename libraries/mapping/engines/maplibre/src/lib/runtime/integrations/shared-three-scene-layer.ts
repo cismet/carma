@@ -70,6 +70,8 @@ export const buildSharedThreeSceneLayer = (
   const cssViewport = new THREE.Vector2(1, 1);
   const lookTarget = new THREE.Vector3();
   const runtimes = new Map<string, SharedThreeSceneRuntime>();
+  // Attached and updating, but not drawn yet; see setRuntimePresentationHeld.
+  const heldRuntimeIds = new Set<string>();
   const mapStyleProjection = createSharedThreeMapStyleProjection(
     layerId,
     runtimes,
@@ -184,6 +186,7 @@ export const buildSharedThreeSceneLayer = (
       const runtime = runtimes.get(runtimeId);
       if (!runtime) return;
       runtimes.delete(runtimeId);
+      heldRuntimeIds.delete(runtimeId);
       mapStyleProjection.removeRuntime(runtimeId);
       runtimeUpdateOrder = runtimeUpdateOrder.filter(
         (candidate) => candidate !== runtime
@@ -195,6 +198,13 @@ export const buildSharedThreeSceneLayer = (
 
     hasRuntime(runtimeId) {
       return runtimes.has(runtimeId);
+    },
+
+    setRuntimePresentationHeld(runtimeId, held) {
+      if (heldRuntimeIds.has(runtimeId) === held) return;
+      if (held) heldRuntimeIds.add(runtimeId);
+      else heldRuntimeIds.delete(runtimeId);
+      map?.triggerRepaint();
     },
 
     getScene() {
@@ -416,9 +426,10 @@ export const buildSharedThreeSceneLayer = (
       if (
         runtimeUpdateOrder.some(
           (runtime) =>
-            runtime.providesTerrain === true ||
-            (runtime.providesTerrain !== false &&
-              Boolean(runtime.receivesMapStyleTexture))
+            !heldRuntimeIds.has(runtime.id) &&
+            (runtime.providesTerrain === true ||
+              (runtime.providesTerrain !== false &&
+                Boolean(runtime.receivesMapStyleTexture)))
         )
       ) {
         // Explicit building-only receivers retain MapLibre's ground. Otherwise
@@ -432,30 +443,46 @@ export const buildSharedThreeSceneLayer = (
         );
       }
 
-      accumulationRuntime.render(renderer, scene, frame, {
-        styleEpoch: mapStyleProjection.epoch,
-        overlayRoots: runtimeUpdateOrder
-          .filter((runtime) => runtime.renderAsOverlay)
-          .map((runtime) => runtime.root),
-        overlayRenderers: new Map(
-          runtimeUpdateOrder
-            .filter(
-              (runtime) => runtime.renderAsOverlay && runtime.renderOverlay
-            )
-            .map((runtime) => [runtime.root, runtime.renderOverlay!])
-        ),
-        presentationRevision: runtimeUpdateOrder
-          .filter(
-            (runtime) =>
-              !runtime.renderAsOverlay && runtime.getPresentationRevision
-          )
-          .map(
-            (runtime) => `${runtime.id}:${runtime.getPresentationRevision!()}`
-          )
-          .join("|"),
-        depthRangeBridge,
-        depthRange: savedDepthRange,
-      });
+      // A held runtime stays out of this frame; MapLibre's own ground and
+      // whatever else is presented remain as they were.
+      const heldRoots = runtimeUpdateOrder.flatMap((runtime) =>
+        heldRuntimeIds.has(runtime.id) && runtime.root.visible
+          ? [runtime.root]
+          : []
+      );
+      for (const root of heldRoots) root.visible = false;
+      try {
+        accumulationRuntime.render(renderer, scene, frame, {
+          styleEpoch: mapStyleProjection.epoch,
+          overlayRoots: runtimeUpdateOrder
+            .filter((runtime) => runtime.renderAsOverlay)
+            .map((runtime) => runtime.root),
+          overlayRenderers: new Map(
+            runtimeUpdateOrder
+              .filter(
+                (runtime) => runtime.renderAsOverlay && runtime.renderOverlay
+              )
+              .map((runtime) => [runtime.root, runtime.renderOverlay!])
+          ),
+          presentationRevision: [
+            ...runtimeUpdateOrder
+              .filter(
+                (runtime) =>
+                  !runtime.renderAsOverlay && runtime.getPresentationRevision
+              )
+              .map(
+                (runtime) =>
+                  `${runtime.id}:${runtime.getPresentationRevision!()}`
+              ),
+            // Releasing a hold changes the picture like new content does.
+            ...[...heldRuntimeIds].map((id) => `held:${id}`),
+          ].join("|"),
+          depthRangeBridge,
+          depthRange: savedDepthRange,
+        });
+      } finally {
+        for (const root of heldRoots) root.visible = true;
+      }
       clearDepthForMapStyleOverlays(gl, savedDepthRange);
     },
 

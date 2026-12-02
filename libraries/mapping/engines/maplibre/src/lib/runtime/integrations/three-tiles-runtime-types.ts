@@ -394,6 +394,14 @@ export interface ThreeTilesRuntimeOptions {
    * Outlines always follow their declared visibility.
    */
   shadowBuildingStyle?: boolean;
+  /**
+   * The tileset's colours are light and shade computed in advance (vertex
+   * colours of an unlit material). While shadow mode is active they would
+   * double the sun, so the buildings are drawn as plain white lit clay
+   * instead, or in the shadow controls' uniform colour with
+   * `shadowBuildingStyle`. Geometry and cache stay; only materials change.
+   */
+  bakedLighting?: boolean;
 }
 
 export type ClayMaterialState = {

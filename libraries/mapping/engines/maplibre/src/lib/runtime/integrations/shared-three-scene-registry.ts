@@ -144,6 +144,11 @@ export type SharedThreeSceneLease = {
    */
   setMeshLabelStyle: (enabled: boolean) => void;
   setMapStyleElevationVisibility: (lines: boolean, labels: boolean) => void;
+  /**
+   * Ask for the map-style presentation later than at acquisition, e.g. once
+   * the ground it is painted on exists; false withdraws this lease's request.
+   */
+  setMapStylePresentation: (enabled: boolean) => void;
   release: () => void;
 };
 
@@ -975,6 +980,22 @@ export const acquireSharedThreeScene = (
         return;
       }
       current.meshLabelStyleRequests.set(meshLabelStyleRequestId, enabled);
+      current.ensureLayerNow();
+    },
+    setMapStylePresentation(enabled) {
+      const current = entries.get(map);
+      if (!current || current !== entry || released) return;
+      if (
+        current.mapStylePresentationRequests.has(meshLabelStyleRequestId) ===
+        enabled
+      ) {
+        return;
+      }
+      if (enabled) {
+        current.mapStylePresentationRequests.add(meshLabelStyleRequestId);
+      } else {
+        current.mapStylePresentationRequests.delete(meshLabelStyleRequestId);
+      }
       current.ensureLayerNow();
     },
     release() {

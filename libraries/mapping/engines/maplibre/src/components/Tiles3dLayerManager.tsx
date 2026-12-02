@@ -92,6 +92,12 @@ export interface Tiles3dConfig {
    * Outlines always follow `outline`.
    */
   shadowBuildingStyle?: boolean;
+  /**
+   * The tileset's colours are precomputed light and shade. While shadows are
+   * on, its buildings are drawn as plain white lit clay instead, so the real
+   * sun is not added to a baked one. Same tiles, no second tileset needed.
+   */
+  bakedLighting?: boolean;
   /** 0 to 1. */
   opacity?: number;
   /**
@@ -312,6 +318,7 @@ export function Tiles3dLayerManager({
           persistCacheCeiling: true,
           colorCorrection: initialConfig.colorCorrection,
           shadowBuildingStyle: initialConfig.shadowBuildingStyle,
+          bakedLighting: initialConfig.bakedLighting,
           onContentChanged: (changedBounds, changedRoots) =>
             notifySharedThreeSceneContentChanged(map, {
               bounds: changedBounds,
