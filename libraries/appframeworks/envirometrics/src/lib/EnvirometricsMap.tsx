@@ -406,10 +406,15 @@ export const EnvirometricsMap = ({
     };
   }, [map, setX]);
 
-  // the query point left the view: the old map dropped the query then
+  // the query point left the view: the old map dropped the query then. Not
+  // in 3D, where the gauge stands in the scene and turning away from it and
+  // back should find it again
+  const is3dRef = useRef(is3d);
+  is3dRef.current = is3d;
   useEffect(() => {
     if (!map) return;
     const onMoveEnd = () => {
+      if (is3dRef.current) return;
       const position = stateRef.current.currentFeatureInfoPosition;
       if (!position) return;
       const [lng, lat] = webMercatorToLngLat(position[0], position[1]);
