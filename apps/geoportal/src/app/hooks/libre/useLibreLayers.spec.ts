@@ -17,6 +17,10 @@ const state = vi.hoisted(() => ({
   background3dMainOpacity: 1,
   drawnBackgrounds: [] as unknown[],
   backgroundVisible: true,
+  hold2dBase: false,
+  // the base maps draw one marker layer each, to see their order
+  baseMarkers: false,
+  dispatched: [] as unknown[],
 }));
 
 const category3d = {
@@ -36,6 +40,7 @@ const category3d = {
 vi.mock("react-redux", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-redux")>()),
   useSelector: (select: () => unknown) => select(),
+  useDispatch: () => (action: unknown) => state.dispatched.push(action),
 }));
 vi.mock("react-router-dom", () => ({
   useLocation: () => ({ pathname: state.pathname, search: state.search }),
@@ -53,6 +58,11 @@ vi.mock("../../store/slices/mapping", () => ({
 vi.mock("../../store/slices/ui", () => ({
   getLibre3d: () => state.libre3d,
   getLibre3dTransition: () => state.libre3dTransition,
+  getLibre3dHold2dBase: () => state.hold2dBase,
+  setLibre3dHold2dBase: (payload: boolean) => ({ type: "hold2dBase", payload }),
+}));
+vi.mock("../../config/app.config", () => ({
+  MAP_BACKGROUND_COLOR: "#d8dde3",
 }));
 vi.mock("../../config/backgroundConfig", () => ({
   backgroundConfig: { namedLayers: {} },
@@ -77,13 +87,25 @@ vi.mock(
   "../../components/GeoportalMap/geoportalBackgroundToLibreLayers",
   () => ({
     geoportalBackgroundToLibreLayers: (
-      backgroundLayer: unknown,
+      backgroundLayer: { id: string; layers?: string; visible: boolean },
       _namedLayers: unknown,
       options: Record<string, unknown>
     ) => {
       state.drawnBackgrounds.push(backgroundLayer);
       state.backgroundOptions.push(options);
-      return [];
+      if (
+        !state.baseMarkers ||
+        !backgroundLayer.visible ||
+        options.standaloneMeshOnly
+      ) {
+        return [];
+      }
+      return [
+        {
+          name: `base:${backgroundLayer.layers ?? "2d"}`,
+          carmaLayerId: backgroundLayer.id,
+        },
+      ];
     },
   })
 );
@@ -135,6 +157,19 @@ const pmShowMesh = {
   ],
 } as unknown as Layer;
 
+const drawnNames = () =>
+  renderHook(() => useLibreLayers()).result.current.map((layer) => {
+    // the models by their style, the base maps and the cover by their name
+    const { name, style } = layer as { name?: string; style?: unknown };
+    return typeof style === "string" ? style : name;
+  });
+const carmaLayerIdOf = (name: string) =>
+  (
+    renderHook(() => useLibreLayers()).result.current.find(
+      (layer) => (layer as { name?: string }).name === name
+    ) as { carmaLayerId?: string } | undefined
+  )?.carmaLayerId;
+
 const drawnIds = () =>
   renderHook(() => useLibreLayers()).result.current.map(
     (layer) => (layer as { id: string }).id
@@ -158,6 +193,9 @@ describe("useLibreLayers with conditional layers", () => {
     state.background3dMainOpacity = 1;
     state.drawnBackgrounds = [];
     state.backgroundVisible = true;
+    state.hold2dBase = false;
+    state.baseMarkers = false;
+    state.dispatched = [];
   });
 
   it("hides the 3D models with the background", () => {
@@ -196,16 +234,66 @@ describe("useLibreLayers with conditional layers", () => {
     );
   });
 
-  it("keeps the 3D base map under the 3D models while leaving 3D", () => {
+  it("draws only the 3D base map when entering 3D from a link", () => {
+    state.baseMarkers = true;
+    state.libre3d = true;
     state.libre3dTransition = true;
-    const styles = renderHook(() => useLibreLayers()).result.current.map(
-      (layer) => (layer as { style?: string }).style
-    );
 
-    expect(styles).toEqual(["models-a"]);
-    expect(state.drawnBackgrounds.at(-1)).toEqual(
-      expect.objectContaining({ id: "background", layers: "base-a" })
-    );
+    expect(drawnNames()).toEqual(["base:base-a", "models-a"]);
+  });
+
+  it("keeps the 2D base map on top of the loading 3D one when the 3D button enters", () => {
+    state.baseMarkers = true;
+    state.libre3d = true;
+    state.libre3dTransition = true;
+    state.hold2dBase = true;
+
+    expect(drawnNames()).toEqual([
+      "base:base-a",
+      "bg-libre3d-handover-cover",
+      "base:2d",
+      "models-a",
+    ]);
+    // the models read their opacity from the first layer of the background
+    expect(carmaLayerIdOf("base:base-a")).toBe("background");
+    expect(carmaLayerIdOf("base:2d")).not.toBe("background");
+    expect(state.dispatched).toEqual([]);
+
+    state.hold2dBase = false;
+    expect(drawnNames()).toEqual(["base:base-a", "models-a"]);
+  });
+
+  it("keeps the 3D base map on top of the loading 2D one while leaving 3D", () => {
+    state.baseMarkers = true;
+    state.libre3dTransition = true;
+
+    expect(drawnNames()).toEqual([
+      "base:2d",
+      "bg-libre3d-handover-cover",
+      "base:base-a",
+      "models-a",
+    ]);
+    expect(carmaLayerIdOf("base:2d")).not.toBe("background");
+    expect(carmaLayerIdOf("base:base-a")).toBe("background");
+  });
+
+  it("drops the 3D button's hold when there is no base map to switch", () => {
+    state.baseMarkers = true;
+    state.libre3d = true;
+    state.libre3dTransition = true;
+    state.hold2dBase = true;
+
+    // an option without a base map of its own
+    state.selected3d = { background: 2 };
+    expect(drawnNames()).toEqual(["models-c"]);
+    expect(state.dispatched).toEqual([{ type: "hold2dBase", payload: false }]);
+
+    // no base map at all
+    state.dispatched = [];
+    state.selected3d = {};
+    state.backgroundVisible = false;
+    expect(drawnNames()).toEqual([]);
+    expect(state.dispatched).toEqual([{ type: "hold2dBase", payload: false }]);
   });
 
   it("draws the 2D background once the way back to 2D is over", () => {

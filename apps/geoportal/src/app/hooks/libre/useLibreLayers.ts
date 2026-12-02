@@ -1,5 +1,5 @@
-import { useMemo, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useMemo, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 
 import {
@@ -30,14 +30,22 @@ import {
   getLayers,
   getSelected3dByCategory,
 } from "../../store/slices/mapping";
-import { getLibre3d, getLibre3dTransition } from "../../store/slices/ui";
+import {
+  getLibre3d,
+  getLibre3dHold2dBase,
+  getLibre3dTransition,
+  setLibre3dHold2dBase,
+} from "../../store/slices/ui";
+import { handover2dBaseId, handoverCoverLayer } from "./libre3dBaseHandover";
 import { resolveBackground3dOpacity } from "./useBackground3dOpacity";
 
 export const useLibreLayers = (): LibreLayer[] => {
+  const dispatch = useDispatch();
   const geoportalLayers = useSelector(getLayers);
   const backgroundLayer = useSelector(getBackgroundLayer);
   const libre3d = useSelector(getLibre3d);
   const libre3dTransition = useSelector(getLibre3dTransition);
+  const hold2dBase = useSelector(getLibre3dHold2dBase);
   const selected3dByCategory = useSelector(getSelected3dByCategory);
   const background3dOpacityByCategory = useSelector(
     getBackground3dOpacityByCategory
@@ -93,25 +101,41 @@ export const useLibreLayers = (): LibreLayer[] => {
         )
       : undefined;
     const main3d = opacity3d?.main ?? 1;
-    // 3D has base maps of its own, and the 2D one never lies under the 3D
-    // styles: entering, the 3D base is there from the first frame; leaving,
-    // it stays until the camera is flat and the 3D styles go
-    const shownBackground = option3d
-      ? option3d.base && {
-          ...toBackgroundLayer(option3d.base),
-          id: backgroundLayer.id,
-          opacity: (backgroundLayer.opacity ?? 1) * main3d,
-          visible: backgroundLayer.visible,
-        }
-      : backgroundLayer;
-    const background2d = !shownBackground
+    const toLibre = (layer: typeof backgroundLayer) =>
+      geoportalBackgroundToLibreLayers(layer, namedLayers, {
+        shadowTerrainActive: shadowState?.enabled === true,
+        standaloneMeshOnly,
+      });
+    // 3D has base maps of its own, and the 2D one is never seen under the 3D
+    // styles
+    const base3d = option3d?.base && {
+      ...toBackgroundLayer(option3d.base),
+      id: backgroundLayer.id,
+      opacity: (backgroundLayer.opacity ?? 1) * main3d,
+      visible: backgroundLayer.visible,
+    };
+    // Both base maps for the switch, see libre3dBaseHandover: entering by
+    // the 3D button the 2D one stays on top until the 3D one has loaded;
+    // leaving, the 3D one stays on top until the camera is flat and the 2D
+    // one has loaded. A reload in 3D draws only the 3D one.
+    const handoverDrawn =
+      !!base3d &&
+      backgroundLayer.visible &&
+      !standaloneMeshOnly &&
+      (libre3d ? hold2dBase : true);
+    const base2dInHandover = () =>
+      toLibre({ ...backgroundLayer, id: handover2dBaseId(backgroundLayer.id) });
+    const baseMaps: LibreLayer[] = !option3d
+      ? toLibre(backgroundLayer)
+      : !base3d
       ? []
-      : geoportalBackgroundToLibreLayers(shownBackground, namedLayers, {
-          shadowTerrainActive: shadowState?.enabled === true,
-          standaloneMeshOnly,
-        });
+      : !handoverDrawn
+      ? toLibre(base3d)
+      : libre3d
+      ? [...toLibre(base3d), handoverCoverLayer, ...base2dInHandover()]
+      : [...base2dInHandover(), handoverCoverLayer, ...toLibre(base3d)];
     const background: LibreLayer[] = [
-      ...background2d,
+      ...baseMaps,
       // the background's eye hides its models with the base map
       ...(backgroundLayer.visible ? styles3d ?? [] : []).map(
         (style, index): LibreLayer => ({
@@ -130,16 +154,20 @@ export const useLibreLayers = (): LibreLayer[] => {
         })
       ),
     ];
-    return [
-      ...background,
-      ...geoportalLayersToLibreLayers(drawnLayers, {
-        skip3dMeasurementSets: measurement3dDrawsSavedSets,
-      }),
-    ];
+    return {
+      handoverDrawn,
+      layers: [
+        ...background,
+        ...geoportalLayersToLibreLayers(drawnLayers, {
+          skip3dMeasurementSets: measurement3dDrawsSavedSets,
+        }),
+      ],
+    };
   }, [
     backgroundLayer,
     libre3d,
     libre3dTransition,
+    hold2dBase,
     selected3dByCategory,
     background3dOpacityByCategory,
     background3dMainOpacity,
@@ -149,16 +177,23 @@ export const useLibreLayers = (): LibreLayer[] => {
     shadowState?.enabled,
   ]);
 
-  const libreLayersRef = useRef(computedLibreLayers);
+  // the 3D button asked for a switch where there is nothing to switch (no
+  // 3D base map, or no base map at all): the camera need not wait for it
+  const holdVoid = libre3d && hold2dBase && !computedLibreLayers.handoverDrawn;
+  useEffect(() => {
+    if (holdVoid) {
+      dispatch(setLibre3dHold2dBase(false));
+    }
+  }, [holdVoid, dispatch]);
+
+  const libreLayersRef = useRef(computedLibreLayers.layers);
   return useMemo(() => {
-    if (
-      JSON.stringify(libreLayersRef.current) ===
-      JSON.stringify(computedLibreLayers)
-    ) {
+    const { layers } = computedLibreLayers;
+    if (JSON.stringify(libreLayersRef.current) === JSON.stringify(layers)) {
       return libreLayersRef.current;
     }
-    libreLayersRef.current = computedLibreLayers;
-    return computedLibreLayers;
+    libreLayersRef.current = layers;
+    return layers;
   }, [computedLibreLayers]);
 };
 

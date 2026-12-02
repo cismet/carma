@@ -14,10 +14,13 @@ import {
 
 import {
   getLibre3d,
+  getLibre3dHold2dBase,
   getLibre3dTransition,
   setLibre3d,
+  setLibre3dHold2dBase,
   setLibre3dTransition,
 } from "../../store/slices/ui";
+import { isHandoverCoverDrawn } from "./libre3dBaseHandover";
 
 const ENTER_3D_PITCH = 60;
 
@@ -68,21 +71,25 @@ const leave3dDuration = (map: MaplibreMap) =>
  * The 3D button on the maplibre map: switches the maplibre 3D mode (see
  * `useLibreLayers`).
  *
- * Entering lays the 3D background on the 2D one, so the map never goes
- * blank. The camera tilts once the 3D styles and terrain have loaded and the
- * ground under the center is known (see `anchorCenterToGround`); the 2D background is dropped only once the
- * tilt is done and the map has loaded, because swapping styles stalls the
- * main thread and would make the tilt jump.
- * Leaving loads the 2D background under the still visible 3D one, then
- * flattens the camera, and only once it is top down drops the 3D styles and
- * terrain and brings the 2D layers back. The 3D layers keep the camera free
- * until it is flat.
+ * Each mode has its own base map, and the map never goes blank between them
+ * (see `libre3dBaseHandover`). Entering, the 3D base map loads under the 2D
+ * one; once it and the 3D styles and terrain have loaded, the 2D one goes,
+ * and after that restyle the camera tilts, once the ground under the center
+ * is known (see `anchorCenterToGround`). Swapping styles stalls the main
+ * thread and would make a running tilt jump.
+ * Leaving loads the 2D base map under the 3D one, flattens the camera once
+ * that restyle is applied, and only once it is top down and the 2D base map
+ * has loaded drops the 3D styles, base map and terrain. The 3D layers keep
+ * the camera free until it is flat.
+ * A 3D link enters without the 2D base map: there is nothing on screen to
+ * keep.
  * Entering again tilts back to the pitch and heading the 3D view was left at.
  */
 export const useLibre3dToggle = (map: MaplibreMap | null) => {
   const dispatch = useDispatch();
   const libre3d = useSelector(getLibre3d);
   const transition = useSelector(getLibre3dTransition);
+  const hold2dBase = useSelector(getLibre3dHold2dBase);
   // free = the 3D layers are on the map (camera restriction lifted)
   const cameraRestricted = useCameraRestriction(map)?.restricted ?? true;
   // the 3D camera angle when leaving, restored on the next enter
@@ -124,16 +131,40 @@ export const useLibre3dToggle = (map: MaplibreMap | null) => {
     };
   }, [map, entering]);
 
+  // the 2D base map goes once the 3D one under it has loaded. `render` and
+  // `idle` come after the map has asked for the tiles of the frame, so
+  // `loaded()` cannot be true for a base map that has not asked yet.
   useEffect(() => {
-    if (!map || !entering || cameraRestricted) {
+    if (!map || !entering || !hold2dBase) {
+      return;
+    }
+    let released = false;
+    const release = () => {
+      if (released || !isHandoverCoverDrawn(map) || !map.loaded()) return;
+      released = true;
+      dispatch(setLibre3dHold2dBase(false));
+    };
+    release();
+    map.on("render", release);
+    map.on("idle", release);
+    return () => {
+      map.off("render", release);
+      map.off("idle", release);
+    };
+  }, [map, entering, hold2dBase, dispatch]);
+
+  useEffect(() => {
+    if (!map || !entering || cameraRestricted || hold2dBase) {
       return;
     }
     let tilted = false;
-    const dropBackground2d = () => {
+    const endTransition = () => {
       map.once("idle", () => dispatch(setLibre3dTransition(false)));
     };
     const tryTilt = (event?: { type?: string }) => {
       if (tilted) return;
+      // the restyle that takes the 2D base map away comes before the tilt
+      if (isHandoverCoverDrawn(map)) return;
       // the 3D styles and terrain load first, then the camera tilts
       if (!map.loaded()) return;
       // without terrain there is nothing to wait for but the load itself
@@ -142,10 +173,10 @@ export const useLibre3dToggle = (map: MaplibreMap | null) => {
       anchorCenterToGround(map);
       // a camera that is already tilted (e.g. from a link) keeps its view
       if (map.getPitch() !== 0) {
-        dropBackground2d();
+        endTransition();
         return;
       }
-      map.once("moveend", dropBackground2d);
+      map.once("moveend", endTransition);
       map.easeTo({
         // a view left flat would not tilt at all
         pitch: last3dView.current?.pitch || ENTER_3D_PITCH,
@@ -163,13 +194,26 @@ export const useLibre3dToggle = (map: MaplibreMap | null) => {
       map.off("render", tryTilt);
       map.off("idle", tryTilt);
     };
-  }, [map, entering, cameraRestricted, dispatch]);
+  }, [map, entering, cameraRestricted, hold2dBase, dispatch]);
 
   const toggle = useCallback(() => {
     if (libre3d) {
+      dispatch(setLibre3dHold2dBase(false));
       dispatch(setLibre3dTransition(true));
       dispatch(setLibre3d(false));
       const leave = () => dispatch(setLibre3dTransition(false));
+      // the 3D base map goes once the 2D one under it has loaded for the
+      // flat view; see the release above for why `render` and `idle`
+      const leaveOnceLoaded = () => {
+        const check = () => {
+          if (!map?.loaded()) return;
+          map.off("render", check);
+          map.off("idle", check);
+          leave();
+        };
+        map?.on("render", check);
+        map?.on("idle", check);
+      };
       if (map) {
         last3dView.current = {
           pitch: map.getPitch(),
@@ -187,7 +231,7 @@ export const useLibre3dToggle = (map: MaplibreMap | null) => {
         }
         started = true;
         map.off("styledata", afterRestyle);
-        map.once("moveend", leave);
+        map.once("moveend", leaveOnceLoaded);
         map.easeTo({
           pitch: 0,
           bearing: 0,
@@ -199,11 +243,12 @@ export const useLibre3dToggle = (map: MaplibreMap | null) => {
       // flight started before it would skip half its frames
       const afterRestyle = () => requestAnimationFrame(flatten);
       map.once("styledata", afterRestyle);
-      // a background the 3D styles lie on changes nothing yet, so no restyle
-      // (and no styledata) comes; by the second frame it would have
+      // without a base map to switch (none of its own in 3D, or none at all)
+      // no restyle (and no styledata) comes; by the second frame it would have
       requestAnimationFrame(() => requestAnimationFrame(flatten));
       return;
     }
+    dispatch(setLibre3dHold2dBase(true));
     dispatch(setLibre3dTransition(true));
     dispatch(setLibre3d(true));
   }, [dispatch, libre3d, map]);
