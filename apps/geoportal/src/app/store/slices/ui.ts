@@ -57,8 +57,13 @@ export interface UIState {
   zenMode: boolean;
   /** the maplibre 3D mode is on */
   libre3d: boolean;
-  /** entering or leaving the maplibre 3D mode: the 2D background stays under the 3D one */
+  /** entering or leaving the maplibre 3D mode, until the camera has settled */
   libre3dTransition: boolean;
+  /**
+   * the 3D button asked to enter: the 2D base map stays on top until the 3D
+   * one under it has loaded, see `useLibre3dToggle`
+   */
+  libre3dHold2dBase: boolean;
   showLoginModal: boolean;
   triggerFeatureInfoUpdate: number;
 }
@@ -78,6 +83,7 @@ export const initialUIState: UIState = {
   zenMode: false,
   libre3d: false,
   libre3dTransition: false,
+  libre3dHold2dBase: false,
   showLoginModal: false,
   triggerFeatureInfoUpdate: 0,
 };
@@ -141,6 +147,9 @@ const slice = createSlice({
     setLibre3dTransition(state, action: PayloadAction<boolean>) {
       state.libre3dTransition = action.payload;
     },
+    setLibre3dHold2dBase(state, action: PayloadAction<boolean>) {
+      state.libre3dHold2dBase = action.payload;
+    },
     setShowLoginModal(state, action: PayloadAction<boolean>) {
       state.showLoginModal = action.payload;
     },
@@ -166,6 +175,7 @@ export const {
   setZenMode,
   setLibre3d,
   setLibre3dTransition,
+  setLibre3dHold2dBase,
   setShowLoginModal,
   triggerFeatureInfoUpdateAction,
 } = slice.actions;
@@ -192,6 +202,8 @@ export const getZenMode = (state: RootState) => state.ui.zenMode;
 export const getLibre3d = (state: RootState) => state.ui.libre3d;
 export const getLibre3dTransition = (state: RootState) =>
   state.ui.libre3dTransition;
+export const getLibre3dHold2dBase = (state: RootState) =>
+  state.ui.libre3dHold2dBase;
 export const getShowLoginModal = (state: RootState) => state.ui.showLoginModal;
 export const getTriggerFeatureInfoUpdate = (state: RootState) =>
   state.ui.triggerFeatureInfoUpdate;
