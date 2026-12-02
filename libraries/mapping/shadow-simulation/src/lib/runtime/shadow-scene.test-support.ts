@@ -25,6 +25,8 @@ export const releaseScene = vi.fn();
 export const setLocationLabelColor = vi.fn();
 export const setPointLabelOverlayVisible = vi.fn();
 export const setMapStyleProjectionVisible = vi.fn();
+export const setMapStylePresentation = vi.fn();
+export const setRuntimePresentationHeld = vi.fn();
 export let scene: THREE.Scene;
 export let frameGroup: THREE.Group;
 /** Shadow suns live in the local-frame group, not among the scene's children. */
@@ -67,6 +69,7 @@ export let sharedLayer: {
   runIdleRender: (render: () => void) => boolean;
   setAccumulationController: SharedThreeSceneLayer["setAccumulationController"];
   setMapStyleProjectionVisible: (visible: boolean) => void;
+  setRuntimePresentationHeld: (runtimeId: string, held: boolean) => void;
   projectLngLatToScene?: (
     lngLat: [number, number],
     altitude?: number
@@ -108,6 +111,7 @@ beforeEach(() => {
       accumulationController = controller;
     }),
     setMapStyleProjectionVisible,
+    setRuntimePresentationHeld,
   };
   vi.mocked(getGenericThreeLayers).mockReturnValue([]);
   vi.mocked(getSharedThreeSceneRuntimes).mockReturnValue([]);
@@ -120,6 +124,7 @@ beforeEach(() => {
     setPointLabelOverlayVisible,
     setMeshLabelStyle: vi.fn(),
     setMapStyleElevationVisibility: vi.fn(),
+    setMapStylePresentation,
     release: releaseScene,
   });
 });

@@ -54,7 +54,12 @@ export const acquireShadowMapLibreTerrain = (
   isMapStyleContentVisible: () => boolean = () => true,
   getDrapeMode: () => ShadowMapStyleDrapeMode = () =>
     SHADOW_MAP_STYLE_DRAPE_MODE.OPAQUE,
-  terrainQuality: ShadowTerrainQuality = SHADOW_TERRAIN_QUALITY.MAX
+  terrainQuality: ShadowTerrainQuality = SHADOW_TERRAIN_QUALITY.MAX,
+  /**
+   * False while the shadow ground is still held back: the map keeps its
+   * relief and base until the switch. Call `refresh` once it turns true.
+   */
+  isPresented: () => boolean = () => true
 ): ShadowMapLibreTerrainRelease => {
   const sourceId = terrainSource.id;
   type InternalTerrain = InternalMapLibreTerrain & {
@@ -250,7 +255,9 @@ export const acquireShadowMapLibreTerrain = (
           bounds: [...terrainSource.bounds],
         });
       }
-      if (getDrapeMode() === SHADOW_MAP_STYLE_DRAPE_MODE.LABELS) {
+      if (!isPresented()) {
+        // MapLibre still draws the visible ground; leave its look alone.
+      } else if (getDrapeMode() === SHADOW_MAP_STYLE_DRAPE_MODE.LABELS) {
         // The shared scene registry owns the label drape (it also runs
         // without the shadow simulation); only hand the opaque pass back.
         restoreOpaqueDrape();

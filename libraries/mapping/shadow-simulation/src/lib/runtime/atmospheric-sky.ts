@@ -145,6 +145,12 @@ export type AtmosphericSky = Readonly<{
   updateViewCamera: (camera: THREE.Camera) => void;
   updateObserverScenePosition: (position: THREE.Vector3) => void;
   updateGroundAlbedo: (color: THREE.Color) => void;
+  /**
+   * Held: the sky stays out of the picture whatever its updates say. It is a
+   * full-screen pass, so it would cover the map until the shadow ground that
+   * belongs in front of it is shown.
+   */
+  setHeld: (held: boolean) => void;
   dispose: () => void;
 }>;
 
@@ -177,16 +183,22 @@ export const buildAtmosphericSky = (
     material.uniforms[OUTPUT_ENCODING_UNIFORM].value =
       renderer.getRenderTarget() === null;
   };
+  let held = false;
+  let shown = false;
+  const show = (visible: boolean) => {
+    shown = visible;
+    mesh.visible = visible && !held;
+  };
 
   return {
     mesh,
     update(frame, textures) {
       if (!textures) {
-        mesh.visible = false;
+        show(false);
         return false;
       }
       if (getAtmosphericSkyFrameValidationError(frame)) return false;
-      mesh.visible = true;
+      show(true);
       material.irradianceTexture = textures.irradianceTexture;
       material.scatteringTexture = textures.scatteringTexture;
       material.transmittanceTexture = textures.transmittanceTexture;
@@ -210,6 +222,10 @@ export const buildAtmosphericSky = (
     },
     updateGroundAlbedo(color) {
       material.groundAlbedo.copy(color);
+    },
+    setHeld(nextHeld) {
+      held = nextHeld;
+      show(shown);
     },
     dispose() {
       geometry.dispose();
