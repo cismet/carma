@@ -2448,7 +2448,13 @@ export const buildRasterDemTerrainRuntime = (
             if (
               wanted.has(key) ||
               meshes.has(key) ||
-              unavailableTileKeys.has(terrainTileKey(child))
+              unavailableTileKeys.has(terrainTileKey(child)) ||
+              // Finer pieces of this plan already fill the quadrant; once
+              // built, the sibling would replace them with coarser ground.
+              requested.some(
+                ({ id }) =>
+                  id.level > child.level && terrainTileContains(child, id)
+              )
             )
               continue;
             wanted.add(key);
