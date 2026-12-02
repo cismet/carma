@@ -79,6 +79,8 @@ export type Libre3dToggleState = {
   setHold2dBase?: (hold2dBase: boolean) => void;
   /** both base maps are in the applied style (the host's handover layer) */
   isBaseHandoverDrawn?: (map: MaplibreMap) => boolean;
+  /** the tilt limit in 3D; may change while 3D is on (default: the geoportal's) */
+  maxPitch?: number;
 };
 
 const noHandover = () => false;
@@ -112,6 +114,7 @@ export const useLibre3dToggle = (
     hold2dBase = false,
     setHold2dBase,
     isBaseHandoverDrawn = noHandover,
+    maxPitch = DEFAULT_MAX_PITCH,
   }: Libre3dToggleState
 ) => {
   // free = the 3D layers are on the map (camera restriction lifted)
@@ -124,6 +127,8 @@ export const useLibre3dToggle = (
   // A layout effect, to be in place before the `cameraRestriction` addon's
   // effect restricts the new map.
   const cameraOwner = useRef(Symbol("libre3d")).current;
+  // A new limit replaces the request in place, without a gap in which the
+  // flat 2D restriction could win.
   useLayoutEffect(() => {
     if (!map || !libre3d) {
       return;
@@ -131,9 +136,14 @@ export const useLibre3dToggle = (
     setAddonCameraRestriction(
       map,
       cameraOwner,
-      { restricted: false, maxPitch: DEFAULT_MAX_PITCH },
+      { restricted: false, maxPitch },
       ADDON_CAMERA_RESTRICTION_PRIORITY.MODE
     );
+  }, [map, libre3d, cameraOwner, maxPitch]);
+  useLayoutEffect(() => {
+    if (!map || !libre3d) {
+      return;
+    }
     return () => {
       setAddonCameraRestriction(map, cameraOwner, null);
     };
