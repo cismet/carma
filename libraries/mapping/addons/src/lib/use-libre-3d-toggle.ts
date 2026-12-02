@@ -81,6 +81,13 @@ export type Libre3dToggleState = {
   isBaseHandoverDrawn?: (map: MaplibreMap) => boolean;
   /** the tilt limit in 3D; may change while 3D is on (default: the geoportal's) */
   maxPitch?: number;
+  /**
+   * MapLibre's `centerClampedToGround` while 3D is on (default: left as the
+   * map has it). A host that allows steep tilts passes false: at the end of a
+   * gesture MapLibre moves the center to the terrain under the screen middle,
+   * in a near-horizontal view a hill kilometres away, and the camera jumps.
+   */
+  centerClampedToGround?: boolean;
 };
 
 const noHandover = () => false;
@@ -115,6 +122,7 @@ export const useLibre3dToggle = (
     setHold2dBase,
     isBaseHandoverDrawn = noHandover,
     maxPitch = DEFAULT_MAX_PITCH,
+    centerClampedToGround,
   }: Libre3dToggleState
 ) => {
   // free = the 3D layers are on the map (camera restriction lifted)
@@ -136,10 +144,16 @@ export const useLibre3dToggle = (
     setAddonCameraRestriction(
       map,
       cameraOwner,
-      { restricted: false, maxPitch },
+      {
+        restricted: false,
+        maxPitch,
+        ...(centerClampedToGround !== undefined
+          ? { centerClampedToGround }
+          : {}),
+      },
       ADDON_CAMERA_RESTRICTION_PRIORITY.MODE
     );
-  }, [map, libre3d, cameraOwner, maxPitch]);
+  }, [map, libre3d, cameraOwner, maxPitch, centerClampedToGround]);
   useLayoutEffect(() => {
     if (!map || !libre3d) {
       return;
