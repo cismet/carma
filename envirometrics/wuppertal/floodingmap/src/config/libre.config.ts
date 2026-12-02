@@ -53,8 +53,11 @@ export const TILESET_COLOR_CORRECTIONS: Readonly<
   ])
 );
 
-/** Cesium let the camera tilt to 85°; MapLibre allows the same */
+/** Cesium let the camera tilt to 85°; MapLibre allows the same close in */
 export const LIBRE_MAX_PITCH = 85;
+
+/** MapLibre zoom from which `LIBRE_MAX_PITCH` applies (21 in the url) */
+export const LIBRE_NEAR_ZOOM = 20;
 
 /** the tilt the 3D view eases to when it opens on a flat view */
 export const LIBRE_ENTRY_PITCH = 60;
