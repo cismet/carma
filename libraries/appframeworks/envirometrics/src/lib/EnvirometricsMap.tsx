@@ -1,0 +1,540 @@
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import localforage from "localforage";
+import type maplibregl from "maplibre-gl";
+import { useImmer } from "use-immer";
+import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
+import { UIDispatchContext } from "react-cismap/contexts/UIContextProvider";
+
+import { getHashParams, updateHashHistoryState } from "@carma-commons/utils";
+import { CarmaMap } from "@carma-mapping/core";
+import {
+  type LibreLayer,
+  type LibreMapProps,
+} from "@carma-mapping/engines/maplibre";
+import { Control } from "@carma-mapping/map-controls-layout";
+
+import { ControlInfoBox } from "./components/ControlInfoBox";
+import { FeatureInfoControls } from "./components/FeatureInfoControls";
+import { ModeSwitcher } from "./components/ModeSwitcher";
+import { starkregenConstants, type DisplayMode } from "./constants";
+import { EnviroMetricMapContextProvider } from "./EnviroMetricMapContextProvider";
+import { getFeatureInfoRequest, webMercatorToLngLat } from "./feature-info";
+import { getModelLayers } from "./model-layers";
+import { getQueryCellLayer } from "./query-cell-layer";
+// the stylesheets the old EnviroMetricMap brought along; the info box (react-
+// bootstrap badges, react-cismap wells) and the gazetteer depend on them
+import "bootstrap/dist/css/bootstrap.min.css";
+import "leaflet/dist/leaflet.css";
+import "react-bootstrap-typeahead/css/Typeahead.css";
+import "react-cismap/topicMaps.css";
+import type {
+  CustomFeatureInfoUIs,
+  EnvirometricsConfig,
+  EnvirometricsControlState,
+  EnvirometricsSetters,
+} from "./types";
+
+/** the state the old map kept across reloads, under `@<appKey>.starkregen.<prop>` */
+const PERSISTED_PROPS = [
+  "displayMode",
+  "selectedSimulation",
+  "backgroundLayer",
+  "selectedBackground",
+  "animationEnabled",
+  "valueMode",
+  "featureInfoModeActivated",
+] as const;
+
+const HASH_KEY_BACKGROUND = "bg";
+const HASH_KEY_SIMULATION = "selectedSimulation";
+
+const INFO_BOX_PIXEL_WIDTH = 370;
+
+/** the hash route, e.g. "/" or "/fliessgeschwindigkeiten" */
+const getRoutedPath = () => window.location.hash.slice(1).split("?")[0] || "/";
+
+const getDisplayModeFromRoute = (): DisplayMode =>
+  getRoutedPath() === "/fliessgeschwindigkeiten"
+    ? starkregenConstants.SHOW_VELOCITY
+    : starkregenConstants.SHOW_HEIGHTS;
+
+const readHashIndex = (key: string): number | undefined => {
+  const value = getHashParams()[key];
+  if (value === undefined || value === "") return undefined;
+  const index = parseInt(value, 10);
+  return Number.isFinite(index) ? index : undefined;
+};
+
+/** bg and selectedSimulation of the url, which win over stored values */
+const readHashState = (): Partial<EnvirometricsControlState> => {
+  const state: Partial<EnvirometricsControlState> = {};
+  const background = readHashIndex(HASH_KEY_BACKGROUND);
+  if (background !== undefined) state.selectedBackground = background;
+  const simulation = readHashIndex(HASH_KEY_SIMULATION);
+  if (simulation !== undefined) state.selectedSimulation = simulation;
+  return state;
+};
+
+const writeHashIndex = (key: string, index: number) => {
+  if (readHashIndex(key) === index) return;
+  updateHashHistoryState({ [key]: String(index) }, getRoutedPath(), {
+    label: `envirometrics:${key}`,
+    replace: true,
+  });
+};
+
+/** MapLibre counts zoom in 512 px tiles, the configs in Leaflet's 256 px tiles */
+const libreZoomAs256 = (zoom: number) => zoom + 1;
+
+export type EnvirometricsMapProps = {
+  config: EnvirometricsConfig;
+  initialState?: Partial<EnvirometricsControlState>;
+  appMenu?: ReactNode;
+  applicationMenuTooltipString?: string;
+  /** [lat, lng] */
+  homeCenter?: [number, number];
+  /** Leaflet zoom (256 px tiles) */
+  homeZoom?: number;
+  /** Leaflet zoom (256 px tiles) */
+  minZoom?: number;
+  modeSwitcherTitle?: string;
+  documentTitle?: string;
+  customFeatureInfoUIs?: CustomFeatureInfoUIs;
+  children?: ReactNode;
+  customInfoBoxToggleState?: boolean;
+  customInfoBoxToggleStateSetter?: (enabled: boolean) => void;
+  customInfoBoxDerivedToggleState?: (
+    toggleState: boolean | undefined,
+    state: EnvirometricsControlState
+  ) => boolean | undefined;
+  customInfoBoxDerivedToggleClickable?: (
+    state: EnvirometricsControlState
+  ) => boolean;
+  zoomControls?: boolean;
+  locatorControl?: boolean;
+  fullScreenControl?: boolean;
+  hamburgerMenu?: boolean;
+  /** the gazetteer of CarmaMap; an app with its own passes false */
+  gazetteerSearchControl?: boolean;
+  gazetteerSearchComponent?: ReactNode;
+  gazetteerSearchPlaceholder?: string;
+  /**
+   * Accepted for compatibility with the old map, not drawn (yet): the
+   * gazetteer data (CarmaMap's gazetteer reads it from the context), the
+   * contact button and the attribution.
+   */
+  gazData?: unknown[];
+  emailaddress?: string;
+  contactButtonEnabled?: boolean;
+  attributionControl?: boolean;
+  /** the Leaflet container of the old map; ignored, this map is MapLibre */
+  mapContainer?: unknown;
+  /** the localforage namespace; defaults to the TopicMapContext's appKey */
+  appKey?: string;
+  /** layers the app adds over the model layers, e.g. a hazard layer of its own */
+  additionalLibreLayers?: (
+    state: EnvirometricsControlState,
+    options: { is3d: boolean }
+  ) => LibreLayer[];
+  setLibreMap?: (map: maplibregl.Map | null) => void;
+  /** passed through to CarmaMap's LibreMap: backgroundColor, minZoom, maxZoom */
+  libreMapProps?: Pick<Partial<LibreMapProps>, "backgroundColor" | "maxZoom">;
+};
+
+/**
+ * The map of an envirometrics app (heavy rain and flood hazard maps) on
+ * CarmaMap with the MapLibre engine. Takes the props of the old Leaflet
+ * `EnviroMetricMap` of `@cismet-dev/react-cismap-envirometrics-maps` and
+ * gives its children the same contexts.
+ *
+ * 2D only for now. Not ported yet: velocity directions, the animation and
+ * time series.
+ */
+export const EnvirometricsMap = ({
+  config,
+  initialState,
+  appMenu,
+  applicationMenuTooltipString,
+  homeCenter,
+  homeZoom,
+  minZoom,
+  modeSwitcherTitle,
+  documentTitle,
+  customFeatureInfoUIs,
+  children,
+  customInfoBoxToggleState,
+  customInfoBoxToggleStateSetter,
+  customInfoBoxDerivedToggleState = (toggleState) => toggleState,
+  customInfoBoxDerivedToggleClickable = () => true,
+  zoomControls = true,
+  locatorControl = true,
+  fullScreenControl = true,
+  hamburgerMenu = true,
+  gazetteerSearchControl = true,
+  gazetteerSearchComponent,
+  gazetteerSearchPlaceholder,
+  appKey: appKeyProp,
+  additionalLibreLayers,
+  setLibreMap,
+  libreMapProps,
+}: EnvirometricsMapProps) => {
+  const { appKey: contextAppKey } =
+    useContext<typeof TopicMapContext>(TopicMapContext) ?? {};
+  const appKey: string = appKeyProp ?? contextAppKey ?? "envirometrics";
+  const { setAppMenuVisible, setAppMenuActiveMenuSection } =
+    useContext<typeof UIDispatchContext>(UIDispatchContext) ?? {};
+
+  const [map, setMap] = useState<maplibregl.Map | null>(null);
+
+  const [state, dispatch] = useImmer<EnvirometricsControlState>(() => ({
+    valueMode: starkregenConstants.SHOW_MAXVALUES,
+    displayMode: getDisplayModeFromRoute(),
+    selectedSimulation: 0,
+    selectedBackground: 0,
+    featureInfoModeActivated: false,
+    customInfoBoxToggleState,
+    ...initialState,
+    ...readHashState(),
+  }));
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const configRef = useRef(config);
+  configRef.current = config;
+
+  const setX = useMemo<EnvirometricsSetters>(() => {
+    const set =
+      <K extends keyof EnvirometricsControlState>(prop: K) =>
+      (value: EnvirometricsControlState[K]) => {
+        dispatch((draft) => {
+          draft[prop] = value as never;
+        });
+        if ((PERSISTED_PROPS as readonly string[]).includes(prop as string)) {
+          void localforage.setItem(
+            `@${appKey}.starkregen.${String(prop)}`,
+            value
+          );
+        }
+      };
+    const setters: EnvirometricsSetters = {
+      setAnimationEnabled: set("animationEnabled"),
+      setBackgroundIndex: set("selectedBackground"),
+      setAdditionalLayers: set("additionalLayers"),
+      setSelectedSimulation: set("selectedSimulation"),
+      setDisplayMode: set("displayMode"),
+      setValueMode: set("valueMode"),
+      setCurrentFeatureInfoValue: set("currentFeatureInfoValue"),
+      setCurrentFeatureInfoPosition: set("currentFeatureInfoPosition"),
+      setFeatureInfoModeActivation: set("featureInfoModeActivated"),
+      setCurrentFeatureInfoSelectedSimulation: set(
+        "currentFeatureInfoSelectedSimulation"
+      ),
+      setCurrentFeatureInfoSelectedDisplayMode: set(
+        "currentFeatureInfoSelectedDisplayMode"
+      ),
+      setCurrentFeatureInfoSelectedValueMode: set(
+        "currentFeatureInfoSelectedValueMode"
+      ),
+      setCustomInfoBoxToggleState: set("customInfoBoxToggleState"),
+      executeFeatureInfoRequest: (latlng) =>
+        getFeatureInfoRequest(
+          latlng,
+          stateRef.current,
+          setters,
+          configRef.current
+        ),
+    };
+    return setters;
+  }, [appKey, dispatch]);
+
+  // startup: the stored state, then the url over it
+  useEffect(() => {
+    if (documentTitle) document.title = documentTitle;
+    let cancelled = false;
+    const fromUrl = readHashState();
+    void Promise.all(
+      PERSISTED_PROPS.map(async (prop) => {
+        const value = await localforage.getItem(
+          `@${appKey}.starkregen.${prop}`
+        );
+        return [prop, value] as const;
+      })
+    ).then((entries) => {
+      if (cancelled) return;
+      dispatch((draft) => {
+        for (const [prop, value] of entries) {
+          if (value === null || value === undefined) continue;
+          if (prop in fromUrl) continue;
+          // the route decides the display mode, as in the old map
+          if (prop === "displayMode") continue;
+          draft[prop] = value as never;
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // once, at startup
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // a link (title bar, browser history) changes the route or the url's bg
+  useEffect(() => {
+    const onHashChange = () => {
+      const fromUrl = readHashState();
+      const displayMode = getDisplayModeFromRoute();
+      dispatch((draft) => {
+        Object.assign(draft, fromUrl);
+        draft.displayMode = displayMode;
+      });
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [dispatch]);
+
+  // the url follows the chosen background and scenario
+  useEffect(() => {
+    writeHashIndex(HASH_KEY_BACKGROUND, state.selectedBackground);
+  }, [state.selectedBackground]);
+  useEffect(() => {
+    writeHashIndex(HASH_KEY_SIMULATION, state.selectedSimulation);
+  }, [state.selectedSimulation]);
+
+  // the app owns the toggle (e.g. HW-Schutz) and hands it in
+  useEffect(() => {
+    setX.setCustomInfoBoxToggleState(customInfoBoxToggleState);
+  }, [customInfoBoxToggleState, setX]);
+
+  // a new scenario, mode or toggle asks again at the queried point
+  const queryInputs = [
+    state.selectedSimulation,
+    state.displayMode,
+    state.valueMode,
+    state.customInfoBoxToggleState,
+  ];
+  const previousQueryInputsRef = useRef(queryInputs);
+  useEffect(() => {
+    const changed = queryInputs.some(
+      (value, i) => value !== previousQueryInputsRef.current[i]
+    );
+    previousQueryInputsRef.current = queryInputs;
+    if (changed && stateRef.current.featureInfoModeActivated) {
+      getFeatureInfoRequest(
+        undefined,
+        stateRef.current,
+        setX,
+        configRef.current,
+        true
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, queryInputs);
+
+  // a scenario index the config does not have falls back to the first
+  useEffect(() => {
+    if (state.selectedSimulation > config.simulations.length - 1) {
+      setX.setSelectedSimulation(0);
+    }
+  }, [state.selectedSimulation, config.simulations.length, setX]);
+
+  const handleLibreMap = useCallback(
+    (instance: maplibregl.Map | null) => {
+      setMap(instance);
+      setLibreMap?.(instance);
+    },
+    [setLibreMap]
+  );
+  useEffect(() => () => setLibreMap?.(null), [setLibreMap]);
+
+  // clicks in query mode ask the model; too far out, the map zooms in first
+  useEffect(() => {
+    if (!map) return;
+    const onClick = (event: maplibregl.MapMouseEvent) => {
+      const current = stateRef.current;
+      if (!current.featureInfoModeActivated) return;
+      const minFeatureInfoZoom = configRef.current.minFeatureInfoZoom;
+      if (
+        minFeatureInfoZoom !== undefined &&
+        libreZoomAs256(map.getZoom()) < minFeatureInfoZoom
+      ) {
+        map.easeTo({ center: event.lngLat, zoom: minFeatureInfoZoom - 1 });
+      }
+      getFeatureInfoRequest(
+        { lat: event.lngLat.lat, lng: event.lngLat.lng },
+        current,
+        setX,
+        configRef.current
+      );
+    };
+    map.on("click", onClick);
+    return () => {
+      map.off("click", onClick);
+    };
+  }, [map, setX]);
+
+  // the query point left the view: the old map dropped the query then
+  useEffect(() => {
+    if (!map) return;
+    const onMoveEnd = () => {
+      const position = stateRef.current.currentFeatureInfoPosition;
+      if (!position) return;
+      const [lng, lat] = webMercatorToLngLat(position[0], position[1]);
+      if (!map.getBounds().contains([lng, lat])) {
+        setX.setCurrentFeatureInfoValue(undefined);
+        setX.setCurrentFeatureInfoPosition(undefined);
+      }
+    };
+    map.on("moveend", onMoveEnd);
+    return () => {
+      map.off("moveend", onMoveEnd);
+    };
+  }, [map, setX]);
+
+  useEffect(() => {
+    if (!map) return;
+    map.getCanvas().style.cursor = state.featureInfoModeActivated
+      ? "crosshair"
+      : "";
+  }, [map, state.featureInfoModeActivated]);
+
+  const background =
+    config.backgrounds[state.selectedBackground] ?? config.backgrounds[0];
+
+  const layers = useMemo(() => {
+    const result: LibreLayer[] = [...getModelLayers(config, state)];
+    result.push(...(additionalLibreLayers?.(state, { is3d: false }) ?? []));
+    const queryCell = getQueryCellLayer(config, state);
+    if (queryCell) result.push(queryCell);
+    return result;
+  }, [config, state, additionalLibreLayers]);
+
+  const showModalMenu = useCallback(
+    (section: string) => {
+      setAppMenuVisible?.(true);
+      setAppMenuActiveMenuSection?.(section);
+    },
+    [setAppMenuVisible, setAppMenuActiveMenuSection]
+  );
+
+  const setBackgroundIndex = useCallback(
+    (index: number) => setX.setBackgroundIndex(index),
+    [setX]
+  );
+
+  const legendObject =
+    state.displayMode === starkregenConstants.SHOW_HEIGHTS
+      ? config.heightsLegend
+      : config.velocityLegend ?? [];
+
+  const possibleModes = config.possibleModes ?? [
+    starkregenConstants.SHOW_HEIGHTS,
+    starkregenConstants.SHOW_VELOCITY,
+  ];
+
+  // the home view of the old props, when the url brings none
+  const homeView = useRef({ homeCenter, homeZoom });
+  useEffect(() => {
+    const { homeCenter: center, homeZoom: zoom } = homeView.current;
+    if (!map || !center || zoom === undefined) return;
+    if (getHashParams()["lat"] !== undefined) return;
+    map.jumpTo({ center: [center[1], center[0]], zoom: zoom - 1 });
+  }, [map]);
+
+  const extraControls = (
+    <>
+      <ControlInfoBox
+        key={"InfoBox" + state.selectedSimulation}
+        pixelwidth={INFO_BOX_PIXEL_WIDTH}
+        order={config.columnOrder}
+        animationSwitch={config.animationSwitch ?? true}
+        animationEnabled={
+          state.valueMode === starkregenConstants.SHOW_MAXVALUES &&
+          Boolean(state.animationEnabled)
+        }
+        setAnimationEnabled={setX.setAnimationEnabled}
+        toggleSwitch={config.toggleSwitch}
+        toggleTitle={config.toggleTitle}
+        simulationTitle={config.simulationTitle}
+        toggleEnabled={customInfoBoxDerivedToggleState(
+          customInfoBoxToggleState,
+          state
+        )}
+        toggleClickable={customInfoBoxDerivedToggleClickable(state)}
+        setToggleEnabled={customInfoBoxToggleStateSetter}
+        toggleEnabledTooltip={config.toggleEnabledTooltip}
+        toggleDisabledTooltip={config.toggleDisabledTooltip}
+        toggleEnabledText={config.toggleEnabledText}
+        toggleDisabledText={config.toggleDisabledText}
+        selectedSimulation={state.selectedSimulation}
+        simulations={config.simulations}
+        setSelectedSimulation={setX.setSelectedSimulation}
+        legendObject={legendObject}
+        backgrounds={config.backgrounds}
+        selectedBackgroundIndex={state.selectedBackground}
+        setBackgroundIndex={setBackgroundIndex}
+        additionalLayers={state.additionalLayers}
+        setAdditionalLayers={setX.setAdditionalLayers}
+        showModalMenu={showModalMenu}
+      />
+      {!config.hideMeasurements && (
+        <Control position="bottomright" order={9}>
+          <FeatureInfoControls
+            state={state}
+            config={config}
+            setFeatureInfoModeActivation={setX.setFeatureInfoModeActivation}
+            showModalMenu={showModalMenu}
+            customFeatureInfoUIs={customFeatureInfoUIs}
+          />
+        </Control>
+      )}
+      {children}
+    </>
+  );
+
+  return (
+    <EnviroMetricMapContextProvider controlState={state} {...setX}>
+      <CarmaMap
+        mapEngine="maplibre"
+        appKey={appKey}
+        backgroundLayers={background?.layerkey ?? null}
+        libreLayers={layers}
+        setLibreMap={handleLibreMap}
+        zoomControls={zoomControls}
+        fullScreenControl={fullScreenControl}
+        locatorControl={locatorControl}
+        terrainControl={false}
+        compassControl={false}
+        modalMenu={appMenu}
+        modalMenuControl={Boolean(appMenu) && hamburgerMenu}
+        applicationMenuTooltipString={applicationMenuTooltipString}
+        gazetteerSearchControl={gazetteerSearchControl}
+        gazetteerSearchComponent={gazetteerSearchComponent}
+        {...(gazetteerSearchPlaceholder !== undefined
+          ? { gazetteerSearchPlaceholder }
+          : {})}
+        selectionEnabled={false}
+        disableInternalSelection={true}
+        gazetteerInfoOnClick={false}
+        restrictCamera={false}
+        {...(minZoom !== undefined ? { minZoom: minZoom - 1 } : {})}
+        {...libreMapProps}
+        extraControls={extraControls}
+      />
+      <ModeSwitcher
+        titleString={modeSwitcherTitle}
+        displayMode={state.displayMode}
+        possibleModes={possibleModes}
+        valueMode={state.valueMode}
+      />
+    </EnviroMetricMapContextProvider>
+  );
+};
+
+export default EnvirometricsMap;

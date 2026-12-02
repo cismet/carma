@@ -1,6 +1,14 @@
 {
-  "extends": "../../../tsconfig.base.json",
+  "extends": "../../../tsconfig.legacy.base.json",
   "compilerOptions": {},
   "files": [],
-  "references": []
+  "include": [],
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    },
+    {
+      "path": "./tsconfig.spec.json"
+    }
+  ]
 }
