@@ -3,10 +3,8 @@ import path from 'path';
 
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { viteStaticCopy } from "vite-plugin-static-copy";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
-const CESIUM_PATHNAME = "__cesium__";
 
 export default defineConfig({
   resolve: {
@@ -31,15 +29,7 @@ export default defineConfig({
     host: 'localhost',
   },
 
-  plugins: [rootTsconfigPaths(), react(), viteStaticCopy({
-    targets: [
-      {
-        src: "../../../node_modules/cesium/Build/Cesium/*",
-        dest: CESIUM_PATHNAME,
-      },
-    ],
-    silent: false,
-  }), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   // Uncomment this if you are using workers.
   // worker: {
