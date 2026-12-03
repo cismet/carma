@@ -178,9 +178,21 @@ export interface Mapping2DFacade {
 /** Public shape seen by callers of `carma.mapping3D`. */
 export interface Mapping3DFacade {
   activate: () => void;
+  /**
+   * The camera's eye and view: heading clockwise from north, pitch 0 at the
+   * horizon and -90 straight down, height in metres above sea level. `null`
+   * while the map is in 2D.
+   */
   getCameraPosition: () => CameraPosition3D | null;
+  /** one zoom step closer; nothing in 2D */
   zoomIn: () => void;
+  /** one zoom step away; nothing in 2D */
   zoomOut: () => void;
+  /**
+   * Fly the camera's eye to the point at `height` metres above sea level,
+   * north up and looking straight down; the current height when left out.
+   * Nothing in 2D.
+   */
   flyTo: (lon: number, lat: number, height?: number) => void;
   /**
    * Turn the camera around the middle of the current 3D view, keeping pitch
@@ -263,10 +275,17 @@ const isIn3d = () => getModeController()?.getMode() === "3d";
 
 export const mapping3D: Mapping3DFacade = {
   activate: () => getModeController()?.setMode("3d"),
-  getCameraPosition: () => getAdapter()?.getCameraPosition3D?.() ?? null,
-  zoomIn: () => getAdapter()?.zoomIn3D?.(),
-  zoomOut: () => getAdapter()?.zoomOut3D?.(),
-  flyTo: (lon, lat, height) => getAdapter()?.flyTo3D?.(lon, lat, height),
+  getCameraPosition: () =>
+    isIn3d() ? getAdapter()?.getCameraPosition3D?.() ?? null : null,
+  zoomIn: () => {
+    if (isIn3d()) getAdapter()?.zoomIn3D?.();
+  },
+  zoomOut: () => {
+    if (isIn3d()) getAdapter()?.zoomOut3D?.();
+  },
+  flyTo: (lon, lat, height) => {
+    if (isIn3d()) getAdapter()?.flyTo3D?.(lon, lat, height);
+  },
   startOrbit: () => {
     if (isIn3d()) getAdapter()?.startOrbit3D?.();
   },
