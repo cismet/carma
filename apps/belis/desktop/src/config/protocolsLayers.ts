@@ -47,6 +47,23 @@ const statusColor = [
   statusFallbackRgba(STATUS_COLOR_ALPHA),
 ] as unknown as string;
 
+// Several APs can share one position (e.g. all Leuchten of a mast sit on the
+// mast's standort), so the least-finished status must be drawn on top or an
+// "erledigt" circle hides an open one.
+const statusSortKey = [
+  "match",
+  ["get", "status"],
+  "erledigt",
+  0,
+  "fehlmeldung",
+  1,
+  "in_bearbeitung",
+  2,
+  "offen",
+  3,
+  4,
+] as unknown as number;
+
 // Selection no longer changes point geometry: a dedicated Icon_Full underlay
 // layer (see the *-selection entries below) visualizes the selection instead.
 //
@@ -257,6 +274,7 @@ export const protocolsLayers: LayerSpecification[] = [
     type: "line",
     source: "belis-source",
     "source-layer": "leitungen",
+    layout: { "line-sort-key": statusSortKey },
     paint: {
       "line-color": statusColor,
       "line-width": underlayLineWidth,
@@ -280,6 +298,7 @@ export const protocolsLayers: LayerSpecification[] = [
     type: "circle",
     source: "belis-source",
     "source-layer": "leuchten",
+    layout: { "circle-sort-key": statusSortKey },
     paint: buildCirclePaint("leuchten"),
   },
   {
@@ -287,6 +306,7 @@ export const protocolsLayers: LayerSpecification[] = [
     type: "circle",
     source: "belis-source",
     "source-layer": "mast",
+    layout: { "circle-sort-key": statusSortKey },
     paint: buildCirclePaint("mast"),
   },
   {
@@ -294,6 +314,7 @@ export const protocolsLayers: LayerSpecification[] = [
     type: "circle",
     source: "belis-source",
     "source-layer": "abzweigdosen",
+    layout: { "circle-sort-key": statusSortKey },
     paint: buildCirclePaint("abzweigdosen"),
   },
   {
@@ -301,6 +322,7 @@ export const protocolsLayers: LayerSpecification[] = [
     type: "circle",
     source: "belis-source",
     "source-layer": "mauerlaschen",
+    layout: { "circle-sort-key": statusSortKey },
     paint: buildCirclePaint("mauerlaschen"),
   },
   {
@@ -308,6 +330,7 @@ export const protocolsLayers: LayerSpecification[] = [
     type: "circle",
     source: "belis-source",
     "source-layer": "schaltstelle",
+    layout: { "circle-sort-key": statusSortKey },
     paint: buildCirclePaint("schaltstelle"),
   },
   // Sprite-based icon overlay for leuchten. The sprite "leuchten" is provided
