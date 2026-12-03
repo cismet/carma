@@ -8,6 +8,10 @@ export {
   ADDON_CAMERA_RESTRICTION_PRIORITY,
   setAddonCameraRestriction,
 } from "./lib/camera-restriction-overrides";
+export {
+  useLibre3dToggle,
+  type Libre3dToggleState,
+} from "./lib/use-libre-3d-toggle";
 export { ShadowTextureHeaderControls } from "./addons/ShadowTexture";
 export { useShadowTextureWorkflow } from "./addons/ShadowTexture/use-shadow-texture-workflow";
 export {
