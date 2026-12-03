@@ -55,7 +55,7 @@ export const StateAwareChildren = () => {
   const water = useFloodWater3d(map3d, scenarioKey, pole);
   useFeatureInfo3d(map3d);
 
-  // `ff=water` in the url: a panel to tune how the water looks
-  const waterDebug = useHashFlag("water");
+  // `ff=debug` in the url: a panel to tune how the water looks
+  const waterDebug = useHashFlag("debug");
   return waterDebug && water ? <WaterDebugPanel water={water} /> : null;
 };

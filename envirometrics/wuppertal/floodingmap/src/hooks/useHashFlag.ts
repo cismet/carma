@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** the `ff` values in the url hash's query: `#/?ff=water` or `ff=a,b` */
+/** the `ff` values in the url hash's query: `#/?ff=debug` or `ff=a,b` */
 const readFlags = (): string[] => {
   const hash = window.location.hash;
   const query = hash.includes("?") ? hash.slice(hash.indexOf("?") + 1) : "";

@@ -9,7 +9,7 @@ import {
 } from "@carma-mapping/addons";
 
 /**
- * Debug panel (`ff=water`): every value of the rippling water's look, live
+ * Debug panel (`ff=debug`): every value of the rippling water's look, live
  * on the map. "Werte kopieren" puts the current set on the clipboard, so a
  * good one can become the default.
  */
