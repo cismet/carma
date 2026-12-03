@@ -440,8 +440,8 @@ carma is released under the [MIT License](LICENSE), copyright cismet GmbH. A Ger
 
 ## About cismet
 
-<a href="https://cismet.de/en"><img alt="cismet.de: Wuppertal and the Schwebebahn in 3D, rendered in the browser with carma technology" src="docs/assets/readme/cismet-website-light-animated.webp#gh-light-mode-only" width="100%"></a>
-<a href="https://cismet.de/en"><img alt="cismet.de: Wuppertal and the Schwebebahn in 3D, rendered in the browser with carma technology" src="docs/assets/readme/cismet-website-dark-animated.webp#gh-dark-mode-only" width="100%"></a>
+<a href="https://cismet.de/en#gh-light-mode-only"><img alt="cismet.de: Wuppertal and the Schwebebahn in 3D, rendered in the browser with carma technology" src="docs/assets/readme/cismet-website-light-animated.webp#gh-light-mode-only" width="100%"></a>
+<a href="https://cismet.de/en#gh-dark-mode-only"><img alt="cismet.de: Wuppertal and the Schwebebahn in 3D, rendered in the browser with carma technology" src="docs/assets/readme/cismet-website-dark-animated.webp#gh-dark-mode-only" width="100%"></a>
 
 [cismet GmbH](https://cismet.de/en) makes maps, data, consulting and user-friendly software for municipalities, environmental agencies and companies, since 2002. The company started as a spin-off of the Environmental Informatics Group at the Hochschule für Technik und Wirtschaft des Saarlandes and has its registered office in Tholey, Saarland. The City of Wuppertal has been a customer since 2002.
 
