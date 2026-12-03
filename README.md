@@ -1,23 +1,126 @@
-# carma (cids Architecture for Reactive Mapping Applications)
+<div align="center">
 
-![DALL·E 2024-05-13 17 39 11 - A dynamic and modern digital artwork representing the theme of GIS (Geographic Information Systems) and software development  The image should incorpo](https://github.com/cismet/carma/assets/837211/977be510-7928-404c-92c5-091a208a2358)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/carma-banner-dark.svg">
+  <img alt="carma, cids architecture for reactive mapping applications. Map applications in the browser. Open source, MIT. By cismet." src="docs/assets/readme/carma-banner-light.svg" width="100%">
+</picture>
 
-## Overview
+<br>
 
-Welcome to carma, a monolithic repository (monorepo) powered by Nx, designed to streamline the development of reactive GIS applications. This repository leverages the Vite bundler to optimize the build process and improve developer experience with efficient tooling and clear project structures.
+[![License: MIT](https://img.shields.io/badge/license-MIT-fa8f10?style=flat-square)](LICENSE)
+[![Nx](https://img.shields.io/badge/Nx-20-2f2f31?style=flat-square&logo=nx)](https://nx.dev)
+[![React](https://img.shields.io/badge/React-18-2f2f31?style=flat-square&logo=react)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-2f2f31?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
+[![Vite](https://img.shields.io/badge/Vite-5-2f2f31?style=flat-square&logo=vite)](https://vite.dev)
+[![MapLibre GL JS](https://img.shields.io/badge/MapLibre_GL_JS-5-2f2f31?style=flat-square&logo=maplibre)](https://maplibre.org)
+[![three.js](https://img.shields.io/badge/three.js-0.186-2f2f31?style=flat-square&logo=threedotjs)](https://threejs.org)
 
-## Key Features
+**[Geoportal Wuppertal](https://digital-twin-wuppertal-live.github.io/geoportal/)** · **[Stadtplan](https://digital-twin-wuppertal-live.github.io/stadtplan/#/)** · **[All live apps](https://digital-twin-wuppertal-live.github.io/)** · **[cismet.de](https://cismet.de/en)** · **[Getting started](#getting-started)** · **[Contributing](CONTRIBUTING.md)**
+
+</div>
+
+carma (cids Architecture for Reactive Mapping Applications) is the platform [cismet](https://cismet.de/en) builds its map applications in the browser on. Every application on [cismet.de](https://cismet.de/en) runs on it, among them the DigiTal Zwilling Wuppertal, the digital twin built together with the City of Wuppertal.
+
+This repository is a monorepo powered by Nx, designed to streamline the development of reactive GIS applications, with Vite as the bundler for fast builds and a good developer experience. It holds all of cismet's frameworks and also the customer projects built on them. carma is open source under the [MIT licence](LICENSE): nobody using it pays licence fees, and the code can be read at any time.
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/stadtplan/#/"><img src="docs/assets/readme/stadtplan.webp" alt="Stadtplan Wuppertal, a city map with points of interest and an info box for the CityKirche Elberfeld"></a></td>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/rainhazardmap/"><img src="docs/assets/readme/starkregen-gefahrenkarte.webp" alt="Heavy-rain hazard map Wuppertal, maximum water depths of a simulated two-hour heavy rain in the city centre"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Stadtplan</b>, the city map of Wuppertal</sub></td>
+    <td align="center"><sub><b>Starkregengefahrenkarte</b>, heavy-rain hazard map</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/floodingmap/"><img src="docs/assets/readme/hochwasser-gefahrenkarte.webp" alt="Flood hazard map Wuppertal in 3D, flooded areas along the Wupper over the photorealistic city mesh"></a></td>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/kulturstadtplan/"><img src="docs/assets/readme/kulturstadtplan.webp" alt="Kulturstadtplan Wuppertal, cultural venues clustered on the city map with an info box for the opera house"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Hochwassergefahrenkarte</b>, flood hazard map in 3D</sub></td>
+    <td align="center"><sub><b>Kulturstadtplan</b>, the cultural city map</sub></td>
+  </tr>
+</table>
+
+## Contents
+
+- [What carma includes](#what-carma-includes)
+- [Applications built on carma](#applications-built-on-carma)
+- [Repository layout](#repository-layout)
+- [cage](#cage)
+- [Getting Started](#getting-started)
+- [Deployment and Operation](#deployment-and-operation)
+- [Development Guidelines](#development-guidelines)
+- [Updating the Monorepo](#updating-the-monorepo)
+- [Contributing](#contributing)
+- [License](#license)
+- [About cismet](#about-cismet)
+
+## What carma includes
+
+- 2D and 3D maps with MapLibre GL JS and three.js
+- search that tolerates typos
+- measuring, annotations, routing and printing
+- sun position and shadows in the 3D city model
+- remote control of a map display from a second device
+- offline work with later sync for field apps
+- login and permissions
+- links that restore exactly the current map view
+- customer-specific extensions as separate modules, open source as well
+
+### Under the hood
 
 - **Nx Monorepo:** Utilizes Nx to facilitate better code sharing and tooling across multiple applications and libraries within the same repository.
 - **Vite Bundler:** Employs Vite for fast and lean builds, enhancing development with rapid updates and optimized production builds.
 - **GIS-Focused:** Tailored for developing GIS applications, integrating mapping technologies seamlessly with modern web technologies.
 - **React Framework:** Built with React to create interactive UIs efficiently, making the application reactive and user-friendly.
 
+The 2D map is MapLibre GL JS. Cesium and Leaflet are still in the tree for older code paths.
+
+## Applications built on carma
+
+The **DigiTal Zwilling Wuppertal** has three levels: the Geoportal, eight thematic twins (Fachzwillinge) and task twins (Teilzwillinge).
+
+| Application | What it shows |
+| --- | --- |
+| [Geoportal](https://digital-twin-wuppertal-live.github.io/geoportal/) | the entry point to the digital twin, with all map layers |
+| [Stadtplan](https://digital-twin-wuppertal-live.github.io/stadtplan/#/) | the city map with points of interest |
+| [Starkregengefahrenkarte](https://digital-twin-wuppertal-live.github.io/rainhazardmap/) | heavy-rain hazard map, simulated water depths and flow |
+| [Hochwassergefahrenkarte](https://digital-twin-wuppertal-live.github.io/floodingmap/) | flood hazard map, in 2D and 3D |
+| [Kulturstadtplan](https://digital-twin-wuppertal-live.github.io/kulturstadtplan/) | cultural venues of the city |
+
+Further topic maps in [`apps/topicmaps`](apps/topicmaps) include [Bäderkarte](https://digital-twin-wuppertal-live.github.io/baederkarte/), [B-Plan-Auskunft](https://digital-twin-wuppertal-live.github.io/bplan-auskunft/), [E-Bikes](https://digital-twin-wuppertal-live.github.io/ebikes/), [Elektromobilität](https://digital-twin-wuppertal-live.github.io/elektromobilitaet/), [FNP-Inspektor](https://digital-twin-wuppertal-live.github.io/fnp-inspektor/), [Hitze in der Stadt](https://digital-twin-wuppertal-live.github.io/hitzeinderstadt/), [Kita-Finder](https://digital-twin-wuppertal-live.github.io/kita-finder/), [Klimaorte](https://digital-twin-wuppertal-live.github.io/klimaorte/), [Luftmessstationen](https://digital-twin-wuppertal-live.github.io/luftmessstationen/), [Vorhabenkarte](https://digital-twin-wuppertal-live.github.io/vorhabenkarte/) and [X-and-Ride](https://digital-twin-wuppertal-live.github.io/xandride/). [Potenzialflächen-Online](https://digital-twin-wuppertal-live.github.io/potenzialflaechen-online/) and [Umweltalarm](https://digital-twin-wuppertal-live.github.io/umweltalarm/) need a login, as do the task twins Baumbewirtschaftung and Leerstandsmanagement.
+
+The overview of every live deployment is at **[digital-twin-wuppertal-live.github.io](https://digital-twin-wuppertal-live.github.io/)**.
+
+The specialist systems for Wuppertal have their web clients here as well: [BelIS](https://digital-twin-wuppertal-live.github.io/belis-desktop/) (street lighting), [LagIS](https://digital-twin-wuppertal-live.github.io/lagis-desktop/) (real estate), [VerDIS](https://digital-twin-wuppertal-live.github.io/verdis-desktop/) (sealed surfaces) and WuNDa (city data hub). They need a login.
+
+## Repository layout
+
+| Folder | Contents |
+| --- | --- |
+| [`apps/`](apps) | the applications: geoportal, topicmaps, belis, lagis, verdis, wunda, pm-remote, legals |
+| [`libraries/`](libraries) | shared libraries: mapping, commons, geo, units, types, providers, appframeworks, carma-api |
+| [`playgrounds/`](playgrounds) | small apps for trying out a library or feature in isolation |
+| [`services/`](services) | server-side helpers, e.g. the rasterfari tile server companion and map-relay |
+| [`envirometrics/`](envirometrics) | instances for other customers, e.g. the Emsdetten rain hazard map |
+| [`e2e/`](e2e) | Playwright end-to-end tests |
+| [`scripts/`](scripts) | build, lint and data scripts, including the custom ESLint plugin |
+| [`cage/`](cage) | the private cage submodule, see [cage](#cage) |
+
+## cage
+
+cage (carma Add-ons, Gated Edition) holds extensions to carma that are not open source yet. cismet's customers can use them in their applications free of charge. carma runs without them: where a module is missing, a simpler solution takes over or the feature is left out.
+
+A module stays in the cage until it is "set free", that is, until the days its development took have been settled. Several customers can share that cost. Once a module is set free, it moves into carma and is published under the MIT licence.
+
+cage currently contains carmaPM (projection mapping), pm-tools, carmaPlan, FlowFieldParticles and WmsBlend. How the submodule behaves in a checkout is described under [The cage submodule](#the-cage-submodule).
+
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (LTS)
+- Node.js (LTS, 20 or later)
 - npm
 
 ### Installation
@@ -29,17 +132,40 @@ Welcome to carma, a monolithic repository (monorepo) powered by Nx, designed to 
    cd carma
    ```
 
-2. npm install
+2. Install the dependencies:
 
-3. on dev branch you can also run the custom script
+   ```bash
+   npm install
+   ```
 
-   `npm run update`
+3. On the `dev` branch (the default branch) you can also run the custom script
 
-to refresh the repo and update the public submodules
+   ```bash
+   npm run update
+   ```
+
+   to refresh the repo and update the public submodules.
+
+4. Start an application in development mode, for example the geoportal:
+
+   ```bash
+   npx nx run geoportal:serve
+   ```
 
 ## Deployment and Operation
 
 Every application in this repository builds to plain static files. There is no server-side rendering and no application server. Any web server that can serve a directory will do, including nginx, Apache or a static hosting service. The GitHub Actions workflows in `.github/workflows/` and `deployment-config.json` are how cismet deploys to GitHub Pages; they are convenience, not a requirement, and nothing in the build depends on them.
+
+### Deployment dashboards
+
+Every deployment cismet runs from this repository is a GitHub Pages site in one of four GitHub organizations. Each organization has a dashboard page listing its deployments:
+
+| Stage | Dashboard | Organization |
+| --- | --- | --- |
+| Live, the applications in production | [digital-twin-wuppertal-live.github.io](https://digital-twin-wuppertal-live.github.io/) | [digital-twin-wuppertal-live](https://github.com/digital-twin-wuppertal-live) |
+| Dev, built continuously from `dev` | [carma-dev-deployments.github.io](https://carma-dev-deployments.github.io/) | [carma-dev-deployments](https://github.com/carma-dev-deployments) |
+| Playgrounds, built from `dev` | [carma-dev-playground-deployments.github.io](https://carma-dev-playground-deployments.github.io/) | [carma-dev-playground-deployments](https://github.com/carma-dev-playground-deployments) |
+| Pull request previews, one per PR and app | [carma-pr-deployments.github.io](https://carma-pr-deployments.github.io/) | [carma-pr-deployments](https://github.com/carma-pr-deployments) |
 
 ### Building an application
 
@@ -94,25 +220,25 @@ Without those services an instance builds and loads, but stays empty. Running ca
 
 ## Development Guidelines
 
-### Dev Environment:
+### Dev Environment
 
-... node 20 or later
+Node.js 20 or later.
 
 ### Commit Guidelines
 
 Before committing, ensure that the following conditions are met:
 
-if only project is affected, run nx build before pushing.
+If only one project is affected, run nx build before pushing:
 
 `npx nx build my-project-name`
 
-for the whole monorepot run,
+For the whole monorepo, run
 
 `npx nx run-many -t build --nxBail`
 
 to check that all projects build before committing.
 
-Some possible additional Checks:
+Some possible additional checks:
 
 `npx nx run-many -t lint  --nxBail`
 
@@ -134,21 +260,17 @@ to force update to current remote state of the public submodules in the reposito
 
 #### The cage submodule
 
-`cage/cage-submodule` points at the private repository `cismet/cage`, so `npm run update` leaves it alone and the
-directory stays empty for everyone without access. carma builds fine that way: caged addons resolve to nothing and
-the components that would render them render nothing.
+`cage/cage-submodule` points at the private repository `cismet/cage`, so `npm run update` leaves it alone and the directory stays empty for everyone without access. carma builds fine that way: caged addons resolve to nothing and the components that would render them render nothing.
 
 With access to `cismet/cage`, use
 
 `npm run update-with-cage`
 
-which updates every submodule including cage. `update-force` and `update-force-with-cage` are the same split for the
-variant that also runs `nx reset` and `npm ci`.
+which updates every submodule including cage. `update-force` and `update-force-with-cage` are the same split for the variant that also runs `nx reset` and `npm ci`.
 
-### Typescript configuration
+### TypeScript configuration
 
-carma is using Typescript 5.5 as of July 2024
-the projects are not transpiled by TypeScript itself and does not emit js.
+carma uses TypeScript 5.7 (5.5 as of July 2024). The projects are not transpiled by TypeScript itself, which does not emit js.
 
 [`tsconfig`](https://www.typescriptlang.org/tsconfig/) settings exist primarily for DX.
 
@@ -299,3 +421,21 @@ update the individual packages as needed or use interactive mode for batch updat
 
 should happen on a per package basis only as needed and has no update policy yet.
 be sure to check and update the complementing @types packages in dev deps as well.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and note the [code of conduct](CODE_OF_CONDUCT.md). Security issues go through the process in [SECURITY.md](SECURITY.md), not through public issues.
+
+## License
+
+carma is released under the [MIT License](LICENSE), copyright cismet GmbH. A German translation for reference (not legally binding) is in [LICENSE.de.md](LICENSE.de.md).
+
+## About cismet
+
+<a href="https://cismet.de/en"><img src="docs/assets/readme/cismet-mark.svg" alt="cismet" width="40" align="left"></a>
+
+[cismet GmbH](https://cismet.de/en) makes maps, data, consulting and user-friendly software for municipalities, environmental agencies and companies, since 2002. The company started as a spin-off of the Environmental Informatics Group at the Hochschule für Technik und Wirtschaft des Saarlandes and has its registered office in Tholey, Saarland. The City of Wuppertal has been a customer since 2002.
+
+Before carma, cismet's first major tool was cids, a Java platform that brings geodata and administrative data together. The specialist systems in Wuppertal and the water information systems of Mecklenburg-Vorpommern still run on it.
+
+[cismet.de](https://cismet.de/en) · [GitHub](https://github.com/cismet) · [LinkedIn](https://www.linkedin.com/company/cismet-gmbh) · info@cismet.de
