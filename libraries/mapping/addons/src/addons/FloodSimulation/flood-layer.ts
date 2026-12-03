@@ -3,6 +3,7 @@ import {
   type CustomLayerInterface,
   type CustomRenderMethodInput,
   type Map as MaplibreMap,
+  type MapMouseEvent,
 } from "maplibre-gl";
 import * as THREE from "three";
 
@@ -26,6 +27,8 @@ import {
   type SurfaceTileKey,
 } from "./model-surface";
 import type { QuantizedMeshTile } from "./quantized-mesh";
+import { createRippleSim, RIPPLE_RESOLUTION, type RippleSim } from "./ripple-sim";
+import { WATER_LOOK_DEFAULT, WATER_SKIES, type WaterLook } from "./water-look";
 import {
   loadTerrainPatch,
   NO_DATA_BELOW,
@@ -89,6 +92,16 @@ export type FloodLayerOptions = {
    * Default: true. A look with both speeds at zero repaints nothing either way.
    */
   animate?: boolean;
+  /**
+   * Experiment: ripples on the water. The pointer stirs it, a pole put in
+   * with `setPole` sends rings out, now and then a drop falls, and the sky is
+   * mirrored in the surface at grazing angles. Default: off.
+   */
+  ripples?: boolean;
+  /** with `ripples`: the pointer moving over the water leaves a wake. Default: off. */
+  rippleWithPointer?: boolean;
+  /** with `ripples`: colour, sky, restlessness and rain. Default: WATER_LOOK_DEFAULT */
+  waterLook?: WaterLook;
   /** the bounds of every patch that lands, for the slider's range */
   onPatch?: (stats: {
     minHeight: number;
@@ -105,6 +118,13 @@ export type FloodLayerHandle = {
   setLevel: (level: number) => void;
   setOpacity: (opacity: number) => void;
   setLook: (look: FloodLook) => void;
+  /**
+   * With `ripples`: a pole stands in the water here, the waves run around it;
+   * a new spot sends rings out as if it had just been put in. null: none.
+   */
+  setPole: (lngLat: [number, number] | null) => void;
+  /** with `ripples`: a new colour, sky, restlessness or rain, taking effect at once */
+  setWaterLook: (look: WaterLook) => void;
   destroy: () => void;
 };
 
@@ -175,6 +195,25 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uWaveTime; // seconds of wave travel
   uniform float uFlowTime; // seconds of current
   uniform vec2 uDrift;     // metres the pattern has drifted with the current
+  #ifdef RIPPLES
+    uniform sampler2D uRipple;
+    uniform vec2 uRippleOrigin; // scene-local metres of the field's corner
+    uniform float uRippleSize;  // metres per side
+    uniform vec3 uEye;          // camera: local x, altitude, local z
+    uniform float uRippleGain;  // slope multiplier for the simulated ripples
+    uniform float uSkyMirror;   // sky share mirrored even when looking down
+    uniform vec3 uWaterColor;
+    uniform float uLuminosity;
+    uniform float uRoughness;   // 0 to 0.6
+    uniform float uWaterOpacity;
+    uniform vec3 uSkyZenith;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uCloudColor;
+    uniform float uCloudCover;
+    uniform float uCloudTime;   // seconds, the clouds drift
+    uniform vec3 uSunDir;       // unit: local x east, up, local z south
+    uniform vec3 uSunColor;
+  #endif
 
   varying vec2 vLocal;
   #ifdef MODEL_SURFACE
@@ -213,6 +252,33 @@ const FRAGMENT_SHADER = /* glsl */ `
     return decode(texture2D(uTerrain, (ij + 0.5) / uTexSize).rgb);
   }
 
+  #ifdef RIPPLES
+    // value noise for the clouds the water mirrors
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 5; i++) {
+        v += a * vnoise(p);
+        p = p * 2.03 + vec2(1.7, 9.2);
+        a *= 0.5;
+      }
+      return v;
+    }
+  #endif
+
   void main() {
     #ifdef MODEL_SURFACE
       // where the model is dry, past the middle of a shoreline triangle
@@ -250,6 +316,9 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     float deepness = 1.0 - exp(-depth / uDepthScale);
     vec3 color = mix(uShallow, uDeep, deepness);
+    #ifdef RIPPLES
+      color = uWaterColor * (0.25 + 2.0 * uLuminosity) * mix(1.3, 0.8, deepness);
+    #endif
 
     // the pattern rides on the current: sample it upstream of here
     vec2 q = vLocal - uDrift;
@@ -284,6 +353,23 @@ const FRAGMENT_SHADER = /* glsl */ `
       wave(q, vec2(-0.35, 0.94), swellLength * 0.7, steep * 0.3, uWaveTime * 0.6 + 2.3, g);
       grad += g * swellWeight;
     }
+    #ifdef RIPPLES
+      // the simulated ripples: slope from the height field, faded out where
+      // a texel gets smaller than a few screen pixels and at the field's edge
+      vec2 ruv = (vLocal - uRippleOrigin) / uRippleSize;
+      if (ruv.x > 0.0 && ruv.y > 0.0 && ruv.x < 1.0 && ruv.y < 1.0) {
+        float texelM = uRippleSize / ${RIPPLE_RESOLUTION.toFixed(1)};
+        vec2 du = vec2(1.0 / ${RIPPLE_RESOLUTION.toFixed(1)}, 0.0);
+        float hx = texture2D(uRipple, ruv + du.xy).r - texture2D(uRipple, ruv - du.xy).r;
+        float hz = texture2D(uRipple, ruv + du.yx).r - texture2D(uRipple, ruv - du.yx).r;
+        vec2 rippleGrad = vec2(hx, hz) / (2.0 * texelM);
+        float pixelM = length(fwidth(vLocal));
+        float detail = 1.0 - smoothstep(texelM * 3.0, texelM * 12.0, pixelM);
+        vec2 rim = min(ruv, 1.0 - ruv);
+        float inside = smoothstep(0.0, 0.15, min(rim.x, rim.y));
+        grad += rippleGrad * uRippleGain * detail * inside;
+      }
+    #endif
     vec3 normal = normalize(vec3(-grad.x, 1.0, -grad.y));
 
     // slope shading: the side facing the sun a little brighter, the other a
@@ -294,6 +380,32 @@ const FRAGMENT_SHADER = /* glsl */ `
     // glints: the slope that mirrors the sun into the eye; zero when flat
     float glint = max(pow(max(dot(normal, HALF), 0.0), ${GLINT_EXPONENT.toFixed(1)}) - GLINT_FLAT, 0.0);
     color += glint * 0.5;
+
+    // how much of the sky the surface mirrors (Fresnel); 0 without ripples
+    float mirror = 0.0;
+    float sunGlow = 0.0;
+    #ifdef RIPPLES
+      vec3 toEye = normalize(uEye - vec3(vLocal.x, level, vLocal.y));
+      float facing = max(dot(normal, toEye), 0.0);
+      mirror = uSkyMirror + (1.0 - uSkyMirror) * pow(1.0 - facing, 5.0);
+      vec3 bounce = reflect(-toEye, normal);
+      float up = max(bounce.y, 0.0);
+      vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(up, 0.6));
+      // clouds on a sheet overhead: the mirrored direction cut with it, so
+      // they flatten towards the horizon and the ripples bend them
+      vec2 sheet = bounce.xz / (up + 0.12) * 1.2 +
+        vec2(uCloudTime * 0.02, uCloudTime * 0.008);
+      float cloud = smoothstep(
+        1.0 - uCloudCover - 0.1,
+        1.0 - uCloudCover + 0.35,
+        fbm(sheet)
+      ) * smoothstep(0.0, 0.15, up);
+      sky = mix(sky, uCloudColor, cloud);
+      float rough = clamp(uRoughness / 0.6, 0.0, 1.0);
+      sunGlow = pow(max(dot(bounce, uSunDir), 0.0), mix(900.0, 30.0, rough)) *
+        mix(1.5, 0.4, rough) * (1.0 - cloud * 0.8);
+      color = mix(color, sky, mirror) + uSunColor * sunGlow;
+    #endif
 
     // faint streaks along the current, so its direction can be read
     if (uFlowSpeed > 0.0) {
@@ -328,7 +440,11 @@ const FRAGMENT_SHADER = /* glsl */ `
       edge *= smoothstep(0.5, 0.6, vWet);
     #endif
     float alpha = mix(0.62, 0.78, deepness) + glint * 0.3 + foam * 0.15;
-    alpha = min(alpha, 0.85) * edge * uOpacity;
+    alpha = min(alpha, 0.85);
+    #ifdef RIPPLES
+      alpha = clamp(mix(uWaterOpacity, 0.97, mirror) + sunGlow, 0.0, 1.0);
+    #endif
+    alpha *= edge * uOpacity;
     gl_FragColor = vec4(color, alpha);
   }
 `;
@@ -344,6 +460,9 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     terrain,
     beforeId,
     animate = true,
+    ripples = false,
+    rippleWithPointer = false,
+    waterLook: initialWaterLook = WATER_LOOK_DEFAULT,
     surface,
     onPatch,
     onSurface,
@@ -415,7 +534,217 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     uFlowTime: { value: 0 },
     uDrift: { value: drift },
     uHeightScale: { value: 0 },
+    uRipple: { value: null as THREE.Texture | null },
+    uRippleOrigin: { value: new THREE.Vector2() },
+    uRippleSize: { value: 1 },
+    uEye: { value: new THREE.Vector3() },
+    uRippleGain: { value: 1 },
+    uSkyMirror: { value: 0 },
+    uWaterColor: { value: new THREE.Color() },
+    uLuminosity: { value: 0 },
+    uRoughness: { value: 0 },
+    uWaterOpacity: { value: 0 },
+    uSkyZenith: { value: new THREE.Color() },
+    uSkyHorizon: { value: new THREE.Color() },
+    uCloudColor: { value: new THREE.Color() },
+    uCloudCover: { value: 0 },
+    uCloudTime: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunColor: { value: new THREE.Color() },
   };
+
+  /** with `ripples`: the height field, the pointer and the pole that stir it */
+  const sim: RippleSim | null = ripples ? createRippleSim() : null;
+  if (sim) {
+    uniforms.uRippleOrigin.value = sim.origin;
+    uniforms.uRippleSize.value = sim.sizeMeters;
+  }
+  /** the pointer on the water, scene-local metres, and when it was there */
+  const pointer = { x: 0, z: 0, at: -Infinity, lastDrop: -Infinity };
+  /** the pole, scene-local metres */
+  let pole: { x: number; z: number } | null = null;
+  /** drops of the restlessness owed to the next frame */
+  let unrestBudget = 0;
+  /** rain drops owed to the next frame */
+  let rainBudget = 0;
+  /** seconds to the next bigger drop whose ring can be followed */
+  let nextRing = 0;
+
+  const toLocal = (lngLat: { lng: number; lat: number }) => {
+    const m = MercatorCoordinate.fromLngLat(lngLat, 0);
+    return { x: (m.x - originMerc.x) / mScale, z: (m.y - originMerc.y) / mScale };
+  };
+
+  /**
+   * The model's water level near a point: the nearest wet corner of the
+   * loaded triangles within 30 m. The flat level without a model surface.
+   */
+  const levelNear = (x: number, z: number): number | null => {
+    if (!isModel) return level;
+    const positions = soupGeometry.getAttribute("position");
+    const surfaceLevels = soupGeometry.getAttribute("aSurface");
+    const wetness = soupGeometry.getAttribute("aWet");
+    if (!positions || !surfaceLevels || !wetness) return null;
+    const xyz = positions.array;
+    const levels = surfaceLevels.array;
+    const wet = wetness.array;
+    let best = 900;
+    let found: number | null = null;
+    for (let v = 0; v < levels.length; v++) {
+      if (wet[v] < 0.5) continue;
+      const dx = xyz[v * 3] - x;
+      const dz = xyz[v * 3 + 2] - z;
+      const d = dx * dx + dz * dz;
+      if (d < best) {
+        best = d;
+        found = levels[v];
+      }
+    }
+    return found;
+  };
+
+  /**
+   * Where the pointer meets the water, not the ground under it: in a steep
+   * view the two lie metres apart. The ray from the camera through the
+   * ground point is cut at the water level there, twice to settle the level.
+   */
+  const pointerOnWater = (lngLat: { lng: number; lat: number }) => {
+    const ground = map.queryTerrainElevation(lngLat) ?? 0;
+    const eye = toLocal(map.transform.getCameraLngLat());
+    const eyeAltitude = map.transform.getCameraAltitude();
+    const target = toLocal(lngLat);
+    let hit = target;
+    for (let k = 0; k < 2; k++) {
+      const waterLevel = levelNear(hit.x, hit.z);
+      if (waterLevel === null || waterLevel <= ground) return null;
+      if (eyeAltitude <= waterLevel) return null;
+      const t = (eyeAltitude - waterLevel) / (eyeAltitude - ground);
+      hit = {
+        x: eye.x + (target.x - eye.x) * t,
+        z: eye.z + (target.z - eye.z) * t,
+      };
+    }
+    return hit;
+  };
+
+  const onPointerMove = (event: MapMouseEvent): void => {
+    if (!sim || !mesh.visible) return;
+    // a drag moves the map, not the water
+    if (event.originalEvent.buttons !== 0) return;
+    const now = performance.now();
+    if (now - pointer.lastDrop < 16) return;
+    const hit = pointerOnWater(event.lngLat);
+    if (!hit) return;
+    const recent = pointer.at > now - 200;
+    const seconds = Math.max(0.016, (now - pointer.lastDrop) / 1000);
+    const distance = recent
+      ? Math.hypot(hit.x - pointer.x, hit.z - pointer.z)
+      : 0;
+    const speed = distance / seconds;
+    // a faster stroke makes a wider, higher wake, as in the demo
+    const radius = Math.min(0.45, 0.22 + speed * 0.03);
+    const strength = Math.min(0.012, 0.004 + speed * 0.0015);
+    // drops close enough along the path to merge into one wake instead of
+    // a row of separate rings; a short step gets a weaker drop, so the wake
+    // does not depend on how often the browser reports the pointer
+    const spacing = radius * 0.4;
+    const count = recent ? Math.max(1, Math.ceil(distance / spacing)) : 1;
+    const share = recent ? Math.min(1, distance / count / spacing) : 1;
+    for (let i = 1; i <= count; i++) {
+      const t = recent ? i / count : 1;
+      sim.drop(
+        pointer.x + (hit.x - pointer.x) * t,
+        pointer.z + (hit.z - pointer.z) * t,
+        radius,
+        strength * share
+      );
+    }
+    pointer.x = hit.x;
+    pointer.z = hit.z;
+    pointer.at = now;
+    pointer.lastDrop = now;
+    map.triggerRepaint();
+  };
+
+  /**
+   * The field follows the pointer while it stirs, else the near part of the
+   * view: the ground below the screen's middle, where ripples are big
+   * enough to see. Further off they fade out anyway.
+   */
+  const followTarget = () => {
+    if (performance.now() - pointer.at < 3000) return pointer;
+    const canvas = map.getCanvas();
+    return toLocal(
+      map.unproject([canvas.clientWidth / 2, canvas.clientHeight * 0.7])
+    );
+  };
+
+  /**
+   * The water never rests: many weak drops all over the field, rising and
+   * sinking, whose rings cross into an irregular chop, and now and then a
+   * bigger one whose ring can be followed as it spreads.
+   */
+  const randomDrops = (seconds: number) => {
+    if (!sim) return;
+    const size = sim.sizeMeters;
+    const anywhere = () => ({
+      x: sim.origin.x + size * (0.05 + 0.9 * Math.random()),
+      z: sim.origin.y + size * (0.05 + 0.9 * Math.random()),
+    });
+    const { unrest, unrestStrength, ringEvery, rain } = waterLook;
+    // a stalled frame catches up a quarter second at most
+    unrestBudget = Math.min(unrest * 0.25 + 1, unrestBudget + seconds * unrest);
+    while (unrestBudget >= 1) {
+      unrestBudget -= 1;
+      const { x, z } = anywhere();
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      sim.drop(
+        x,
+        z,
+        0.25 + Math.random() * 0.35,
+        sign * unrestStrength * (0.4 + 0.6 * Math.random())
+      );
+    }
+    // rain: small, sharp dents, each one a tiny ring
+    rainBudget = Math.min(rain * 0.25 + 1, rainBudget + seconds * rain);
+    while (rainBudget >= 1) {
+      rainBudget -= 1;
+      const { x, z } = anywhere();
+      sim.drop(x, z, 0.14 + Math.random() * 0.08, -(0.006 + Math.random() * 0.008));
+    }
+    if (ringEvery <= 0) return;
+    nextRing -= seconds;
+    if (nextRing > 0) return;
+    nextRing = ringEvery * (0.6 + 0.8 * Math.random());
+    const { x, z } = anywhere();
+    sim.drop(x, z, 0.35, 0.03);
+  };
+
+  /** the water look into its uniforms */
+  const applyWaterLook = (next: WaterLook): void => {
+    waterLook = next;
+    const sky = WATER_SKIES[next.sky] ?? WATER_SKIES.sky;
+    uniforms.uWaterColor.value.set(next.color);
+    uniforms.uLuminosity.value = next.luminosity;
+    uniforms.uRoughness.value = next.roughness;
+    uniforms.uWaterOpacity.value = next.opacity;
+    uniforms.uSkyMirror.value = next.mirror;
+    uniforms.uRippleGain.value = next.rippleGain;
+    uniforms.uSkyZenith.value.setRGB(...sky.zenith);
+    uniforms.uSkyHorizon.value.setRGB(...sky.horizon);
+    uniforms.uCloudColor.value.setRGB(...sky.clouds);
+    uniforms.uSunColor.value.setRGB(...sky.sun);
+    uniforms.uCloudCover.value = next.clouds;
+    sim?.setViscosity(next.viscosity);
+    // scene-local frame: x east, y up, z south
+    const az = (next.sunAzimuth * Math.PI) / 180;
+    const el = (next.sunElevation * Math.PI) / 180;
+    uniforms.uSunDir.value
+      .set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
+      .normalize();
+  };
+  let waterLook = initialWaterLook;
+  applyWaterLook(initialWaterLook);
 
   /** the look into its uniforms; the clocks keep running from where they are */
   const applyLook = (next: FloodLook): void => {
@@ -433,7 +762,10 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   applyLook(look);
 
   const material = new THREE.ShaderMaterial({
-    defines: isModel ? { MODEL_SURFACE: "" } : {},
+    defines: {
+      ...(isModel ? { MODEL_SURFACE: "" } : {}),
+      ...(sim ? { RIPPLES: "" } : {}),
+    },
     uniforms,
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
@@ -625,7 +957,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   };
 
   /** the clocks and the pixel scale, once per drawn frame whoever draws it */
-  const advanceFrame = (): void => {
+  const advanceFrame = (frameRenderer: THREE.WebGLRenderer | null): void => {
     // the mesh refines its ground reference while finer tiles arrive
     updateHeight();
     // advance the clocks by real time, each at its own speed; a long gap
@@ -637,7 +969,18 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     flowTime += dt * look.flowSpeed;
     drift.addScaledVector(flowDir, dt * look.flowSpeed);
     uniforms.uWaveTime.value = waveTime;
+    uniforms.uCloudTime.value = performance.now() / 1000;
     uniforms.uFlowTime.value = flowTime;
+
+    if (sim && frameRenderer) {
+      const target = followTarget();
+      sim.follow(target.x, target.z, 0.25);
+      randomDrops(dt);
+      sim.advance(frameRenderer, dt);
+      uniforms.uRipple.value = sim.texture();
+      const eye = toLocal(map.transform.getCameraLngLat());
+      uniforms.uEye.value.set(eye.x, map.transform.getCameraAltitude(), eye.z);
+    }
 
     // 512 px tiles: the world is 512 * 2^zoom css pixels wide
     uniforms.uMetersPerScreenPixel.value =
@@ -658,7 +1001,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
     receivesMapStyleTexture: false,
     renderAsOverlay: true,
     update: () => {
-      if (mesh.visible) advanceFrame();
+      if (mesh.visible) advanceFrame(sharedHost?.getRenderer() ?? null);
     },
     // the shared scene disposes its runtimes when it goes; the water's
     // resources belong to this layer and go with `destroy`
@@ -717,7 +1060,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
       // the shared scene draws the water, after its own content
       if (sharedHost) return;
       if (!renderer || !patch || !mesh.visible) return;
-      advanceFrame();
+      advanceFrame(renderer);
 
       const m = new THREE.Matrix4().fromArray(
         renderOptions.defaultProjectionData.mainMatrix as unknown as number[]
@@ -800,7 +1143,11 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
 
   const tick = (now: number): void => {
     if (disposed) return;
-    if (mesh.visible && moving && now - lastRepaint >= 1000 / ANIMATION_FPS) {
+    if (
+      mesh.visible &&
+      (moving || sim !== null) &&
+      now - lastRepaint >= 1000 / ANIMATION_FPS
+    ) {
       lastRepaint = now;
       map.triggerRepaint();
     }
@@ -813,6 +1160,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   map.on("styledata", onStyleData);
   map.on("moveend", onMoveEnd);
   map.on("terrain", updateHeight);
+  if (sim && rippleWithPointer) map.on("mousemove", onPointerMove);
   onMoveEnd();
   if (animate) {
     rafHandle = requestAnimationFrame(tick);
@@ -836,6 +1184,29 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
       applyLook(next);
       map.triggerRepaint();
     },
+    setWaterLook: (next) => {
+      if (disposed) return;
+      applyWaterLook(next);
+      map.triggerRepaint();
+    },
+    setPole: (lngLat) => {
+      if (disposed || !sim) return;
+      if (!lngLat) {
+        pole = null;
+        sim.clearObstacle();
+        return;
+      }
+      const next = toLocal({ lng: lngLat[0], lat: lngLat[1] });
+      const moved =
+        !pole || Math.hypot(next.x - pole.x, next.z - pole.z) > 0.5;
+      pole = next;
+      sim.setObstacle(next.x, next.z, 0.2);
+      if (!moved) return;
+      // put in: one heave around the post
+      sim.follow(next.x, next.z, 0.25);
+      sim.drop(next.x, next.z, 0.7, 0.12);
+      map.triggerRepaint();
+    },
     destroy: () => {
       if (disposed) return;
       disposed = true;
@@ -844,6 +1215,8 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
       map.off("styledata", onStyleData);
       map.off("moveend", onMoveEnd);
       map.off("terrain", updateHeight);
+      map.off("mousemove", onPointerMove);
+      sim?.dispose();
       if (sharedHost?.hasRuntime(id)) sharedHost.removeRuntime(id);
       sharedHost = undefined;
       if (map.getStyle() && map.getLayer(id)) {
