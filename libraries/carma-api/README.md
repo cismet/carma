@@ -36,11 +36,12 @@ carma.mapping3D.toggleOrbit();               // turn around the middle of the vi
 carma.mapping3D.startOrbit();                // input on the map, any other camera move or leaving 3D stops it
 carma.mapping3D.stopOrbit();
 carma.mapping3D.isOrbiting();
-// Cesium only, no effect since the geoportal runs without Cesium (27.11.2026):
-carma.mapping3D.getCameraPosition();         // null
-carma.mapping3D.flyTo(lon, lat, height?);
-carma.mapping3D.zoomIn();
+carma.mapping3D.getCameraPosition();         // { lon, lat, height, heading, pitch, roll } of the eye | null in 2D
+carma.mapping3D.flyTo(lon, lat, height?);    // eye to the point, north up, looking straight down
+carma.mapping3D.zoomIn();                    // one zoom step; the four do nothing in 2D
 carma.mapping3D.zoomOut();
+// angles as Cesium gave them: heading clockwise from north, pitch -90 straight down, 0 at the horizon;
+// heights in metres above sea level (Cesium's were above the ellipsoid, about 47 m more in Wuppertal)
 
 carma.ui.openMenu();
 carma.ui.openHelperOverlay();

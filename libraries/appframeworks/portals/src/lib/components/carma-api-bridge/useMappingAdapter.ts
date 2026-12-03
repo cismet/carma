@@ -12,6 +12,10 @@ import { registerMapping, type MapAdapter } from "@carma-api";
 
 import { useMapStyle } from "../../contexts/MapStyleProvider";
 import { createLibreOrbit, type LibreOrbit } from "./libre-orbit";
+import {
+  flyLibreCameraTo3D,
+  readLibreCameraPosition3D,
+} from "./libre-camera-3d";
 import type { BackgroundLayerCatalogEntry } from "../../types";
 
 import type { Store } from "redux";
@@ -162,6 +166,17 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
         return true;
       },
       // 3d (the same MapLibre map) -----------------------------------------
+      getCameraPosition3D: () =>
+        libreMap ? readLibreCameraPosition3D(libreMap) : null,
+      zoomIn3D: () => {
+        libreMap?.zoomIn();
+      },
+      zoomOut3D: () => {
+        libreMap?.zoomOut();
+      },
+      flyTo3D: (lon, lat, height) => {
+        if (libreMap) flyLibreCameraTo3D(libreMap, lon, lat, height);
+      },
       startOrbit3D: () => {
         getOrbit()?.start();
       },
