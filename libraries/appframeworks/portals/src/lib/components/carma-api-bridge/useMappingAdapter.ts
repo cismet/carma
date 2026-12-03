@@ -82,7 +82,7 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
   const catalogItems = catalogData?.catalogItems;
   const serviceCategories = catalogData?.serviceCategories;
   const { map: libreMap } = useLibreContext();
-  // The orbit of `carma.mapping2D`, made on first use for the map at hand.
+  // The orbit of `carma.mapping3D`, made on first use for the map at hand.
   const orbitRef = useRef<LibreOrbit | null>(null);
 
   useEffect(
@@ -161,13 +161,14 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
         );
         return true;
       },
-      startOrbit2D: () => {
+      // 3d (the same MapLibre map) -----------------------------------------
+      startOrbit3D: () => {
         getOrbit()?.start();
       },
-      stopOrbit2D: () => {
+      stopOrbit3D: () => {
         orbitRef.current?.stop();
       },
-      isOrbiting2D: () => orbitRef.current?.isOrbiting ?? false,
+      isOrbiting3D: () => orbitRef.current?.isOrbiting ?? false,
 
       // layers — active-layer state lives in redux (needs the store), the
       // catalog for addLayer id resolution comes from the LayerCatalogProvider

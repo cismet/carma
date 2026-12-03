@@ -30,9 +30,14 @@ carma.mapping2D.getLayerVisibility(id);      // boolean | null (null = not on th
 carma.mapping2D.getBackgroundLayers();        // [{ id, title, group }] — possible base maps
 carma.mapping2D.setBackgroundLayer(id);      // switch base map, e.g. "stadtplan"
 
-// 3D (cesium)
+// 3D (the MapLibre 3D view)
 carma.mapping3D.activate();
-carma.mapping3D.getCameraPosition();
+carma.mapping3D.toggleOrbit();               // turn around the middle of the view; nothing in 2D
+carma.mapping3D.startOrbit();                // input on the map, any other camera move or leaving 3D stops it
+carma.mapping3D.stopOrbit();
+carma.mapping3D.isOrbiting();
+// Cesium only, no effect since the geoportal runs without Cesium (27.11.2026):
+carma.mapping3D.getCameraPosition();         // null
 carma.mapping3D.flyTo(lon, lat, height?);
 carma.mapping3D.zoomIn();
 carma.mapping3D.zoomOut();
