@@ -39,6 +39,12 @@ export {
   type FloodLayerHandle,
   type FloodLayerOptions,
 } from "./flood-layer";
+export {
+  WATER_LOOK_DEFAULT,
+  WATER_SKIES,
+  type WaterLook,
+  type WaterSky,
+} from "./water-look";
 export type { FloodSurfaceSource } from "./model-surface";
 export {
   mountStaffGauge,
