@@ -20,6 +20,7 @@ import {
   setLibre3dHold2dBase,
   setLibre3dTransition,
 } from "../../store/slices/ui";
+import { resumeGroundTrackingOnTerrain } from "./groundTracking";
 import { isHandoverCoverDrawn } from "./libre3dBaseHandover";
 
 const ENTER_3D_PITCH = 60;
@@ -37,12 +38,12 @@ const isGroundKnown = (map: MaplibreMap) => {
 };
 
 /**
- * Put the map's center on the terrain under it. MapLibre only updates the
- * center elevation when a terrain tile arrives; tiles from the cache arrive
- * before terrain is switched on and never do, which leaves the center at sea
- * level under a ground 150 m higher: the camera looks zoomed in and tilts
- * around a point below ground. Zoom is kept, so the camera rises with it and
- * the flat view does not change.
+ * Put the map's center on the terrain under it. MapLibre does that itself
+ * before every frame while its ground tracking runs (see `groundTracking`);
+ * this catches what is left, e.g. terrain switched on during a camera move.
+ * Left at sea level under a ground 150 m higher, the camera looks zoomed in
+ * and tilts around a point below ground. Zoom is kept, so the camera rises
+ * with it and the flat view does not change. It runs after a frame is drawn.
  */
 const anchorCenterToGround = (map: MaplibreMap) => {
   // a jump would cut a running flight short
@@ -114,6 +115,9 @@ export const useLibre3dToggle = (map: MaplibreMap | null) => {
       setAddonCameraRestriction(map, cameraOwner, null);
     };
   }, [map, libre3d, cameraOwner]);
+
+  // without it the second 3D click draws a frame from far too close
+  useEffect(() => (map ? resumeGroundTrackingOnTerrain(map) : undefined), [map]);
 
   const entering = libre3d && transition;
   // terrain may come before the camera is free (a mesh asks for it itself)
