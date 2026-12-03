@@ -16,10 +16,12 @@ export default defineConfig({
     }),
   ],
 
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [ nxViteTsPaths() ],
-  // },
+  worker: {
+    // This library bundles the maplibre engine source, whose module workers
+    // import path aliases and code-split; the default iife output cannot.
+    format: "es",
+    plugins: () => [nxViteTsPaths()],
+  },
 
   // Configuration for building your library.
   // See: https://vitejs.dev/guide/build.html#library-mode
