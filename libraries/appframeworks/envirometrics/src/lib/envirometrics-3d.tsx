@@ -125,6 +125,49 @@ const useTiltRamp = (
   return rampMaxPitch ?? DEFAULT_MAX_PITCH;
 };
 
+/** the coarsest terrain tile zoom MapLibre may judge "camera underground" by */
+const MIN_LIFT_TERRAIN_ZOOM = 14;
+
+/**
+ * MapLibre lifts a camera that is below the ground, on every camera update
+ * (`_elevateCameraIfInsideTerrain`), and lifting means zooming out. It reads
+ * the ground under the camera from the finest terrain tile loaded so far;
+ * early in a load that is a coarse one whose smoothed hills lie far above a
+ * valley street (the z10 tile says 245 m where the street is at 152 m). A
+ * steep camera a few metres over the street then counts as underground and
+ * the view zooms out by itself. Here the lift runs only once the tile under
+ * the camera is fine enough to tell.
+ */
+const useLiftOnFineTerrainOnly = (
+  map: maplibregl.Map | null,
+  active: boolean
+) => {
+  useEffect(() => {
+    if (!map || !active) return;
+    const lift = map._elevateCameraIfInsideTerrain;
+    map._elevateCameraIfInsideTerrain = (tr) => {
+      const terrain = map.terrain as maplibregl.Map["terrain"] | null;
+      if (terrain) {
+        const { tileID } = terrain._getOverscaledTileIDFromLngLatZoom(
+          tr.getCameraLngLat(),
+          tr.zoom
+        );
+        // no tile at all yet: MapLibre's typing says there always is one
+        const tile = terrain.getTerrainData(tileID).tile as
+          | { tileID: { canonical: { z: number } } }
+          | undefined;
+        if (!tile || tile.tileID.canonical.z < MIN_LIFT_TERRAIN_ZOOM) {
+          return {};
+        }
+      }
+      return lift.call(map, tr);
+    };
+    return () => {
+      map._elevateCameraIfInsideTerrain = lift;
+    };
+  }, [map, active]);
+};
+
 /**
  * The 3D view of an envirometrics map, with the geoportal 1.5 behaviour: one
  * MapLibre map for 2D and 3D, the 3D button tilts it and swaps the background
@@ -157,6 +200,7 @@ export const Envirometrics3dProvider = ({
 
   const cameraFree = is3d || transition;
   const maxPitch = useTiltRamp(map, cameraFree, tiltRamp);
+  useLiftOnFineTerrainOnly(map, cameraFree);
 
   const { toggle } = useLibre3dToggle(map, {
     libre3d: is3d,
