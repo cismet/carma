@@ -36,18 +36,18 @@ This repository is a monorepo powered by Nx, designed to streamline the developm
 <table>
   <tr>
     <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/stadtplan/#/"><img src="docs/assets/readme/stadtplan.webp" alt="Stadtplan Wuppertal, a city map with points of interest and an info box for the CityKirche Elberfeld"></a></td>
-    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/rainhazardmap/"><img src="docs/assets/readme/starkregen-gefahrenkarte.webp" alt="Heavy-rain hazard map Wuppertal, maximum water depths of a simulated two-hour heavy rain in the city centre"></a></td>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/rainhazardmap/"><img src="docs/assets/readme/starkregen-gefahrenkarte-animated.webp" alt="Heavy-rain hazard map Wuppertal, animated: maximum water depths of a simulated heavy rain (SRI 10) over the aerial image, with water flowing along the streets"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Stadtplan</b>, the city map of Wuppertal</sub></td>
-    <td align="center"><sub><b>Starkregengefahrenkarte</b>, heavy-rain hazard map</sub></td>
+    <td align="center"><sub><b>Starkregengefahrenkarte</b>, heavy-rain hazard map with flowing water</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/floodingmap/"><img src="docs/assets/readme/hochwasser-gefahrenkarte.webp" alt="Flood hazard map Wuppertal in 3D, flooded areas along the Wupper over the photorealistic city mesh"></a></td>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/floodingmap/"><img src="docs/assets/readme/hochwasser-gefahrenkarte-animated.webp" alt="Flood hazard map Wuppertal in 3D, animated: the camera dives from above into a flooded street in the city mesh, a water gauge shows about 50 cm, then the camera zooms out again"></a></td>
     <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/kulturstadtplan/"><img src="docs/assets/readme/kulturstadtplan.webp" alt="Kulturstadtplan Wuppertal, cultural venues clustered on the city map with an info box for the opera house"></a></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Hochwassergefahrenkarte</b>, flood hazard map in 3D</sub></td>
+    <td align="center"><sub><b>Hochwassergefahrenkarte</b>, flood hazard map in 3D with a water gauge</sub></td>
     <td align="center"><sub><b>Kulturstadtplan</b>, the cultural city map</sub></td>
   </tr>
 </table>
