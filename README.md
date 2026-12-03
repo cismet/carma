@@ -19,9 +19,19 @@
 
 </div>
 
-carma (cids Architecture for Reactive Mapping Applications) is the platform [cismet](https://cismet.de/en) builds its map applications in the browser on. Every application on [cismet.de](https://cismet.de/en) runs on it, among them the DigiTal Zwilling Wuppertal, the digital twin built together with the City of Wuppertal.
+carma (cids Architecture for Reactive Mapping Applications) is the platform [cismet](https://cismet.de/en) builds its map applications in the browser on. Every application on [cismet.de](https://cismet.de/en) runs on it, among them the DigiTal Zwilling Wuppertal, the digital twin built together with the City of Wuppertal. It is an instance of carmaTwin, cismet's software for digital twins.
 
 This repository is a monorepo powered by Nx, designed to streamline the development of reactive GIS applications, with Vite as the bundler for fast builds and a good developer experience. It holds all of cismet's frameworks and also the customer projects built on them. carma is open source under the [MIT licence](LICENSE): nobody using it pays licence fees, and the code can be read at any time.
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/geoportal/"><img src="docs/assets/readme/geoportal-2d.webp" alt="Geoportal of the DigiTal Zwilling Wuppertal in 2D, the cadastral map with parcels, buildings and listed monuments around the town hall in Barmen, with an info box for the town hall"></a></td>
+    <td width="50%"><a href="https://digital-twin-wuppertal-live.github.io/geoportal/"><img src="docs/assets/readme/geoportal-3d.webp" alt="Geoportal of the DigiTal Zwilling Wuppertal in 3D, the photorealistic city mesh of Barmen with 3D trees and shadows for 3 December, 13:40"></a></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub><b><a href="https://digital-twin-wuppertal-live.github.io/geoportal/">DigiTal Zwilling Wuppertal</a></b>, an instance of carmaTwin: the Geoportal in 2D and in 3D with trees and shadows</sub></td>
+  </tr>
+</table>
 
 <table>
   <tr>
