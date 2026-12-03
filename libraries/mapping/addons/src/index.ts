@@ -471,10 +471,7 @@ export {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "./addons/ZoomToExtent";
-export {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "./addons/CameraOrbit";
+export { CameraOrbit, type CameraOrbitConfig } from "./addons/CameraOrbit";
 export {
   StatsReadout,
   VisibleFeatureStatsPanel,

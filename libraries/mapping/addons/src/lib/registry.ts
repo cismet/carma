@@ -153,10 +153,7 @@ import {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "../addons/ZoomToExtent";
-import {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "../addons/CameraOrbit";
+import { CameraOrbit, type CameraOrbitConfig } from "../addons/CameraOrbit";
 import type { AlwaysOnTopConfig } from "../addons/AlwaysOnTop";
 import type { SwitchOnConfig } from "../addons/SwitchOn";
 import type { ConditionalLayerConfig } from "../addons/ConditionalLayer";
@@ -700,7 +697,7 @@ export const addonRegistry: {
     provides: ["trafficAnimation"],
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
-  cameraOrbit: { trigger: cameraOrbitTrigger },
+  cameraOrbit: { Component: CameraOrbit },
   alwaysOnTop: { perTarget: true },
   switchOn: { perTarget: true },
   conditionalLayer: { perTarget: true },
