@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 
 import {
   EnviroMetricMapContext,
@@ -12,7 +12,10 @@ import {
   useRestoreFeatureInfoQuery,
 } from "../hooks/feature-info";
 import { useFloodWater3d } from "../hooks/useFloodWater3d";
+import { useHashFlag } from "../hooks/useHashFlag";
+import { getWebMercatorInWGS84 } from "../utils/geo";
 import { useNotesInteraction } from "./notes-layer";
+import { WaterDebugPanel } from "./WaterDebugPanel";
 
 /**
  * Context-reading child of EnvirometricsMap: the feature info query in the
@@ -37,8 +40,22 @@ export const StateAwareChildren = () => {
   const scenarioKeys = HGK_KEYS[controlState.selectedSimulation as 0 | 1 | 2];
   const scenarioKey =
     isHWS && "hws" in scenarioKeys ? scenarioKeys.hws : scenarioKeys?.noHws;
-  useFloodWater3d(map3d, scenarioKey);
+  // the staff gauge stands where the query is, while the mode is on
+  const position = controlState.currentFeatureInfoPosition as
+    | [number, number]
+    | undefined;
+  const gaugeShown = Boolean(controlState.featureInfoModeActivated);
+  const px = position?.[0];
+  const py = position?.[1];
+  const pole = useMemo((): [number, number] | null => {
+    if (!gaugeShown || px === undefined || py === undefined) return null;
+    const { lat, lon } = getWebMercatorInWGS84([px, py]);
+    return [lon, lat];
+  }, [gaugeShown, px, py]);
+  const water = useFloodWater3d(map3d, scenarioKey, pole);
   useFeatureInfo3d(map3d);
 
-  return null;
+  // `ff=water` in the url: a panel to tune how the water looks
+  const waterDebug = useHashFlag("water");
+  return waterDebug && water ? <WaterDebugPanel water={water} /> : null;
 };
