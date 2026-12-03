@@ -1,9 +1,7 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/carma-banner-dark.svg">
-  <img alt="carma, cids architecture for reactive mapping applications. Map applications in the browser. Open source, MIT. By cismet." src="docs/assets/readme/carma-banner-light.svg" width="100%">
-</picture>
+<img alt="carma, cids architecture for reactive mapping applications. Map applications in the browser. Open source, MIT. By cismet." src="docs/assets/readme/carma-banner-light.svg#gh-light-mode-only" width="100%">
+<img alt="carma, cids architecture for reactive mapping applications. Map applications in the browser. Open source, MIT. By cismet." src="docs/assets/readme/carma-banner-dark.svg#gh-dark-mode-only" width="100%">
 
 <br>
 
