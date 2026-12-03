@@ -153,10 +153,7 @@ import {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "../addons/ZoomToExtent";
-import {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "../addons/CameraOrbit";
+import { CameraOrbit, type CameraOrbitConfig } from "../addons/CameraOrbit";
 import {
   TiltShift,
   TiltShiftControl,
@@ -721,7 +718,7 @@ export const addonRegistry: {
     provides: ["trafficAnimation"],
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
-  cameraOrbit: { trigger: cameraOrbitTrigger },
+  cameraOrbit: { Component: CameraOrbit },
   // the look is on while it is mounted and drawn only while the camera is free
   tiltShift: { Component: TiltShift, provides: ["tiltShift"] },
   tiltShiftControl: { Component: TiltShiftControl },

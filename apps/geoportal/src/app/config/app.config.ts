@@ -111,6 +111,10 @@ const SHADOW_TERRAIN_RUNTIME_OPTIONS = {
  * (`bakedLighting` in geoportalBackground).
  * It belongs to the 3D view only: in 2D its button, its layer row and the
  * shadows themselves are gone. Shadows left on come back with the 3D view.
+ *
+ * `cameraOrbit` turns the 3D camera around the middle of the view, started
+ * and stopped by pressing O twice in quick succession. It has no button here
+ * (`button: true` would add one); any input on the map stops it.
  */
 export const DEFAULT_ADDONS: AddonEntry[] = [
   {
@@ -126,6 +130,7 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
     config: { mode: "transient", hideAfterSeconds: 5 },
   },
   "tiltedModels",
+  { addon: "cameraOrbit", mapViews: [ADDON_MAP_VIEW.THREE_D] },
   {
     addon: "shadowSimulation",
     mapViews: [ADDON_MAP_VIEW.THREE_D],
