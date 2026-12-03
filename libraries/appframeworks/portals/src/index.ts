@@ -206,6 +206,8 @@ export {
 } from "./lib/hooks/useAppSearchParams";
 export { useRegisterDefaultMapHashClearStateKeySets } from "./lib/hooks/useRegisterDefaultMapHashClearStateKeySets";
 export {
+  CONTINUOUS_CAMERA_MOVE,
+  isContinuousCameraMove,
   useMapHashRouting,
   type LatLngZoom,
   type Map2DView,
