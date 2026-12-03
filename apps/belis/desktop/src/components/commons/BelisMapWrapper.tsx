@@ -695,6 +695,10 @@ const BelisMapLibWrapper = ({
   const selectedAAData = useSelector(getSelectedAAData);
   const activeAATab = useSelector(getActiveAATab);
   const selectedAPId = useSelector(getSelectedAPId);
+  // Read by the AP source effects, which drop all feature-state when they
+  // recreate the source (e.g. after saving a status) and must restore it.
+  const selectedAPIdRef = useRef(selectedAPId);
+  selectedAPIdRef.current = selectedAPId;
   const apOpenedFrom = useSelector(getApOpenedFrom);
   const aaLoading = useSelector(getAALoading);
   const aaGraphqlLoading = useSelector(getGraphqlLoading);
@@ -3766,6 +3770,13 @@ const BelisMapLibWrapper = ({
       addedLayerIds.push(apLayerId);
     }
 
+    if (selectedAPIdRef.current != null) {
+      map.setFeatureState(
+        { source: AP_SOURCE, id: selectedAPIdRef.current },
+        { selected: true }
+      );
+    }
+
     return removeLayers;
   }, [
     map,
@@ -4212,6 +4223,13 @@ const BelisMapLibWrapper = ({
 
       miniMap.addLayer(apLayer as maplibregl.LayerSpecification);
       addedLayerIds.push(apLayerId);
+    }
+
+    if (selectedAPIdRef.current != null) {
+      miniMap.setFeatureState(
+        { source: AP_SOURCE, id: selectedAPIdRef.current },
+        { selected: true }
+      );
     }
 
     // Fit mini map to all AP features
