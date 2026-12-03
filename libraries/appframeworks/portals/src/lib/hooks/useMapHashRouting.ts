@@ -35,6 +35,17 @@ export type MapOrientation = { bearing?: number; pitch?: number };
 
 export type Map2DView = LatLngZoom & MapOrientation;
 
+/**
+ * Event data key for a camera change that is one frame of a continuous
+ * animation (the camera orbit sets the bearing every frame). Its moveend does
+ * not write the address at once; the write waits until the frames stop, so the
+ * address does not change 60 times a second.
+ */
+export const CONTINUOUS_CAMERA_MOVE = "carmaContinuousCameraMove";
+
+export const isContinuousCameraMove = (event: object): boolean =>
+  (event as Record<string, unknown>)[CONTINUOUS_CAMERA_MOVE] === true;
+
 // Same thresholds the 3D writer uses for its near-zero drop (see the shareable
 // view state adapter), so a bearing/pitch counts as "flat" in both engines alike.
 const BEARING_ZERO_EPSILON_DEG = 0.01;

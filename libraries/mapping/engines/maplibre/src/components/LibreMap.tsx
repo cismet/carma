@@ -97,7 +97,10 @@ import {
 import { FeatureInfobox, utils } from "@carma-appframeworks/portals";
 import { SelectionItem, useSelection } from "@carma-appframeworks/portals";
 import { defaultLayerConf } from "@carma-appframeworks/portals";
-import { useMapHashRouting } from "@carma-appframeworks/portals";
+import {
+  isContinuousCameraMove,
+  useMapHashRouting,
+} from "@carma-appframeworks/portals";
 import { ThreeLayerManager } from "./ThreeLayerManager";
 import { getGenericThreeLayers as get3dLayers } from "../lib/runtime/integrations/generic-three-layer-registry";
 import { getTiles3dPickTargets } from "../lib/runtime/integrations/tiles3d-pick-registry";
@@ -157,6 +160,9 @@ const buildGazetteerRouteInfobox = (pos: number[], label: string) => ({
 /** Default upper zoom bound in Leaflet-like 256px zoom (21.9999 in MapLibre's
  *  512px scale), kept for hosts that do not pass their own maxZoom. */
 const DEFAULT_MAX_ZOOM_256 = 22.9999;
+
+/** quiet time after the last frame of a continuous camera move before the address is written */
+const CONTINUOUS_MOVE_HASH_WRITE_DELAY_MS = 300;
 
 export interface GeoJsonData {
   sourceId: string;
@@ -2573,7 +2579,7 @@ export const LibreMap = ({
   useEffect(() => {
     const mapInstance = map.current;
     if (!mapInstance) return;
-    const handleMoveEnd = () => {
+    const writeLocation = () => {
       const center = mapInstance.getCenter();
       const zoom = zoom512as256(mapInstance.getZoom());
       handleTopicMapLocationChange({
@@ -2584,8 +2590,30 @@ export const LibreMap = ({
         pitch: mapInstance.getPitch(),
       });
     };
+    // A continuous animation (the camera orbit) ends a move every frame;
+    // writing the address each time makes Chrome throttle navigation and
+    // counts every frame as a new address. Write once its frames have stopped.
+    let continuousWrite: ReturnType<typeof setTimeout> | null = null;
+    const cancelContinuousWrite = () => {
+      if (continuousWrite !== null) {
+        clearTimeout(continuousWrite);
+        continuousWrite = null;
+      }
+    };
+    const handleMoveEnd = (event: object) => {
+      cancelContinuousWrite();
+      if (isContinuousCameraMove(event)) {
+        continuousWrite = setTimeout(() => {
+          continuousWrite = null;
+          writeLocation();
+        }, CONTINUOUS_MOVE_HASH_WRITE_DELAY_MS);
+        return;
+      }
+      writeLocation();
+    };
     mapInstance.on("moveend", handleMoveEnd);
     return () => {
+      cancelContinuousWrite();
       mapInstance && mapInstance.off("moveend", handleMoveEnd);
     };
   }, [handleTopicMapLocationChange, mountedMap]);
