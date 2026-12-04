@@ -29,6 +29,8 @@ type DynamicStylingOptionsConfigBase = {
   options: DynamicStylingOption[];
   targets: Record<string, string[]>;
   showIcon?: boolean;
+  /** The layer's title carries the selected option's title, e.g. "… NDVI". */
+  showSelectionInTitle?: boolean;
   /**
    * Greys out this control while the config with `label` has one of `ids`
    * selected, e.g. a direction toggle while the point cloud is switched off.

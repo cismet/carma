@@ -7,6 +7,7 @@ export {
   extractLayerInfo,
   getDynamicStylingOptionsConfigs,
   getDynamicStylingSelections,
+  getDynamicStylingTitleSuffix,
   getDynamicStylingFilterDisabledHint,
   getDynamicStylingControlDisabledHint,
   getLastAppliedSelection,
