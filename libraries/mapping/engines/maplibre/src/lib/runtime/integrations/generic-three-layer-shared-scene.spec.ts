@@ -70,7 +70,7 @@ describe("hostGenericLayerInSharedScene", () => {
     expect(host.takesOver()).toBe(false);
   });
 
-  it("joins the shared scene as an overlay placed at the layer's origin", () => {
+  it("joins the shared scene's own pass, placed at the layer's origin", () => {
     const { shared, runtimes } = createSharedScene();
     vi.mocked(getSharedThreeSceneLayer).mockReturnValue(
       shared as unknown as SharedThreeSceneLayer
@@ -84,7 +84,7 @@ describe("hostGenericLayerInSharedScene", () => {
     expect(host.takesOver()).toBe(true);
     expect(shared.addRuntime).toHaveBeenCalledTimes(1);
     const runtime = runtimes.get(RUNTIME_ID)!;
-    expect(runtime.renderAsOverlay).toBe(true);
+    expect(runtime.renderAsOverlay).toBeFalsy();
     expect(runtime.providesTerrain).toBe(false);
     expect(runtime.originLngLat[0]).toBeCloseTo(7.15, 9);
     expect(runtime.originLngLat[1]).toBeCloseTo(51.25, 9);
@@ -176,41 +176,87 @@ describe("hostGenericLayerInSharedScene", () => {
     expect(host.takesOver()).toBe(false);
   });
 
-  it("draws the layer's own scene with the frame camera carried into its frame", () => {
+  const hostWithCrowns = () => {
     const { shared, runtimes } = createSharedScene();
     vi.mocked(getSharedThreeSceneLayer).mockReturnValue(
       shared as unknown as SharedThreeSceneLayer
     );
     const layer = createLayer([7.15, 51.25]);
+    const crowns = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshLambertMaterial()
+    );
+    layer.scene.add(crowns);
     const host = hostGenericLayerInSharedScene(
       createMap(new Set(["3d-generic", shared.id])),
       layer
     );
     host.takesOver();
     const runtime = runtimes.get(RUNTIME_ID)!;
+    const marker = runtime.root.children[0] as THREE.Mesh;
+    const render = vi.fn();
+    const renderer = {
+      render,
+      autoClear: true,
+      info: { autoReset: true },
+    } as unknown as THREE.WebGLRenderer;
+    const drawPass = (passCamera: THREE.Camera) => {
+      marker.onBeforeRender(
+        renderer,
+        new THREE.Scene(),
+        passCamera,
+        marker.geometry,
+        marker.material as THREE.Material,
+        null as unknown as THREE.Group
+      );
+    };
+    return { layer, crowns, runtime, marker, render, renderer, drawPass };
+  };
+
+  it("sits first in the pass, before a translucent tileset's depth copy", () => {
+    const { marker, runtime } = hostWithCrowns();
+    const material = marker.material as THREE.Material;
+
+    expect(runtime.root.renderOrder).toBe(-Number.MAX_SAFE_INTEGER);
+    expect(marker.renderOrder).toBe(-Number.MAX_SAFE_INTEGER);
+    expect(material.transparent).toBe(false);
+    expect(material.colorWrite).toBe(false);
+    expect(material.depthWrite).toBe(false);
+    expect(marker.frustumCulled).toBe(false);
+    expect(marker.userData["disableShadowCasting"]).toBe(true);
+  });
+
+  it("draws the layer's own scene with the pass camera carried into its frame", () => {
+    const { layer, runtime, render, renderer, drawPass } = hostWithCrowns();
     runtime.root.position.set(10, 0, -20);
     runtime.root.updateMatrixWorld(true);
-    const frameCamera = new THREE.PerspectiveCamera();
-    frameCamera.position.set(0, 100, 0);
-    frameCamera.updateMatrixWorld(true);
-    const render = vi.fn();
+    const passCamera = new THREE.PerspectiveCamera();
+    passCamera.position.set(0, 100, 0);
+    passCamera.updateMatrixWorld(true);
 
-    runtime.renderOverlay!(
-      { render } as unknown as THREE.WebGLRenderer,
-      { renderCamera: frameCamera } as never
-    );
+    drawPass(passCamera);
 
-    const [scene, camera] = render.mock.calls[0] as [
-      THREE.Scene,
-      THREE.Camera
-    ];
+    expect(render).toHaveBeenCalledTimes(1);
+    const [scene, camera] = render.mock.calls[0] as [THREE.Scene, THREE.Camera];
     expect(scene).toBe(layer.scene);
     // the layer's origin sits at (10, 0, -20) in the scene, 100 m below the camera
     const origin = new THREE.Vector3().applyMatrix4(camera.matrixWorldInverse);
     expect(origin.toArray()).toEqual(
       new THREE.Vector3(10, 0, -20)
-        .applyMatrix4(frameCamera.matrixWorldInverse)
+        .applyMatrix4(passCamera.matrixWorldInverse)
         .toArray()
     );
+    // the surrounding pass keeps its buffers and its draw call count
+    expect(renderer.autoClear).toBe(true);
+    expect(renderer.info.autoReset).toBe(true);
+  });
+
+  it("draws nothing while the shadow simulation hides the crowns for its copies", () => {
+    const { crowns, render, drawPass } = hostWithCrowns();
+    crowns.visible = false;
+
+    drawPass(new THREE.PerspectiveCamera());
+
+    expect(render).not.toHaveBeenCalled();
   });
 });
