@@ -1501,13 +1501,31 @@ export const LibreMap = ({
                 const carmaConf3d =
                   ("carmaConf" in sf ? sf.carmaConf : undefined) ??
                   getCarmaConfFromStyle(mapInstance, sf.sourceLayer);
+                // The colour the object is drawn in right now. A time series
+                // paints from another column than the style's own (one per
+                // year and index), so the info box can only match the crown
+                // on screen through this.
+                const drawnColorField =
+                  "_config" in threeLayer
+                    ? threeLayer._config.fields?.colorField
+                    : undefined;
+                const drawnColor: unknown = drawnColorField
+                  ? (sf.properties as Record<string, unknown> | undefined)?.[
+                      drawnColorField
+                    ]
+                  : undefined;
                 const syntheticFeature = {
                   type: "Feature" as const,
                   geometry: sf.geometry ?? {
                     type: "Point" as const,
                     coordinates: [0, 0],
                   },
-                  properties: { ...sf.properties },
+                  properties: {
+                    ...sf.properties,
+                    ...(typeof drawnColor === "string" && drawnColor
+                      ? { carmaDrawnColor: drawnColor }
+                      : {}),
+                  },
                   id: sf.id,
                   source: sf.source,
                   sourceLayer: sf.sourceLayer,
@@ -2133,7 +2151,15 @@ export const LibreMap = ({
             // already maps a host layer id to the sources it produced, so this
             // only has to turn that around.
             const opacityBySource = new Map<string, number>();
+            // and which host layer brought the source, for what is scoped to
+            // that layer alone (a time series' crown colours)
+            const ownerBySource = new Map<string, string>();
             for (const registration of layerSources) {
+              if (registration.carmaLayerId) {
+                for (const sourceId of registration.sourceIds) {
+                  ownerBySource.set(sourceId, registration.carmaLayerId);
+                }
+              }
               const owner = (effectiveLayers ?? []).find(
                 (candidate) =>
                   candidate.carmaLayerId === registration.carmaLayerId
@@ -2207,6 +2233,7 @@ export const LibreMap = ({
                   ...meta,
                   sourceId,
                   sourceLayer,
+                  ownerLayerId: ownerBySource.get(sourceId),
                   layerOpacity: opacityBySource.get(sourceId) ?? 1,
                   skipIn2DLayerIds: [],
                 });

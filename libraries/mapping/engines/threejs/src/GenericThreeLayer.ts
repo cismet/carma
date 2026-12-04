@@ -282,6 +282,8 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   _lastFeatureCount: number;
   _lastRadiusMix: number;
   _lastTerrain: boolean;
+  /** colour field the crowns were last built with, see `syncGenericLayerFromSource` */
+  _lastColorField: string | undefined;
   _config: Carma3dConfig;
   _rebuildFn: RebuildFn;
   _hasRendered: boolean;
@@ -340,6 +342,7 @@ export function buildGenericLayer(
     _lastFeatureCount: 0,
     _lastRadiusMix: -1,
     _lastTerrain: false,
+    _lastColorField: undefined,
     _config: config,
     _rebuildFn: rebuildFn,
     _hasRendered: false,
@@ -857,12 +860,13 @@ export function syncGenericLayerFromSource(
     visible = mapped;
   }
 
-  // Skip rebuild if nothing changed
+  // Skip rebuild if nothing changed; a new colour field repaints the same features
   if (
     visible.length === layer._features.length &&
     visible.length > 0 &&
     radiusMix === layer._lastRadiusMix &&
-    hasTerrain === layer._lastTerrain
+    hasTerrain === layer._lastTerrain &&
+    config.fields?.colorField === layer._lastColorField
   ) {
     return null;
   }
@@ -870,6 +874,7 @@ export function syncGenericLayerFromSource(
   layer._features = visible;
   layer._lastRadiusMix = radiusMix;
   layer._lastTerrain = hasTerrain;
+  layer._lastColorField = config.fields?.colorField;
 
   // Snapshot source features for selection forwarding (MapLibre may recycle objects)
   layer._sourceFeatures = (unique as Array<{
