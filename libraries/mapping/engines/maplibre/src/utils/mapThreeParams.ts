@@ -25,6 +25,8 @@ export type ThreeRuntimeParams = Record<string, number | string>;
 
 type Entry = {
   params: ThreeRuntimeParams | undefined;
+  /** see `setMapThreeColorField`; keyed by owner layer, `ANY_OWNER` for none */
+  colorFields: Map<string, string>;
   listeners: Set<() => void>;
 };
 
@@ -58,7 +60,11 @@ const entryOf = (map: MaplibreMap): Entry => {
   if (existing) {
     return existing;
   }
-  const entry: Entry = { params: undefined, listeners: new Set() };
+  const entry: Entry = {
+    params: undefined,
+    colorFields: new Map(),
+    listeners: new Set(),
+  };
   entries.set(map, entry);
   return entry;
 };
@@ -106,5 +112,73 @@ export const useMapThreeRuntimeParams = (
     [map]
   );
   const getSnapshot = useCallback(() => getMapThreeRuntimeParams(map), [map]);
+  return useSyncExternalStore(subscribe, getSnapshot);
+};
+
+/** The key of a series that belongs to no layer: it recolours every layer. */
+const ANY_OWNER = "";
+
+/**
+ * The feature property the 3D layer paints its crowns by, while a time series
+ * steps through per-feature colour columns (e.g. one per year). Undefined: the
+ * style's own `colorField` stands.
+ *
+ * Scoped to the layer bar entry that runs the series (`ownerLayerId`): only
+ * the crowns from that entry's style follow it, so a second tree layer without
+ * those columns keeps its own colours. A series without an owner reaches every
+ * layer that has no series of its own.
+ *
+ * Written by the time-slider addon, not by `LibreMap`, and read by
+ * `ThreeLayerManager`, which rebuilds the crowns when it changes. It shares the
+ * listener set of the runtime params above; each hook compares its own snapshot.
+ */
+export const setMapThreeColorField = (
+  map: MaplibreMap,
+  colorField: string | undefined,
+  ownerLayerId?: string
+) => {
+  const entry = entryOf(map);
+  const key = ownerLayerId ?? ANY_OWNER;
+  if (entry.colorFields.get(key) === colorField) {
+    return;
+  }
+  if (colorField === undefined) {
+    entry.colorFields.delete(key);
+  } else {
+    entry.colorFields.set(key, colorField);
+  }
+  for (const listener of entry.listeners) {
+    listener();
+  }
+};
+
+/** The colour field for the crowns of `ownerLayerId`'s style, see above. */
+export const getMapThreeColorField = (
+  map: MaplibreMap | null,
+  ownerLayerId?: string
+): string | undefined => {
+  const colorFields = map ? entries.get(map)?.colorFields : undefined;
+  if (!colorFields) {
+    return undefined;
+  }
+  return (
+    (ownerLayerId === undefined ? undefined : colorFields.get(ownerLayerId)) ??
+    colorFields.get(ANY_OWNER)
+  );
+};
+
+export const useMapThreeColorField = (
+  map: MaplibreMap | null,
+  ownerLayerId?: string
+): string | undefined => {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      map ? subscribeMapThreeRuntimeParams(map, listener) : NO_MAP_SUBSCRIBE(),
+    [map]
+  );
+  const getSnapshot = useCallback(
+    () => getMapThreeColorField(map, ownerLayerId),
+    [map, ownerLayerId]
+  );
   return useSyncExternalStore(subscribe, getSnapshot);
 };

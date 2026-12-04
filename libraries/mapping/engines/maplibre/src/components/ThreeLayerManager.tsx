@@ -36,6 +36,7 @@ import type {
 
 import { MAPLIBRE_EVENT } from "../constants/mapEvents";
 import { useLibreContext } from "../contexts/LibreContext";
+import { useMapThreeColorField } from "../utils/mapThreeParams";
 import {
   notifyGenericThreeLayerContentChanged,
   registerGenericThreeLayer,
@@ -128,6 +129,13 @@ function applyBuildingAppearance(
   }
 }
 
+/** The config with its feature colour field replaced; as it is without a field. */
+const withColorField = (
+  cfg: Carma3dConfig,
+  colorField: string | undefined
+): Carma3dConfig =>
+  colorField == null ? cfg : { ...cfg, fields: { ...cfg.fields, colorField } };
+
 const EMPTY_PERF: ThreePerfData = {
   mode: "",
   treeCount: 0,
@@ -154,6 +162,11 @@ export function ThreeLayerManager({
   );
   const buildingColorsRef = useRef<BuildingColors | undefined>(undefined);
 
+  // A running time series steps the crowns through colour columns; without one
+  // the style's own colorField stands. Only a series of the layer that brought
+  // these crowns reaches them, see setMapThreeColorField.
+  const colorFieldOverride = useMapThreeColorField(map, config.ownerLayerId);
+
   // The playground flips the crown shape at run time. Without that switch the
   // style decides: `renderMode: "loft"` lofts the real crown outlines.
   const useLoft =
@@ -166,10 +179,11 @@ export function ThreeLayerManager({
       ? runtimeParams.viewportPadding
       : undefined;
 
-  const effectiveConfig = useMemo(
-    () => (viewportPadding != null ? { ...config, viewportPadding } : config),
-    [config, viewportPadding]
-  );
+  const effectiveConfig = useMemo(() => {
+    const padded =
+      viewportPadding != null ? { ...config, viewportPadding } : config;
+    return withColorField(padded, colorFieldOverride);
+  }, [config, viewportPadding, colorFieldOverride]);
 
   useEffect(() => {
     if (!map) return;
@@ -214,9 +228,9 @@ export function ThreeLayerManager({
       return;
     }
 
-    layerRef.current._config = config;
+    layerRef.current._config = withColorField(config, colorFieldOverride);
     map?.triggerRepaint();
-  }, [config, map]);
+  }, [config, colorFieldOverride, map]);
 
   useEffect(() => {
     if (!map) return;
