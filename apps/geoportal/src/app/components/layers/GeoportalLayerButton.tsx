@@ -73,6 +73,7 @@ import {
   DynamicStylingControl,
   getDynamicStylingOptionsConfigs,
   getDynamicStylingSelections,
+  getDynamicStylingTitleSuffix,
   getDynamicStylingFilterDisabledHint,
   getDynamicStylingControlDisabledHint,
 } from "@carma-mapping/components";
@@ -230,6 +231,11 @@ const GeoportalLayerButton = ({
     layer.dynamicStyling
   );
   const dynamicStylingSelections = getDynamicStylingSelections(
+    layer.dynamicStylingSelection
+  );
+
+  const titleSuffix = getDynamicStylingTitleSuffix(
+    layer.dynamicStyling,
     layer.dynamicStylingSelection
   );
 
@@ -399,7 +405,9 @@ const GeoportalLayerButton = ({
 
         {!background && (
           <>
-            <span className="text-base ml-1">{title}</span>
+            <span className="text-base ml-1">
+              {titleSuffix ? `${title} ${titleSuffix}` : title}
+            </span>
             {isAlwaysOnTop(layer) && (
               <Tooltip title="Dieser Layer bleibt über den anderen">
                 <FontAwesomeIcon

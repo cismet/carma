@@ -25,6 +25,27 @@ export const getDynamicStylingSelections = (
     : {};
 };
 
+/**
+ * What the layer's title adds for the configs with `showSelectionInTitle`:
+ * their selected options' titles, space separated; empty for none.
+ */
+export const getDynamicStylingTitleSuffix = (
+  dynamicStyling: Parameters<typeof getDynamicStylingOptionsConfigs>[0],
+  selection: unknown
+): string => {
+  const selections = getDynamicStylingSelections(selection);
+  return getDynamicStylingOptionsConfigs(dynamicStyling)
+    .flatMap((config, index) => {
+      if (!config.showSelectionInTitle) return [];
+      const selectedId = selections[index] || config.default;
+      const title = config.options.find(
+        (option) => option.id === selectedId
+      )?.title;
+      return title ? [title] : [];
+    })
+    .join(" ");
+};
+
 export const DEFAULT_FILTER_DISABLED_HINT =
   "Der Filter wirkt in dieser Darstellung nicht";
 
