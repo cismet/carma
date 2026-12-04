@@ -50,6 +50,7 @@ import {
 } from "../utils/cameraRestriction";
 import { publishMapLayers } from "../utils/mapLayers";
 import { publishMapThreeRuntimeParams } from "../utils/mapThreeParams";
+import { keepUnchangedCarma3dConfigs } from "../utils/keepUnchangedCarma3dConfigs";
 import { createFeature } from "../utils/featureUtils";
 import { buildFeatureStateTarget } from "../utils/featureStateTarget";
 import { HidingForwardingManager } from "../lib/HidingForwardingManager";
@@ -2264,7 +2265,13 @@ export const LibreMap = ({
               }
             }
 
-            setDetectedCarma3dConfigs(configs);
+            // Every style change builds the configs anew. A config whose
+            // content did not change keeps its object, so its layer is not set
+            // up again: a colour switch would otherwise query the source once
+            // more and rebuild the buildings.
+            setDetectedCarma3dConfigs((previous) =>
+              keepUnchangedCarma3dConfigs(previous, configs)
+            );
             // A tileset that left the style stays mounted until the map has
             // shown the restored style once. Removing the last mesh would
             // otherwise blank the view while the basemap tiles are loading.
