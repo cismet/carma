@@ -24,6 +24,8 @@ import {
 import { compressImage, uploadPhoto } from "./helper/photoUpload";
 import { saveLeerstand, type NewLeerstandPhoto } from "./helper/leerstandApi";
 import { describeError, inStep } from "./helper/request";
+import { buildErrorReport } from "./helper/errorReport";
+import { CopyReportButton } from "./components/CopyReportButton";
 import { Chips, Label, OptionList } from "./components/formPieces";
 import {
   PhotoStep,
@@ -188,12 +190,16 @@ export const LeerstandForm = ({
   const [infoLoading, setInfoLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<string>();
-  const [saveError, setSaveError] = useState<string>();
+  const [saveError, setSaveError] = useState<{
+    message: string;
+    report: string;
+  }>();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
   const uploaded = useRef(new Map<string, string>());
+  const saveAttempts = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
@@ -308,6 +314,7 @@ export const LeerstandForm = ({
     if (missing.length > 0 || saving) return;
     setSaving(true);
     setSaveError(undefined);
+    saveAttempts.current += 1;
     try {
       const jobs = PHOTO_GROUPS.flatMap((group) =>
         draft.photos[group.name].map((photo) => ({
@@ -367,11 +374,34 @@ export const LeerstandForm = ({
       onSaved(id);
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
-      setSaveError(describeError(e));
+      const message = describeError(e);
+      setSaveError({ message, report: saveErrorReport(e, message) });
     } finally {
       setSaving(false);
       setProgress(undefined);
     }
+  };
+
+  const saveErrorReport = (error: unknown, message: string) => {
+    const files = PHOTO_GROUPS.flatMap((g) =>
+      draft.photos[g.name].map((p) => p.file)
+    );
+    const megabytes = files.reduce((sum, f) => sum + f.size, 0) / 1_000_000;
+    return buildErrorReport({
+      action: "Leerstand speichern",
+      message,
+      error,
+      user,
+      jwt,
+      context: {
+        "Save attempt": saveAttempts.current,
+        Photos: `${files.length} (${PHOTO_GROUPS.map(
+          (g) => `${g.short} ${draft.photos[g.name].length}`
+        ).join(", ")}), ${megabytes.toFixed(1)} MB before compression`,
+        "Photos uploaded": `${uploaded.current.size} of ${files.length}`,
+        Location: `${point.utm.map(Math.round).join(", ")} (EPSG:25832)`,
+      },
+    });
   };
 
   const photoTotal = PHOTO_GROUPS.reduce(
@@ -843,7 +873,9 @@ export const LeerstandForm = ({
       {saveError && !saving && (
         <div className="ls-wiz-status">
           <div className="ls-note ls-note-bad" role="alert">
-            {saveError} Die Eingaben bleiben erhalten, bitte erneut versuchen.
+            {saveError.message} Die Eingaben bleiben erhalten, bitte erneut
+            versuchen.
+            <CopyReportButton report={saveError.report} />
           </div>
         </div>
       )}

@@ -3,6 +3,8 @@ import { APP_CONFIG } from "../../config/appConfig";
 /** a TypeError that takes this long was most likely a timeout somewhere on the way */
 const SLOW_MS = 10_000;
 const PROBE_TIMEOUT_MS = 5_000;
+const LOG_SIZE = 20;
+const BODY_SNIPPET_CHARS = 3_000;
 
 type NoReplyReason = "offline" | "timeout" | "unreachable" | "no-answer";
 
@@ -18,8 +20,19 @@ export class NetworkError extends Error {
   }
 }
 
+export interface ReplyDetails {
+  url: string;
+  statusText: string;
+  contentType: string | null;
+  body?: string;
+}
+
 export class HttpError extends Error {
-  constructor(readonly status: number, readonly serverMessage?: string) {
+  constructor(
+    readonly status: number,
+    readonly serverMessage?: string,
+    readonly reply?: ReplyDetails
+  ) {
     super(serverMessage ?? `HTTP ${status}`);
     this.name = "HttpError";
   }
@@ -27,6 +40,44 @@ export class HttpError extends Error {
 
 export const readBody = (response: Response) =>
   response.text().catch(() => undefined);
+
+export const replyOf = (response: Response, body?: string): ReplyDetails => ({
+  url: response.url,
+  statusText: response.statusText,
+  contentType: response.headers.get("content-type"),
+  body: body?.slice(0, BODY_SNIPPET_CHARS),
+});
+
+export interface LoggedRequest {
+  at: Date;
+  method: string;
+  url: string;
+  operation?: string;
+  status?: number;
+  failure?: NoReplyReason;
+  ms: number;
+}
+
+const requestLog: LoggedRequest[] = [];
+
+export const recentRequests = (): readonly LoggedRequest[] => [...requestLog];
+
+function remember(entry: LoggedRequest) {
+  requestLog.push(entry);
+  if (requestLog.length > LOG_SIZE) requestLog.shift();
+}
+
+function operationOf(body: RequestInit["body"]): string | undefined {
+  if (typeof body !== "string") return undefined;
+  try {
+    const { query } = JSON.parse(body) as { query?: unknown };
+    return typeof query === "string"
+      ? query.match(/{\s*(\w+)/)?.[1]
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 // nested steps: the innermost one names the failure
 export class StepError extends Error {
@@ -81,9 +132,19 @@ export async function request(
     timedOut = true;
     controller.abort();
   }, timeoutMs);
+  const at = new Date();
   const started = performance.now();
+  const entry = {
+    at,
+    method: init.method ?? "GET",
+    url,
+    operation: operationOf(init.body),
+  };
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const ms = Math.round(performance.now() - started);
+    remember({ ...entry, status: response.status, ms });
+    return response;
   } catch (e) {
     const elapsedMs = Math.round(performance.now() - started);
     console.warn("[LEERSTAND] request failed", url, elapsedMs, e);
@@ -91,6 +152,7 @@ export async function request(
     if (timedOut) failure = "timeout";
     else if (!navigator.onLine) failure = "offline";
     else failure = (await isReachable(url)) ? "no-answer" : "unreachable";
+    remember({ ...entry, failure, ms: elapsedMs });
     throw new NetworkError(failure, elapsedMs);
   } finally {
     clearTimeout(timer);
