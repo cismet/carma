@@ -25,6 +25,7 @@ import {
   clockMayRun,
   shouldRequestFailedFrames,
 } from "./play-gate";
+import { setMapThreeColorField } from "@carma-mapping/engines/maplibre";
 import { createSnapLayer, type SnapLayerHandle } from "./snap-layer";
 import {
   useTimeSeriesLauncher,
@@ -55,6 +56,13 @@ import {
  */
 
 export type TimeSliderConfig = Partial<TimeSeriesDefinition> & {
+  /**
+   * `label` of the launching layer's dropdown (its `dynamicStyling` list) that
+   * picks one of `colorFieldSets`: an option picks the set whose `id` it has.
+   * `getLayerLaunchedAddons` reads the pick and hands it over as
+   * `colorFieldSet`.
+   */
+  colorFieldSetControl?: string;
   /** milliseconds between two sub-steps at 1x speed. Default: 60 */
   playIntervalMs?: number;
   /**
@@ -116,6 +124,10 @@ export const TimeSlider = ({
     title,
     wmsUrl: configWmsUrl,
     layers: configLayers,
+    colorFields: configColorFields,
+    colorFieldSets: configColorFieldSets,
+    initialColorFieldSet: configInitialColorFieldSet,
+    colorFieldSet: configColorFieldSet,
     labels: configLabels,
     styles: configStyles,
     frameScale: configFrameScale,
@@ -146,6 +158,7 @@ export const TimeSlider = ({
     wmsUrl,
     layers,
     styles,
+    colorFields,
     frameScale,
     stepsPerUnit,
     intermediateValuesCount,
@@ -206,13 +219,21 @@ export const TimeSlider = ({
    * this a no-op and the engine idles until a workflow launches one.
    */
   useEffect(() => {
-    if (!startEnabled || !configWmsUrl || !configLayers?.length) {
+    const hasSeries =
+      Boolean(configWmsUrl && configLayers?.length) ||
+      Boolean(configColorFields?.length) ||
+      Boolean(configColorFieldSets?.length);
+    if (!startEnabled || !hasSeries) {
       return undefined;
     }
     startSeries({
       title: title ?? "Zeitreihe",
-      wmsUrl: configWmsUrl,
-      layers: configLayers,
+      wmsUrl: configWmsUrl ?? "",
+      layers: configLayers ?? [],
+      colorFields: configColorFields,
+      colorFieldSets: configColorFieldSets,
+      initialColorFieldSet: configInitialColorFieldSet,
+      colorFieldSet: configColorFieldSet,
       labels: configLabels ?? [],
       styles: configStyles ?? "",
       frameScale: configFrameScale,
@@ -229,6 +250,10 @@ export const TimeSlider = ({
     title,
     configWmsUrl,
     configLayers,
+    configColorFields,
+    configColorFieldSets,
+    configInitialColorFieldSet,
+    configColorFieldSet,
     configLabels,
     configStyles,
     configFrameScale,
@@ -241,6 +266,25 @@ export const TimeSlider = ({
     startSeries,
     setOn,
   ]);
+
+  // A vector series paints the 3D crowns by the colour field of the step the
+  // slider stands on, and only the crowns of the layer that launched it.
+  const isVectorShown =
+    Boolean(libreMap) && isOn && !isHidden && colorFields.length > 0;
+  useEffect(() => {
+    if (!libreMap || !isVectorShown) return;
+    const last = colorFields.length - 1;
+    const step = Math.min(Math.max(Math.round(value / stepsPerUnit), 0), last);
+    setMapThreeColorField(libreMap, colorFields[step], anchorLayerId);
+  }, [libreMap, isVectorShown, colorFields, value, stepsPerUnit, anchorLayerId]);
+  // Off, or hidden, an unanchored series hands the crowns back to the style's
+  // own colour. An anchored one does not: it lives exactly as long as its
+  // layer, and clearing would repaint that layer's crowns in the style colour
+  // for the moment between the series going off and the layer leaving the map.
+  useEffect(() => {
+    if (!libreMap || !isVectorShown || anchorLayerId) return undefined;
+    return () => setMapThreeColorField(libreMap, undefined);
+  }, [libreMap, isVectorShown, anchorLayerId]);
 
   // Mount the layers for the channel's series. Both implementations attach
   // themselves on `styledata` and re-attach after a basemap swap.
