@@ -21,12 +21,30 @@ export const MESH_MAP_STYLE = {
   streetLabelHaloWidth: 1.5,
 } as const;
 
+/**
+ * A layer that stands in for a 3D layer in 2D (`carmaConf["3d"].skipIn2D`,
+ * e.g. the trunk dots under the tree crowns). The 3D layer already makes it
+ * transparent while it draws and reads its visibility as the switch for the
+ * whole layer, so hiding it here would take the 3D objects away as well.
+ */
+const isThreeDimensionalStandInLayer = (layer: RuntimeStyleLayer): boolean => {
+  const carmaConf = layer.metadata?.["carmaConf"] as
+    | { "3d"?: { skipIn2D?: unknown } }
+    | undefined;
+  return carmaConf?.["3d"]?.skipIn2D === true;
+};
+
 export const isMeshMapStyleLayerHidden = (
   layer: RuntimeStyleLayer,
   showElevationLines = false,
   showElevationLabels = false
 ): boolean => {
-  if (layer.type === "custom" || layer.id.startsWith("carma-")) return false;
+  if (
+    layer.type === "custom" ||
+    layer.id.startsWith("carma-") ||
+    isThreeDimensionalStandInLayer(layer)
+  )
+    return false;
   if (
     isTerrainMapStyleLayerHidden(layer, showElevationLines, showElevationLabels)
   )
