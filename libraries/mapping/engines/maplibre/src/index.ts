@@ -350,6 +350,7 @@ export {
 } from "./lib/runtime/integrations/shared-three-scene-camera-preview";
 export {
   acquireSharedThreeScene,
+  getSharedThreeSceneLayer,
   getSharedThreeSceneLayerRuntimes,
 } from "./lib/runtime/integrations/shared-three-scene-registry";
 export {
