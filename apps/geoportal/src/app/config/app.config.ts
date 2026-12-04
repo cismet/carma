@@ -181,14 +181,11 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
     },
     availability: MEASUREMENT3D_AVAILABILITY,
   },
-  // the Schrägluftbild viewer on the MapLibre map, local development only
-  // and behind its flag while it is being brought up
+  // the Schrägluftbild viewer on the MapLibre map, not on the live
+  // geoportal yet
   {
     addon: "obliqueViewer",
-    availability: {
-      deployments: ["localDev"],
-      featureFlag: "featureFlagObliqueViewerAddon",
-    },
+    availability: { deployments: ["localDev", "dev", "pr"] },
   },
 ];
 
