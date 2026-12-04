@@ -34,6 +34,7 @@ export {
 export type {
   RebuildFn,
   GenericCustomLayer,
+  GenericLayerSceneHost,
   RaycastDebugResult,
   SourceFeatureData,
 } from "./GenericThreeLayer";

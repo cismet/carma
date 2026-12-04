@@ -42,6 +42,7 @@ import {
   registerGenericThreeLayer,
   unregisterGenericThreeLayer,
 } from "../lib/runtime/integrations/generic-three-layer-registry";
+import { hostGenericLayerInSharedScene } from "../lib/runtime/integrations/generic-three-layer-shared-scene";
 import { getMapLibreLayerOpacityProperties } from "../lib/runtime/integrations/map-style-layer-suppression";
 import {
   getSharedThreeTerrainElevation,
@@ -374,6 +375,13 @@ export function ThreeLayerManager({
         rebuildFn,
         layerId
       );
+      // Crowns join the shared scene's pass, so a mesh ground does not wipe them.
+      if (!isExtrusion) {
+        customLayer._sceneHost = hostGenericLayerInSharedScene(
+          map,
+          customLayer
+        );
+      }
       layerRef.current = customLayer;
 
       try {
