@@ -1,9 +1,15 @@
 import { APP_CONFIG } from "../../config/appConfig";
-import { HttpError, readBody, request } from "./request";
+import {
+  HttpError,
+  readBody,
+  replyOf,
+  request,
+  type ReplyDetails,
+} from "./request";
 
 export class GraphQLRequestError extends HttpError {
-  constructor(status: number, serverMessage?: string) {
-    super(status, serverMessage);
+  constructor(status: number, serverMessage?: string, reply?: ReplyDetails) {
+    super(status, serverMessage, reply);
     this.name = "GraphQLRequestError";
   }
 }
@@ -44,17 +50,28 @@ export async function gql<T>(
   } catch {
     throw new GraphQLRequestError(
       response.status,
-      response.ok ? "Unerwartete Antwort des Servers" : undefined
+      response.ok ? "Unerwartete Antwort des Servers" : undefined,
+      replyOf(response, text)
     );
   }
   if (Array.isArray(body)) {
-    if (!response.ok) throw new GraphQLRequestError(response.status);
+    if (!response.ok) {
+      throw new GraphQLRequestError(
+        response.status,
+        undefined,
+        replyOf(response, text)
+      );
+    }
     return body as T;
   }
   const result = body as GraphQLBody<T>;
   const serverMessage = result.errors?.[0]?.message;
   if (!response.ok || serverMessage) {
-    throw new GraphQLRequestError(response.status, serverMessage);
+    throw new GraphQLRequestError(
+      response.status,
+      serverMessage,
+      replyOf(response, text)
+    );
   }
   return result.data as T;
 }

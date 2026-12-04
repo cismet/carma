@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import localforage from "localforage";
 import { APP_CONFIG } from "../../config/appConfig";
-import { describeError, HttpError, request } from "../helper/request";
+import {
+  describeError,
+  HttpError,
+  readBody,
+  replyOf,
+  request,
+} from "../helper/request";
 
 export interface LoginInfo {
   color: string;
@@ -72,7 +78,8 @@ export const LoginForm = ({ onJwt, loginInfo, setLoginInfo }: LoginFormProps) =>
         });
         setTimeout(() => setLoginInfo(undefined), 3000);
       } else {
-        throw new HttpError(response.status);
+        const body = await readBody(response);
+        throw new HttpError(response.status, undefined, replyOf(response, body));
       }
     } catch (e) {
       setLoginInfo({

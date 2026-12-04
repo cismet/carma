@@ -1,5 +1,5 @@
 import { APP_CONFIG } from "../../config/appConfig";
-import { HttpError, inStep, request } from "./request";
+import { HttpError, inStep, readBody, replyOf, request } from "./request";
 
 interface FilesTarget {
   url: string;
@@ -18,7 +18,10 @@ async function loadFilesTarget(jwt: string): Promise<FilesTarget> {
     `${base}configattributes/${APP_CONFIG.filesConfigAttribute}`,
     { headers: { Authorization: "Bearer " + jwt } }
   );
-  if (!response.ok) throw new HttpError(response.status);
+  if (!response.ok) {
+    const body = await readBody(response);
+    throw new HttpError(response.status, undefined, replyOf(response, body));
+  }
   const json = await response.json();
   const raw = json[APP_CONFIG.filesConfigAttribute];
   // the server answers null for a valid login without the attribute
@@ -87,6 +90,9 @@ export async function uploadPhoto(jwt: string, blob: Blob): Promise<string> {
     },
     APP_CONFIG.uploadTimeoutMs
   );
-  if (!response.ok) throw new HttpError(response.status);
+  if (!response.ok) {
+    const body = await readBody(response);
+    throw new HttpError(response.status, undefined, replyOf(response, body));
+  }
   return url;
 }
