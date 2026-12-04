@@ -3,6 +3,11 @@ import * as THREE from "three";
 
 import { getProfile } from "../profileRegistry";
 import type { Carma3dConfig, MappedFeature, FactoryStats } from "../types";
+import {
+  CROWN_UNDERSIDE_SHADE,
+  randomCrownLightness,
+  rememberCrownColors,
+} from "./crownColors";
 // ─────────────────────────────────────────────────────────────
 //  Merged loft mode: all features -> ONE crown mesh + ONE trunk mesh
 // ─────────────────────────────────────────────────────────────
@@ -56,6 +61,9 @@ interface BuildResult {
   trunkFaceRanges: FaceRange[];
   crownVertexRanges: VertexRange[];
   trunkVertexRanges: VertexRange[];
+  /** per crown, parallel to `crownVertexRanges` */
+  crownDefaultColors: string[];
+  crownLightness: number[];
 }
 
 function buildMergedGeometry(
@@ -100,6 +108,8 @@ function buildMergedGeometry(
       trunkFaceRanges: [],
       crownVertexRanges: [],
       trunkVertexRanges: [],
+      crownDefaultColors: [],
+      crownLightness: [],
     };
   }
 
@@ -125,6 +135,8 @@ function buildMergedGeometry(
   const trunkFaceRanges: FaceRange[] = [];
   const crownVertexRanges: VertexRange[] = [];
   const trunkVertexRanges: VertexRange[] = [];
+  const crownDefaultColors: string[] = [];
+  const crownLightness: number[] = [];
 
   // Pass 2: build geometry
   for (const tree of validTrees) {
@@ -158,7 +170,8 @@ function buildMergedGeometry(
     // Crown color
     const crownColor = tree.color ?? entry.defaultColor;
     const cc = new THREE.Color(crownColor);
-    cc.offsetHSL(0, 0, Math.random() * 0.06 - 0.03);
+    const lightness = randomCrownLightness();
+    cc.offsetHSL(0, 0, lightness);
 
     const cvBase = cv;
     const crownFaceStart = ci / 3;
@@ -212,9 +225,9 @@ function buildMergedGeometry(
     cN[v3] = 0;
     cN[v3 + 1] = -1;
     cN[v3 + 2] = 0;
-    cC[v3] = cc.r * 0.7;
-    cC[v3 + 1] = cc.g * 0.7;
-    cC[v3 + 2] = cc.b * 0.7;
+    cC[v3] = cc.r * CROWN_UNDERSIDE_SHADE;
+    cC[v3 + 1] = cc.g * CROWN_UNDERSIDE_SHADE;
+    cC[v3 + 2] = cc.b * CROWN_UNDERSIDE_SHADE;
 
     // Side quads
     for (let s = 0; s < numSlices - 1; s++) {
@@ -249,6 +262,8 @@ function buildMergedGeometry(
     }
 
     crownVertexRanges.push({ vertexStart: cvBase, vertexEnd: cv + numSlices * nR + 2, sourceIndex: tree._sourceIndex });
+    crownDefaultColors.push(entry.defaultColor);
+    crownLightness.push(lightness);
     cv += numSlices * nR + 2;
     crownFaceRanges.push({ faceStart: crownFaceStart, faceEnd: ci / 3, sourceIndex: tree._sourceIndex });
 
@@ -373,6 +388,8 @@ function buildMergedGeometry(
     trunkFaceRanges,
     crownVertexRanges,
     trunkVertexRanges,
+    crownDefaultColors,
+    crownLightness,
   };
 }
 
@@ -458,6 +475,12 @@ export function buildLoftMeshes(
     crownMesh.userData.vertexRanges = result.crownVertexRanges;
     crownMesh.userData.originalColors = (result.crownGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
     crownMesh.userData.sourceIndexMap = buildSourceIndexMap(result.crownVertexRanges);
+    rememberCrownColors(crownMesh, {
+      sourceIndices: result.crownVertexRanges.map((r) => r.sourceIndex),
+      defaultColors: result.crownDefaultColors,
+      lightness: Float32Array.from(result.crownLightness),
+      vertexRanges: result.crownVertexRanges,
+    });
     crownMesh.frustumCulled = false;
     scene.add(crownMesh);
 

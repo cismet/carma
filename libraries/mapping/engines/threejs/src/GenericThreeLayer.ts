@@ -6,7 +6,12 @@ import type {
 } from "maplibre-gl";
 import * as THREE from "three";
 
-import { mapFeatures, deduplicateFeatures } from "./featureMapper";
+import { hasRecolorableCrowns, recolorCrowns } from "./factories/crownColors";
+import {
+  mapFeatures,
+  deduplicateFeatures,
+  readCrownColor,
+} from "./featureMapper";
 import type {
   Carma3dConfig,
   MappedFeature,
@@ -833,6 +838,49 @@ export function buildOverlayLayer(
 }
 
 // ─────────────────────────────────────────────────────────────
+//  Recolour in place
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Repaints the crowns that stand from the colour field in `layer._config`,
+ * read from the source features they were built from. Nothing is queried or
+ * built: shape, position and rotation stay, and a selected crown stays
+ * highlighted.
+ *
+ * @returns false when the scene holds no crowns that can be repainted; the
+ *   caller then has to rebuild
+ */
+export function recolorGenericLayer(layer: GenericCustomLayer): boolean {
+  if (!layer.scene || !hasRecolorableCrowns(layer.scene)) return false;
+  const colorField = layer._config.fields?.colorField;
+
+  // The highlight keeps the colour it replaced; take it off first, so it
+  // gives back the new colour when it goes.
+  const highlightedId = layer._highlightedFeatureId;
+  layer.unhighlight();
+
+  recolorCrowns(layer.scene, (sourceIndex) =>
+    readCrownColor(layer._sourceFeatures[sourceIndex]?.properties, colorField)
+  );
+  for (const feature of layer._features) {
+    feature.color = readCrownColor(
+      layer._sourceFeatures[feature._sourceIndex]?.properties,
+      colorField
+    );
+  }
+  layer._lastColorField = colorField;
+
+  if (highlightedId != null) {
+    const index = layer._sourceFeatures.findIndex(
+      (feature) => feature.id === highlightedId
+    );
+    if (index >= 0) layer.highlight(index);
+  }
+  layer.map?.triggerRepaint();
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
 //  Source sync helper
 // ─────────────────────────────────────────────────────────────
 
@@ -886,10 +934,20 @@ export function syncGenericLayerFromSource(
     visible.length === layer._features.length &&
     visible.length > 0 &&
     radiusMix === layer._lastRadiusMix &&
-    hasTerrain === layer._lastTerrain &&
-    config.fields?.colorField === layer._lastColorField
+    hasTerrain === layer._lastTerrain
   ) {
-    return null;
+    if (config.fields?.colorField === layer._lastColorField) return null;
+    const t0 = performance.now();
+    if (recolorGenericLayer(layer)) {
+      return {
+        mode: "generic",
+        treeCount: layer._stats.treeCount,
+        sourceCount: mapped.length,
+        triangles: layer._stats.triangles,
+        drawCalls: layer._stats.drawCalls,
+        syncMs: performance.now() - t0,
+      };
+    }
   }
 
   layer._features = visible;

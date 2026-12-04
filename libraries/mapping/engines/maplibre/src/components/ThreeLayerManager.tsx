@@ -12,6 +12,7 @@ import {
   buildGenericLayer,
   buildOverlayLayer,
   syncGenericLayerFromSource,
+  recolorGenericLayer,
   buildLatheInstances,
   buildLoftMeshes,
   buildExtrusionMeshes,
@@ -180,11 +181,18 @@ export function ThreeLayerManager({
       ? runtimeParams.viewportPadding
       : undefined;
 
-  const effectiveConfig = useMemo(() => {
-    const padded =
-      viewportPadding != null ? { ...config, viewportPadding } : config;
-    return withColorField(padded, colorFieldOverride);
-  }, [config, viewportPadding, colorFieldOverride]);
+  const paddedConfig = useMemo(
+    () => (viewportPadding != null ? { ...config, viewportPadding } : config),
+    [config, viewportPadding]
+  );
+  const effectiveConfig = useMemo(
+    () => withColorField(paddedConfig, colorFieldOverride),
+    [paddedConfig, colorFieldOverride]
+  );
+  // Read when the layer is built; a colour field change alone repaints the
+  // crowns that stand instead of setting the layer up again.
+  const effectiveConfigRef = useRef(effectiveConfig);
+  effectiveConfigRef.current = effectiveConfig;
 
   useEffect(() => {
     if (!map) return;
@@ -225,13 +233,23 @@ export function ThreeLayerManager({
   }, [map]);
 
   useEffect(() => {
-    if (!layerRef.current) {
+    const layer = layerRef.current;
+    if (!layer) {
       return;
     }
 
-    layerRef.current._config = withColorField(config, colorFieldOverride);
+    layer._config = effectiveConfig;
+    // A year or index switch of a time series: repaint in place. Without
+    // crowns to repaint, the next source sync builds them in the new colours.
+    if (
+      map &&
+      effectiveConfig.fields?.colorField !== layer._lastColorField &&
+      recolorGenericLayer(layer)
+    ) {
+      notifyGenericThreeLayerContentChanged(map);
+    }
     map?.triggerRepaint();
-  }, [config, colorFieldOverride, map]);
+  }, [effectiveConfig, map]);
 
   useEffect(() => {
     if (!map) return;
@@ -361,7 +379,7 @@ export function ThreeLayerManager({
 
       // Compile any inline JS profiles before the first synchronous rebuild (trees only)
       if (!isExtrusion && !profilesEnsuredRef.current) {
-        await ensureProfiles(effectiveConfig);
+        await ensureProfiles(effectiveConfigRef.current);
         profilesEnsuredRef.current = true;
       }
 
@@ -371,7 +389,7 @@ export function ThreeLayerManager({
         ? "3d-generic-loft"
         : "3d-generic";
       const customLayer = buildGenericLayer(
-        effectiveConfig,
+        effectiveConfigRef.current,
         rebuildFn,
         layerId
       );
@@ -1001,7 +1019,7 @@ export function ThreeLayerManager({
         perfRef.current = EMPTY_PERF;
       }
     };
-  }, [map, useLoft, radiusMix, config, effectiveConfig, perfRef]);
+  }, [map, useLoft, radiusMix, config, paddedConfig, perfRef]);
 
   const buildingColor =
     typeof runtimeParams.buildingColor === "string"
