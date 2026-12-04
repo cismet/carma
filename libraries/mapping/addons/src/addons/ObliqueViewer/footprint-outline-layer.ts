@@ -10,7 +10,12 @@ import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 
-import { get3dLayerIds } from "@carma-mapping/engines/maplibre";
+import {
+  get3dLayerIds,
+  getSharedThreeSceneLayer,
+  type SharedThreeSceneLayer,
+  type SharedThreeSceneRuntime,
+} from "@carma-mapping/engines/maplibre";
 
 import type { AnimationConfig } from "./types";
 
@@ -24,6 +29,11 @@ import type { AnimationConfig } from "./types";
  * instead: it follows the terrain height, skips the depth test and keeps
  * itself above every 3D layer on the map. A building standing in front of the
  * ring does not hide it either.
+ *
+ * While the map's shared three.js scene draws (the mesh, the 3D view), no map
+ * layer may sit above it, so the ring moves into that scene as an overlay
+ * runtime and the custom layer draws nothing. Without the shared scene, or
+ * while it is paused, the custom layer draws the ring itself again.
  *
  * Locking fades the outline out rather than removing it, and unlocking fades
  * it back in, the way the line layer's opacity transition did.
@@ -107,6 +117,16 @@ export const createFootprintOutlineLayer = (
   const camera = new THREE.Camera();
   let renderer: THREE.WebGLRenderer | null = null;
 
+  /**
+   * The same ring for the shared scene, in its runtime frame: metres around
+   * the ring's first corner, x east, y up, z south. It shares the material,
+   * and only one of the two lines is drawn in a frame.
+   */
+  const hostedLine = new Line2(new LineGeometry(), material);
+  hostedLine.frustumCulled = false;
+  const hostedRoot = new THREE.Group();
+  hostedRoot.add(hostedLine);
+
   /* ---------------------------------------------------------------- *
    *  Fade: from one visibility to the other, 0 to 1
    * ---------------------------------------------------------------- */
@@ -123,6 +143,13 @@ export const createFootprintOutlineLayer = (
     if (elapsed <= 0) return fadeFrom;
     if (fadeDuration <= 0 || elapsed >= fadeDuration) return fadeTo;
     return fadeFrom + ((fadeTo - fadeFrom) * elapsed) / fadeDuration;
+  };
+
+  /** the line's opacity now; asks for the next frame while a fade runs */
+  const opacityNow = (): number => {
+    const now = performance.now();
+    if (now < fadeStart + fadeDelay + fadeDuration) map.triggerRepaint();
+    return style.opacity * visibilityAt(now);
   };
 
   /* ---------------------------------------------------------------- *
@@ -164,6 +191,96 @@ export const createFootprintOutlineLayer = (
     const previous = line.geometry;
     line.geometry = new LineGeometry().setPositions(positions);
     previous.dispose();
+
+    const hostedPositions = localPoints.flatMap((point) => [
+      point.x,
+      point.z,
+      point.y,
+    ]);
+    const previousHosted = hostedLine.geometry;
+    hostedLine.geometry = new LineGeometry().setPositions(hostedPositions);
+    previousHosted.dispose();
+    return true;
+  };
+
+  /* ---------------------------------------------------------------- *
+   *  The runtime in the shared three.js scene
+   * ---------------------------------------------------------------- */
+
+  const runtimeId = `oblique-footprint-${id}`;
+  /** the shared scene the runtime is mounted in, and the origin it got there */
+  let host: SharedThreeSceneLayer | null = null;
+  let hostedOrigin: string | null = null;
+
+  const runtime: SharedThreeSceneRuntime = {
+    id: runtimeId,
+    originLngLat: [0, 0],
+    root: hostedRoot,
+    providesTerrain: false,
+    receivesMapStyleTexture: false,
+    renderAsOverlay: true,
+    // after every surface, like the annotations
+    updatePriority: 1000,
+    update: () => {
+      const opacity = opacityNow();
+      material.opacity = opacity;
+      hostedRoot.visible = opacity > 0 && points.length >= 2;
+    },
+    renderOverlay: (overlayRenderer, frame) => {
+      if (!hostedRoot.visible) return;
+      const canvas = map.getCanvas();
+      material.resolution.set(canvas.clientWidth, canvas.clientHeight);
+      overlayRenderer.render(hostedRoot, frame.renderCamera);
+    },
+    // the shared scene let go of the runtime (removed, or the scene disposed)
+    dispose: () => {
+      host = null;
+      hostedOrigin = null;
+    },
+  };
+
+  /** the shared scene, if it is on the map and drawing */
+  const drawingSharedScene = (): SharedThreeSceneLayer | null => {
+    const shared = getSharedThreeSceneLayer(map);
+    if (!shared || shared.isRenderingPaused()) return null;
+    try {
+      return map.getLayer(shared.id) ? shared : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const unmount = (): void => {
+    const current = host;
+    host = null;
+    hostedOrigin = null;
+    if (current?.hasRuntime(runtimeId)) current.removeRuntime(runtimeId);
+  };
+
+  /**
+   * Whether the shared scene draws the ring this frame; mounts the runtime
+   * there when needed, and takes it out when the scene is gone or paused.
+   */
+  const hostedInSharedScene = (): boolean => {
+    const shared = drawingSharedScene();
+    if (!shared || points.length < 2) {
+      unmount();
+      return false;
+    }
+    const [lng, lat] = points[0];
+    const originKey = `${lng},${lat}`;
+    if (
+      host === shared &&
+      hostedOrigin === originKey &&
+      shared.hasRuntime(runtimeId)
+    ) {
+      return true;
+    }
+    unmount();
+    runtime.originLngLat = [lng, lat];
+    shared.addRuntime(runtime);
+    host = shared;
+    hostedOrigin = originKey;
     return true;
   };
 
@@ -204,10 +321,9 @@ export const createFootprintOutlineLayer = (
       args: CustomRenderMethodInput
     ) {
       if (destroyed || !renderer || points.length < 2) return;
+      if (hostedInSharedScene()) return;
 
-      const now = performance.now();
-      if (now < fadeStart + fadeDelay + fadeDuration) map.triggerRepaint();
-      const opacity = style.opacity * visibilityAt(now);
+      const opacity = opacityNow();
       if (opacity <= 0) return;
 
       const matrix = new THREE.Matrix4()
@@ -272,6 +388,8 @@ export const createFootprintOutlineLayer = (
 
   return {
     setRing: (ring) => {
+      // the hosted ring lives at the old origin; the next frame remounts it
+      unmount();
       if (!ring || ring.length < 2) {
         points = [];
         heights = [];
@@ -326,7 +444,9 @@ export const createFootprintOutlineLayer = (
       } catch {
         // the style may already be gone
       }
+      unmount();
       line.geometry.dispose();
+      hostedLine.geometry.dispose();
       material.dispose();
       renderer?.dispose();
       renderer = null;
