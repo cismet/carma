@@ -91,16 +91,56 @@ const timeSliderConfigOf = (
     : undefined;
 };
 
+/** a colour set of a vector series, see `ColorFieldSet` in the addons */
+type ColorFieldSetConfig = {
+  colorFields: string[];
+  labels?: string[];
+};
+
+const colorFieldSetsOf = (value: unknown): ColorFieldSetConfig[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (entry): entry is ColorFieldSetConfig =>
+          isRecord(entry) &&
+          isStringList(entry["colorFields"]) &&
+          entry["colorFields"].length > 0 &&
+          (entry["labels"] === undefined || isStringList(entry["labels"]))
+      )
+    : [];
+
 const seriesOfConfig = (
   config: Record<string, unknown>
 ): SceneSeries | null => {
   const { wmsUrl, layers } = config;
-  if (typeof wmsUrl !== "string" || !wmsUrl || !isStringList(layers)) {
-    return null;
+  // a vector series has one stop per colour field and no WMS layers; with
+  // colour sets, the stops are those of the set it starts with
+  const colorFields = config["colorFields"];
+  const sets = colorFieldSetsOf(config["colorFieldSets"]);
+  const initialSetIndex = isFiniteNumber(config["initialColorFieldSet"])
+    ? Math.round(config["initialColorFieldSet"])
+    : 0;
+  const initialSet =
+    sets.length > 0
+      ? sets[Math.max(0, Math.min(initialSetIndex, sets.length - 1))]
+      : undefined;
+  const hasColorFields = isStringList(colorFields) && colorFields.length > 0;
+  const isVector = hasColorFields || initialSet !== undefined;
+  if (!isVector) {
+    if (typeof wmsUrl !== "string" || !wmsUrl || !isStringList(layers)) {
+      return null;
+    }
+    if (layers.length === 0) {
+      return null;
+    }
   }
-  if (layers.length === 0) {
-    return null;
-  }
+  const stops: readonly string[] = initialSet
+    ? initialSet.colorFields
+    : isVector
+    ? (colorFields as string[])
+    : (layers as string[]);
+  const labels =
+    initialSet?.labels ??
+    (isStringList(config["labels"]) ? config["labels"] : []);
   const styles = typeof config["styles"] === "string" ? config["styles"] : "";
   const intermediate = isFiniteNumber(config["intermediateValuesCount"])
     ? Math.max(1, Math.round(config["intermediateValuesCount"]))
@@ -112,11 +152,17 @@ const seriesOfConfig = (
     ? Math.round(config["initialStep"])
     : 0;
   return {
-    key: JSON.stringify([wmsUrl, styles, layers]),
+    key: JSON.stringify(
+      !isVector
+        ? [wmsUrl, styles, layers]
+        : sets.length > 0
+        ? ["vector", colorFields, sets.map((set) => set.colorFields)]
+        : ["vector", colorFields]
+    ),
     title: typeof config["title"] === "string" ? config["title"] : "Zeitreihe",
-    labels: isStringList(config["labels"]) ? config["labels"] : [],
-    stepCount: layers.length,
-    initialStep: Math.max(0, Math.min(initialStep, layers.length - 1)),
+    labels,
+    stepCount: stops.length,
+    initialStep: Math.max(0, Math.min(initialStep, stops.length - 1)),
     autoplay: config["autoplay"] === true,
     stepMs: interval * intermediate,
   };
