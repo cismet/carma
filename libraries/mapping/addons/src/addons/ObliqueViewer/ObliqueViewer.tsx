@@ -489,6 +489,7 @@ export const ObliqueViewer = ({
             key={selectedRecord.id}
             map={libreMap}
             previewPath={dataset.previewPath}
+            avifPyramidPath={dataset.avifPyramidPath}
             imageId={selectedRecord.id}
             qualityLevel={previewQualityLevel}
             dimImage={dimImage}

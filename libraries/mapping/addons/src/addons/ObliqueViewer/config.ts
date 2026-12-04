@@ -143,6 +143,7 @@ export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
   footprintsURI: OBLIQUE_2024_FPRFC_GEOJSON_URI,
   crs: "EPSG:25832",
   previewPath: OBLIQUE_2024_PREVIEW_PATH,
+  avifPyramidPath: `${OBLIQUE_2024_PREVIEW_PATH}/image`,
   previewQualityLevel: PREVIEW_QUALITY.LEVEL_3,
   hqQualityLevel: PREVIEW_QUALITY.LEVEL_2,
   downloadQualityLevel: PREVIEW_QUALITY.LEVEL_1,

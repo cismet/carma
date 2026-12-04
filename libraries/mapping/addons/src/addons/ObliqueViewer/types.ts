@@ -156,6 +156,12 @@ export type ObliqueDataset = {
   /** the CRS of the exterior orientations' x, y */
   crs: "EPSG:25832";
   previewPath: string;
+  /**
+   * folder of one native AVIF pyramid per image (`<path>/<imageId>.avif`);
+   * when set, the preview streams the visible part of the photo at screen
+   * sharpness from it and the JPEG levels only give the first thumbnail
+   */
+  avifPyramidPath?: string;
   previewQualityLevel: PreviewQualityLevel;
   /** one step sharper than the preview, for the ribbon's "HQ" */
   hqQualityLevel: PreviewQualityLevel;
