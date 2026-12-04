@@ -42,9 +42,12 @@ export {
   useMapLayers,
 } from "./utils/mapLayers";
 export {
+  getMapThreeColorField,
   getMapThreeRuntimeParams,
   publishMapThreeRuntimeParams,
+  setMapThreeColorField,
   subscribeMapThreeRuntimeParams,
+  useMapThreeColorField,
   useMapThreeRuntimeParams,
   type ThreeRuntimeParams,
 } from "./utils/mapThreeParams";

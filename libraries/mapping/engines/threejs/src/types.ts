@@ -94,6 +94,11 @@ export interface TypeMapEntry {
 export interface Carma3dConfig {
   sourceId: string;
   sourceLayer: string;
+  /**
+   * The host layer (layer bar entry) whose style brought this source. What a
+   * time series anchored to that layer recolours, and no other layer's crowns.
+   */
+  ownerLayerId?: string;
   /** Origin for the Three.js coordinate system. Falls back to VITE_THREEJS_ORIGIN env var, then Wuppertal. */
   mapCenter?: [number, number];
   /**
