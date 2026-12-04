@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FC } from "react";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
-import type { PreviewQualityLevel } from "./constants";
+import { PREVIEW_QUALITY, type PreviewQualityLevel } from "./constants";
 import { usePreviewSizeSync } from "./hooks/usePreviewSizeSync";
 import { useProgressivePreviewSource } from "./hooks/useProgressivePreviewSource";
 import type {
@@ -12,6 +12,7 @@ import type {
 import { getPreviewImageUrl } from "./utils/imageUrls";
 import { Backdrop } from "./ObliqueImagePreview.Backdrop";
 import { PreviewImage } from "./ObliqueImagePreview.PreviewImage";
+import { PyramidImage } from "./ObliqueImagePreview.PyramidImage";
 
 /**
  * Which way the image turns for a positive roll. Set against a building
@@ -27,6 +28,8 @@ const CALM_SATURATION = 50;
 type ObliqueImagePreviewProps = {
   map: MaplibreMap;
   previewPath: string;
+  /** where the photo's AVIF pyramid lives; without it the JPEG levels carry the preview */
+  avifPyramidPath?: string;
   imageId: string;
   qualityLevel: PreviewQualityLevel;
   /** a flight to the next image is running: the image is hidden until it lands */
@@ -52,6 +55,7 @@ type ObliqueImagePreviewProps = {
 export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   map,
   previewPath,
+  avifPyramidPath,
   imageId,
   qualityLevel,
   dimImage,
@@ -69,9 +73,19 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   const [contrast, setContrast] = useState(backdropLook.contrast);
   const [saturation, setSaturation] = useState(backdropLook.saturation);
 
+  const [pyramidFailed, setPyramidFailed] = useState(false);
+  const usePyramid = !!avifPyramidPath && !pyramidFailed;
+
+  // with a pyramid the JPEG is only the first thumbnail under it; without
+  // one, or once it failed, the JPEG level carries the preview again
   const finalPreviewUrl = useMemo(
-    () => getPreviewImageUrl(previewPath, qualityLevel, imageId),
-    [previewPath, qualityLevel, imageId]
+    () =>
+      getPreviewImageUrl(
+        previewPath,
+        usePyramid ? PREVIEW_QUALITY.LEVEL_6 : qualityLevel,
+        imageId
+      ),
+    [previewPath, usePyramid, qualityLevel, imageId]
   );
   const progressiveSrc = useProgressivePreviewSource({
     finalPreviewUrl,
@@ -153,6 +167,21 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
           boxShadowStyle={style?.boxShadow}
           translate={translate}
           rollDeg={PREVIEW_ROLL_SIGN * rollDeg}
+        />
+      )}
+      {loadedSrc && usePyramid && avifPyramidPath && (
+        <PyramidImage
+          map={map}
+          avifPyramidPath={avifPyramidPath}
+          imageId={imageId}
+          isVertical={isVertical}
+          imageAspectRatio={imageAspectRatio}
+          xOffset={xOffset}
+          yOffset={yOffset}
+          rollDeg={PREVIEW_ROLL_SIGN * rollDeg}
+          shown={!dimImage}
+          fadeIn={shouldFadeIn && !dimImage}
+          onFailed={() => setPyramidFailed(true)}
         />
       )}
     </div>

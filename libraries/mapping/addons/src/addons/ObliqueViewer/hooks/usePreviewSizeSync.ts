@@ -8,6 +8,24 @@ export const PREVIEW_WIDTH_VAR = "--oblique-preview-width";
 export const PREVIEW_HEIGHT_VAR = "--oblique-preview-height";
 
 /**
+ * The preview's size in CSS pixels at the map's current camera, or null
+ * before the camera has a focal length.
+ */
+export const previewSize = (
+  map: MaplibreMap,
+  isVertical: boolean,
+  imageAspectRatio: number
+): { width: number; height: number } | null => {
+  const base =
+    2 * readCameraToCenterDistancePx(map) * PREVIEW_IMAGE_BASE_SCALE_FACTOR;
+  if (!(base > 0)) return null;
+  return {
+    width: base * (isVertical ? imageAspectRatio : 1),
+    height: base * (isVertical ? 1 : 1 / imageAspectRatio),
+  };
+};
+
+/**
  * Keeps the preview the size the camera makes it: the image's long edge is
  * twice the focal length in CSS pixels times the sensor's half-fov tangent,
  * and MapLibre's camera-to-centre distance is that focal length. Written as
@@ -33,11 +51,9 @@ export const usePreviewSizeSync = ({
 
     let applied: { width: number; height: number } | null = null;
     const sync = () => {
-      const base =
-        2 * readCameraToCenterDistancePx(map) * PREVIEW_IMAGE_BASE_SCALE_FACTOR;
-      if (!(base > 0)) return;
-      const width = base * (isVertical ? imageAspectRatio : 1);
-      const height = base * (isVertical ? 1 : 1 / imageAspectRatio);
+      const size = previewSize(map, isVertical, imageAspectRatio);
+      if (!size) return;
+      const { width, height } = size;
       if (applied?.width === width && applied.height === height) return;
       applied = { width, height };
       root.style.setProperty(PREVIEW_WIDTH_VAR, `${width}px`);
