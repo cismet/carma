@@ -23,6 +23,7 @@ import {
 } from "./helper/lookups";
 import { compressImage, uploadPhoto } from "./helper/photoUpload";
 import { saveLeerstand, type NewLeerstandPhoto } from "./helper/leerstandApi";
+import { describeError, inStep } from "./helper/request";
 import { Chips, Label, OptionList } from "./components/formPieces";
 import {
   PhotoStep,
@@ -323,7 +324,10 @@ export const LeerstandForm = ({
         let link = uploaded.current.get(job.photo.id);
         if (!link) {
           const blob = await compressImage(job.photo.file);
-          link = await uploadPhoto(jwt, blob);
+          link = await inStep(
+            `beim Hochladen von Foto ${n} von ${jobs.length}`,
+            () => uploadPhoto(jwt, blob)
+          );
           uploaded.current.set(job.photo.id, link);
         }
         photos.push({ link, artId: job.artId, beschreibung: job.label });
@@ -363,7 +367,7 @@ export const LeerstandForm = ({
       onSaved(id);
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
-      setSaveError((e as Error).message || "Speichern fehlgeschlagen");
+      setSaveError(describeError(e));
     } finally {
       setSaving(false);
       setProgress(undefined);
@@ -838,9 +842,8 @@ export const LeerstandForm = ({
       )}
       {saveError && !saving && (
         <div className="ls-wiz-status">
-          <div className="ls-note ls-note-bad">
-            Speichern fehlgeschlagen: {saveError}. Die Eingaben bleiben
-            erhalten, bitte erneut versuchen.
+          <div className="ls-note ls-note-bad" role="alert">
+            {saveError} Die Eingaben bleiben erhalten, bitte erneut versuchen.
           </div>
         </div>
       )}
