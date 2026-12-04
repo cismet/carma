@@ -139,6 +139,8 @@ readout is just a `<span>`:
 A button with `onClick` acts at once and opens nothing; a button without one
 toggles the panel registered under its `id`.
 
+**A row with an info view.** A row the user also reads about keeps `skipSelection` off and sets no `rowClickInteractionId`: a click on its title opens the layer info view as on any layer, and only its readout opens the ribbon. Both can be open at the same time; the info view has no visual tie to the row, the ribbon has (`InteractionView.tsx`). The shadows are the example: their readout "29. Nov. · 12:00" opens `ShadowInteractionPanel` (`SHADOW_TOOLS_INTERACTION_ID`), the title opens the info view, where Intensität takes the place of Transparenz. The shadow texture row and a style that launches the texture follow the same rules. Code: `ShadowSimulationLayerButton` in the geoportal's `GeoportalLayerButtonSlot.tsx`, `src/addons/ShadowSimulation/ShadowInteractionPanel.tsx`.
+
 **Keeping the row alive is a hook, in two halves.** The library half says when
 the row should exist and what is in it; the app half does the dispatching, since
 libraries must not import redux:

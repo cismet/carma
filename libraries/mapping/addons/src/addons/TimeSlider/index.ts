@@ -4,6 +4,7 @@ export {
   useTimeSliderActions,
   useTimeSeriesLauncher,
   TIME_SLIDER_STATE_DEFAULT,
+  type ColorFieldSet,
   type TimeSeriesDefinition,
   type TimeSliderState,
 } from "./timeslider-actions";

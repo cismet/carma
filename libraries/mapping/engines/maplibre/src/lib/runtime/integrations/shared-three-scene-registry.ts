@@ -1,29 +1,14 @@
-import { getPixelResolutionFromZoomAtLatitudeRad } from "@carma-geo/proj";
-import { degToRad, degToRadNumeric } from "@carma-units";
-import type { Degrees } from "@carma-units";
-import {
-  convertFilter,
-  type FilterSpecification,
-} from "@maplibre/maplibre-gl-style-spec";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
 import {
   getMeshLabelPaint,
-  isSunTintableSprite,
-  parseHexColor,
-  tintSpriteImage,
-  type SpriteImageData,
   isMeshStyledLabelLayer,
   isMeshMapStyleLayerHidden,
   MESH_MAP_STYLE,
   type MeshLabelPaintProperty,
 } from "../../core/mesh-map-style";
-import {
-  isTerrainMapStyleLayerHidden,
-  shouldTintTerrainLabelHalo,
-} from "../../core/terrain-map-style";
+import { isTerrainMapStyleLayerHidden } from "../../core/terrain-map-style";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
-import { MAPLIBRE_TILE_SIZE } from "../../../constants/mercator";
 import { buildSharedThreeSceneLayer } from "./shared-three-scene-layer";
 import { subscribeSharedThreeSceneContent } from "./shared-three-scene-content-registry";
 import {
@@ -31,25 +16,17 @@ import {
   type SharedThreeSceneLayer,
   type SharedThreeSceneRuntime,
 } from "../../core/shared-three-scene-types";
-import { TILE_VOLUME_LOAD_REASON } from "../../core/tile-volume";
 import {
-  getMapStylePointLabelLiftMeters,
   isMapStyleContourLineLayer,
   isMapStylePointLabelLayer,
-  isMapStyleRoadShieldLayer,
   type RuntimeStyleLayer,
 } from "./map-style-layer-suppression";
 
 export const SHARED_SCENE_LAYER_ID = "carma-shared-three-scene";
-const SHARED_SCENE_ENTRY_VERSION = 19;
-/** Keep a lifted place name inside the view at high zoom. */
-const MAX_LABEL_LIFT_VIEWPORT_FRACTION = 0.35;
-const TERRAIN_COVERAGE_MARGIN_METERS = 0.5;
-/** Neighbouring tile boxes overlap by twice the margin; merge anything closer. */
-const TERRAIN_COVERAGE_MERGE_TOLERANCE_METERS = 0.01;
+const SHARED_SCENE_ENTRY_VERSION = 20;
 /**
- * Label overlay maintenance rewrites the filter and paint of every point-label
- * layer. MapLibre schedules a repaint per write and that repaint's `idle`
+ * Label maintenance walks every style layer and may write visibility and
+ * paint. MapLibre schedules a repaint per write and that repaint's `idle`
  * lands here again, so the maintenance is rate limited instead of running on
  * every style or idle event.
  */
@@ -73,15 +50,10 @@ type SharedSceneEntry = {
   styleLayersCache: PointLabelLayersCache | null;
   labelMaintenanceTimer: ReturnType<typeof setTimeout> | null;
   lastLabelMaintenanceMs: number;
-  savedLocationLabelOffsets: Map<string, SavedLocationLabelOffset>;
-  savedLocationLabelHaloWidths: Map<string, SavedLocationLabelHaloWidth>;
-  savedLocationLabelHaloColors: Map<string, SavedLocationLabelHaloColor>;
-  savedLocationLabelTextColors: Map<string, SavedLocationLabelTextColor>;
-  savedLocationLabelFilters: Map<string, SavedLocationLabelFilter>;
   savedPointLabelVisibilities: Map<string, SavedPointLabelVisibility>;
   locationLabelColorRequests: Map<symbol, string>;
   pointLabelOverlayVisibilityRequests: Map<symbol, boolean>;
-  /** Street names and house numbers in sun color on a textured mesh. */
+  /** Line labels (street names, contour numbers) restyled on a textured mesh. */
   meshLabelStyleRequests: Map<symbol, boolean>;
   mapStylePresentationRequests: Set<symbol>;
   elevationVisibilityRequests: Map<symbol, readonly [boolean, boolean]>;
@@ -91,51 +63,10 @@ type SharedSceneEntry = {
   savedContourOpacities: Map<string, SavedPointLabelVisibility>;
   /** MapLibre terrain whose tile skirts are switched off while Three draws the ground. */
   terrainFramePatch: TerrainFramePatch | null;
-  /** Place names floating above the scene, with their saved translate paint. */
-  liftLayers: LabelLiftLayer[];
-  savedLabelLifts: Map<string, SavedLabelLift>;
-  /** Recolored sprite copies while the mesh label style is on. */
-  tintedImages: Map<string, TintedSpriteImage>;
-  /** Per-frame lift update; registered as a MapLibre `move` listener. */
-  updateLabelLift: () => void;
   /** Rate-limited maintenance; safe to register as a MapLibre listener. */
   ensureLayer: (event?: unknown) => void;
   /** Immediate maintenance for user-driven changes. */
   ensureLayerNow: () => void;
-};
-
-type SavedLocationLabelOffset = {
-  signature: string;
-  original: unknown;
-  applied: readonly [number, number];
-};
-
-type SavedLocationLabelHaloWidth = {
-  signature: string;
-  original: unknown;
-  applied: number;
-};
-
-type SavedLocationLabelHaloColor = {
-  signature: string;
-  original: unknown;
-  applied: string;
-};
-
-type SavedLocationLabelTextColor = {
-  signature: string;
-  original: unknown;
-  applied: string;
-};
-
-type SavedLocationLabelFilter = {
-  signature: string;
-  original: unknown;
-  appliedSignature: string;
-  /** The runtime filter object MapLibre handed back after the last write. */
-  appliedFilter?: unknown;
-  /** The coverage the applied filter was built from. */
-  coverage?: TerrainCoverage;
 };
 
 type SavedPointLabelVisibility = {
@@ -149,15 +80,6 @@ type SavedMeshLabelPaint = {
   signature: string;
   original: unknown;
   applied: unknown;
-};
-
-type LabelLiftLayer = { id: string; signature: string; meters: number };
-
-type SavedLabelLift = {
-  signature: string;
-  originalTranslate: unknown;
-  originalAnchor: unknown;
-  appliedPixels: number;
 };
 
 type MapLibreTerrainWithFrame = {
@@ -178,11 +100,6 @@ const invalidateMapLibreTerrainMeshes = (
 ): void => {
   terrain._meshCache = {};
   terrain.tileManager?.freeRtt?.();
-};
-
-type TintedSpriteImage = {
-  original: SpriteImageData;
-  color: string;
 };
 
 /** `text-size` is a layout property; the rest is paint. */
@@ -227,6 +144,11 @@ export type SharedThreeSceneLease = {
    */
   setMeshLabelStyle: (enabled: boolean) => void;
   setMapStyleElevationVisibility: (lines: boolean, labels: boolean) => void;
+  /**
+   * Ask for the map-style presentation later than at acquisition, e.g. once
+   * the ground it is painted on exists; false withdraws this lease's request.
+   */
+  setMapStylePresentation: (enabled: boolean) => void;
   release: () => void;
 };
 
@@ -267,6 +189,12 @@ const getMountedSharedThreeSceneLayer = (
   }
 };
 
+/** The map's shared layer, if one is mounted. Reading never acquires the layer. */
+export const getSharedThreeSceneLayer = (
+  map: MaplibreMap
+): SharedThreeSceneLayer | undefined =>
+  entries.get(map)?.layer ?? getMountedSharedThreeSceneLayer(map);
+
 /**
  * Every runtime the map's shared layer draws, registered as content or not
  * (the shadow simulation's own terrain); empty while there is no layer.
@@ -275,9 +203,7 @@ const getMountedSharedThreeSceneLayer = (
 export const getSharedThreeSceneLayerRuntimes = (
   map: MaplibreMap
 ): readonly SharedThreeSceneRuntime[] =>
-  (
-    entries.get(map)?.layer ?? getMountedSharedThreeSceneLayer(map)
-  )?.getRuntimes?.() ?? [];
+  getSharedThreeSceneLayer(map)?.getRuntimes?.() ?? [];
 
 const getCachedStyleLayers = (
   map: MaplibreMap,
@@ -323,359 +249,6 @@ const getLayerSignature = (layer: RuntimeStyleLayer): string =>
   `${layer.type}:${String(layer.source)}:${String(
     layer.sourceLayer ?? layer["source-layer"]
   )}`;
-
-const isAppliedOffset = (
-  value: unknown,
-  applied: readonly [number, number]
-): boolean =>
-  Array.isArray(value) &&
-  value.length === 2 &&
-  value[0] === applied[0] &&
-  value[1] === applied[1];
-
-const getStyleValueSignature = (value: unknown): string => {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-};
-
-const restoreLocationLabelFilters = (
-  map: MaplibreMap,
-  savedFilters: Map<string, SavedLocationLabelFilter>
-): void => {
-  for (const [layerId, saved] of savedFilters) {
-    try {
-      const runtimeLayer = map.getLayer(layerId) as
-        | RuntimeStyleLayer
-        | undefined;
-      if (
-        runtimeLayer &&
-        getLayerSignature(runtimeLayer) === saved.signature &&
-        getStyleValueSignature(map.getFilter(layerId)) ===
-          saved.appliedSignature
-      ) {
-        map.setFilter(
-          layerId,
-          saved.original == null ? null : (saved.original as never)
-        );
-      }
-    } catch {
-      // The host may already have disposed or replaced its style.
-    }
-  }
-  savedFilters.clear();
-};
-
-type TerrainCoverageBox = Readonly<{
-  key: string;
-  minimumX: number;
-  minimumZ: number;
-  maximumX: number;
-  maximumZ: number;
-}>;
-
-type TerrainCoverage = Readonly<{ predicate: unknown }>;
-
-type TerrainCoverageCacheEntry = Readonly<{
-  sourceSignature: string;
-  coverage: TerrainCoverage;
-}>;
-
-const terrainCoverageCache = new WeakMap<
-  SharedThreeSceneLayer,
-  TerrainCoverageCacheEntry
->();
-
-const containsCoverageBox = (
-  outer: TerrainCoverageBox,
-  inner: TerrainCoverageBox
-): boolean =>
-  outer.minimumX <= inner.minimumX &&
-  outer.minimumZ <= inner.minimumZ &&
-  outer.maximumX >= inner.maximumX &&
-  outer.maximumZ >= inner.maximumZ;
-
-const nearlyEqual = (a: number, b: number): boolean =>
-  Math.abs(a - b) <= TERRAIN_COVERAGE_MERGE_TOLERANCE_METERS;
-
-/**
- * Union grid-aligned tile boxes along one axis: boxes that share their extent
- * on the other axis and touch or overlap along `axis` collapse into one.
- */
-const mergeCoverageBoxesAlong = (
-  boxes: readonly TerrainCoverageBox[],
-  axis: "x" | "z"
-): TerrainCoverageBox[] => {
-  const [minimum, maximum, otherMinimum, otherMaximum] =
-    axis === "x"
-      ? (["minimumX", "maximumX", "minimumZ", "maximumZ"] as const)
-      : (["minimumZ", "maximumZ", "minimumX", "maximumX"] as const);
-  const sorted = [...boxes].sort(
-    (a, b) =>
-      a[otherMinimum] - b[otherMinimum] ||
-      a[otherMaximum] - b[otherMaximum] ||
-      a[minimum] - b[minimum]
-  );
-  const merged: TerrainCoverageBox[] = [];
-  for (const box of sorted) {
-    const previous = merged[merged.length - 1];
-    if (
-      previous &&
-      nearlyEqual(previous[otherMinimum], box[otherMinimum]) &&
-      nearlyEqual(previous[otherMaximum], box[otherMaximum]) &&
-      box[minimum] <=
-        previous[maximum] + TERRAIN_COVERAGE_MERGE_TOLERANCE_METERS
-    ) {
-      const extent = Math.max(previous[maximum], box[maximum]);
-      merged[merged.length - 1] =
-        axis === "x"
-          ? { ...previous, maximumX: extent }
-          : { ...previous, maximumZ: extent };
-      continue;
-    }
-    merged.push(box);
-  }
-  return merged;
-};
-
-/**
- * Collapse a quadtree tile selection into far fewer rectangles. Hundreds of
- * per-tile polygons in a `within` filter make every symbol layout and every
- * style serialization pay for the polygon count.
- */
-const mergeCoverageBoxes = (
-  boxes: readonly TerrainCoverageBox[]
-): TerrainCoverageBox[] =>
-  mergeCoverageBoxesAlong(mergeCoverageBoxesAlong(boxes, "x"), "z");
-
-const getTerrainCoverageFilter = (
-  layer: SharedThreeSceneLayer
-): TerrainCoverage | null => {
-  const terrainRuntimes = (layer.getRuntimes?.() ?? []).filter(
-    (runtime) => runtime.providesTerrain === true
-  );
-  if (terrainRuntimes.length === 0) return null;
-
-  const boxes: TerrainCoverageBox[] = [];
-  for (const runtime of terrainRuntimes) {
-    for (const volume of runtime.getActiveTileVolumes?.() ?? []) {
-      // Caster-only tiles follow the sun, not the view. Including them made
-      // every sun step rewrite the coverage filter of each label layer, and
-      // MapLibre reloads the whole vector source for a filter change.
-      if (volume.loadReason === TILE_VOLUME_LOAD_REASON.SHADOW) continue;
-      const [minimumX, , minimumZ] = volume.minimum;
-      const [maximumX, , maximumZ] = volume.maximum;
-      if (
-        ![minimumX, minimumZ, maximumX, maximumZ].every(Number.isFinite) ||
-        minimumX > maximumX ||
-        minimumZ > maximumZ
-      ) {
-        continue;
-      }
-      boxes.push({
-        key: `${runtime.id}:${volume.id}`,
-        minimumX: minimumX - TERRAIN_COVERAGE_MARGIN_METERS,
-        minimumZ: minimumZ - TERRAIN_COVERAGE_MARGIN_METERS,
-        maximumX: maximumX + TERRAIN_COVERAGE_MARGIN_METERS,
-        maximumZ: maximumZ + TERRAIN_COVERAGE_MARGIN_METERS,
-      });
-    }
-  }
-
-  // Style and label updates can call this repeatedly while the terrain
-  // selection is unchanged. Keep the signature in the runtime's stable tile
-  // order so the hot path remains linear; an order-only change merely causes
-  // one harmless cache miss.
-  const sourceSignature = JSON.stringify(
-    boxes.map(({ key, minimumX, minimumZ, maximumX, maximumZ }) => [
-      key,
-      minimumX,
-      minimumZ,
-      maximumX,
-      maximumZ,
-    ])
-  );
-  const cached = terrainCoverageCache.get(layer);
-  if (cached?.sourceSignature === sourceSignature) return cached.coverage;
-
-  boxes.sort((a, b) => {
-    const areaA = (a.maximumX - a.minimumX) * (a.maximumZ - a.minimumZ);
-    const areaB = (b.maximumX - b.minimumX) * (b.maximumZ - b.minimumZ);
-    return areaB - areaA || a.key.localeCompare(b.key);
-  });
-  const coverageBoxes: TerrainCoverageBox[] = [];
-  for (const box of boxes) {
-    if (
-      coverageBoxes.some((candidate) => containsCoverageBox(candidate, box))
-    ) {
-      continue;
-    }
-    coverageBoxes.push(box);
-  }
-
-  const coordinates = mergeCoverageBoxes(coverageBoxes).flatMap((box) => {
-    const southWest = layer.projectSceneToLngLat?.([
-      box.minimumX,
-      0,
-      box.minimumZ,
-    ]);
-    const southEast = layer.projectSceneToLngLat?.([
-      box.maximumX,
-      0,
-      box.minimumZ,
-    ]);
-    const northEast = layer.projectSceneToLngLat?.([
-      box.maximumX,
-      0,
-      box.maximumZ,
-    ]);
-    const northWest = layer.projectSceneToLngLat?.([
-      box.minimumX,
-      0,
-      box.maximumZ,
-    ]);
-    if (!southWest || !southEast || !northEast || !northWest) return [];
-    return [[[southWest, southEast, northEast, northWest, southWest]]];
-  });
-  const predicate =
-    coordinates.length === 0
-      ? false
-      : ["within", { type: "MultiPolygon", coordinates }];
-  const coverage = { predicate };
-  terrainCoverageCache.set(layer, { sourceSignature, coverage });
-  return coverage;
-};
-
-const applyLocationLabelCoverageFilters = (
-  map: MaplibreMap,
-  sceneLayer: SharedThreeSceneLayer,
-  layers: RuntimeStyleLayer[],
-  savedFilters: Map<string, SavedLocationLabelFilter>
-): void => {
-  const coverage = getTerrainCoverageFilter(sceneLayer);
-  if (!coverage) {
-    restoreLocationLabelFilters(map, savedFilters);
-    return;
-  }
-
-  const currentIds = new Set(layers.map(({ id }) => id));
-  for (const id of savedFilters.keys()) {
-    if (!currentIds.has(id)) savedFilters.delete(id);
-  }
-  for (const layer of layers) {
-    const signature = getLayerSignature(layer);
-    try {
-      const current = map.getFilter(layer.id);
-      let saved = savedFilters.get(layer.id);
-      if (
-        saved &&
-        saved.signature === signature &&
-        saved.coverage === coverage &&
-        saved.appliedFilter !== undefined &&
-        current === saved.appliedFilter
-      ) {
-        // MapLibre still holds the object of the last write, so nothing else
-        // touched this filter; skip serializing the coverage polygon again.
-        continue;
-      }
-      const currentSignature = getStyleValueSignature(current);
-      if (
-        !saved ||
-        saved.signature !== signature ||
-        currentSignature !== saved.appliedSignature
-      ) {
-        saved = { signature, original: current, appliedSignature: "" };
-        savedFilters.set(layer.id, saved);
-      }
-      const originalExpression =
-        saved.original == null
-          ? null
-          : convertFilter(saved.original as FilterSpecification);
-      const applied =
-        originalExpression != null
-          ? ["all", originalExpression, coverage.predicate]
-          : coverage.predicate;
-      const appliedSignature = getStyleValueSignature(applied);
-      saved.appliedSignature = appliedSignature;
-      saved.coverage = coverage;
-      if (currentSignature !== appliedSignature) {
-        // The expression is assembled here from validated parts; skipping the
-        // style-spec validation saves a full walk of the coverage polygon.
-        map.setFilter(layer.id, applied as never, { validate: false });
-        saved.appliedFilter = map.getFilter(layer.id);
-      } else {
-        saved.appliedFilter = current;
-      }
-    } catch {
-      // A style rebuild can remove a layer between inspection and update.
-    }
-  }
-};
-
-const restoreLocationLabelPaint = (
-  map: MaplibreMap,
-  property: "text-color" | "text-halo-color" | "text-halo-width",
-  savedValues: Map<
-    string,
-    | SavedLocationLabelHaloWidth
-    | SavedLocationLabelHaloColor
-    | SavedLocationLabelTextColor
-  >
-): void => {
-  for (const [layerId, saved] of savedValues) {
-    try {
-      const runtimeLayer = map.getLayer(layerId) as
-        | RuntimeStyleLayer
-        | undefined;
-      if (
-        runtimeLayer &&
-        getLayerSignature(runtimeLayer) === saved.signature &&
-        map.getPaintProperty(layerId, property) === saved.applied
-      ) {
-        map.setPaintProperty(
-          layerId,
-          property,
-          saved.original === undefined ? null : saved.original
-        );
-      }
-    } catch {
-      // The host may already have disposed or replaced its style.
-    }
-  }
-  savedValues.clear();
-};
-
-const restoreLocationLabelOffsets = (
-  map: MaplibreMap,
-  savedOffsets: Map<string, SavedLocationLabelOffset>
-): void => {
-  for (const [layerId, saved] of savedOffsets) {
-    try {
-      const runtimeLayer = map.getLayer(layerId) as
-        | RuntimeStyleLayer
-        | undefined;
-      if (
-        runtimeLayer &&
-        getLayerSignature(runtimeLayer) === saved.signature &&
-        isAppliedOffset(
-          map.getLayoutProperty(layerId, "text-offset"),
-          saved.applied
-        )
-      ) {
-        map.setLayoutProperty(
-          layerId,
-          "text-offset",
-          saved.original === undefined ? null : saved.original
-        );
-      }
-    } catch {
-      // The host may already have disposed or replaced its style.
-    }
-  }
-  savedOffsets.clear();
-};
 
 const setManagedStyleLayersHidden = (
   map: MaplibreMap,
@@ -723,81 +296,6 @@ const setManagedStyleLayersHidden = (
       }
       if (current !== "none") {
         map.setLayoutProperty(layer.id, "visibility", "none");
-      }
-    } catch {
-      // A style rebuild can remove a layer between inspection and update.
-    }
-  }
-};
-
-const applyLocationLabelOffsets = (
-  map: MaplibreMap,
-  layers: RuntimeStyleLayer[],
-  savedOffsets: Map<string, SavedLocationLabelOffset>,
-  savedHaloWidths: Map<string, SavedLocationLabelHaloWidth>,
-  savedHaloColors: Map<string, SavedLocationLabelHaloColor>,
-  savedTextColors: Map<string, SavedLocationLabelTextColor>,
-  textColor: string | null,
-  /** Layers whose paint another rule owns; offsets still apply. */
-  skipPaint: (layer: RuntimeStyleLayer) => boolean = () => false
-): void => {
-  const currentIds = new Set(layers.map(({ id }) => id));
-  for (const id of savedOffsets.keys()) {
-    if (!currentIds.has(id)) savedOffsets.delete(id);
-  }
-  for (const id of savedHaloWidths.keys()) {
-    if (!currentIds.has(id)) savedHaloWidths.delete(id);
-  }
-  for (const id of savedHaloColors.keys()) {
-    if (!currentIds.has(id)) savedHaloColors.delete(id);
-  }
-  for (const id of savedTextColors.keys()) {
-    if (!currentIds.has(id)) savedTextColors.delete(id);
-  }
-  if (textColor === null) {
-    restoreLocationLabelPaint(map, "text-halo-width", savedHaloWidths);
-    restoreLocationLabelPaint(map, "text-halo-color", savedHaloColors);
-    restoreLocationLabelPaint(map, "text-color", savedTextColors);
-  }
-
-  // Place names are lifted in meters (see configureLabelLifts) instead of a
-  // flat em offset; earlier offsets are handed back through savedOffsets.
-  restoreLocationLabelOffsets(map, savedOffsets);
-  for (const layer of layers) {
-    const signature = getLayerSignature(layer);
-    // Road shields keep their authored text and fill in every mode.
-    if (isMapStyleRoadShieldLayer(layer)) continue;
-    if (textColor === null || skipPaint(layer)) continue;
-    let authoredHaloColor: unknown;
-    try {
-      authoredHaloColor =
-        savedHaloColors.get(layer.id)?.original ??
-        map.getPaintProperty(layer.id, "text-halo-color");
-    } catch {
-      continue;
-    }
-    if (!shouldTintTerrainLabelHalo(layer, authoredHaloColor)) {
-      continue;
-    }
-    try {
-      const current = map.getPaintProperty(layer.id, "text-halo-color");
-      let saved = savedHaloColors.get(layer.id);
-      if (
-        !saved ||
-        saved.signature !== signature ||
-        current !== saved.applied
-      ) {
-        saved = {
-          signature,
-          original: current,
-          applied: textColor,
-        };
-        savedHaloColors.set(layer.id, saved);
-      } else {
-        saved.applied = textColor;
-      }
-      if (current !== textColor) {
-        map.setPaintProperty(layer.id, "text-halo-color", textColor);
       }
     } catch {
       // A style rebuild can remove a layer between inspection and update.
@@ -1103,234 +601,6 @@ const applyMeshLabelPaint = (
   }
 };
 
-const restoreLabelLifts = (
-  map: MaplibreMap,
-  saved: Map<string, SavedLabelLift>
-): void => {
-  for (const [layerId, entry] of saved) {
-    try {
-      const runtimeLayer = map.getLayer(layerId) as
-        | RuntimeStyleLayer
-        | undefined;
-      if (
-        !runtimeLayer ||
-        getLayerSignature(runtimeLayer) !== entry.signature
-      ) {
-        continue;
-      }
-      map.setPaintProperty(
-        layerId,
-        "text-translate",
-        entry.originalTranslate === undefined ? null : entry.originalTranslate
-      );
-      map.setPaintProperty(
-        layerId,
-        "text-translate-anchor",
-        entry.originalAnchor === undefined ? null : entry.originalAnchor
-      );
-    } catch {
-      // The host may already have disposed or replaced its style.
-    }
-  }
-  saved.clear();
-};
-
-/**
- * Register the place-name layers that float above the scene and pin their
- * translate to the viewport, so the per-frame lift is a plain pixel offset.
- */
-const configureLabelLifts = (
-  map: MaplibreMap,
-  entry: SharedSceneEntry,
-  layers: readonly RuntimeStyleLayer[]
-): void => {
-  const next: LabelLiftLayer[] = [];
-  for (const layer of layers) {
-    const meters = getMapStylePointLabelLiftMeters(layer);
-    if (meters === null) continue;
-    next.push({ id: layer.id, signature: getLayerSignature(layer), meters });
-  }
-  const nextIds = new Set(next.map(({ id }) => id));
-  const stale = new Map<string, SavedLabelLift>();
-  for (const [layerId, saved] of entry.savedLabelLifts) {
-    if (!nextIds.has(layerId)) {
-      stale.set(layerId, saved);
-      entry.savedLabelLifts.delete(layerId);
-    }
-  }
-  restoreLabelLifts(map, stale);
-  for (const lift of next) {
-    try {
-      let saved = entry.savedLabelLifts.get(lift.id);
-      if (!saved || saved.signature !== lift.signature) {
-        saved = {
-          signature: lift.signature,
-          originalTranslate: map.getPaintProperty(lift.id, "text-translate"),
-          originalAnchor: map.getPaintProperty(
-            lift.id,
-            "text-translate-anchor"
-          ),
-          appliedPixels: Number.NaN,
-        };
-        entry.savedLabelLifts.set(lift.id, saved);
-      }
-      if (
-        map.getPaintProperty(lift.id, "text-translate-anchor") !== "viewport"
-      ) {
-        map.setPaintProperty(lift.id, "text-translate-anchor", "viewport");
-      }
-    } catch {
-      // A style rebuild can remove a layer between inspection and update.
-    }
-  }
-  entry.liftLayers = next;
-};
-
-/**
- * Screen pixels a point `meters` above the ground moves up at the map center
- * for the current zoom and pitch. Every label of a layer gets the same lift,
- * which reads as a uniform floating height across the view.
- */
-const getLabelLiftPixels = (
-  map: MaplibreMap,
-  meters: number
-): number | null => {
-  const zoom = map.getZoom?.();
-  const pitch = map.getPitch?.();
-  const center = map.getCenter?.();
-  const canvas = map.getCanvas?.();
-  if (
-    typeof zoom !== "number" ||
-    typeof pitch !== "number" ||
-    !center ||
-    !Number.isFinite(center.lat)
-  ) {
-    return null;
-  }
-  const pixelsPerMeter =
-    1 /
-    getPixelResolutionFromZoomAtLatitudeRad(
-      zoom,
-      degToRad(center.lat as Degrees),
-      {
-        tileSize: MAPLIBRE_TILE_SIZE,
-      }
-    );
-  const lifted = meters * pixelsPerMeter * Math.cos(degToRadNumeric(pitch));
-  const viewportHeight = canvas?.clientHeight ?? 0;
-  const cap =
-    viewportHeight > 0
-      ? viewportHeight * MAX_LABEL_LIFT_VIEWPORT_FRACTION
-      : Number.POSITIVE_INFINITY;
-  return Math.min(lifted, cap);
-};
-
-const updateLabelLiftPaint = (map: MaplibreMap, entry: SharedSceneEntry) => {
-  for (const lift of entry.liftLayers) {
-    const saved = entry.savedLabelLifts.get(lift.id);
-    if (!saved) continue;
-    const pixels = getLabelLiftPixels(map, lift.meters);
-    if (pixels === null) return;
-    if (Math.abs(pixels - saved.appliedPixels) < 0.5) continue;
-    try {
-      map.setPaintProperty(lift.id, "text-translate", [0, -pixels]);
-      saved.appliedPixels = pixels;
-    } catch {
-      // A style rebuild can remove a layer between inspection and update.
-    }
-  }
-};
-
-const isSpriteImageData = (value: unknown): value is SpriteImageData => {
-  if (!value || typeof value !== "object") return false;
-  const image = value as Partial<SpriteImageData>;
-  return (
-    typeof image.width === "number" &&
-    typeof image.height === "number" &&
-    (image.data instanceof Uint8Array ||
-      image.data instanceof Uint8ClampedArray)
-  );
-};
-
-const getSpriteImageData = (
-  map: MaplibreMap,
-  id: string
-): SpriteImageData | null => {
-  const host = map as unknown as {
-    style?: { imageManager?: { getImage?: (id: string) => unknown } };
-  };
-  try {
-    const image = host.style?.imageManager?.getImage?.(id) as
-      | { data?: unknown; sdf?: boolean }
-      | undefined;
-    if (!image || image.sdf || !isSpriteImageData(image.data)) return null;
-    return image.data;
-  } catch {
-    return null;
-  }
-};
-
-const restoreMeshIconTint = (map: MaplibreMap, entry: SharedSceneEntry) => {
-  for (const [id, tinted] of entry.tintedImages) {
-    try {
-      if (map.hasImage?.(id)) map.updateImage(id, tinted.original as never);
-    } catch {
-      // The sprite may already have been replaced with the style.
-    }
-  }
-  entry.tintedImages.clear();
-};
-
-const applyMeshIconTint = (
-  map: MaplibreMap,
-  entry: SharedSceneEntry,
-  color: string | null
-) => {
-  const rgb = color === null ? null : parseHexColor(color);
-  if (!rgb || typeof map.listImages !== "function") {
-    restoreMeshIconTint(map, entry);
-    return;
-  }
-  let ids: string[];
-  try {
-    ids = map.listImages();
-  } catch {
-    return;
-  }
-  const present = new Set(ids);
-  for (const id of entry.tintedImages.keys()) {
-    if (!present.has(id)) entry.tintedImages.delete(id);
-  }
-  for (const id of ids) {
-    const tinted = entry.tintedImages.get(id);
-    if (tinted?.color === color) continue;
-    const original = tinted?.original ?? getSpriteImageData(map, id);
-    if (!original) continue;
-    if (!tinted) {
-      if (!isSunTintableSprite(original)) continue;
-      // Keep a private copy: the manager hands out its live buffer.
-      entry.tintedImages.set(id, {
-        original: {
-          width: original.width,
-          height: original.height,
-          data: new Uint8Array(original.data),
-        },
-        color,
-      });
-    } else {
-      tinted.color = color;
-    }
-    try {
-      map.updateImage(
-        id,
-        tintSpriteImage(entry.tintedImages.get(id)!.original, rgb) as never
-      );
-    } catch {
-      entry.tintedImages.delete(id);
-    }
-  }
-};
-
 const isPointLabelOverlayVisible = (entry: SharedSceneEntry): boolean => {
   let visible = true;
   for (const requestedVisibility of entry.pointLabelOverlayVisibilityRequests.values()) {
@@ -1369,35 +639,15 @@ const restoreMapStylePresentation = (
   map: MaplibreMap,
   entry: SharedSceneEntry
 ): void => {
-  restoreMeshIconTint(map, entry);
   restoreTerrainFrame(entry);
   restoreMeshDrape(map, entry);
   restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
-  restoreLabelLifts(map, entry.savedLabelLifts);
-  restoreLocationLabelOffsets(map, entry.savedLocationLabelOffsets);
-  restoreLocationLabelPaint(
-    map,
-    "text-halo-width",
-    entry.savedLocationLabelHaloWidths
-  );
-  restoreLocationLabelPaint(
-    map,
-    "text-halo-color",
-    entry.savedLocationLabelHaloColors
-  );
-  restoreLocationLabelPaint(
-    map,
-    "text-color",
-    entry.savedLocationLabelTextColors
-  );
-  restoreLocationLabelFilters(map, entry.savedLocationLabelFilters);
   setManagedStyleLayersHidden(
     map,
     [],
     entry.savedPointLabelVisibilities,
     false
   );
-  entry.liftLayers = [];
 };
 
 const ensureSharedLayerOrder = (
@@ -1407,11 +657,6 @@ const ensureSharedLayerOrder = (
   pointLabelOverlayVisible: boolean
 ): void => {
   const sceneLayer = entry.layer;
-  const savedOffsets = entry.savedLocationLabelOffsets;
-  const savedHaloWidths = entry.savedLocationLabelHaloWidths;
-  const savedHaloColors = entry.savedLocationLabelHaloColors;
-  const savedTextColors = entry.savedLocationLabelTextColors;
-  const savedFilters = entry.savedLocationLabelFilters;
   const savedVisibilities = entry.savedPointLabelVisibilities;
   const layerOrder = map.getLayersOrder();
   const layerIndex = layerOrder.indexOf(SHARED_SCENE_LAYER_ID);
@@ -1450,53 +695,22 @@ const ensureSharedLayerOrder = (
       hiddenByStyle(layer, showElevationLines, showElevationLabels) ||
       (!pointLabelOverlayVisible && isMapStylePointLabelLayer(layer))
   );
-  if (!pointLabelOverlayVisible) {
-    restoreMeshIconTint(map, entry);
+  // Point labels (icons and text placed at a point) are left as authored:
+  // the presentation only adds light and shadow.
+  if (!pointLabelOverlayVisible || !meshLabelStyle) {
     restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
-    restoreLabelLifts(map, entry.savedLabelLifts);
-    entry.liftLayers = [];
-    restoreLocationLabelOffsets(map, savedOffsets);
-    restoreLocationLabelPaint(map, "text-halo-width", savedHaloWidths);
-    restoreLocationLabelPaint(map, "text-halo-color", savedHaloColors);
-    restoreLocationLabelPaint(map, "text-color", savedTextColors);
-    restoreLocationLabelFilters(map, savedFilters);
     return;
   }
-  applyLocationLabelCoverageFilters(
+  // Only line labels draped onto the mesh (street names along a line) take
+  // the mesh paint.
+  applyMeshLabelPaint(
     map,
-    sceneLayer,
-    locationLabelLayers,
-    savedFilters
+    getMapStyleLineLabelLayers(map, entry, layerOrder).filter(
+      isMeshStyledLabelLayer
+    ),
+    entry.savedMeshLabelPaint,
+    textColor
   );
-  // Hand the mesh paint back before the default rules read the layers, so
-  // they see the authored values and not the mesh colors as "originals".
-  if (!meshLabelStyle) restoreMeshLabelPaint(map, entry.savedMeshLabelPaint);
-  applyLocationLabelOffsets(
-    map,
-    locationLabelLayers,
-    savedOffsets,
-    savedHaloWidths,
-    savedHaloColors,
-    savedTextColors,
-    textColor,
-    meshLabelStyle ? isMeshStyledLabelLayer : undefined
-  );
-  if (meshLabelStyle) {
-    applyMeshLabelPaint(
-      map,
-      [
-        ...locationLabelLayers,
-        ...getMapStyleLineLabelLayers(map, entry, layerOrder),
-      ].filter(isMeshStyledLabelLayer),
-      entry.savedMeshLabelPaint,
-      textColor
-    );
-    applyMeshIconTint(map, entry, textColor);
-  } else {
-    restoreMeshIconTint(map, entry);
-  }
-  configureLabelLifts(map, entry, locationLabelLayers);
-  updateLabelLiftPaint(map, entry);
 };
 
 const clearLabelMaintenanceTimer = (entry: SharedSceneEntry): void => {
@@ -1521,10 +735,6 @@ const configureEnsureLayer = (
   map: MaplibreMap,
   entry: SharedSceneEntry
 ): void => {
-  entry.updateLabelLift = () => {
-    if (entry.disposed || entry.liftLayers.length === 0) return;
-    updateLabelLiftPaint(map, entry);
-  };
   entry.ensureLayerNow = () => {
     if (entry.disposed) return;
     clearLabelMaintenanceTimer(entry);
@@ -1559,7 +769,7 @@ const configureEnsureLayer = (
     }
     // Neither mounting nor capture order can wait: a newly appended ground
     // layer would otherwise redraw native terrain over Three until the timer.
-    // Only the expensive label paint/coverage maintenance is rate limited.
+    // Only the expensive label maintenance is rate limited.
     mountSharedLayer(map, entry);
     try {
       const layerOrder = map.getLayersOrder();
@@ -1603,7 +813,6 @@ const addEnsureLayerListeners = (
   map.on(MAPLIBRE_EVENT.STYLE_DATA, entry.ensureLayer);
   map.on(MAPLIBRE_EVENT.STYLE_LOAD, entry.ensureLayer);
   map.on(MAPLIBRE_EVENT.IDLE, entry.ensureLayer);
-  map.on(MAPLIBRE_EVENT.MOVE, entry.updateLabelLift);
 };
 
 const removeEnsureLayerListeners = (
@@ -1613,7 +822,6 @@ const removeEnsureLayerListeners = (
   map.off(MAPLIBRE_EVENT.STYLE_DATA, entry.ensureLayer);
   map.off(MAPLIBRE_EVENT.STYLE_LOAD, entry.ensureLayer);
   map.off(MAPLIBRE_EVENT.IDLE, entry.ensureLayer);
-  map.off(MAPLIBRE_EVENT.MOVE, entry.updateLabelLift);
 };
 
 /**
@@ -1630,6 +838,10 @@ export const acquireSharedThreeScene = (
   if (entry) entry.mountingLayer ??= false;
   if (entry && entry.version !== SHARED_SCENE_ENTRY_VERSION) {
     removeEnsureLayerListeners(map, entry);
+    // Versions up to 19 also followed `move` to lift point labels.
+    const legacyLift = (entry as { updateLabelLift?: () => void })
+      .updateLabelLift;
+    if (legacyLift) map.off(MAPLIBRE_EVENT.MOVE, legacyLift);
     if (entry.labelMaintenanceTimer != null) {
       clearTimeout(entry.labelMaintenanceTimer);
     }
@@ -1641,36 +853,7 @@ export const acquireSharedThreeScene = (
     entry.terrainFramePatch ??= null;
     restoreTerrainFrame(entry);
     restoreMeshDrape(map, entry);
-    entry.liftLayers ??= [];
-    entry.savedLabelLifts ??= new Map();
-    entry.tintedImages ??= new Map();
-    restoreMeshIconTint(map, entry);
     restoreMeshLabelPaint(map, entry.savedMeshLabelPaint ?? new Map());
-    restoreLabelLifts(map, entry.savedLabelLifts);
-    entry.liftLayers = [];
-    restoreLocationLabelOffsets(
-      map,
-      entry.savedLocationLabelOffsets ?? new Map()
-    );
-    restoreLocationLabelPaint(
-      map,
-      "text-halo-width",
-      entry.savedLocationLabelHaloWidths ?? new Map()
-    );
-    restoreLocationLabelPaint(
-      map,
-      "text-halo-color",
-      entry.savedLocationLabelHaloColors ?? new Map()
-    );
-    restoreLocationLabelPaint(
-      map,
-      "text-color",
-      entry.savedLocationLabelTextColors ?? new Map()
-    );
-    restoreLocationLabelFilters(
-      map,
-      entry.savedLocationLabelFilters ?? new Map()
-    );
     setManagedStyleLayersHidden(
       map,
       [],
@@ -1678,11 +861,6 @@ export const acquireSharedThreeScene = (
       false
     );
     entry.version = SHARED_SCENE_ENTRY_VERSION;
-    entry.savedLocationLabelOffsets ??= new Map();
-    entry.savedLocationLabelHaloWidths ??= new Map();
-    entry.savedLocationLabelHaloColors ??= new Map();
-    entry.savedLocationLabelTextColors ??= new Map();
-    entry.savedLocationLabelFilters ??= new Map();
     entry.savedPointLabelVisibilities ??= new Map();
     entry.locationLabelColorRequests ??= new Map();
     entry.pointLabelOverlayVisibilityRequests ??= new Map();
@@ -1690,7 +868,6 @@ export const acquireSharedThreeScene = (
     entry.mapStylePresentationRequests ??= new Set();
     entry.elevationVisibilityRequests ??= new Map();
     entry.savedMeshLabelPaint ??= new Map();
-    entry.updateLabelLift ??= () => undefined;
     configureEnsureLayer(map, entry);
     addEnsureLayerListeners(map, entry);
     entry.unsubscribeContent ??= null;
@@ -1705,7 +882,7 @@ export const acquireSharedThreeScene = (
     const layer =
       getMountedSharedThreeSceneLayer(map) ??
       buildSharedThreeSceneLayer(SHARED_SCENE_LAYER_ID, {
-        ambientLightIntensity: 0.58,
+        ambientLightIntensity: 2.5,
       });
     const nextEntry: SharedSceneEntry = {
       version: SHARED_SCENE_ENTRY_VERSION,
@@ -1717,11 +894,6 @@ export const acquireSharedThreeScene = (
       styleLayersCache: null,
       labelMaintenanceTimer: null,
       lastLabelMaintenanceMs: Number.NEGATIVE_INFINITY,
-      savedLocationLabelOffsets: new Map(),
-      savedLocationLabelHaloWidths: new Map(),
-      savedLocationLabelHaloColors: new Map(),
-      savedLocationLabelTextColors: new Map(),
-      savedLocationLabelFilters: new Map(),
       savedPointLabelVisibilities: new Map(),
       locationLabelColorRequests: new Map(),
       pointLabelOverlayVisibilityRequests: new Map(),
@@ -1732,10 +904,6 @@ export const acquireSharedThreeScene = (
       savedMeshDrapeVisibilities: new Map(),
       savedContourOpacities: new Map(),
       terrainFramePatch: null,
-      liftLayers: [],
-      savedLabelLifts: new Map(),
-      tintedImages: new Map(),
-      updateLabelLift: () => undefined,
       ensureLayer: () => undefined,
       ensureLayerNow: () => undefined,
     };
@@ -1814,6 +982,22 @@ export const acquireSharedThreeScene = (
       current.meshLabelStyleRequests.set(meshLabelStyleRequestId, enabled);
       current.ensureLayerNow();
     },
+    setMapStylePresentation(enabled) {
+      const current = entries.get(map);
+      if (!current || current !== entry || released) return;
+      if (
+        current.mapStylePresentationRequests.has(meshLabelStyleRequestId) ===
+        enabled
+      ) {
+        return;
+      }
+      if (enabled) {
+        current.mapStylePresentationRequests.add(meshLabelStyleRequestId);
+      } else {
+        current.mapStylePresentationRequests.delete(meshLabelStyleRequestId);
+      }
+      current.ensureLayerNow();
+    },
     release() {
       if (released) return;
       released = true;
@@ -1845,7 +1029,6 @@ export const acquireSharedThreeScene = (
       restoreMapStylePresentation(map, current);
       current.unsubscribeContent?.();
       current.unsubscribeContent = null;
-      terrainCoverageCache.delete(current.layer);
       current.layer.dispose();
       entries.delete(map);
     },

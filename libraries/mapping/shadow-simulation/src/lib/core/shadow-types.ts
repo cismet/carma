@@ -87,9 +87,17 @@ export const resolveShadowTerrainQuality = (
 export const DEFAULT_SHADOW_QUALITY: ShadowQualityMultiplier = 64;
 export const DEFAULT_TERRAIN_ERROR_TARGET_PIXELS: MeshErrorTargetPixels = 2;
 export const DEFAULT_SHADOW_SURFACE_COLOR = "#d3d3d3";
+/** How dark the shadows start out (Intensität); 1 is fully dark. */
+export const DEFAULT_SHADOW_INTENSITY = 0.8;
 export const DEFAULT_SHADOW_BUILDING_COLOR_MIX = 0;
 export const DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION = 1;
+/** Gain on the mesh photo texture under the simulation's light. */
+export const DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS = 2.5;
+export const MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS = 0.5;
+export const MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS = 4;
 export const DEFAULT_SHADOW_BUILDING_COLOR = "#ffffff";
+/** Share of the atmosphere's colour in the direct sunlight the simulation starts with. */
+export const DEFAULT_SHADOW_SUNLIGHT_TINT = 0.8;
 
 export const SHADOW_BUFFER_LAYOUT = {
   MONO: "mono",

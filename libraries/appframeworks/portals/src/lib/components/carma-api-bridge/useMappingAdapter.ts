@@ -1,10 +1,6 @@
-import { radToDegNumeric } from "@carma-units";
 import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
-import { useCesiumContext } from "@carma-mapping/engines/cesium/react/runtime";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import { useLibreContext } from "@carma-mapping/contexts";
-import { Cartesian3 } from "@carma-cesium";
 import { parseToMapLayer } from "@carma-mapping/utils";
 import {
   useCatalogDataOptional,
@@ -16,6 +12,10 @@ import { registerMapping, type MapAdapter } from "@carma-api";
 
 import { useMapStyle } from "../../contexts/MapStyleProvider";
 import { createLibreOrbit, type LibreOrbit } from "./libre-orbit";
+import {
+  flyLibreCameraTo3D,
+  readLibreCameraPosition3D,
+} from "./libre-camera-3d";
 import type { BackgroundLayerCatalogEntry } from "../../types";
 
 import type { Store } from "redux";
@@ -70,8 +70,9 @@ export const findCatalogItemById = (
 
 /**
  * Registers the `carma.mapping` / `carma.mapping2D` / `carma.mapping3D`
- * adapter. Grabs the leaflet map (TopicMapContext), the cesium viewer and the
- * framework switcher, plus the optional Redux store for the active-layer state.
+ * adapter. Grabs the leaflet map (TopicMapContext) and the maplibre map, plus
+ * the optional Redux store for the active-layer state. An app with a 3D view
+ * answers the mode itself through `registerMapModeController`.
  * Catalog lookups (`addLayer` id resolution) read the LayerCatalogProvider,
  * when one is mounted above.
  *
@@ -80,18 +81,12 @@ export const findCatalogItemById = (
  */
 export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
   const topicMap = useContext<typeof TopicMapContext>(TopicMapContext);
-  const { withCamera } = useCesiumContext();
   const { setCurrentStyle } = useMapStyle();
   const catalogData = useCatalogDataOptional();
   const catalogItems = catalogData?.catalogItems;
   const serviceCategories = catalogData?.serviceCategories;
-  const {
-    activeFramework,
-    requestTransitionToCesium,
-    requestTransitionToLeaflet,
-  } = useMapFrameworkSwitcherContext();
   const { map: libreMap } = useLibreContext();
-  // The orbit of `carma.mapping2D`, made on first use for the map at hand.
+  // The orbit of `carma.mapping3D`, made on first use for the map at hand.
   const orbitRef = useRef<LibreOrbit | null>(null);
 
   useEffect(
@@ -117,16 +112,8 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
     };
 
     const adapter: MapAdapter = {
-      getMode: () =>
-        activeFramework === "cesium"
-          ? "3d"
-          : activeFramework === "leaflet"
-          ? "2d"
-          : null,
-      setMode: (mode) => {
-        if (mode === "3d") void requestTransitionToCesium();
-        else void requestTransitionToLeaflet();
-      },
+      getMode: () => "2d",
+      setMode: () => undefined,
       // the app's home button reads this override with `useHomeViewOverride`
       // and merges it over its own home view
       setHomeOverride: (view) => setHomeViewOverride(view),
@@ -178,44 +165,25 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
         );
         return true;
       },
-      startOrbit2D: () => {
-        getOrbit()?.start();
-      },
-      stopOrbit2D: () => {
-        orbitRef.current?.stop();
-      },
-      isOrbiting2D: () => orbitRef.current?.isOrbiting ?? false,
-
-      // 3d (cesium) ----------------------------------------------------------
+      // 3d (the same MapLibre map) -----------------------------------------
       getCameraPosition3D: () =>
-        withCamera((camera) => {
-          const p = camera.positionCartographic;
-          return {
-            lon: radToDegNumeric(p.longitude),
-            lat: radToDegNumeric(p.latitude),
-            height: p.height,
-            heading: radToDegNumeric(camera.heading),
-            pitch: radToDegNumeric(camera.pitch),
-            roll: radToDegNumeric(camera.roll),
-          };
-        }) ?? null,
+        libreMap ? readLibreCameraPosition3D(libreMap) : null,
       zoomIn3D: () => {
-        withCamera((camera) => camera.zoomIn());
+        libreMap?.zoomIn();
       },
       zoomOut3D: () => {
-        withCamera((camera) => camera.zoomOut());
+        libreMap?.zoomOut();
       },
       flyTo3D: (lon, lat, height) => {
-        withCamera((camera) => {
-          camera.flyTo({
-            destination: Cartesian3.fromDegrees(
-              lon,
-              lat,
-              height ?? camera.positionCartographic.height
-            ),
-          });
-        });
+        if (libreMap) flyLibreCameraTo3D(libreMap, lon, lat, height);
       },
+      startOrbit3D: () => {
+        getOrbit()?.start();
+      },
+      stopOrbit3D: () => {
+        orbitRef.current?.stop();
+      },
+      isOrbiting3D: () => orbitRef.current?.isOrbiting ?? false,
 
       // layers — active-layer state lives in redux (needs the store), the
       // catalog for addLayer id resolution comes from the LayerCatalogProvider
@@ -285,10 +253,6 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
     return () => registerMapping(null);
   }, [
     topicMap,
-    withCamera,
-    activeFramework,
-    requestTransitionToCesium,
-    requestTransitionToLeaflet,
     setCurrentStyle,
     store,
     catalogItems,

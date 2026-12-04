@@ -4,14 +4,10 @@ import {
   isMapStyleHouseNumberLabelLayer,
   isMapStylePointLabelLayer,
   isMapStyleRoadLabelLayer,
-  isMapStyleRoadShieldLayer,
   isMapStyleWaterLabelLayer,
   type RuntimeStyleLayer,
 } from "../runtime/integrations/map-style-layer-suppression";
-import {
-  isWhiteLabelHalo,
-  isTerrainMapStyleLayerHidden,
-} from "./terrain-map-style";
+import { isTerrainMapStyleLayerHidden } from "./terrain-map-style";
 
 /**
  * Textured-mesh map style policy. Keep authored shield colors and water text.
@@ -25,12 +21,30 @@ export const MESH_MAP_STYLE = {
   streetLabelHaloWidth: 1.5,
 } as const;
 
+/**
+ * A layer that stands in for a 3D layer in 2D (`carmaConf["3d"].skipIn2D`,
+ * e.g. the trunk dots under the tree crowns). The 3D layer already makes it
+ * transparent while it draws and reads its visibility as the switch for the
+ * whole layer, so hiding it here would take the 3D objects away as well.
+ */
+const isThreeDimensionalStandInLayer = (layer: RuntimeStyleLayer): boolean => {
+  const carmaConf = layer.metadata?.["carmaConf"] as
+    | { "3d"?: { skipIn2D?: unknown } }
+    | undefined;
+  return carmaConf?.["3d"]?.skipIn2D === true;
+};
+
 export const isMeshMapStyleLayerHidden = (
   layer: RuntimeStyleLayer,
   showElevationLines = false,
   showElevationLabels = false
 ): boolean => {
-  if (layer.type === "custom" || layer.id.startsWith("carma-")) return false;
+  if (
+    layer.type === "custom" ||
+    layer.id.startsWith("carma-") ||
+    isThreeDimensionalStandInLayer(layer)
+  )
+    return false;
   if (
     isTerrainMapStyleLayerHidden(layer, showElevationLines, showElevationLabels)
   )
@@ -56,13 +70,15 @@ const scaleTextSize = (authored: unknown, factor: number): unknown => {
   return undefined;
 };
 
+/**
+ * Line labels the mesh drape restyles. Point labels (icons and text placed
+ * at a point) keep their authored paint.
+ */
 export const isMeshStyledLabelLayer = (layer: RuntimeStyleLayer): boolean =>
-  isMapStyleWaterLabelLayer(layer) ||
-  isMapStyleElevationLabelLayer(layer) ||
-  (isMapStylePointLabelLayer(layer)
-    ? // Shields keep their authored text on their own icon backdrop.
-      !isMapStyleRoadShieldLayer(layer)
-    : isMapStyleRoadLabelLayer(layer));
+  !isMapStylePointLabelLayer(layer) &&
+  (isMapStyleWaterLabelLayer(layer) ||
+    isMapStyleElevationLabelLayer(layer) ||
+    isMapStyleRoadLabelLayer(layer));
 
 export const getMeshLabelPaint = (
   layer: RuntimeStyleLayer,
@@ -82,73 +98,21 @@ export const getMeshLabelPaint = (
       ["text-halo-width", 0],
     ];
   }
+  // Point labels keep their authored paint.
+  if (isMapStylePointLabelLayer(layer)) return [];
   // Draped street names are lit and shadowed in place on the mesh, so they
-  // stay pure white; only the overlaid point labels take the sun color.
-  // They also get more body and a crisp, narrower halo so the halo does
-  // not creep into the glyphs on the textured ground.
-  if (!isMapStylePointLabelLayer(layer)) {
-    const paint: Array<[MeshLabelPaintProperty, unknown]> = [
-      ["text-color", "#ffffff"],
-      ["text-halo-color", MESH_MAP_STYLE.labelHaloColor],
-      ["text-halo-width", MESH_MAP_STYLE.streetLabelHaloWidth],
-      ["text-halo-blur", 0],
-    ];
-    const size = scaleTextSize(
-      authoredProperty(layer, "text-size"),
-      MESH_MAP_STYLE.streetLabelSizeFactor
-    );
-    if (size !== undefined) paint.push(["text-size", size]);
-    return paint;
-  }
-  if (textColor === null) return [];
+  // stay pure white. They also get more body and a crisp, narrower halo so
+  // the halo does not creep into the glyphs on the textured ground.
   const paint: Array<[MeshLabelPaintProperty, unknown]> = [
-    ["text-color", textColor],
+    ["text-color", "#ffffff"],
     ["text-halo-color", MESH_MAP_STYLE.labelHaloColor],
+    ["text-halo-width", MESH_MAP_STYLE.streetLabelHaloWidth],
+    ["text-halo-blur", 0],
   ];
-  // Flat white SDF icons (churches, POIs) take the sun color as well.
-  if (isWhiteLabelHalo(authoredProperty(layer, "icon-color"))) {
-    paint.push(["icon-color", textColor]);
-  }
+  const size = scaleTextSize(
+    authoredProperty(layer, "text-size"),
+    MESH_MAP_STYLE.streetLabelSizeFactor
+  );
+  if (size !== undefined) paint.push(["text-size", size]);
   return paint;
-};
-
-export type SpriteImageData = {
-  width: number;
-  height: number;
-  data: Uint8Array | Uint8ClampedArray;
-};
-
-/** Every visible sprite is lit by the sun; fully transparent ones are skipped. */
-export const isSunTintableSprite = ({ data }: SpriteImageData): boolean => {
-  for (let index = 3; index < data.length; index += 4) {
-    if (data[index] > 0) return true;
-  }
-  return false;
-};
-
-export const parseHexColor = (
-  color: string
-): [number, number, number] | null => {
-  const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
-  if (!match) return null;
-  const value = Number.parseInt(match[1], 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-};
-
-export const tintSpriteImage = (
-  image: SpriteImageData,
-  rgb: [number, number, number]
-): SpriteImageData => {
-  // The sprite is lit by the sun: its authored color is the albedo, the sun
-  // color the light, and the result is their product per channel. White
-  // becomes the sun color, a yellow shield a sun-lit yellow, black stays
-  // black.
-  const data = new Uint8Array(image.data);
-  for (let index = 0; index < data.length; index += 4) {
-    if (data[index + 3] === 0) continue;
-    data[index] = Math.round((data[index] * rgb[0]) / 255);
-    data[index + 1] = Math.round((data[index + 1] * rgb[1]) / 255);
-    data[index + 2] = Math.round((data[index + 2] * rgb[2]) / 255);
-  }
-  return { width: image.width, height: image.height, data };
 };

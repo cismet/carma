@@ -71,7 +71,8 @@ export const publishMapLoadingProgress = (
   if (
     previous.active === next.active &&
     previous.percent === next.percent &&
-    previous.phases.join() === next.phases.join()
+    previous.phases.join() === next.phases.join() &&
+    previous.pendingPhases.join() === next.pendingPhases.join()
   )
     return;
   entry.snapshot = next;

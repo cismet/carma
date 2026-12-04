@@ -11,6 +11,11 @@ export type {
   CarmaMapLibreFeatureProperties,
 } from "./lib/contracts/maplibre-style.d";
 export { useMapLoadingProgress } from "./lib/runtime/hooks/use-map-loading-progress";
+export { useMapLoadingPhasesPending } from "./lib/runtime/hooks/use-map-loading-phases-pending";
+export {
+  MAP_LOADING_PHASE,
+  type MapLoadingPhase,
+} from "./lib/core/map-loading-progress";
 
 // Components
 export { LibreMap } from "./components/LibreMap";
@@ -37,9 +42,12 @@ export {
   useMapLayers,
 } from "./utils/mapLayers";
 export {
+  getMapThreeColorField,
   getMapThreeRuntimeParams,
   publishMapThreeRuntimeParams,
+  setMapThreeColorField,
   subscribeMapThreeRuntimeParams,
+  useMapThreeColorField,
   useMapThreeRuntimeParams,
   type ThreeRuntimeParams,
 } from "./utils/mapThreeParams";
@@ -343,10 +351,16 @@ export {
   acquireSharedThreeScene,
   getSharedThreeSceneLayerRuntimes,
 } from "./lib/runtime/integrations/shared-three-scene-registry";
+export {
+  getSharedThreeSurfaceRuntimes,
+  isSharedThreeSurfaceLoading,
+  pickSharedThreeSurfaceAltitude,
+} from "./lib/runtime/integrations/shared-three-surface-height";
 export { createMapViewSyncGroup } from "./lib/runtime/integrations/map-view-sync";
 export {
   TERRAIN_MAP_STYLE,
   isTerrainShadingStyleLayer,
+  markBakedLightingStyle,
   prepareTerrainDrapeStyle,
 } from "./lib/core/terrain-map-style";
 export {

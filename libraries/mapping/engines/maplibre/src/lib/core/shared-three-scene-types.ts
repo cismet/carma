@@ -158,6 +158,13 @@ export interface SharedThreeSceneRuntime {
    * reference, local-frame fit and refits included. Null until mounted.
    */
   getEcefFrame?: () => THREE.Object3D | null;
+  /**
+   * Opacity, 0..1, this runtime draws its surfaces at right now, for a
+   * runtime whose surfaces can be translucent. Such a surface still writes
+   * full depth, so an overlay that wants to show through it by that degree
+   * cannot read it from the depth buffer and asks here.
+   */
+  getOpacity?: () => number;
   /** Draw live after accumulation using world depth; the root tag excludes its subtree from shadows. */
   renderAsOverlay?: boolean;
   /** Optional scoped drawing for an overlay; the host retains its render guards. */
@@ -267,6 +274,8 @@ export type SharedThreeSceneShadowStyle = Readonly<{
   uniformColorMix?: number;
   /** 0 removes all source-texture saturation, 1 preserves it. */
   textureSaturation?: number;
+  /** Gain on textured albedo while shadows are on; absent or 1 keeps it. */
+  textureBrightness?: number;
   textureColorCorrection?: boolean;
 }>;
 
@@ -344,6 +353,13 @@ export interface SharedThreeSceneLayer extends CustomLayerInterface {
   addRuntime: (runtime: SharedThreeSceneRuntime) => void;
   removeRuntime: (runtimeId: string) => void;
   hasRuntime: (runtimeId: string) => boolean;
+  /**
+   * Keep an attached runtime out of the picture while it prepares: it is
+   * updated and loads as usual, but it is not drawn, and a held terrain does
+   * not take the ground from MapLibre yet. Releasing the hold shows it in the
+   * next frame, so a new ground replaces the old one in a single step.
+   */
+  setRuntimePresentationHeld?: (runtimeId: string, held: boolean) => void;
   getScene: () => THREE.Scene;
   /** Runtimes currently attached to the shared scene, including local terrain. */
   getRuntimes: () => readonly SharedThreeSceneRuntime[];

@@ -104,6 +104,7 @@ describe("shadow scene terrain provider lifecycle", () => {
       setLocationLabelColor,
       setMeshLabelStyle: vi.fn(),
       setMapStyleElevationVisibility: vi.fn(),
+      setMapStylePresentation: vi.fn(),
       release: releaseScene,
     });
     const map = {

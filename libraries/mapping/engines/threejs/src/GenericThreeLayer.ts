@@ -270,6 +270,17 @@ export interface RaycastDebugResult {
   resolvedSourceIndex?: number;
 }
 
+/**
+ * Another pass that can draw a generic layer's scene in the layer's place,
+ * set by the map engine (the shared three.js scene, so the layer's content is
+ * drawn after a ground that scene brings itself).
+ */
+export interface GenericLayerSceneHost {
+  /** Asked every frame the layer renders; true: the host draws the scene this frame. */
+  takesOver(): boolean;
+  dispose(): void;
+}
+
 export interface GenericCustomLayer extends CustomLayerInterface {
   camera: THREE.Camera;
   scene: THREE.Scene;
@@ -282,6 +293,8 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   _lastFeatureCount: number;
   _lastRadiusMix: number;
   _lastTerrain: boolean;
+  /** colour field the crowns were last built with, see `syncGenericLayerFromSource` */
+  _lastColorField: string | undefined;
   _config: Carma3dConfig;
   _rebuildFn: RebuildFn;
   _hasRendered: boolean;
@@ -294,6 +307,8 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   _highlightedFeatureId: string | number | null;
   /** 2D spatial grid for fast tree selection by ray-axis distance */
   _spatialGrid: SpatialGrid;
+  /** Draws the scene in this layer's place while it takes over; released with the layer. */
+  _sceneHost?: GenericLayerSceneHost;
   rebuild(): void;
   /** Debug raycast: test a screen point against the 3D scene. */
   raycast(screenX: number, screenY: number): RaycastDebugResult | null;
@@ -340,6 +355,7 @@ export function buildGenericLayer(
     _lastFeatureCount: 0,
     _lastRadiusMix: -1,
     _lastTerrain: false,
+    _lastColorField: undefined,
     _config: config,
     _rebuildFn: rebuildFn,
     _hasRendered: false,
@@ -471,6 +487,9 @@ export function buildGenericLayer(
       // projection matrix comes from MapLibre and the default bounding-sphere
       // test incorrectly culls InstancedMesh crowns at steep tilt angles.
       this.scene.traverse((obj) => { obj.frustumCulled = false; });
+
+      // The camera above stays current for picking either way.
+      if (this._sceneHost?.takesOver()) return;
 
       this.renderer.resetState();
       this.renderer.render(this.scene, this.camera);
@@ -731,6 +750,9 @@ export function buildGenericLayer(
     },
 
     onRemove() {
+      // Before the meshes go: the host must not draw them once more.
+      this._sceneHost?.dispose();
+      this._sceneHost = undefined;
       this.scene.traverse((obj) => {
         if ((obj as THREE.Mesh).geometry) {
           (obj as THREE.Mesh).geometry.dispose();
@@ -775,6 +797,8 @@ export function buildOverlayLayer(
       options: CustomRenderMethodInput
     ) {
       if (!mainLayer._originMerc || !mainLayer.renderer) return;
+      // A host draws after the labels' depth anyway; repainting here would draw twice.
+      if (mainLayer._sceneHost?.takesOver()) return;
 
       const originMerc = mainLayer._originMerc;
       const mScale = mainLayer._mScale;
@@ -857,12 +881,13 @@ export function syncGenericLayerFromSource(
     visible = mapped;
   }
 
-  // Skip rebuild if nothing changed
+  // Skip rebuild if nothing changed; a new colour field repaints the same features
   if (
     visible.length === layer._features.length &&
     visible.length > 0 &&
     radiusMix === layer._lastRadiusMix &&
-    hasTerrain === layer._lastTerrain
+    hasTerrain === layer._lastTerrain &&
+    config.fields?.colorField === layer._lastColorField
   ) {
     return null;
   }
@@ -870,6 +895,7 @@ export function syncGenericLayerFromSource(
   layer._features = visible;
   layer._lastRadiusMix = radiusMix;
   layer._lastTerrain = hasTerrain;
+  layer._lastColorField = config.fields?.colorField;
 
   // Snapshot source features for selection forwarding (MapLibre may recycle objects)
   layer._sourceFeatures = (unique as Array<{

@@ -89,18 +89,17 @@ export type ShadowSimulationState = ShadowRenderQualityOptions & {
   terrainGeometryProjection?: RasterDemTerrainRuntimeOptions["geometryProjection"];
   buildingColorMix: number;
   meshTextureSaturation?: number;
+  /**
+   * Gain on the mesh photo texture, 1 keeps it. The photo already carries
+   * the capture day's shading and is lit again by the simulated sun.
+   */
+  meshTextureBrightness?: number;
   meshTextureColorCorrection?: boolean;
   buildingColor: string;
   shadowQuality: ShadowQualityMultiplier;
   meshErrorTarget?: MeshErrorTargetPixels;
   /** Show the host's tile loading manager diagnostics, when it offers them. */
   showTileDiagnostics?: boolean;
-  /**
-   * Replace the host's raster base maps with the vector base that can be
-   * draped on terrain and 3D models. Off by default: the simulation drapes
-   * whatever background is selected. Layers added on top are unaffected.
-   */
-  overrideBaseMapWithVectorStyle?: boolean;
   terrainErrorTarget?: MeshErrorTargetPixels;
   /** Optional explicit resident budget; absent uses adaptive device admission. */
   meshCacheBudgetBytes?: number;
@@ -115,6 +114,12 @@ export type ShadowSimulationState = ShadowRenderQualityOptions & {
   showMapStyleElevationLabels?: boolean;
   useTransmittanceLut?: boolean;
   useSkyIrradianceLut?: boolean;
+  /**
+   * Share of the atmosphere's colour in the direct sunlight, 0..1: 1 is the
+   * physical tint (red with a low sun), 0 neutral light of the same
+   * brightness. Absent means `DEFAULT_SHADOW_SUNLIGHT_TINT` (0.8).
+   */
+  sunlightTint?: number;
   /** CURVE opens the independent curve panel; quick controls remain available. */
   controlStyle?: ShadowControlStyle;
   animationMode?: ShadowAnimationMode;

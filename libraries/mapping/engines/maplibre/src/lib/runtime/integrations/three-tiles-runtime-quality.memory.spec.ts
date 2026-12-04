@@ -82,17 +82,17 @@ describe("settled memory-target recovery", () => {
     try {
       const cache = state.tiles!.lruCache;
       const gib = 1024 ** 3;
-      state.ceilingBytes = 6 * gib;
+      state.ceilingBytes = 3 * gib;
       state.memoryErrorTarget = 9;
-      cache.cachedBytes = 1.3 * gib;
+      cache.cachedBytes = 0.65 * gib;
       vi.mocked(cache.getMemoryUsage).mockReturnValue(cache.cachedBytes);
       loading.sampleMemoryPressure();
-      expect(state.loadedResidentBytes).toBe(1.3 * gib);
+      expect(state.loadedResidentBytes).toBe(0.65 * gib);
       vi.advanceTimersByTime(5_001);
       loading.applyErrorTargetPolicy();
       expect(state.memoryErrorTarget).toBe(6);
       vi.mocked(cache.isFull).mockReturnValue(true);
-      cache.cachedBytes = 6.006 * gib;
+      cache.cachedBytes = 3.003 * gib;
       state.lastMainViewConverged = state.lastActiveViewsConverged = false;
       state.tiles!.parseQueue.items = Array.from(
         { length: 591 },
@@ -105,7 +105,7 @@ describe("settled memory-target recovery", () => {
       expect(state.errorTargetTimer).toBe(0);
       state.tiles!.parseQueue.items.length = 0;
       vi.mocked(cache.isFull).mockReturnValue(false);
-      cache.cachedBytes = 1.628 * gib;
+      cache.cachedBytes = 0.814 * gib;
       vi.mocked(cache.getMemoryUsage).mockReturnValue(cache.cachedBytes);
       state.lastMainViewConverged = state.lastActiveViewsConverged = true;
       vi.advanceTimersByTime(6_001);

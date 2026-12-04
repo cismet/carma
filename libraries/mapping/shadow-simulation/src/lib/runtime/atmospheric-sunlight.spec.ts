@@ -24,6 +24,7 @@ import {
   getAtmosphericSkyFrameValidationError,
   getAtmosphericSunlightSampleValidationError,
   rebaseAtmosphericSunlightSample,
+  tintAtmosphericSunlightSample,
   type AtmosphericObserver,
 } from "./atmospheric-sunlight";
 
@@ -207,6 +208,55 @@ describe("atmospheric sunlight", () => {
     expect(sample.atmosphericIrradianceReady).toBe(false);
     expect(sample.skyIrradianceCoefficients).toBeNull();
     expect(sample.relativeIntensity).toBeGreaterThan(0);
+  });
+
+  describe("sunlight tint", () => {
+    const luminance = ({ r, g, b }: THREE.Color) =>
+      0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const lowSunSample = () => ({
+      ...evaluateAtmosphericSunlight(
+        new Date("2026-11-28T14:00:00.000Z"),
+        WUPPERTAL,
+        null
+      ),
+      radiance: new THREE.Color(1.2, 0.72, 0.36),
+      color: new THREE.Color(1, 0.6, 0.3),
+    });
+
+    it("keeps the physical sample at full tint", () => {
+      const sample = lowSunSample();
+      expect(tintAtmosphericSunlightSample(sample, 1)).toBe(sample);
+    });
+
+    it("turns the light neutral at zero tint, at the same luminance", () => {
+      const sample = lowSunSample();
+      const neutral = tintAtmosphericSunlightSample(sample, 0);
+
+      expect(neutral.radiance.r).toBeCloseTo(neutral.radiance.b, 12);
+      expect(neutral.radiance.g).toBeCloseTo(neutral.radiance.b, 12);
+      expect(luminance(neutral.radiance)).toBeCloseTo(
+        luminance(sample.radiance),
+        12
+      );
+      expect(neutral.color.toArray()).toEqual([1, 1, 1]);
+      expect(neutral.relativeIntensity).toBe(sample.relativeIntensity);
+      expect(neutral.directionToSun).toBe(sample.directionToSun);
+    });
+
+    it("lowers the red share in between without changing the luminance", () => {
+      const sample = lowSunSample();
+      const half = tintAtmosphericSunlightSample(sample, 0.5);
+
+      expect(half.color.r).toBe(1);
+      expect(half.color.g).toBeGreaterThan(sample.color.g);
+      expect(half.color.b).toBeGreaterThan(sample.color.b);
+      expect(half.radiance.r).toBeLessThan(sample.radiance.r);
+      expect(luminance(half.radiance)).toBeCloseTo(
+        luminance(sample.radiance),
+        12
+      );
+      expect(getAtmosphericSunlightSampleValidationError(half)).toBeNull();
+    });
   });
 
   it("uses the same astronomy model as the solar controls", () => {

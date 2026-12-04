@@ -64,14 +64,6 @@ const MAPLIBRE_LIVE_OVERLAY_LAYER_TYPES = new Set([
 const OVERLAY_LAYER_HINT =
   /(?:dop[-_:]?overlay|label|road|route|schrift|street|transport)/i;
 
-const LOCATION_LABEL_HINT =
-  /(?:^|[-_:])(place|settlement|locality|city|town|village|municipality|district|borough|suburb|neighbou?rhood|quarter|ort|stadt|gemeinde|bezirk)(?:$|[-_:])/i;
-
-// The layer signature joins id, source and source-layer with ":", so a name
-// that ends a layer id is followed by ":" rather than by "_" or the end.
-const BASEMAP_DE_LOCATION_LABEL_HINT =
-  /(?:^|[-_:])Name_(?:Staat(?:_DE)?|Bundesland|Landeshauptstadt|Stadtgemeinde(?:[-_:]|$)|Landgemeinde(?:[-_:]|$)|Ortsteil_(?:Gemeindeteil|Stadtteil)(?:[-_:]|$)|Wohnplatz(?:[-_:]|$))/i;
-
 const ROAD_LABEL_HINT =
   /(?:road|street|strasse|stra(?:ss|ß)e|highway|motorway|transport|route|autobahn|verkehr|fahrbahn|fernverkehr|bundesstra)/i;
 
@@ -152,96 +144,6 @@ export const isMapStyleHouseNumberLabelLayer = (
 ): boolean =>
   layer.type === "symbol" &&
   HOUSE_NUMBER_LABEL_HINT.test(getLayerHintSignature(layer));
-
-/** Point-based place names that may remain crisp above the shaded scene. */
-export const isMapStyleLocationLabelLayer = (
-  layer: RuntimeStyleLayer
-): boolean => {
-  if (!isMapStylePointLabelLayer(layer)) return false;
-  const signature = [
-    layer.id,
-    layer.source,
-    layer.sourceLayer ?? layer["source-layer"],
-    layer.metadata?.["layer-id"],
-  ].join(":");
-  if (ROAD_LABEL_HINT.test(signature)) return false;
-  return (
-    BASEMAP_DE_LOCATION_LABEL_HINT.test(signature) ||
-    LOCATION_LABEL_HINT.test(signature)
-  );
-};
-
-export type MapStyleLocationLabelFlatOffset = readonly [
-  horizontalEm: number,
-  verticalEm: number
-];
-
-/** Flat screen-space lift for point labels, ranked by place prominence. */
-export const getMapStyleLocationLabelFlatOffset = (
-  layer: RuntimeStyleLayer
-): MapStyleLocationLabelFlatOffset | null => {
-  if (!isMapStyleLocationLabelLayer(layer)) return null;
-  const signature = [layer.id, layer.metadata?.["layer-id"]].join(":");
-
-  if (
-    /Name_(?:Staat(?:_DE)?|Bundesland|Landeshauptstadt|Stadtgemeinde_(?:groesser_1Mio|bis_1Mio))/i.test(
-      signature
-    )
-  ) {
-    return [0, -3];
-  }
-  if (/Name_Stadtgemeinde_(?:bis_500000|bis_200000)/i.test(signature)) {
-    return [0, -2.5];
-  }
-  if (/Name_Stadtgemeinde_/i.test(signature)) return [0, -2];
-  if (/Name_Landgemeinde_/i.test(signature)) return [0, -1.5];
-  if (/Name_Ortsteil_(?:Gemeindeteil|Stadtteil)_/i.test(signature)) {
-    return [0, -1];
-  }
-  if (/Name_Wohnplatz_/i.test(signature)) return [0, -0.65];
-  return [0, -1.5];
-};
-
-/**
- * Height above the ground at which a place name floats over the 3D scene,
- * ranked by place prominence. `null` for anything but place names.
- */
-export const getMapStyleLocationLabelLiftMeters = (
-  layer: RuntimeStyleLayer
-): number | null => {
-  if (!isMapStyleLocationLabelLayer(layer)) return null;
-  const signature = [layer.id, layer.metadata?.["layer-id"]].join(":");
-  if (
-    /Name_(?:Staat(?:_DE)?|Bundesland|Landeshauptstadt|Stadtgemeinde_(?:groesser_1Mio|bis_1Mio))/i.test(
-      signature
-    )
-  ) {
-    return 600;
-  }
-  if (/Name_Stadtgemeinde_(?:bis_500000|bis_200000)/i.test(signature)) {
-    return 500;
-  }
-  if (/Name_Stadtgemeinde_/i.test(signature)) return 400;
-  if (/Name_Landgemeinde_/i.test(signature)) return 350;
-  if (/Name_Wohnplatz_/i.test(signature)) return 150;
-  return 300;
-};
-
-/** Small lift that keeps house numbers and POI names just above the mesh. */
-export const POINT_LABEL_LIFT_METERS = 10;
-
-/**
- * Height above the ground for any point-anchored label: place names by
- * prominence, shields not at all, everything else (house numbers, POIs,
- * stations) a few meters so the text clears the mesh surface.
- */
-export const getMapStylePointLabelLiftMeters = (
-  layer: RuntimeStyleLayer
-): number | null => {
-  if (!isMapStylePointLabelLayer(layer)) return null;
-  if (isMapStyleRoadShieldLayer(layer)) return null;
-  return getMapStyleLocationLabelLiftMeters(layer) ?? POINT_LABEL_LIFT_METERS;
-};
 
 export const isMapStyleOverlayLayer = (layer: RuntimeStyleLayer): boolean => {
   if (layer.type === "custom") return false;

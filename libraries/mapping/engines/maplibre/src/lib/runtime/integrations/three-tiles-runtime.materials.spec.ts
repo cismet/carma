@@ -77,6 +77,41 @@ describe("materials runtime integration", () => {
     }
   );
 
+  it.each([true, false])(
+    "draws baked light as white lit clay under shadows (bakedLighting=%s)",
+    (bakedLighting) => {
+      const layer = buildThreeTilesRuntime(
+        "lod2",
+        "tileset.json",
+        [7.15, 51.25],
+        { bakedLighting, shadowBuildingStyle: true }
+      );
+      // the light LoD2 set: unlit material, light baked into vertex colours
+      const source = new THREE.MeshBasicMaterial({ vertexColors: true });
+      const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
+        new THREE.BoxGeometry(),
+        source
+      );
+      layer.scene.root.add(mesh);
+      layer.scene.setShadowSimulationStyle?.({
+        fullOpacity: true,
+        uniformColor: null,
+      });
+      const drawn = mesh.material as THREE.MeshStandardMaterial;
+      if (bakedLighting) {
+        expect(drawn.isMeshStandardMaterial).toBe(true);
+        expect(drawn.vertexColors).toBe(false);
+        expect(drawn.map).toBeNull();
+        expect(drawn.color.getHex()).toBe(0xffffff);
+      } else {
+        expect(drawn.vertexColors).toBe(true);
+      }
+      layer.scene.setShadowSimulationStyle?.(null);
+      expect(mesh.material).toBe(source);
+      layer.scene.dispose();
+    }
+  );
+
   it("blends only the front surface of a translucent tileset", () => {
     const layer = buildThreeTilesRuntime("lod2", "tileset.json", [7.15, 51.25]);
     const roof = new THREE.MeshStandardMaterial({ name: "roof" });

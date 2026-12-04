@@ -15,6 +15,7 @@ export type ShadowBuildingAppearance = Readonly<{
   uniformColor: string | null;
   uniformColorMix?: number;
   textureSaturation?: number;
+  textureBrightness?: number;
   textureColorCorrection?: boolean;
 }>;
 

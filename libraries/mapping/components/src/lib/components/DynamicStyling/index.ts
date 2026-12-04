@@ -6,6 +6,7 @@ export type { DynamicStylingResult } from "./applyDynamicStyling";
 export {
   getDynamicStylingOptionsConfigs,
   getDynamicStylingSelections,
+  getDynamicStylingTitleSuffix,
   getDynamicStylingFilterDisabledHint,
   getDynamicStylingControlDisabledHint,
   applyDynamicStylingToStylesheet,

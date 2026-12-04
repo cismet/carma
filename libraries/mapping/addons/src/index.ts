@@ -1,4 +1,13 @@
 export { AddonHost } from "./lib/AddonHost";
+export {
+  ADDON_MAP_VIEW,
+  isAddonInMapView,
+  type AddonMapView,
+} from "./lib/addon-map-views";
+export {
+  ADDON_CAMERA_RESTRICTION_PRIORITY,
+  setAddonCameraRestriction,
+} from "./lib/camera-restriction-overrides";
 export { ShadowTextureHeaderControls } from "./addons/ShadowTexture";
 export { useShadowTextureWorkflow } from "./addons/ShadowTexture/use-shadow-texture-workflow";
 export {
@@ -80,6 +89,7 @@ export type {
   CageIndicatorBadgeConfig,
   FlowFieldParams,
   FlowFieldZoomProfileEntry,
+  FlowVolumeInfo,
   UvCorrection,
 } from "./lib/caged-addons";
 export { ADMIN_MODE_FLAG, useIsAdminMode } from "./lib/admin-mode";
@@ -153,6 +163,7 @@ export {
   TIME_SLIDER_PLAY_TOGGLE_ID,
   TIME_SLIDER_TOOLS_INTERACTION_ID,
   TIME_SLIDER_STATE_DEFAULT,
+  type ColorFieldSet,
   type TimeSeriesDefinition,
   type TimeSliderConfig,
   type TimeSliderState,
@@ -169,8 +180,10 @@ export {
   hasFlowFieldSource,
   FLOW_FIELD_LAYER,
   FLOW_FIELD_LAYER_ID,
+  FLOW_FIELD_ICON_COLOR,
   FLOW_FIELD_STATUS_ID,
   FLOW_FIELD_TUNING_INTERACTION_ID,
+  FLOW_FIELD_COLOR_BY_ID,
   FLOW_FIELD_STATE_DEFAULT,
   type FlowFieldBackdrop,
   type FlowFieldConfig,
@@ -388,9 +401,11 @@ export {
 export {
   ShadowSimulation,
   ShadowSimulationHeaderControls,
+  ShadowIntensityHeaderControls,
   type ShadowSimulationConfig,
   type ShadowSimulationState,
 } from "./addons/ShadowSimulation";
+export { SHADOW_TOOLS_INTERACTION_ID } from "./addons/ShadowSimulation/ShadowInteractionPanel";
 export {
   MapRelay,
   RELAY_PARAM,
@@ -457,10 +472,7 @@ export {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "./addons/ZoomToExtent";
-export {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "./addons/CameraOrbit";
+export { CameraOrbit, type CameraOrbitConfig } from "./addons/CameraOrbit";
 export {
   StatsReadout,
   VisibleFeatureStatsPanel,
