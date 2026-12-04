@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import localforage from "localforage";
 import { APP_CONFIG } from "../../config/appConfig";
+import {
+  describeError,
+  HttpError,
+  readBody,
+  replyOf,
+  request,
+} from "../helper/request";
 
 export interface LoginInfo {
   color: string;
@@ -49,7 +56,7 @@ export const LoginForm = ({ onJwt, loginInfo, setLoginInfo }: LoginFormProps) =>
   const login = async () => {
     setBusy(true);
     try {
-      const response = await fetch(`${APP_CONFIG.restService}users`, {
+      const response = await request(`${APP_CONFIG.restService}users`, {
         method: "GET",
         headers: {
           Authorization:
@@ -64,17 +71,20 @@ export const LoginForm = ({ onJwt, loginInfo, setLoginInfo }: LoginFormProps) =>
           onJwt(json.jwt);
           setLoginInfo(undefined);
         }, 300);
-      } else {
+      } else if (response.status === 401 || response.status === 403) {
         setLoginInfo({
           color: "#FF8048",
           text: "Anmeldung fehlgeschlagen. Bitte Login und Passwort prüfen.",
         });
         setTimeout(() => setLoginInfo(undefined), 3000);
+      } else {
+        const body = await readBody(response);
+        throw new HttpError(response.status, undefined, replyOf(response, body));
       }
-    } catch {
+    } catch (e) {
       setLoginInfo({
         color: "#FF3030",
-        text: "Der Server ist nicht erreichbar.",
+        text: describeError(e, "bei der Anmeldung"),
       });
       setTimeout(() => setLoginInfo(undefined), 3000);
     } finally {

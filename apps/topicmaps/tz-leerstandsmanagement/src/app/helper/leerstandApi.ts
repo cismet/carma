@@ -1,4 +1,5 @@
 import { gql } from "./graphql";
+import { inStep } from "./request";
 import { utmPoint, utmToLngLat, type Utm } from "./geo";
 
 export interface LeerstandPhoto {
@@ -266,18 +267,25 @@ export async function saveLeerstand(
     },
   };
 
-  await gql(jwt, INSERT_MUTATION, { objects: [object] });
-
-  const found = await gql<{ ls_info: { id: number }[] }>(
-    jwt,
-    FIND_BY_STAMP_QUERY,
-    { user, stamp }
+  await inStep("beim Speichern des Leerstands", () =>
+    gql(jwt, INSERT_MUTATION, { objects: [object] })
   );
-  const id = found.ls_info[0]?.id;
-  if (!id) {
-    throw new Error("Datensatz gespeichert, aber die neue ID wurde nicht gefunden");
-  }
 
-  await gql(jwt, FIX_ARRAY_KEY_MUTATION, { id, tmpKey });
+  const id = await inStep("beim Abrufen der neuen ID", async () => {
+    const found = await gql<{ ls_info: { id: number }[] }>(
+      jwt,
+      FIND_BY_STAMP_QUERY,
+      { user, stamp }
+    );
+    const newId = found.ls_info[0]?.id;
+    if (!newId) {
+      throw new Error("Datensatz gespeichert, aber die neue ID wurde nicht gefunden");
+    }
+    return newId;
+  });
+
+  await inStep("beim Zuordnen der Fotos", () =>
+    gql(jwt, FIX_ARRAY_KEY_MUTATION, { id, tmpKey })
+  );
   return id;
 }
