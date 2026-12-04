@@ -163,6 +163,7 @@ export {
   TIME_SLIDER_PLAY_TOGGLE_ID,
   TIME_SLIDER_TOOLS_INTERACTION_ID,
   TIME_SLIDER_STATE_DEFAULT,
+  type ColorFieldSet,
   type TimeSeriesDefinition,
   type TimeSliderConfig,
   type TimeSliderState,
