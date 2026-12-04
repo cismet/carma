@@ -19,7 +19,7 @@ import { setFov, tweenFov } from "../utils/obliqueCamera";
  */
 
 const WHEEL_ZOOM_DELTA = 0.08;
-const WHEEL_ANIMATION_MS = 500;
+const WHEEL_ANIMATION_MS = 200;
 const PIXEL_WHEEL_DELTA_PER_STEP = 100;
 const LINE_WHEEL_DELTA_PER_STEP = 3;
 
