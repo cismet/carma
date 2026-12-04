@@ -25,6 +25,19 @@ function polygonCentroid(coords: number[][][]): [number, number] | null {
 }
 
 /**
+ * The crown colour a feature carries in `colorField`; null where it has none,
+ * so the crown takes its type's default colour. `#000000` counts as none.
+ */
+export function readCrownColor(
+  props: Record<string, unknown> | null | undefined,
+  colorField: string | undefined
+): string | null {
+  if (!colorField || !props) return null;
+  const raw = props[colorField];
+  return typeof raw === "string" && raw && raw !== "#000000" ? raw : null;
+}
+
+/**
  * Convert source features to MappedFeature[] using the field mapping
  * from a Carma3dConfig.
  */
@@ -79,10 +92,7 @@ export function mapFeatures(
     const rMax = rInner + (rOuter - rInner) * t;
     const diameterVar = rMax > 0 ? rMax / typeEntry.baseDims.radius : 1.0;
 
-    const rawColor = fields.colorField
-      ? (props[fields.colorField] as string) || null
-      : null;
-    const color = rawColor && rawColor !== "#000000" ? rawColor : null;
+    const color = readCrownColor(props, fields.colorField);
 
     let ring: number[][] | null = null;
     if (fields.ringField && props[fields.ringField]) {

@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 import { getProfile } from "../profileRegistry";
 import type { Carma3dConfig, MappedFeature, FactoryStats } from "../types";
+import { randomCrownLightness, rememberCrownColors } from "./crownColors";
 // ─────────────────────────────────────────────────────────────
 //  Instanced mode: prototype geometry + InstancedMesh per type
 // ─────────────────────────────────────────────────────────────
@@ -122,6 +123,7 @@ export function buildLatheInstances(
     const trunkMesh = new THREE.InstancedMesh(proto.trunk, trunkMat, count);
 
     const crownColors = new Float32Array(count * 3);
+    const crownLightness = new Float32Array(count);
     const trunkColorData = new Float32Array(count * 3);
 
     for (let i = 0; i < count; i++) {
@@ -150,7 +152,8 @@ export function buildLatheInstances(
       // Crown color: use mapped color if available, else type default
       const baseColor = feat.color ?? entry.defaultColor;
       const cc = new THREE.Color(baseColor);
-      cc.offsetHSL(0, 0, Math.random() * 0.06 - 0.03);
+      crownLightness[i] = randomCrownLightness();
+      cc.offsetHSL(0, 0, crownLightness[i]);
       crownColors.set([cc.r, cc.g, cc.b], i * 3);
 
       const tc = new THREE.Color(
@@ -177,6 +180,11 @@ export function buildLatheInstances(
     const sourceIndices = feats.map((f) => f._sourceIndex);
     crownMesh.userData.sourceIndices = sourceIndices;
     trunkMesh.userData.sourceIndices = sourceIndices;
+    rememberCrownColors(crownMesh, {
+      sourceIndices,
+      defaultColors: new Array<string>(count).fill(entry.defaultColor),
+      lightness: crownLightness,
+    });
 
     crownMesh.frustumCulled = false;
     trunkMesh.frustumCulled = false;

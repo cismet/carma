@@ -29,6 +29,7 @@ export {
   buildGenericLayer,
   buildOverlayLayer,
   syncGenericLayerFromSource,
+  recolorGenericLayer,
   resolveOrigin,
 } from "./GenericThreeLayer";
 export type {
