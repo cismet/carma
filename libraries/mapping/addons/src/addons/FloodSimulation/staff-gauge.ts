@@ -17,7 +17,9 @@ import {
  *
  * It lives in the map's shared three.js scene, so the water layer, the mesh
  * and the LoD2 buildings occlude it and are occluded by it like any other
- * object there.
+ * object there. The beam is the exception: the water is drawn as an overlay
+ * after the scene, and a translucent beam leaves no depth for it to stop at,
+ * so the beam is an overlay of its own, drawn after the water.
  */
 
 export type StaffGaugePlacement = {
@@ -130,7 +132,11 @@ export const mountStaffGauge = (
   });
   const beam = new THREE.Mesh(beamGeometry, beamMaterial);
   beam.frustumCulled = false;
-  root.add(beam);
+  /** the beam's own root, placed with the post's frame */
+  const beamRoot = new THREE.Group();
+  beamRoot.name = `${id}-beam`;
+  beamRoot.matrixAutoUpdate = false;
+  beamRoot.add(beam);
 
   /** the post's size and the texture rows follow the height */
   const applyHeight = (): void => {
@@ -163,6 +169,7 @@ export const mountStaffGauge = (
     root,
     update: (frame) => {
       root.visible = visible;
+      beamRoot.visible = false;
       if (!visible) return;
       const { lngLat } = placement;
       // on a standalone mesh the map plane is its ground, not sea level
@@ -188,6 +195,8 @@ export const mountStaffGauge = (
       south.sub(ground).multiplyScalar(1 / (FRAME_STEP_DEGREES * perDegree.lat));
       root.matrix.makeBasis(east, up, south).setPosition(ground);
       root.matrixWorldNeedsUpdate = true;
+      beamRoot.matrix.copy(root.matrix);
+      beamRoot.matrixWorldNeedsUpdate = true;
 
       // the beam: hidden close by, a few pixels wide further away
       const unitsPerMeter = up.length();
@@ -209,6 +218,7 @@ export const mountStaffGauge = (
       const radius = Math.max(0.05, (widthPx * metersPerPixel) / 2);
       beam.scale.set(radius, BEAM_HEIGHT, radius);
       beam.visible = true;
+      beamRoot.visible = true;
     },
     dispose: () => {
       postGeometry.dispose();
@@ -218,11 +228,29 @@ export const mountStaffGauge = (
       texture?.dispose();
       topTexture.dispose();
       root.clear();
+      beamRoot.clear();
     },
   };
 
+  /**
+   * The beam, drawn in the overlay pass after the water (overlays go in
+   * update order, and the lower priority puts it behind the water's default).
+   * The post's update places it; the resources go with the post's runtime.
+   */
+  const beamRuntime: SharedThreeSceneRuntime = {
+    id: `${id}-beam`,
+    originLngLat: placement.lngLat,
+    root: beamRoot,
+    renderAsOverlay: true,
+    updatePriority: -1,
+    update: () => undefined,
+    dispose: () => undefined,
+  };
+
   lease.layer.addRuntime(runtime);
+  lease.layer.addRuntime(beamRuntime);
   const unregister = registerSharedThreeSceneRuntime(map, runtime);
+  const unregisterBeam = registerSharedThreeSceneRuntime(map, beamRuntime);
   map.triggerRepaint();
 
   return {
@@ -233,6 +261,7 @@ export const mountStaffGauge = (
         (placement.height ?? DEFAULT_GAUGE_HEIGHT);
       placement = next;
       runtime.originLngLat = next.lngLat;
+      beamRuntime.originLngLat = next.lngLat;
       if (heightChanged) applyHeight();
       map.triggerRepaint();
     },
@@ -245,6 +274,10 @@ export const mountStaffGauge = (
       if (disposed) return;
       disposed = true;
       unregister();
+      unregisterBeam();
+      if (lease.layer.hasRuntime(beamRuntime.id)) {
+        lease.layer.removeRuntime(beamRuntime.id);
+      }
       if (lease.layer.hasRuntime(id)) {
         lease.layer.removeRuntime(id);
       }
