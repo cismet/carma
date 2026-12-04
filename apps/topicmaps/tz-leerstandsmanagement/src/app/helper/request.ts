@@ -181,14 +181,12 @@ function problemOf(e: unknown): string {
   if (e instanceof HttpError) {
     const { status, serverMessage } = e;
     if (status === 401 || status === 403) {
-      return `Keine Berechtigung (HTTP ${status}), bitte neu anmelden`;
+      return "Keine Berechtigung, bitte neu anmelden";
     }
     if (status === 504)
-      return "Zeitüberschreitung, der Server hat nicht rechtzeitig geantwortet (HTTP 504)";
-    if (status === 502 || status === 503)
-      return `Server nicht verfügbar (HTTP ${status})`;
-    if (serverMessage) return `${serverMessage} (HTTP ${status})`;
-    return `Serverfehler (HTTP ${status})`;
+      return "Zeitüberschreitung, der Server hat nicht rechtzeitig geantwortet";
+    if (status === 502 || status === 503) return "Server nicht verfügbar";
+    return serverMessage ?? "Serverfehler";
   }
   if (e instanceof Error && e.message) return e.message;
   return "Unbekannter Fehler";

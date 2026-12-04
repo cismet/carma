@@ -74,7 +74,7 @@ export const LoginForm = ({ onJwt, loginInfo, setLoginInfo }: LoginFormProps) =>
       } else if (response.status === 401 || response.status === 403) {
         setLoginInfo({
           color: "#FF8048",
-          text: `Anmeldung fehlgeschlagen (HTTP ${response.status}). Bitte Login und Passwort prüfen.`,
+          text: "Anmeldung fehlgeschlagen. Bitte Login und Passwort prüfen.",
         });
         setTimeout(() => setLoginInfo(undefined), 3000);
       } else {
