@@ -73,11 +73,7 @@ afterEach(() => {
 
 describe("recolorCrowns on instanced crowns", () => {
   const crownMesh = (scene: THREE.Scene): THREE.InstancedMesh =>
-    scene.children.find(
-      (child) =>
-        (child as THREE.InstancedMesh).isInstancedMesh &&
-        (child as THREE.InstancedMesh).geometry.type === "LatheGeometry"
-    ) as THREE.InstancedMesh;
+    scene.getObjectByName("crown-CONICAL") as THREE.InstancedMesh;
 
   it("repaints each crown from its feature's new colour and keeps its shade", () => {
     // 0.75 draws a lightness offset of +0.015 for every crown
