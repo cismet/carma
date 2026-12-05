@@ -3,7 +3,11 @@ import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildLatheInstances } from "./factories/LatheFactory";
-import { buildGenericLayer, recolorGenericLayer } from "./GenericThreeLayer";
+import {
+  buildGenericLayer,
+  recolorGenericLayer,
+  updateGenericLayerDetail,
+} from "./GenericThreeLayer";
 import type { Carma3dConfig, MappedFeature } from "./types";
 
 const config: Carma3dConfig = {
@@ -31,10 +35,15 @@ const sourceFeature = (id: string, ndvi2023: string, ndvi2024: string) => ({
   geometry: null,
 });
 
-const mapped = (sourceIndex: number, lng: number, color: string): MappedFeature => ({
+const mapped = (
+  sourceIndex: number,
+  lng: number,
+  color: string,
+  lat = 51.2
+): MappedFeature => ({
   type: "CONICAL",
   lng,
-  lat: 51.2,
+  lat,
   elevation: 0,
   heightVar: 1,
   diameterVar: 1,
@@ -58,10 +67,8 @@ const buildTwoTrees = () => {
   layer._features = [mapped(0, 7.2, "#ff0000"), mapped(1, 7.2001, "#0000ff")];
   layer._lastColorField = "ndvi_2023";
   layer.rebuild();
-  const crowns = layer.scene.children.find(
-    (child) =>
-      (child as THREE.InstancedMesh).isInstancedMesh &&
-      (child as THREE.InstancedMesh).geometry.type === "LatheGeometry"
+  const crowns = layer.scene.getObjectByName(
+    "crown-CONICAL"
   ) as THREE.InstancedMesh;
   return { layer, crowns };
 };
@@ -112,5 +119,100 @@ describe("recolorGenericLayer", () => {
     layer.scene = new THREE.Scene();
 
     expect(recolorGenericLayer(layer)).toBe(false);
+  });
+});
+
+describe("updateGenericLayerDetail", () => {
+  const SIZE = 1000;
+  const METRES_PER_DEGREE = 111_200;
+
+  // Tree a about 20 m east and 50 m north of the origin, tree b 1 km north.
+  // Seen from the origin, 6.5 m up (crown middle), looking north with a 90°
+  // view, a is drawn full and b coarse, about 3 px wide.
+  const buildRenderedLayer = () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const layer = buildGenericLayer(config, buildLatheInstances, "trees-3d");
+    layer.scene = new THREE.Scene();
+    const canvas = {
+      clientWidth: SIZE,
+      clientHeight: SIZE,
+      getBoundingClientRect: () => ({ width: SIZE, height: SIZE }),
+    };
+    layer.map = {
+      triggerRepaint: vi.fn(),
+      getCanvas: () => canvas,
+    } as unknown as MaplibreMap;
+    layer._sourceFeatures = [
+      sourceFeature("a", "#ff0000", "#00ff00"),
+      sourceFeature("b", "#0000ff", "#ffff00"),
+    ];
+    layer._features = [
+      mapped(0, 7.2003, "#ff0000", 51.2 + 50 / METRES_PER_DEGREE),
+      mapped(1, 7.2, "#0000ff", 51.2 + 1_000 / METRES_PER_DEGREE),
+    ];
+    layer._lastColorField = "ndvi_2023";
+    layer.rebuild();
+
+    const eye = new THREE.PerspectiveCamera(90, 1, 1, 100_000);
+    eye.position.set(0, 6.5, 0);
+    eye.lookAt(0, 6.5, -1);
+    eye.updateMatrixWorld();
+    layer.camera = new THREE.Camera();
+    layer.camera.projectionMatrix
+      .copy(eye.projectionMatrix)
+      .multiply(eye.matrixWorldInverse);
+    layer.camera.projectionMatrixInverse
+      .copy(layer.camera.projectionMatrix)
+      .invert();
+    layer._hasRendered = true;
+    return layer;
+  };
+
+  const meshNamed = (layer: ReturnType<typeof buildRenderedLayer>, name: string) =>
+    layer.scene.getObjectByName(name) as THREE.InstancedMesh;
+
+  it("keeps a selected crown highlighted when the split draws it coarse", () => {
+    const layer = buildRenderedLayer();
+    layer.highlight(1);
+
+    expect(updateGenericLayerDetail(layer)).toBe(true);
+
+    const full = meshNamed(layer, "crown-CONICAL");
+    const coarse = meshNamed(layer, "crown-coarse-CONICAL");
+    expect(coarse.userData["sourceIndices"]).toEqual([1]);
+    expect(colorAt(coarse, 0)).toBe("#3a7ceb");
+    expect(colorAt(full, 0)).toBe("#ff0000");
+    expect(layer._highlightedFeatureId).toBe("b");
+    layer.unhighlight();
+    expect(colorAt(coarse, 0)).toBe("#0000ff");
+  });
+
+  it("reports what the crowns draw after the split", () => {
+    const layer = buildRenderedLayer();
+    const built = layer._stats;
+
+    updateGenericLayerDetail(layer);
+
+    expect(layer._stats.treeCount).toBe(2);
+    expect(layer._stats.drawCalls).toBe(4);
+    expect(layer._stats.triangles).toBeLessThan(built.triangles);
+  });
+
+  it("picks a far crown drawn coarse", () => {
+    const layer = buildRenderedLayer();
+    updateGenericLayerDetail(layer);
+
+    // one pixel below the middle: a ray that drops 2 m over 1 km
+    const hit = layer.raycast(SIZE / 2, SIZE / 2 + 1);
+
+    expect(hit?.resolvedSourceIndex).toBe(1);
+  });
+
+  it("does nothing before the layer has rendered", () => {
+    const layer = buildRenderedLayer();
+    layer._hasRendered = false;
+
+    expect(updateGenericLayerDetail(layer)).toBe(false);
+    expect(meshNamed(layer, "crown-CONICAL").count).toBe(2);
   });
 });

@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
 /**
- * What a crown mesh keeps so its colours can be repainted without building it
- * again. One entry per crown in every array.
+ * What a factory keeps so its crowns can be repainted without building them
+ * again. One entry per crown in `sourceIndices`, `defaultColors` and
+ * `lightness`.
  */
 export interface CrownColorRecord {
   /** index of the crown's feature in the layer's source features */
@@ -12,10 +13,17 @@ export interface CrownColorRecord {
   /** the lightness offset the crown was built with, so it keeps its shade */
   lightness: Float32Array;
   /**
-   * Merged meshes only: the crown's vertices. The last one is the underside
-   * centre, drawn darker (`CROWN_UNDERSIDE_SHADE`).
+   * Where the colours go: one rgb triple per crown, or, with `vertexRanges`,
+   * one per vertex.
+   */
+  colors: Float32Array;
+  /**
+   * Merged meshes only: the crown's vertices in `colors`. The last one is the
+   * underside centre, drawn darker (`CROWN_UNDERSIDE_SHADE`).
    */
   vertexRanges?: readonly { vertexStart: number; vertexEnd: number }[];
+  /** Hands the written colours on to the meshes that draw them. */
+  commit(): void;
 }
 
 /** How much darker a merged crown's underside centre is than its sides. */
@@ -25,6 +33,7 @@ export const CROWN_UNDERSIDE_SHADE = 0.7;
 // shadow simulation clones the crown meshes whenever the layer changes.
 const records = new WeakMap<THREE.Object3D, CrownColorRecord>();
 
+/** Ties a record to one mesh of the crowns it describes, found by traversal. */
 export const rememberCrownColors = (
   mesh: THREE.Object3D,
   record: CrownColorRecord
@@ -65,44 +74,27 @@ export const recolorCrowns = (
     return color;
   };
   const shade = new THREE.Color();
-  let repainted = 0;
-
+  const found: CrownColorRecord[] = [];
   root.traverse((object) => {
     const record = records.get(object);
-    if (!record) return;
+    if (record) found.push(record);
+  });
+
+  let repainted = 0;
+  for (const record of found) {
+    const { colors, vertexRanges } = record;
     const count = record.lightness.length;
-
-    const instanced = object as THREE.InstancedMesh;
-    if (instanced.isInstancedMesh) {
-      const attribute = instanced.instanceColor;
-      if (!attribute) return;
-      for (let i = 0; i < count; i++) {
-        shade
-          .copy(
-            base(colorOf(record.sourceIndices[i]) ?? record.defaultColors[i])
-          )
-          .offsetHSL(0, 0, record.lightness[i]);
-        attribute.setXYZ(i, shade.r, shade.g, shade.b);
-      }
-      attribute.needsUpdate = true;
-      repainted += count;
-      return;
-    }
-
-    const mesh = object as THREE.Mesh;
-    const ranges = record.vertexRanges;
-    const attribute = mesh.geometry?.getAttribute("color") as
-      | THREE.BufferAttribute
-      | undefined;
-    if (!ranges || !attribute) return;
-    const colors = attribute.array as Float32Array;
-    // What a highlight restores from; it must show the new colours too.
-    const restore = mesh.userData["originalColors"] as Float32Array | undefined;
     for (let i = 0; i < count; i++) {
       shade
         .copy(base(colorOf(record.sourceIndices[i]) ?? record.defaultColors[i]))
         .offsetHSL(0, 0, record.lightness[i]);
-      const { vertexStart, vertexEnd } = ranges[i];
+      if (!vertexRanges) {
+        colors[i * 3] = shade.r;
+        colors[i * 3 + 1] = shade.g;
+        colors[i * 3 + 2] = shade.b;
+        continue;
+      }
+      const { vertexStart, vertexEnd } = vertexRanges[i];
       const underside = vertexEnd - 1;
       for (let v = vertexStart; v < vertexEnd; v++) {
         const factor = v === underside ? CROWN_UNDERSIDE_SHADE : 1;
@@ -111,10 +103,8 @@ export const recolorCrowns = (
         colors[v * 3 + 2] = shade.b * factor;
       }
     }
-    restore?.set(colors);
-    attribute.needsUpdate = true;
+    record.commit();
     repainted += count;
-  });
-
+  }
   return repainted;
 };

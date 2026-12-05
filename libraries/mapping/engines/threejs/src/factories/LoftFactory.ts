@@ -475,11 +475,22 @@ export function buildLoftMeshes(
     crownMesh.userData.vertexRanges = result.crownVertexRanges;
     crownMesh.userData.originalColors = (result.crownGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
     crownMesh.userData.sourceIndexMap = buildSourceIndexMap(result.crownVertexRanges);
+    const crownColorAttribute = result.crownGeo.getAttribute(
+      "color"
+    ) as THREE.BufferAttribute;
     rememberCrownColors(crownMesh, {
       sourceIndices: result.crownVertexRanges.map((r) => r.sourceIndex),
       defaultColors: result.crownDefaultColors,
       lightness: Float32Array.from(result.crownLightness),
+      colors: crownColorAttribute.array as Float32Array,
       vertexRanges: result.crownVertexRanges,
+      commit: () => {
+        // What a highlight restores from; it must show the new colours too.
+        (crownMesh.userData.originalColors as Float32Array).set(
+          crownColorAttribute.array as Float32Array
+        );
+        crownColorAttribute.needsUpdate = true;
+      },
     });
     crownMesh.frustumCulled = false;
     scene.add(crownMesh);
