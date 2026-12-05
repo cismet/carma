@@ -7,6 +7,7 @@ import type {
 import * as THREE from "three";
 
 import { hasRecolorableCrowns, recolorCrowns } from "./factories/crownColors";
+import { updateLatheCrownDetail } from "./factories/LatheFactory";
 import {
   mapFeatures,
   deduplicateFeatures,
@@ -881,6 +882,42 @@ export function recolorGenericLayer(layer: GenericCustomLayer): boolean {
 }
 
 // ─────────────────────────────────────────────────────────────
+//  Detail by distance
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Gives far crowns their coarse shape and near ones their full shape again,
+ * for the camera the layer last rendered with, see `updateLatheCrownDetail`.
+ * A selected crown stays highlighted.
+ *
+ * @returns whether the split changed
+ */
+export function updateGenericLayerDetail(layer: GenericCustomLayer): boolean {
+  if (!layer._hasRendered || !layer.map || !layer.scene) return false;
+  const canvas = layer.map.getCanvas();
+  const drawn = updateLatheCrownDetail(layer.scene, {
+    projection: layer.camera.projectionMatrix,
+    width: canvas.clientWidth,
+    height: canvas.clientHeight,
+  });
+  if (!drawn) return false;
+  layer._stats = { ...layer._stats, ...drawn };
+
+  // The split rewrote the meshes the highlight was painted into.
+  const highlightedId = layer._highlightedFeatureId;
+  layer._highlightState = null;
+  if (highlightedId != null) {
+    const index = layer._sourceFeatures.findIndex(
+      (feature) => feature.id === highlightedId
+    );
+    if (index >= 0) layer.highlight(index);
+    else layer._highlightedFeatureId = null;
+  }
+  layer.map.triggerRepaint();
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
 //  Source sync helper
 // ─────────────────────────────────────────────────────────────
 
@@ -929,24 +966,29 @@ export function syncGenericLayerFromSource(
     visible = mapped;
   }
 
-  // Skip rebuild if nothing changed; a new colour field repaints the same features
+  const perfData = (syncMs: number): ThreePerfData => ({
+    mode: "generic",
+    treeCount: layer._stats.treeCount,
+    sourceCount: mapped.length,
+    triangles: layer._stats.triangles,
+    drawCalls: layer._stats.drawCalls,
+    syncMs,
+  });
+
+  // Skip rebuild if nothing changed; a new colour field repaints the same
+  // features, a moved camera splits them anew into full and coarse crowns.
   if (
     visible.length === layer._features.length &&
     visible.length > 0 &&
     radiusMix === layer._lastRadiusMix &&
     hasTerrain === layer._lastTerrain
   ) {
-    if (config.fields?.colorField === layer._lastColorField) return null;
     const t0 = performance.now();
-    if (recolorGenericLayer(layer)) {
-      return {
-        mode: "generic",
-        treeCount: layer._stats.treeCount,
-        sourceCount: mapped.length,
-        triangles: layer._stats.triangles,
-        drawCalls: layer._stats.drawCalls,
-        syncMs: performance.now() - t0,
-      };
+    const colorChanged = config.fields?.colorField !== layer._lastColorField;
+    if (!colorChanged || recolorGenericLayer(layer)) {
+      const detailChanged = updateGenericLayerDetail(layer);
+      if (!colorChanged && !detailChanged) return null;
+      return perfData(performance.now() - t0);
     }
   }
 
@@ -972,18 +1014,12 @@ export function syncGenericLayerFromSource(
 
   const t0 = performance.now();
   layer.rebuild();
+  updateGenericLayerDetail(layer);
   const rebuildMs = performance.now() - t0;
 
   map.triggerRepaint();
 
   // [3D-PERF] sync log suppressed (fires on every moveend/idle)
 
-  return {
-    mode: "generic",
-    treeCount: layer._stats.treeCount,
-    sourceCount: mapped.length,
-    triangles: layer._stats.triangles,
-    drawCalls: layer._stats.drawCalls,
-    syncMs: rebuildMs,
-  };
+  return perfData(rebuildMs);
 }
