@@ -1,0 +1,68 @@
+name: PR Deployment Sweep
+
+run-name: 🧹 Sweep preview repositories of closed PRs
+
+# Catches preview repositories the PR Deployment Cleanup missed, for example when its run failed.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  sweep:
+    name: 🧹 Delete preview repositories of closed PRs
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout deployment configuration
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: deployment-config.json
+          sparse-checkout-cone-mode: false
+
+      - name: Delete preview repositories whose PR is closed
+        env:
+          GH_TOKEN: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          PULLS_TOKEN: ${{ github.token }}
+          CARMA_REPOSITORY: ${{ github.repository }}
+        run: |
+          org=$(jq -r '.["pr-deployment-project"].org' deployment-config.json)
+          repositories=$(gh api --paginate "orgs/$org/repos?per_page=100" --jq '.[].name | select(test("^pr-[0-9]+-"))')
+
+          failed=0
+          for name in $repositories; do
+            pr_number=$(echo "$name" | cut -d- -f2)
+            if ! state=$(GH_TOKEN="$PULLS_TOKEN" gh api "repos/$CARMA_REPOSITORY/pulls/$pr_number" --jq '.state'); then
+              echo "::warning::Could not look up PR #$pr_number for $org/$name, keeping it"
+              continue
+            fi
+            if [[ "$state" != "closed" ]]; then
+              continue
+            fi
+            if gh api --method DELETE "repos/$org/$name" > /dev/null; then
+              echo "🗑️ Deleted $org/$name (PR #$pr_number is closed)"
+              echo "- deleted \`$org/$name\` (PR #$pr_number)" >> deleted.md
+            else
+              echo "::error::Could not delete $org/$name (the token needs the delete_repo scope)"
+              failed=1
+            fi
+          done
+          exit $failed
+        shell: bash
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## 🧹 PR Deployment Sweep"
+            echo ""
+            if [ -f deleted.md ]; then
+              cat deleted.md
+            else
+              echo "No preview repository of a closed PR found"
+            fi
+          } >> $GITHUB_STEP_SUMMARY

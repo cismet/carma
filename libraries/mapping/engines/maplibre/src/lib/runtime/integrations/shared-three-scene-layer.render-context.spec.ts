@@ -1,7 +1,11 @@
 import "./shared-three-scene-layer.test-support";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
-import { installRenderTargetDepthRangeBridge } from "./shared-three-scene-render-context";
+import {
+  clearMapStyleGroundBeforeThreeTerrain,
+  installRenderTargetDepthRangeBridge,
+  mapLibreSkyHorizonRow,
+} from "./shared-three-scene-render-context";
 
 describe("shared three scene layer.render context", () => {
   it("uses canonical depth for offscreen targets and MapLibre depth on main", () => {
@@ -124,5 +128,64 @@ describe("shared three scene layer.render context", () => {
     expect(gl.depthRange).toHaveBeenCalledTimes(depthCalls);
     bridge.dispose();
     expect(renderer.setRenderTarget).toBe(original);
+  });
+
+  it("places the sky horizon where MapLibre's sky shader does", () => {
+    const transform = {
+      pitch: 80,
+      roll: 0,
+      height: 900,
+      cameraToCenterDistance: 1000,
+    };
+    const expected =
+      (450 +
+        1000 *
+          Math.min(
+            Math.tan((10 * Math.PI) / 180) * 0.85,
+            Math.tan((9.25 * Math.PI) / 180)
+          )) *
+      2;
+    expect(mapLibreSkyHorizonRow(transform, 2)).toBeCloseTo(expected);
+    expect(mapLibreSkyHorizonRow({ ...transform, roll: 5 }, 2)).toBeUndefined();
+  });
+
+  it("clears the ground colour below the sky horizon only", () => {
+    const events: string[] = [];
+    const gl = {
+      COLOR_BUFFER_BIT: 0x4000,
+      DEPTH_BUFFER_BIT: 0x0100,
+      COLOR_CLEAR_VALUE: 0x0c22,
+      SCISSOR_TEST: 0x0c11,
+      drawingBufferWidth: 800,
+      drawingBufferHeight: 600,
+      depthMask: vi.fn(),
+      depthRange: vi.fn(),
+      clearDepth: vi.fn(),
+      clearColor: vi.fn(),
+      getParameter: vi.fn(),
+      clear: vi.fn((bits: number) => events.push(`clear:${bits}`)),
+      enable: vi.fn(() => events.push("scissor:on")),
+      disable: vi.fn(() => events.push("scissor:off")),
+      scissor: vi.fn((x: number, y: number, w: number, h: number) =>
+        events.push(`box:${x},${y},${w},${h}`)
+      ),
+    };
+
+    clearMapStyleGroundBeforeThreeTerrain(
+      gl as never,
+      [0, 0.985],
+      true,
+      [0, 0, 0, 0],
+      412.7
+    );
+
+    expect(events).toEqual([
+      "clear:256",
+      "scissor:on",
+      "box:0,0,800,412",
+      "clear:16384",
+      "scissor:off",
+      "box:0,0,800,600",
+    ]);
   });
 });

@@ -24,6 +24,7 @@ import {
   installRenderTargetDepthRangeBridge,
   clearMapStyleGroundBeforeThreeTerrain,
   clearDepthForMapStyleOverlays,
+  mapLibreSkyHorizonRow,
   type DepthRange,
   type RenderTargetDepthRangeBridge,
 } from "./shared-three-scene-render-context";
@@ -36,6 +37,20 @@ import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
 
 /** `renderer.resetState()` leaves this clear colour behind (three's WebGLState.reset). */
 const THREE_RESET_CLEAR_COLOR = [0, 0, 0, 0] as const;
+
+/** Where MapLibre's sky begins; undefined without a sky, which keeps nothing. */
+const readSkyHorizonRow = (map: MaplibreMap): number | undefined => {
+  if (!map.getSky?.()) return undefined;
+  return mapLibreSkyHorizonRow(
+    {
+      pitch: map.getPitch(),
+      roll: map.getRoll(),
+      height: map.transform.height,
+      cameraToCenterDistance: map.transform.cameraToCenterDistance,
+    },
+    map.getPixelRatio()
+  );
+};
 
 const rotationX = new THREE.Matrix4().makeRotationAxis(
   new THREE.Vector3(1, 0, 0),
@@ -445,11 +460,13 @@ export const buildSharedThreeSceneLayer = (
         // Explicit building-only receivers retain MapLibre's ground. Otherwise
         // the visible ground belongs to Three. Keep MapLibre's color only
         // in the captured texture; discard its competing fill, DEM and skirts.
+        // MapLibre's sky above the horizon is not ground and stays.
         clearMapStyleGroundBeforeThreeTerrain(
           gl,
           savedDepthRange,
           true,
-          THREE_RESET_CLEAR_COLOR
+          THREE_RESET_CLEAR_COLOR,
+          readSkyHorizonRow(map)
         );
       }
 

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   resumeGroundTracking,
   resumeGroundTrackingOnTerrain,
-} from "./groundTracking";
+} from "./ground-tracking";
 
 type FakeMap = {
   _elevationFreeze?: boolean;
@@ -102,7 +102,7 @@ describe("resumeGroundTrackingOnTerrain", () => {
 });
 
 describe("the MapLibre in use", () => {
-  it("still has the flag groundTracking.ts clears", () => {
+  it("still has the flag ground-tracking.ts clears", () => {
     const require = createRequire(import.meta.url);
     const packageDir = dirname(require.resolve("maplibre-gl/package.json"));
     const bundle = readFileSync(
@@ -112,7 +112,7 @@ describe("the MapLibre in use", () => {
     expect(
       bundle,
       "MapLibre no longer has `_elevationFreeze`. From 6.11.1 on ground " +
-        "tracking resumes by itself and groundTracking.ts can go; 6.0 to " +
+        "tracking resumes by itself and ground-tracking.ts can go; 6.0 to " +
         "6.11.0 call the flag `elevationFreeze`."
     ).toContain("_elevationFreeze");
   });

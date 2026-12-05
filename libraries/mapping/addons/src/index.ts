@@ -8,6 +8,10 @@ export {
   ADDON_CAMERA_RESTRICTION_PRIORITY,
   setAddonCameraRestriction,
 } from "./lib/camera-restriction-overrides";
+export {
+  useLibre3dToggle,
+  type Libre3dToggleState,
+} from "./lib/use-libre-3d-toggle";
 export { ShadowTextureHeaderControls } from "./addons/ShadowTexture";
 export { useShadowTextureWorkflow } from "./addons/ShadowTexture/use-shadow-texture-workflow";
 export {
@@ -238,6 +242,9 @@ export {
   formatLevel,
   resolveLook,
   resolveTerrainSource,
+  sampleTerrainHeight,
+  createFloodLayer,
+  mountStaffGauge,
   floodStateStorageKey,
   NRW_DGM1_TERRAIN,
   FLOOD_ICON_COLOR,
@@ -249,12 +256,21 @@ export {
   FLOOD_STATE_DEFAULT,
   FLOOD_STATE_STORAGE_KEY,
   FLOOD_TOOLS_INTERACTION_ID,
+  WATER_LOOK_DEFAULT,
+  WATER_SKIES,
+  type WaterLook,
+  type WaterSky,
   type FloodDefinition,
   type FloodLook,
   type FloodRange,
+  type FloodLayerHandle,
+  type FloodLayerOptions,
   type FloodSimulationConfig,
   type FloodState,
+  type FloodSurfaceSource,
   type FloodTerrainSource,
+  type StaffGaugeHandle,
+  type StaffGaugePlacement,
   type UseFloodLayerRowOptions,
 } from "./addons/FloodSimulation";
 export {
@@ -384,7 +400,11 @@ export {
   LayerVisibility,
   type LayerVisibilityConfig,
 } from "./addons/LayerVisibility";
-export { LibreTerrain, type LibreTerrainConfig } from "./addons/LibreTerrain";
+export {
+  LibreTerrain,
+  useTerrainWhileCameraFree,
+  type LibreTerrainConfig,
+} from "./addons/LibreTerrain";
 export { TiltedModels, type TiltedModelsConfig } from "./addons/TiltedModels";
 export {
   MEASUREMENT3D_LAYER_ID,

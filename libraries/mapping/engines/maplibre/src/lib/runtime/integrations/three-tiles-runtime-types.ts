@@ -251,6 +251,8 @@ export interface ThreeTilesRuntime {
   };
   readonly placement: {
     setHeightOffset: (offsetMeters: number) => void;
+    /** metres the tileset is moved up (negative: down) to meet the map plane */
+    getHeightOffset: () => number;
     originMerc: MercatorCoordinate;
     mScale: number;
   };

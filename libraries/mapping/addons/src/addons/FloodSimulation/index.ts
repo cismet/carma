@@ -31,5 +31,23 @@ export {
 export {
   NRW_DGM1_TERRAIN,
   resolveTerrainSource,
+  sampleTerrainHeight,
   type FloodTerrainSource,
 } from "./terrain-patch";
+export {
+  createFloodLayer,
+  type FloodLayerHandle,
+  type FloodLayerOptions,
+} from "./flood-layer";
+export {
+  WATER_LOOK_DEFAULT,
+  WATER_SKIES,
+  type WaterLook,
+  type WaterSky,
+} from "./water-look";
+export type { FloodSurfaceSource } from "./model-surface";
+export {
+  mountStaffGauge,
+  type StaffGaugeHandle,
+  type StaffGaugePlacement,
+} from "./staff-gauge";
