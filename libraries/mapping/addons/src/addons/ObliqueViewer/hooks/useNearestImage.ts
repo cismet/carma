@@ -23,9 +23,9 @@ import type { ObliqueData } from "./useObliqueData";
  *
  * The camera's bearing, less the flight's rotation, says which sector was
  * shot looking this way; the footprint centres of that sector nearest to
- * the map centre are ranked and the first becomes the selection. Runs
- * debounced on every move while the viewer browses, and on demand with a
- * sector or heading of its own for the turns.
+ * the map centre are ranked and the first becomes the selection. Runs at
+ * most every `debounceMs` while the map moves and once when it stops, and
+ * on demand with a sector or heading of its own for the turns.
  */
 
 export type RefreshSearchArgs = {
@@ -145,13 +145,19 @@ export const useNearestImage = ({
 
   useEffect(() => {
     if (!map || !enabled || !data || locked) return undefined;
+    // `move` fires every frame; restarting the timer on each one would hold
+    // the search back until the map pauses, so a pending timer is left to run
     let timerId: number | undefined;
     const onMove = () => {
-      window.clearTimeout(timerId);
-      timerId = window.setTimeout(() => refreshRef.current(), debounceMs);
+      if (timerId !== undefined) return;
+      timerId = window.setTimeout(() => {
+        timerId = undefined;
+        refreshRef.current({ immediate: true });
+      }, debounceMs);
     };
     const onMoveEnd = () => {
       window.clearTimeout(timerId);
+      timerId = undefined;
       refreshRef.current({ immediate: true });
     };
     map.on("move", onMove);
