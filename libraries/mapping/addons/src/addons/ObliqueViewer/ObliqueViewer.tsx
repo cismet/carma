@@ -292,13 +292,22 @@ export const ObliqueViewer = ({
     setBusy(true);
     try {
       restoreCenterOnGround(libreMap);
-      await settleToPitch(libreMap, dataset.pitchDeg).done;
+      await settleToPitch(libreMap, dataset.pitchDeg, {
+        fovDeg: dataset.enterFovDeg,
+      }).done;
       lockCamera();
     } finally {
       setBusy(false);
     }
     refreshSearch({ immediate: true });
-  }, [libreMap, dataset.pitchDeg, lockCamera, setBusy, refreshSearch]);
+  }, [
+    libreMap,
+    dataset.pitchDeg,
+    dataset.enterFovDeg,
+    lockCamera,
+    setBusy,
+    refreshSearch,
+  ]);
 
   const closePreview = useCallback(() => {
     if (!previewVisibleRef.current) return;

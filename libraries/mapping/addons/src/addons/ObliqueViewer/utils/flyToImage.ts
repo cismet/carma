@@ -11,9 +11,14 @@ import type {
   ObliqueImageRecord,
   ObliquePose,
 } from "../types";
-import { degToRad, dynamicDurationMs, groundDistanceM } from "./cameraMath";
+import {
+  degToRad,
+  dynamicDurationMs,
+  groundDistanceM,
+  tween,
+} from "./cameraMath";
 import { computePose } from "./exteriorOrientation";
-import { whenMoveEnds, type CameraFlight } from "./obliqueCamera";
+import { setFov, whenMoveEnds, type CameraFlight } from "./obliqueCamera";
 
 /**
  * The flight to an image: the camera to the perspective centre, looking
@@ -165,19 +170,45 @@ export const restoreCenterOnGround = (map: MaplibreMap): void => {
   );
 };
 
-/** ease the tilt back to the browsing pitch, for the pitch lock to take */
+/**
+ * Ease the tilt back to the browsing pitch, for the pitch lock to take. With
+ * `fovDeg`, the field of view goes back alongside, so a wide angle set in
+ * the preview does not stay while browsing; the zoom stays, so the scale at
+ * the centre holds and only the edges narrow.
+ */
 export const settleToPitch = (
   map: MaplibreMap,
   pitchDeg: number,
-  durationMs = 300
+  { fovDeg, durationMs = 300 }: { fovDeg?: number; durationMs?: number } = {}
 ): CameraFlight => {
+  const startFov = map.getVerticalFieldOfView();
+  const fovTween =
+    fovDeg !== undefined && Math.abs(startFov - fovDeg) > 1e-3
+      ? tween({
+          from: startFov,
+          to: fovDeg,
+          durationMs,
+          easing: Easing.QUADRATIC_IN_OUT,
+          onUpdate: (value) => setFov(map, value),
+        })
+      : null;
   map.easeTo({
     pitch: pitchDeg,
     duration: durationMs,
     easing: Easing.QUADRATIC_IN_OUT,
     essential: true,
   });
-  return { done: whenMoveEnds(map, durationMs), cancel: () => map.stop() };
+  return {
+    done: whenMoveEnds(map, durationMs).then(() => {
+      if (!fovTween || fovDeg === undefined) return;
+      fovTween.cancel();
+      setFov(map, fovDeg);
+    }),
+    cancel: () => {
+      fovTween?.cancel();
+      map.stop();
+    },
+  };
 };
 
 /** the sector's strip heading in radians, for a search in that direction */
