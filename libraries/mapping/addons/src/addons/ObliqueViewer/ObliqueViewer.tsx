@@ -141,6 +141,7 @@ export const ObliqueViewer = ({
     map: libreMap,
     enabled: running,
     dataset,
+    wheelZoomsMap: !previewVisible,
   });
   const browsing = running && phase === "active";
 
@@ -247,10 +248,11 @@ export const ObliqueViewer = ({
     fadeOut: dataset.animations.outlineFadeOut,
   });
 
-  // the wheel narrows and widens the view instead of zooming
+  // with the preview open, the wheel narrows and widens the view instead of
+  // zooming; without it, the map's own wheel zoom runs
   useFovWheelZoom({
     map: libreMap,
-    enabled: browsing,
+    enabled: browsing && previewVisible,
     minFovDeg: dataset.minFovDeg,
     maxFovDeg: dataset.maxFovDeg,
     busyRef,

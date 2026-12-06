@@ -42,6 +42,12 @@ type UseObliqueCameraModeOptions = {
   enabled: boolean;
   dataset: ObliqueDataset;
   terrainSourceId?: string;
+  /**
+   * While active, the wheel zooms the map the normal way. Off while the
+   * preview is open: then the wheel changes the field of view instead, so
+   * the preview stays aligned with the map.
+   */
+  wheelZoomsMap?: boolean;
 };
 
 export const useObliqueCameraMode = ({
@@ -49,9 +55,20 @@ export const useObliqueCameraMode = ({
   enabled,
   dataset,
   terrainSourceId = WUPPERTAL_TERRAIN_SOURCE_ID,
+  wheelZoomsMap = false,
 }: UseObliqueCameraModeOptions) => {
   const [phase, setPhase] = useState<CameraPhase>("idle");
   const sessionRef = useRef<Session | null>(null);
+
+  // the session holds the wheel zoom off; browsing without a preview lends
+  // it back, and leaving the session takes it back before the tilt-out
+  useEffect(() => {
+    if (!map || phase !== "active" || !wheelZoomsMap) return undefined;
+    map.scrollZoom.enable();
+    return () => {
+      if (sessionRef.current) map.scrollZoom.disable();
+    };
+  }, [map, phase, wheelZoomsMap]);
 
   useEffect(() => {
     if (!map) return undefined;

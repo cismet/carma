@@ -150,7 +150,8 @@ export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
   pitchDeg: 45,
   cameraHeightAboveCenter: 700,
   minFovDeg: 10,
-  maxFovDeg: 110,
+  // wider, and at the browsing tilt the view reaches past the horizon
+  maxFovDeg: 60,
   enterFovDeg: 34,
   headingOffsetDeg: -34.3,
   cameraIdToDirection: CAMERA_ID_TO_DIRECTION,
