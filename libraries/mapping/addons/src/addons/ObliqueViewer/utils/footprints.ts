@@ -40,6 +40,23 @@ export const findMatchingFeature = (
 ): FootprintFeature | undefined =>
   features.find((feature) => feature.properties[ID_PROPERTY_NAME] === imageId);
 
+/** whether a lon/lat point lies inside a ring, planar (even-odd rule) */
+export const isPointInRing = (
+  lng: number,
+  lat: number,
+  ring: readonly Position[]
+): boolean => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+};
+
 /** where the two diagonals of a quadrilateral cross, planar */
 const diagonalIntersection = (
   p0: Position,

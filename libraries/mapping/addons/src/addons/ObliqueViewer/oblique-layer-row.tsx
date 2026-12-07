@@ -4,13 +4,21 @@ import { faPlane, faXmark } from "@fortawesome/free-solid-svg-icons";
 
 import type { InteractionButton, Layer } from "@carma-mapping/layers";
 
-import { useObliqueViewerActions } from "./oblique-actions";
+import {
+  activeSeriesOption,
+  useObliqueViewerActions,
+  type ObliqueSeriesOption,
+} from "./oblique-actions";
+import { ObliqueSeriesDropdown } from "./ObliqueSeriesDropdown";
 import { strings } from "./strings.de";
 
 export const OBLIQUE_LAYER_ID = "__obliqueViewer__";
 
 /** the ribbon the row opens, registered by the host */
 export const OBLIQUE_TOOLS_INTERACTION_ID = "oblique-viewer-tools";
+
+/** the row's year dropdown, which opens its menu instead of the ribbon */
+export const OBLIQUE_SERIES_ID = "oblique-viewer-series";
 
 /** the row's own fly/close button, which acts instead of opening anything */
 export const OBLIQUE_FLY_TOGGLE_ID = "oblique-viewer-fly-toggle";
@@ -47,13 +55,29 @@ const buildInteractionButtons = ({
   previewVisible,
   hasImage,
   onFlyToggle,
+  series,
 }: {
   label: string;
   previewVisible: boolean;
   hasImage: boolean;
   onFlyToggle: () => void;
+  series: {
+    options: readonly ObliqueSeriesOption[];
+    activeId: string | undefined;
+    disabled: boolean;
+    onSelect: (id: string) => void;
+  };
 }): InteractionButton[] => {
-  const buttons: InteractionButton[] = [
+  const buttons: InteractionButton[] = [];
+  if (series.options.length > 1) {
+    buttons.push({
+      id: OBLIQUE_SERIES_ID,
+      icon: <ObliqueSeriesDropdown {...series} style={READOUT_STYLE} />,
+      // the dropdown takes the click; a click beside it does nothing
+      onClick: () => undefined,
+    });
+  }
+  buttons.push(
     {
       // same id as `rowClickInteractionId`, so the readout is lit while the
       // ribbon is open and clicking it closes the ribbon again
@@ -64,8 +88,8 @@ const buildInteractionButtons = ({
         </span>
       ),
       tooltip: strings.readoutTooltip,
-    },
-  ];
+    }
+  );
   if (hasImage) {
     buttons.push({
       id: OBLIQUE_FLY_TOGGLE_ID,
@@ -115,9 +139,14 @@ export const useObliqueLayerRow = ({
     label,
     previewVisible,
     selectedImageId,
+    seriesId,
+    seriesOptions,
+    isBusy,
+    setSeries,
     setPanelOpen,
     sendRequest,
   } = useObliqueViewerActions();
+  const activeSeriesId = activeSeriesOption(seriesId, seriesOptions)?.id;
 
   // the app owns the panel state; the row's icon colour reads it from here
   useEffect(() => {
@@ -134,9 +163,26 @@ export const useObliqueLayerRow = ({
         previewVisible,
         hasImage: selectedImageId !== null,
         onFlyToggle: () => sendRequest({ type: "flyToImage" }),
+        series: {
+          options: seriesOptions,
+          activeId: activeSeriesId,
+          disabled: isBusy,
+          onSelect: setSeries,
+        },
       }),
     }),
-    [title, label, previewVisible, selectedImageId, panelOpen, sendRequest]
+    [
+      title,
+      label,
+      previewVisible,
+      selectedImageId,
+      panelOpen,
+      sendRequest,
+      seriesOptions,
+      activeSeriesId,
+      isBusy,
+      setSeries,
+    ]
   );
 
   const layerRef = useRef(layer);
