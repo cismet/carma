@@ -140,8 +140,18 @@ export const activeSeriesOption = (
   options.find(({ id }) => id === seriesId) ?? options[0];
 
 /**
- * "2026 · N · FW_05_7206", what the row and the ribbon call the selected
- * image; the year only when there is more than one to choose from
+ * "N", what the row shows: the sector the camera looks into. The image id
+ * means nothing to a user there; the year has its own dropdown next to it.
+ */
+export const formatDirectionLabel = (
+  direction: CardinalDirection | null,
+  imageId: string | null
+): string => (!imageId || direction === null ? "…" : cardinalLetter(direction));
+
+/**
+ * "2026 · N · FW_05_7206", what the expanded ribbon calls the selected
+ * image, next to the feedback button that mails about it; the year only
+ * when there is more than one to choose from
  */
 export const formatImageLabel = (
   direction: CardinalDirection | null,
@@ -324,7 +334,8 @@ export const useObliqueViewerActions = () => {
 
   return {
     ...state,
-    label: formatImageLabel(
+    label: formatDirectionLabel(state.activeDirection, state.selectedImageId),
+    imageLabel: formatImageLabel(
       state.activeDirection,
       state.selectedImageId,
       state.seriesOptions.length > 1

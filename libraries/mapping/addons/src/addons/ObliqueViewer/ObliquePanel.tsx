@@ -245,7 +245,7 @@ export const ObliquePanel = () => {
     seriesId,
     seriesOptions,
     jpegPreviews,
-    label,
+    imageLabel,
     sendRequest,
     setSeries,
     setPreviewQuality,
@@ -277,7 +277,7 @@ export const ObliquePanel = () => {
     : isLoading
     ? strings.loadingData
     : selectedImageId
-    ? label
+    ? imageLabel
     : strings.noImage;
 
   return (
