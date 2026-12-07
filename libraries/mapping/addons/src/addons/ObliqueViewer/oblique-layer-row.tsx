@@ -114,6 +114,11 @@ export type UseObliqueLayerRowOptions = {
   /** whether the host is showing the ribbon */
   panelOpen: boolean;
   onAdd: (layer: Layer) => void;
+  /**
+   * Show the ribbon. Called when the viewer starts, or comes back after a
+   * reload, and the ribbon was open when it last ran.
+   */
+  onOpenPanel: () => void;
   onRemove: (id: string) => void;
   /** the host keeps a snapshot, so a changed row has to be handed over again */
   onUpdate?: (layer: Layer) => void;
@@ -129,6 +134,7 @@ export const useObliqueLayerRow = ({
   hasEngine,
   panelOpen,
   onAdd,
+  onOpenPanel,
   onRemove,
   onUpdate,
 }: UseObliqueLayerRowOptions) => {
@@ -144,6 +150,8 @@ export const useObliqueLayerRow = ({
     isBusy,
     setSeries,
     setPanelOpen,
+    ribbonOpen,
+    publish,
     sendRequest,
   } = useObliqueViewerActions();
   const activeSeriesId = activeSeriesOption(seriesId, seriesOptions)?.id;
@@ -190,6 +198,27 @@ export const useObliqueLayerRow = ({
 
   const onAddRef = useRef(onAdd);
   onAddRef.current = onAdd;
+  const onOpenPanelRef = useRef(onOpenPanel);
+  onOpenPanelRef.current = onOpenPanel;
+
+  // The ribbon is closed by default and opens with the viewer only if it
+  // was open when the viewer last ran. Its state is remembered while the
+  // viewer runs and its row is there, so the closing of the viewer, which
+  // takes the ribbon with it, does not count.
+  const ribbonRestoredRef = useRef(false);
+  useEffect(() => {
+    if (!isOn) {
+      ribbonRestoredRef.current = false;
+      return;
+    }
+    if (!hasEngine || !hasRow) return;
+    if (!ribbonRestoredRef.current) {
+      ribbonRestoredRef.current = true;
+      if (ribbonOpen && !panelOpen) onOpenPanelRef.current();
+      return;
+    }
+    if (panelOpen !== ribbonOpen) publish({ ribbonOpen: panelOpen });
+  }, [isOn, hasEngine, hasRow, panelOpen, ribbonOpen, publish]);
   const onRemoveRef = useRef(onRemove);
   onRemoveRef.current = onRemove;
   const onUpdateRef = useRef(onUpdate);

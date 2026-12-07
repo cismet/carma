@@ -57,6 +57,11 @@ export type ObliqueViewerState = {
   title: string;
   /** whether the host shows the ribbon; the row's icon is blue then */
   panelOpen: boolean;
+  /**
+   * Whether the ribbon was open when the viewer last ran: it opens with the
+   * viewer only then, and stays closed by default
+   */
+  ribbonOpen: boolean;
   /** the flight the user chose; null is the first the route offers */
   seriesId: string | null;
   /** the flights to choose from, published by the engine */
@@ -98,6 +103,7 @@ export const OBLIQUE_STATE_DEFAULT: ObliqueViewerState = {
   isOn: false,
   title: strings.title,
   panelOpen: false,
+  ribbonOpen: false,
   seriesId: null,
   seriesOptions: [],
   jpegPreviews: true,
