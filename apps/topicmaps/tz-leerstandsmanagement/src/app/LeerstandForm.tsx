@@ -104,13 +104,75 @@ export const sizeClass = (qm?: number | null) => {
   return "größer 800 m²";
 };
 
-type VerfuegbarModus = "sofort" | "unbekannt" | "monat";
+type DatumModus = "sofort" | "unbekannt" | "monat";
 
-const VERFUEGBAR_OPTIONS: { value: VerfuegbarModus; label: string }[] = [
+const DATUM_OPTIONS: { value: DatumModus; label: string }[] = [
   { value: "sofort", label: "sofort (heute)" },
   { value: "monat", label: "Monat/Jahr" },
   { value: "unbekannt", label: "unbekannt" },
 ];
+
+const datumFromStored = (stored: string | null) => {
+  const date = stored ? dayjs(stored) : undefined;
+  return date?.isValid()
+    ? { modus: "monat" as const, monat: date }
+    : { modus: "unbekannt" as const, monat: undefined };
+};
+
+const storedDatumOf = (
+  modus: DatumModus,
+  monat: Dayjs | undefined,
+  stored: string | null | undefined
+): string | null => {
+  if (modus === "sofort") return dayjs().format("YYYY-MM-DD");
+  if (modus !== "monat" || !monat) return null;
+  if (stored && monat.isSame(dayjs(stored), "month")) return stored;
+  return monat.startOf("month").format("YYYY-MM-DD");
+};
+
+const datumText = (modus: DatumModus, monat: Dayjs | undefined) =>
+  modus === "sofort"
+    ? "sofort (heute)"
+    : modus === "monat"
+    ? monat?.format("MM/YYYY") ?? "Monat fehlt"
+    : "unbekannt";
+
+const DatumField = ({
+  label,
+  modus,
+  monat,
+  onModus,
+  onMonat,
+}: {
+  label: string;
+  modus: DatumModus;
+  monat?: Dayjs;
+  onModus: (modus: DatumModus) => void;
+  onMonat: (monat: Dayjs | undefined) => void;
+}) => (
+  <>
+    <Label required gap>
+      {label}
+    </Label>
+    <Chips options={DATUM_OPTIONS} value={modus} onChange={onModus} />
+    {modus === "monat" && (
+      <div className="ls-cond">
+        <div className="ls-cond-title" style={{ marginBottom: 10 }}>
+          Monat und Jahr
+        </div>
+        <DatePicker
+          className="ls-month"
+          picker="month"
+          format="MM/YYYY"
+          placeholder="Monat wählen"
+          inputReadOnly
+          value={monat}
+          onChange={(value) => onMonat(value ?? undefined)}
+        />
+      </div>
+    )}
+  </>
+);
 
 interface Draft {
   photos: Record<PhotoField, CapturedPhoto[]>;
@@ -129,7 +191,7 @@ interface Draft {
   sonstige_hinweise: string;
   quelle?: string;
   link: string;
-  verfuegbarModus: VerfuegbarModus;
+  verfuegbarModus: DatumModus;
   verfuegbarMonat?: Dayjs;
 }
 
@@ -192,9 +254,7 @@ const draftFromExisting = (existing: LeerstandProperties): Draft => {
       .filter((f) => f.artKey === group.artKey)
       .map((f) => ({ id: storedPhotoId(f), url: f.link }));
   }
-  const verfuegbar = existing.verfuegbar
-    ? dayjs(existing.verfuegbar)
-    : undefined;
+  const verfuegbar = datumFromStored(existing.verfuegbar);
   return {
     ...draft,
     zus_adressangabe: existing.zus_adressangabe ?? "",
@@ -213,8 +273,8 @@ const draftFromExisting = (existing: LeerstandProperties): Draft => {
     sonstige_hinweise: existing.sonstige_hinweise ?? "",
     quelle: existing.quelle ?? undefined,
     link: existing.link ?? "",
-    verfuegbarModus: verfuegbar?.isValid() ? "monat" : "unbekannt",
-    verfuegbarMonat: verfuegbar?.isValid() ? verfuegbar : undefined,
+    verfuegbarModus: verfuegbar.modus,
+    verfuegbarMonat: verfuegbar.monat,
   };
 };
 
@@ -416,21 +476,6 @@ export const LeerstandForm = ({
       }
 
       setProgress("Datensatz wird gespeichert …");
-      let verfuegbar: string | null = null;
-      if (
-        existing?.verfuegbar &&
-        draft.verfuegbarModus === "monat" &&
-        draft.verfuegbarMonat?.isSame(dayjs(existing.verfuegbar), "month")
-      ) {
-        verfuegbar = existing.verfuegbar;
-      } else if (draft.verfuegbarModus === "sofort") {
-        verfuegbar = dayjs().format("YYYY-MM-DD");
-      } else if (draft.verfuegbarModus === "monat" && draft.verfuegbarMonat) {
-        verfuegbar = draft.verfuegbarMonat
-          .startOf("month")
-          .format("YYYY-MM-DD");
-      }
-
       const input: LeerstandInput = {
         zus_adressangabe: trimmed(draft.zus_adressangabe),
         flaechengroesse: flaeche!,
@@ -448,7 +493,11 @@ export const LeerstandForm = ({
         sonstige_hinweise: trimmed(draft.sonstige_hinweise),
         quelle: draft.quelle!,
         link: trimmed(draft.link),
-        verfuegbar,
+        verfuegbar: storedDatumOf(
+          draft.verfuegbarModus,
+          draft.verfuegbarMonat,
+          existing?.verfuegbar
+        ),
         photos,
       };
       if (existing) {
@@ -620,12 +669,7 @@ export const LeerstandForm = ({
     },
     {
       k: "Verfügbar",
-      v:
-        draft.verfuegbarModus === "sofort"
-          ? "sofort (heute)"
-          : draft.verfuegbarModus === "monat"
-          ? draft.verfuegbarMonat?.format("MM/YYYY") ?? "Monat fehlt"
-          : "unbekannt",
+      v: datumText(draft.verfuegbarModus, draft.verfuegbarMonat),
       miss: draft.verfuegbarModus === "monat" && !draft.verfuegbarMonat,
     },
     { k: "Quelle", v: draft.quelle ?? FEHLT, miss: !draft.quelle },
@@ -817,30 +861,13 @@ export const LeerstandForm = ({
             </div>
           )}
 
-          <Label required gap>
-            Verfügbar seit/ab
-          </Label>
-          <Chips
-            options={VERFUEGBAR_OPTIONS}
-            value={draft.verfuegbarModus}
-            onChange={(v) => set("verfuegbarModus", v)}
+          <DatumField
+            label="Verfügbar seit/ab"
+            modus={draft.verfuegbarModus}
+            monat={draft.verfuegbarMonat}
+            onModus={(v) => set("verfuegbarModus", v)}
+            onMonat={(v) => set("verfuegbarMonat", v)}
           />
-          {draft.verfuegbarModus === "monat" && (
-            <div className="ls-cond">
-              <div className="ls-cond-title" style={{ marginBottom: 10 }}>
-                Monat und Jahr
-              </div>
-              <DatePicker
-                className="ls-month"
-                picker="month"
-                format="MM/YYYY"
-                placeholder="Monat wählen"
-                inputReadOnly
-                value={draft.verfuegbarMonat}
-                onChange={(value) => set("verfuegbarMonat", value ?? undefined)}
-              />
-            </div>
-          )}
 
           <Label required gap>
             Quelle
