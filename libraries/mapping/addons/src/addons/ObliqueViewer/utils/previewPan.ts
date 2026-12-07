@@ -42,18 +42,79 @@ export const setPanOffset = (map: MaplibreMap, offset: PanOffset): void => {
   map.jumpTo({ padding: paddingForPan(offset) }, PAN_EVENT);
 };
 
+/*
+ * Past the point where the photo covers the screen, the map is hidden
+ * under it, and narrowing the map's field of view further would only load
+ * finer tiles nobody sees. From there the photo alone grows: the photo
+ * scale enlarges it about the screen centre, on top of the size the
+ * camera gives it. The map keeps the shift that scale undoes, so the
+ * photo's own shift is the map's times the scale, and back at scale 1 the
+ * two meet again where they were.
+ */
+
+const photoScales = new WeakMap<MaplibreMap, number>();
+const photoScaleListeners = new WeakMap<MaplibreMap, Set<() => void>>();
+
+/** how much the photo is enlarged beyond the size the camera gives it */
+export const readPhotoScale = (map: MaplibreMap): number =>
+  photoScales.get(map) ?? 1;
+
+/** sets the photo scale, at least 1, and tells those drawing the photo */
+export const setPhotoScale = (map: MaplibreMap, scale: number): void => {
+  const next = Math.max(1, scale);
+  if (Math.abs(next - readPhotoScale(map)) < 1e-9) return;
+  if (next - 1 < 1e-9) photoScales.delete(map);
+  else photoScales.set(map, next);
+  photoScaleListeners.get(map)?.forEach((listener) => listener());
+};
+
+/** calls `listener` whenever the photo scale changes */
+export const onPhotoScale = (
+  map: MaplibreMap,
+  listener: () => void
+): (() => void) => {
+  let listeners = photoScaleListeners.get(map);
+  if (!listeners) {
+    listeners = new Set();
+    photoScaleListeners.set(map, listeners);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+/** the photo's shift on the screen: the map's, grown with the photo scale */
+export const readPreviewPan = (map: MaplibreMap): PanOffset => {
+  const { x, y } = readPanOffset(map);
+  const scale = readPhotoScale(map);
+  return { x: x * scale, y: y * scale };
+};
+
+/** shifts the photo to `offset`, the map by what the photo scale leaves */
+export const setPreviewPan = (map: MaplibreMap, offset: PanOffset): void => {
+  const scale = readPhotoScale(map);
+  setPanOffset(map, { x: offset.x / scale, y: offset.y / scale });
+};
+
 /** back to the unshifted view, before a flight or when the preview closes */
 export const resetPreviewPan = (map: MaplibreMap): void => {
+  setPhotoScale(map, 1);
   if (isPanned(map)) setPanOffset(map, NO_PAN);
 };
 
 /**
- * What the open preview tells the wheel zoom: the offset that keeps the
- * screen centre's spot on the photo in place when the photo grows by
- * `scale`, kept within the photo's edges at the new size.
+ * What the open preview tells the wheel zoom, all relative to the photo's
+ * size on the screen now: the offset that keeps the screen centre's spot
+ * on the photo in place when the photo grows by `scale` (kept within the
+ * photo's edges at the new size), the growth at which the photo covers
+ * the screen, and the growth at which the photo reaches its largest size
+ * (null while the photo's pixel size is not known).
  */
 export type PreviewPanController = {
   offsetForScale: (scale: number) => PanOffset;
+  coverScale: () => number | null;
+  maxScale: () => number | null;
 };
 
 const controllers = new WeakMap<MaplibreMap, PreviewPanController>();

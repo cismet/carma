@@ -8,7 +8,12 @@ import {
   type TweenHandle,
 } from "../utils/cameraMath";
 import { setFov, tweenFov } from "../utils/obliqueCamera";
-import { paddingForPan, previewPanController } from "../utils/previewPan";
+import {
+  paddingForPan,
+  previewPanController,
+  readPhotoScale,
+  setPhotoScale,
+} from "../utils/previewPan";
 
 /**
  * The wheel changes the field of view instead of the zoom while the viewer
@@ -25,6 +30,12 @@ import { paddingForPan, previewPanController } from "../utils/previewPan";
  * stream is smooth already and carries its own momentum, and the map only
  * redraws while events arrive. A mouse wheel notch is one big step and is
  * still eased, chained onto a running notch's target.
+ *
+ * With a preview open the wheel steers the angle the photo is seen at.
+ * The map's field of view narrows only until the photo covers the screen
+ * (and not below the dataset's floor); past that the photo alone grows,
+ * up to three times full detail (see `usePreviewPan`), and the map stays as it is
+ * under it. Without a preview the dataset's floor is the limit.
  */
 
 const WHEEL_ZOOM_DELTA = 0.08;
@@ -61,18 +72,33 @@ const readWheelZoomDelta = (event: WheelEvent): number => {
   return steps * WHEEL_ZOOM_DELTA;
 };
 
+const tanHalf = (fovDeg: number): number => Math.tan((fovDeg * Math.PI) / 360);
+const fovOfTanHalf = (value: number): number => (360 / Math.PI) * Math.atan(value);
+
+/** the angle the photo is seen at: the map's, narrowed by the photo scale */
+const effectiveFov = (map: MaplibreMap): number =>
+  fovOfTanHalf(tanHalf(map.getVerticalFieldOfView()) / readPhotoScale(map));
+
+/** the narrowest angle the wheel may reach from `base` */
+const narrowestFov = (map: MaplibreMap, base: number, minFovDeg: number): number => {
+  const largest = previewPanController(map)?.maxScale();
+  if (largest == null) return Math.min(minFovDeg, base);
+  // the photo at its largest; a photo already past it is not pushed back
+  return Math.min(fovOfTanHalf(tanHalf(effectiveFov(map)) / largest), base);
+};
+
 /** the fov one wheel event asks for, starting from `base` */
 const fovAfterWheel = (
   event: WheelEvent,
   base: number,
-  minFovDeg: number,
+  narrowest: number,
   maxFovDeg: number
 ): number | null => {
   const delta = readWheelZoomDelta(event);
   if (delta <= 0) return null;
   const next = clamp(
     event.deltaY > 0 ? base * (1 + delta) : base / (1 + delta),
-    minFovDeg,
+    narrowest,
     maxFovDeg
   );
   return Math.abs(next - base) < 1e-4 ? null : next;
@@ -90,21 +116,50 @@ const isWheelNotch = (
     (previousWasNotch || msSincePrevious > NOTCH_PAUSE_MS));
 
 /**
- * fov and zoom moved together so the camera stays put. A panned preview's
- * shift grows with the photo, so the spot at the screen centre stays.
+ * The photo seen at `fovDeg`, the camera staying put. A preview's shift
+ * grows with the photo, so the spot at the screen centre stays. The map's
+ * fov follows down to where the photo covers the screen, or to
+ * `minFovDeg`; the photo scale makes up the rest. Every fov step re-solves
+ * the zoom so the camera does not move.
  */
-export const applyFovKeepingCamera = (map: MaplibreMap, fovDeg: number): void => {
-  const currentFov = map.getVerticalFieldOfView();
-  const zoom = zoomKeepingCameraForFov(map.getZoom(), currentFov, fovDeg);
+export const applyFovKeepingCamera = (
+  map: MaplibreMap,
+  fovDeg: number,
+  minFovDeg: number,
+  maxFovDeg: number
+): void => {
+  const mapFov = map.getVerticalFieldOfView();
   const pan = previewPanController(map);
+  if (!pan) {
+    const zoom = zoomKeepingCameraForFov(map.getZoom(), mapFov, fovDeg);
+    setFov(map, fovDeg);
+    map.jumpTo({ zoom }, { obliqueFov: true });
+    return;
+  }
+  const seenFov = effectiveFov(map);
   // the photo's size goes with the focal length, 1 / tan(fov / 2)
-  const scale =
-    Math.tan((currentFov * Math.PI) / 360) / Math.tan((fovDeg * Math.PI) / 360);
-  setFov(map, fovDeg);
+  const offset = pan.offsetForScale(tanHalf(seenFov) / tanHalf(fovDeg));
+  const cover = pan.coverScale();
+  const floor = Math.min(
+    maxFovDeg,
+    Math.max(
+      minFovDeg,
+      cover == null ? minFovDeg : fovOfTanHalf(tanHalf(seenFov) / cover)
+    )
+  );
+  const nextMapFov = Math.max(fovDeg, floor);
+  const photoScale = tanHalf(nextMapFov) / tanHalf(fovDeg);
+  const zoom = zoomKeepingCameraForFov(map.getZoom(), mapFov, nextMapFov);
+  if (Math.abs(nextMapFov - mapFov) > 1e-9) setFov(map, nextMapFov);
   map.jumpTo(
-    pan ? { zoom, padding: paddingForPan(pan.offsetForScale(scale)) } : { zoom },
+    {
+      zoom,
+      padding: paddingForPan({ x: offset.x / photoScale, y: offset.y / photoScale }),
+    },
     { obliqueFov: true }
   );
+  // after the map, so whoever redraws on it reads the new camera too
+  setPhotoScale(map, photoScale);
 };
 
 type WheelHandler = {
@@ -145,7 +200,7 @@ const wheelHandler = ({
       pending = null;
       return;
     }
-    applyFovKeepingCamera(map, pending);
+    applyFovKeepingCamera(map, pending, minFovDeg, maxFovDeg);
     pending = null;
   };
 
@@ -160,10 +215,11 @@ const wheelHandler = ({
       previousTime = event.timeStamp;
       previousWasNotch = notch;
       if (notch) {
+        const base = notchTarget ?? pending ?? effectiveFov(map);
         const next = fovAfterWheel(
           event,
-          notchTarget ?? pending ?? map.getVerticalFieldOfView(),
-          minFovDeg,
+          base,
+          narrowestFov(map, base, minFovDeg),
           maxFovDeg
         );
         if (next === null) return;
@@ -173,20 +229,22 @@ const wheelHandler = ({
           map,
           next,
           NOTCH_ANIMATION_MS,
-          (fov) => applyFovKeepingCamera(map, fov),
+          (fov) => applyFovKeepingCamera(map, fov, minFovDeg, maxFovDeg),
           () => {
             if (notchTarget === next) notchTarget = null;
             notchTween = null;
-          }
+          },
+          effectiveFov(map)
         );
         return;
       }
       // a smooth step takes over from a notch still easing
       cancelNotch();
+      const base = pending ?? effectiveFov(map);
       const next = fovAfterWheel(
         event,
-        pending ?? map.getVerticalFieldOfView(),
-        minFovDeg,
+        base,
+        narrowestFov(map, base, minFovDeg),
         maxFovDeg
       );
       if (next === null) return;
