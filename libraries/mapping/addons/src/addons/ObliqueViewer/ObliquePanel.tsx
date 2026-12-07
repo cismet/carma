@@ -63,6 +63,45 @@ const IconButton = ({
   </Tooltip>
 );
 
+/** one key of the arrow block; turn keys sit on grey to read as another kind */
+const KeyCap = ({
+  label,
+  icon,
+  disabled,
+  turn,
+  onClick,
+}: {
+  label: string;
+  icon: IconDefinition;
+  disabled?: boolean;
+  turn?: boolean;
+  onClick: () => void;
+}) => (
+  <Tooltip title={label} placement="top">
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-[26px] w-[30px] cursor-pointer items-center justify-center border-0 text-xs text-gray-700 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-transparent ${
+        turn ? "bg-gray-50 disabled:hover:bg-gray-50" : "bg-white"
+      }`}
+    >
+      <FontAwesomeIcon icon={icon} />
+    </button>
+  </Tooltip>
+);
+
+/**
+ * The arrow keys as one block, like a keyboard's: turn, ahead, turn on
+ * top; left, back, right below.
+ */
+const ArrowKeys = ({ children }: { children: ReactNode }) => (
+  <div className="grid shrink-0 grid-cols-3 gap-px overflow-hidden rounded-lg border border-solid border-gray-200 bg-gray-200 shadow-sm">
+    {children}
+  </div>
+);
+
 const Divider = () => <span className="h-7 w-px shrink-0 bg-gray-200" />;
 
 const Section = ({
@@ -264,7 +303,7 @@ export const ObliquePanel = () => {
     [activeDirection]
   );
   const arrow = (direction: CardinalDirection, icon: IconDefinition, title: string) => (
-    <IconButton
+    <KeyCap
       label={title}
       icon={icon}
       disabled={held || !siblingIds[direction]}
@@ -282,7 +321,12 @@ export const ObliquePanel = () => {
 
   return (
     <div
-      className="relative w-[100vw] sm:w-[86vw] sm:max-w-[680px] md:max-w-[760px] shrink-0 bg-white rounded-[10px] px-4 py-2 shadow-lg"
+      className={`relative max-w-[100vw] shrink-0 bg-white rounded-[10px] px-4 py-2 shadow-lg ${
+        // collapsed it is as wide as its controls; the sliders below need room
+        expanded
+          ? "w-[100vw] sm:w-[86vw] sm:max-w-[680px] md:max-w-[760px]"
+          : "w-max"
+      }`}
       data-test-id="oblique-viewer"
     >
       {/* No title here: the layer-bar row the ribbon hangs off already carries
@@ -299,30 +343,34 @@ export const ObliquePanel = () => {
             <Divider />
           </>
         )}
-        <IconButton
-          label={strings.rotateLeft}
-          icon={faRotateLeft}
-          disabled={held}
-          onClick={() => sendRequest({ type: "rotate", clockwise: false })}
-        />
         <SectorSwitch
           active={activeDirection}
           disabled={held}
           onSelect={(direction) => sendRequest({ type: "rotateTo", direction })}
         />
-        <IconButton
-          label={strings.rotateRight}
-          icon={faRotateRight}
-          disabled={held}
-          onClick={() => sendRequest({ type: "rotate", clockwise: true })}
-        />
 
         <Divider />
 
-        {arrow(slots.bottomDir, faArrowUp, strings.siblingUp)}
-        {arrow(slots.rightDir, faArrowLeft, strings.siblingLeft)}
-        {arrow(slots.topDir, faArrowDown, strings.siblingDown)}
-        {arrow(slots.leftDir, faArrowRight, strings.siblingRight)}
+        <ArrowKeys>
+          <KeyCap
+            label={strings.rotateLeft}
+            icon={faRotateLeft}
+            turn
+            disabled={held}
+            onClick={() => sendRequest({ type: "rotate", clockwise: false })}
+          />
+          {arrow(slots.bottomDir, faArrowUp, strings.siblingUp)}
+          <KeyCap
+            label={strings.rotateRight}
+            icon={faRotateRight}
+            turn
+            disabled={held}
+            onClick={() => sendRequest({ type: "rotate", clockwise: true })}
+          />
+          {arrow(slots.rightDir, faArrowLeft, strings.siblingLeft)}
+          {arrow(slots.topDir, faArrowDown, strings.siblingDown)}
+          {arrow(slots.leftDir, faArrowRight, strings.siblingRight)}
+        </ArrowKeys>
 
         <Divider />
 
