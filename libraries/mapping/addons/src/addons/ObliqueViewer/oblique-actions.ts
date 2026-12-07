@@ -32,6 +32,15 @@ export type ObliqueCommand =
   | { type: "flyToImage" }
   | { type: "closePreview" };
 
+/** one flight the year switch offers */
+export type ObliqueSeriesOption = {
+  id: string;
+  /** what the switch shows, e.g. "2026" */
+  label: string;
+  /** the switch's tooltip */
+  title: string;
+};
+
 /** a command with the sequence number that tells one request from the next */
 export type ObliqueRequest = ObliqueCommand & { seq: number };
 
@@ -41,6 +50,15 @@ export type ObliqueViewerState = {
   title: string;
   /** whether the host shows the ribbon; the row's icon is blue then */
   panelOpen: boolean;
+  /** the flight the user chose; null is the first the route offers */
+  seriesId: string | null;
+  /** the flights to choose from, published by the engine */
+  seriesOptions: ObliqueSeriesOption[];
+  /**
+   * Whether the running flight has the JPEG quality levels: without them
+   * there is no "HQ" and nothing to download or open
+   */
+  jpegPreviews: boolean;
   /** the dataset is being fetched or indexed */
   isLoading: boolean;
   isAllDataReady: boolean;
@@ -68,6 +86,9 @@ export const OBLIQUE_STATE_DEFAULT: ObliqueViewerState = {
   isOn: false,
   title: strings.title,
   panelOpen: false,
+  seriesId: null,
+  seriesOptions: [],
+  jpegPreviews: true,
   isLoading: false,
   isAllDataReady: false,
   error: null,
@@ -104,14 +125,26 @@ const sameLook = (a: ObliqueBackdropLook, b: ObliqueBackdropLook): boolean =>
   a.contrast === b.contrast &&
   a.saturation === b.saturation;
 
-/** "N · 12_034_1700123", what the row and the ribbon call the selected image */
+/** the flight running: the chosen one, or the first on offer */
+export const activeSeriesOption = (
+  seriesId: string | null,
+  options: readonly ObliqueSeriesOption[]
+): ObliqueSeriesOption | undefined =>
+  options.find(({ id }) => id === seriesId) ?? options[0];
+
+/**
+ * "2026 · N · FW_05_7206", what the row and the ribbon call the selected
+ * image; the year only when there is more than one to choose from
+ */
 export const formatImageLabel = (
   direction: CardinalDirection | null,
-  imageId: string | null
+  imageId: string | null,
+  seriesLabel?: string
 ): string => {
   if (!imageId) return "…";
+  const year = seriesLabel ? `${seriesLabel} · ` : "";
   const letter = direction === null ? "" : `${cardinalLetter(direction)} · `;
-  return `${letter}${imageId}`;
+  return `${year}${letter}${imageId}`;
 };
 
 /**
@@ -149,6 +182,19 @@ const samePatch = (state: ObliqueViewerState, patch: Patch): boolean =>
     const previous = state[key];
     if (key === "backdropLook") {
       return sameLook(previous as ObliqueBackdropLook, next as ObliqueBackdropLook);
+    }
+    if (key === "seriesOptions") {
+      const a = previous as ObliqueSeriesOption[];
+      const b = next as ObliqueSeriesOption[];
+      return (
+        a.length === b.length &&
+        a.every(
+          (option, i) =>
+            option.id === b[i].id &&
+            option.label === b[i].label &&
+            option.title === b[i].title
+        )
+      );
     }
     if (key === "siblingIds") {
       const a = previous as ObliqueViewerState["siblingIds"];
@@ -230,6 +276,27 @@ export const useObliqueViewerActions = () => {
     [publish]
   );
 
+  /**
+   * Another flight: the selection belongs to the old one and goes; the
+   * engine loads the new flight and picks its image anew.
+   */
+  const setSeries = useCallback(
+    (seriesId: string) =>
+      setState((previous) =>
+        previous.seriesId === seriesId
+          ? previous
+          : {
+              ...previous,
+              seriesId,
+              selectedImageId: null,
+              selectedCameraId: null,
+              siblingIds: {},
+              downloadUrl: null,
+            }
+      ),
+    [setState]
+  );
+
   /** the ribbon's commands; each gets a fresh sequence number */
   const sendRequest = useCallback(
     (command: ObliqueCommand) =>
@@ -251,12 +318,19 @@ export const useObliqueViewerActions = () => {
 
   return {
     ...state,
-    label: formatImageLabel(state.activeDirection, state.selectedImageId),
+    label: formatImageLabel(
+      state.activeDirection,
+      state.selectedImageId,
+      state.seriesOptions.length > 1
+        ? activeSeriesOption(state.seriesId, state.seriesOptions)?.label
+        : undefined
+    ),
     publish,
     setOn,
     toggle,
     setPanelOpen,
     setPreviewQuality,
+    setSeries,
     setBackdropLook,
     resetLook,
     sendRequest,

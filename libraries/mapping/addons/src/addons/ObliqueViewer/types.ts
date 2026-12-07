@@ -149,12 +149,56 @@ export type InteriorOrientationOffset = { xOffset: number; yOffset: number };
 export type UpVectorMapping = { rowIndex: 0 | 1 | 2; negate: boolean };
 
 /**
+ * One camera of a flight, from its calibration: sensor size, principal
+ * point and focal length, all in the delivered image's pixels.
+ */
+export type ObliqueCameraCalibration = {
+  widthPx: number;
+  heightPx: number;
+  principalPointPx: [x: number, y: number];
+  focalLengthPx: number;
+};
+
+/** how a flight's image metadata is served */
+export type ObliqueMetadataFormat =
+  /** one JSON map of id to UTM position and grid rotation, plus a footprints GeoJSON */
+  | "legacy"
+  /** one compact ECEF catalogue (#822's "OBCQ0002"); footprints are worked out from the poses */
+  | "compact";
+
+/**
  * One flight's worth of oblique images: where the metadata and the previews
  * are, how the cameras were mounted, and how the viewer should move.
  */
 export type ObliqueDataset = {
+  /** stable key of the flight, kept in the viewer's stored state */
+  id: string;
+  /** what the year switch shows, e.g. "2024" */
+  label: string;
+  /** the switch's tooltip, e.g. "Befliegung März 2024" */
+  title: string;
+  /** default "legacy" */
+  metadataFormat?: ObliqueMetadataFormat;
+  /** the legacy JSON map, or the compact catalogue */
   exteriorOrientationsURI: string;
-  footprintsURI: string;
+  /** needed by the legacy format; the compact one has no footprints file */
+  footprintsURI?: string;
+  /**
+   * The cameras of a compact catalogue to load, by the catalogue's camera
+   * key; a camera not listed (the nadir one) is left out.
+   */
+  cameras?: Record<string, ObliqueCameraCalibration>;
+  /**
+   * Whether the JPEG quality levels exist under `previewPath/<level>/`.
+   * Default true; without them the preview is the AVIF pyramid alone and
+   * there is nothing to download.
+   */
+  jpegPreviews?: boolean;
+  /**
+   * tan of the half field of view along the sensor's long edge. Default:
+   * the 2024 flight's tuned value (`PREVIEW_IMAGE_BASE_SCALE_FACTOR`).
+   */
+  previewScaleFactor?: number;
   /** the CRS of the exterior orientations' x, y */
   crs: "EPSG:25832";
   previewPath: string;

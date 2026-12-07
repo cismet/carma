@@ -3,6 +3,8 @@ import {
   OBLIQUE_2024_EXT_ORI_UTM32_URI,
   OBLIQUE_2024_FPRFC_GEOJSON_URI,
   OBLIQUE_2024_PREVIEW_PATH,
+  OBLIQUE_2026_CATALOG_URI,
+  OBLIQUE_2026_PATH,
 } from "@carma-commons/resources";
 import { CardinalDirectionClockwise } from "@carma-geo/data-structures";
 import type { Positions } from "@carma-mapping/map-controls-layout";
@@ -11,16 +13,23 @@ import { PREVIEW_QUALITY } from "./constants";
 import type {
   InteriorOrientationOffset,
   ObliqueBackdropLook,
+  ObliqueCameraCalibration,
   ObliqueDataset,
   ObliqueHeightDatum,
+  UpVectorMapping,
 } from "./types";
 
 /**
- * What a route declares to mount the viewer. Everything about the flight is
- * data in the dataset; a route that just wants the Wuppertal 2024 flight
- * declares the bare kind.
+ * What a route declares to mount the viewer. Everything about a flight is
+ * data in its dataset; a route that wants the Wuppertal flights declares the
+ * bare kind. The dataset fields given here go on top of every flight.
  */
 export type ObliqueViewerConfig = Partial<ObliqueDataset> & {
+  /**
+   * The flights the user switches between, the first one being the default.
+   * Default: Wuppertal 2024 and 2026 (`WUPPERTAL_OBLIQUE_DATASETS`).
+   */
+  datasets?: ObliqueDataset[];
   /**
    * Whether the control column gets a button toggling the viewer. Default:
    * true; the row in the layer bar is the addon's face while it runs, the
@@ -147,6 +156,10 @@ const INTERIOR_ORIENTATION_OFFSETS = Object.fromEntries(
 
 /** the Wuppertal 2024 flight, as the Cesium viewer had it configured */
 export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
+  id: "wuppertal-2024",
+  label: "2024",
+  title: "Befliegung März 2024",
+  metadataFormat: "legacy",
   exteriorOrientationsURI: OBLIQUE_2024_EXT_ORI_UTM32_URI,
   footprintsURI: OBLIQUE_2024_FPRFC_GEOJSON_URI,
   crs: "EPSG:25832",
@@ -211,8 +224,95 @@ export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
   },
 };
 
+/**
+ * The 2026 flight's four oblique cameras (the nadir camera is left out),
+ * from the calibration in the flight's series config
+ * (`https://wupp-oblique.cismet.de/series-config-ecef-v2.json`): 124 mm
+ * lenses, 355.87 pixels per millimetre. The side cameras' principal point
+ * sits a sixth of the image height above the centre.
+ */
+const CAMERAS_2026: Record<string, ObliqueCameraCalibration> = {
+  O42_434S024481410408_skyup_FW: {
+    widthPx: 19136,
+    heightPx: 12736,
+    principalPointPx: [9567.5, 6367.5],
+    focalLengthPx: 44128.113879004,
+  },
+  O42_434S024481410408_skyup_BW: {
+    widthPx: 19136,
+    heightPx: 12736,
+    principalPointPx: [9567.5, 6367.5],
+    focalLengthPx: 44128.113879004,
+  },
+  O42_434S024481410408_skyup_LE: {
+    widthPx: 12736,
+    heightPx: 19136,
+    principalPointPx: [6367.5, 6364.653],
+    focalLengthPx: 44128.113879004,
+  },
+  O42_434S024481410408_skyup_RI: {
+    widthPx: 12736,
+    heightPx: 19136,
+    principalPointPx: [6367.5, 6364.653],
+    focalLengthPx: 44128.113879004,
+  },
+};
+
+/** the image's up is the camera's y axis for every 2026 camera, as in the series config */
+const UP_VECTOR_2026: UpVectorMapping = { rowIndex: 1, negate: true };
+
+/**
+ * The principal point's offset from the image centre as a fraction of the
+ * image size, which is what the preview's translate takes.
+ */
+const offsetFromCalibration = ({
+  widthPx,
+  heightPx,
+  principalPointPx: [x, y],
+}: ObliqueCameraCalibration): InteriorOrientationOffset => ({
+  xOffset: ((widthPx - 1) / 2 - x) / widthPx,
+  yOffset: ((heightPx - 1) / 2 - y) / heightPx,
+});
+
+/**
+ * The Wuppertal 2026 flight: the same strips as 2024 (the cameras look
+ * along the same four headings, 34° off north), served as one compact
+ * catalogue and as AVIF pyramids only.
+ */
+export const WUPPERTAL_OBLIQUE_2026: ObliqueDataset = {
+  ...WUPPERTAL_OBLIQUE_2024,
+  id: "wuppertal-2026",
+  label: "2026",
+  title: "Befliegung April 2026",
+  metadataFormat: "compact",
+  exteriorOrientationsURI: OBLIQUE_2026_CATALOG_URI,
+  footprintsURI: undefined,
+  cameras: CAMERAS_2026,
+  previewPath: OBLIQUE_2026_PATH,
+  avifPyramidPath: `${OBLIQUE_2026_PATH}/image`,
+  jpegPreviews: false,
+  previewScaleFactor: 19136 / 2 / 44128.113879004,
+  cameraIdToDirection: { EVEN: {}, ODD: {} },
+  cameraIdToUpVector: Object.fromEntries(
+    Object.keys(CAMERAS_2026).map((id) => [id, UP_VECTOR_2026])
+  ),
+  interiorOrientationOffsets: Object.fromEntries(
+    Object.entries(CAMERAS_2026).map(([id, camera]) => [
+      id,
+      offsetFromCalibration(camera),
+    ])
+  ),
+};
+
+/** the flights the switch offers, the default first */
+export const WUPPERTAL_OBLIQUE_DATASETS: ObliqueDataset[] = [
+  WUPPERTAL_OBLIQUE_2024,
+  WUPPERTAL_OBLIQUE_2026,
+];
+
 /** the config keys that describe the viewer rather than the flight */
 const VIEWER_ONLY_KEYS = new Set<string>([
+  "datasets",
   "showControl",
   "controlPosition",
   "controlOrder",
@@ -223,28 +323,37 @@ const VIEWER_ONLY_KEYS = new Set<string>([
   "heightOffset",
 ]);
 
-/** the dataset a config describes: the preset with the config's fields on top */
-export const resolveDataset = (
+/** one flight with the config's fields on top */
+const withConfig = (
+  preset: ObliqueDataset,
+  dataset: Partial<ObliqueDataset>
+): ObliqueDataset => ({
+  ...preset,
+  ...dataset,
+  animations: {
+    ...preset.animations,
+    ...(dataset.animations ?? {}),
+  },
+  footprintsStyle: {
+    ...preset.footprintsStyle,
+    ...(dataset.footprintsStyle ?? {}),
+  },
+  imagePreviewStyle: {
+    ...preset.imagePreviewStyle,
+    ...(dataset.imagePreviewStyle ?? {}),
+  },
+});
+
+/** the flights a config offers, each with the config's fields on top */
+export const resolveDatasets = (
   config: ObliqueViewerConfig | undefined
-): ObliqueDataset => {
-  if (!config) return WUPPERTAL_OBLIQUE_2024;
+): ObliqueDataset[] => {
+  const presets = config?.datasets?.length
+    ? config.datasets
+    : WUPPERTAL_OBLIQUE_DATASETS;
+  if (!config) return presets;
   const dataset = Object.fromEntries(
     Object.entries(config).filter(([key]) => !VIEWER_ONLY_KEYS.has(key))
   ) as Partial<ObliqueDataset>;
-  return {
-    ...WUPPERTAL_OBLIQUE_2024,
-    ...dataset,
-    animations: {
-      ...WUPPERTAL_OBLIQUE_2024.animations,
-      ...(dataset.animations ?? {}),
-    },
-    footprintsStyle: {
-      ...WUPPERTAL_OBLIQUE_2024.footprintsStyle,
-      ...(dataset.footprintsStyle ?? {}),
-    },
-    imagePreviewStyle: {
-      ...WUPPERTAL_OBLIQUE_2024.imagePreviewStyle,
-      ...(dataset.imagePreviewStyle ?? {}),
-    },
-  };
+  return presets.map((preset) => withConfig(preset, dataset));
 };

@@ -2,7 +2,9 @@ export { ObliqueViewer } from "./ObliqueViewer";
 export { ObliquePanel, ObliqueInteractionPanel } from "./ObliquePanel";
 export {
   WUPPERTAL_OBLIQUE_2024,
-  resolveDataset,
+  WUPPERTAL_OBLIQUE_2026,
+  WUPPERTAL_OBLIQUE_DATASETS,
+  resolveDatasets,
   BACKDROP_LOOK_BOUNDS,
   BACKDROP_LOOK_DEFAULT,
   type ObliqueViewerConfig,
@@ -10,10 +12,12 @@ export {
 export {
   useObliqueViewerActions,
   formatImageLabel,
+  activeSeriesOption,
   resolveBackdropLook,
   OBLIQUE_STATE_DEFAULT,
   type ObliqueCommand,
   type ObliqueRequest,
+  type ObliqueSeriesOption,
   type ObliqueViewerState,
 } from "./oblique-actions";
 export {

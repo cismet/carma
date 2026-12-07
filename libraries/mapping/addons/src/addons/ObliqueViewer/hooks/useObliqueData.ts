@@ -16,6 +16,7 @@ import {
   mapExtOriArrToRecord,
   type DatasetConverter,
 } from "../utils/imageRecord";
+import { buildCompactData } from "../utils/compactRecords";
 import { degToRad } from "../utils/orientation";
 import {
   createRBushByCardinal,
@@ -55,7 +56,22 @@ const IDLE: ObliqueDataState = {
 const cache = new Map<string, Promise<ObliqueData>>();
 
 const cacheKey = (dataset: ObliqueDataset): string =>
-  `${dataset.exteriorOrientationsURI}|${dataset.footprintsURI}|${dataset.headingOffsetDeg}`;
+  `${dataset.id}|${dataset.exteriorOrientationsURI}|${dataset.footprintsURI ?? ""}|${dataset.headingOffsetDeg}`;
+
+/**
+ * The compact catalogue, unzipped. The server sends the gzip bytes as plain
+ * `application/octet-stream`, so the browser does not unpack them itself.
+ */
+const fetchCompactCatalog = async (url: string): Promise<Uint8Array> => {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) {
+    throw new Error(
+      `compact catalogue: ${response.status} ${response.statusText}`
+    );
+  }
+  const unzipped = response.body.pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(unzipped).arrayBuffer());
+};
 
 const fetchExteriorOrientations = async (
   url: string
@@ -98,6 +114,41 @@ const buildRecords = (
   return records;
 };
 
+const loadLegacyData = async (
+  dataset: ObliqueDataset,
+  converter: DatasetConverter
+): Promise<ObliqueData> => {
+  const { footprintsURI } = dataset;
+  if (!footprintsURI) {
+    throw new Error(`[OBLIQUE] ${dataset.id}: the legacy format needs a footprints file`);
+  }
+  const [orientations, footprintData] = await Promise.all([
+    fetchExteriorOrientations(dataset.exteriorOrientationsURI),
+    fetchGeoJson(footprintsURI),
+  ]);
+  const imageRecords = buildRecords(orientations, dataset, converter);
+  const centerTrees = createRBushByCardinal(
+    getFootprintCenterpoints(footprintData, converter)
+  );
+  return { imageRecords, footprintData, centerTrees };
+};
+
+const loadCompactData = async (
+  dataset: ObliqueDataset,
+  converter: DatasetConverter
+): Promise<ObliqueData> => {
+  const bytes = await fetchCompactCatalog(dataset.exteriorOrientationsURI);
+  const { imageRecords, footprintData } = await buildCompactData(
+    bytes,
+    dataset,
+    converter
+  );
+  const centerTrees = createRBushByCardinal(
+    getFootprintCenterpoints(footprintData, converter)
+  );
+  return { imageRecords, footprintData, centerTrees };
+};
+
 const loadData = (
   dataset: ObliqueDataset,
   converter: DatasetConverter
@@ -105,16 +156,10 @@ const loadData = (
   const key = cacheKey(dataset);
   const cached = cache.get(key);
   if (cached) return cached;
-  const loading = Promise.all([
-    fetchExteriorOrientations(dataset.exteriorOrientationsURI),
-    fetchGeoJson(dataset.footprintsURI),
-  ]).then(([orientations, footprintData]) => {
-    const imageRecords = buildRecords(orientations, dataset, converter);
-    const centerTrees = createRBushByCardinal(
-      getFootprintCenterpoints(footprintData, converter)
-    );
-    return { imageRecords, footprintData, centerTrees };
-  });
+  const loading =
+    dataset.metadataFormat === "compact"
+      ? loadCompactData(dataset, converter)
+      : loadLegacyData(dataset, converter);
   cache.set(key, loading);
   loading.catch(() => {
     // a failed fetch is not kept, so switching on again retries
