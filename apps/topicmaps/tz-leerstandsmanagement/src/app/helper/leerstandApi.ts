@@ -28,6 +28,7 @@ export interface LeerstandProperties {
   quelle: string | null;
   link: string | null;
   verfuegbar: string | null;
+  leerstand_seit: string | null;
   erfasser: string | null;
   erfassungsdatum: string | null;
   letzte_aenderung_nutzer: string | null;
@@ -70,6 +71,7 @@ interface LsInfoRow {
   quelle: string | null;
   link: string | null;
   verfuegbar: string | null;
+  leerstand_seit: string | null;
   erfasser: string | null;
   erfassungsdatum: string | null;
   letzte_aenderung_nutzer: string | null;
@@ -104,6 +106,7 @@ const LS_INFO_FIELDS = `
     quelle
     link
     verfuegbar
+    leerstand_seit
     erfasser
     erfassungsdatum
     letzte_aenderung_nutzer
@@ -159,6 +162,7 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
       quelle: row.quelle,
       link: row.link,
       verfuegbar: row.verfuegbar,
+      leerstand_seit: row.leerstand_seit,
       erfasser: row.erfasser,
       erfassungsdatum: row.erfassungsdatum,
       letzte_aenderung_nutzer: row.letzte_aenderung_nutzer,
@@ -230,8 +234,8 @@ export interface LeerstandInput {
   sonstige_hinweise?: string;
   quelle: string;
   link?: string;
-  /** ISO date (YYYY-MM-DD) or null for "unbekannt" */
   verfuegbar: string | null;
+  leerstand_seit: string | null;
   photos: NewLeerstandPhoto[];
 }
 
@@ -266,6 +270,7 @@ const columnsOf = (input: LeerstandInput) => ({
   quelle: input.quelle,
   link: input.link || null,
   verfuegbar: input.verfuegbar,
+  leerstand_seit: input.leerstand_seit,
 });
 
 const fotoInsertOf = (p: NewLeerstandPhoto) => ({
