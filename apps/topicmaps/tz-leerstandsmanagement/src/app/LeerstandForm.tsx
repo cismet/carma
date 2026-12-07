@@ -143,12 +143,14 @@ const DatumField = ({
   monat,
   onModus,
   onMonat,
+  noFuture,
 }: {
   label: string;
   modus: DatumModus;
   monat?: Dayjs;
   onModus: (modus: DatumModus) => void;
   onMonat: (monat: Dayjs | undefined) => void;
+  noFuture?: boolean;
 }) => (
   <>
     <Label required gap>
@@ -166,6 +168,9 @@ const DatumField = ({
           format="MM/YYYY"
           placeholder="Monat wählen"
           inputReadOnly
+          disabledDate={
+            noFuture ? (d) => d.isAfter(dayjs(), "month") : undefined
+          }
           value={monat}
           onChange={(value) => onMonat(value ?? undefined)}
         />
@@ -191,6 +196,8 @@ interface Draft {
   sonstige_hinweise: string;
   quelle?: string;
   link: string;
+  leerstandSeitModus: DatumModus;
+  leerstandSeitMonat?: Dayjs;
   verfuegbarModus: DatumModus;
   verfuegbarMonat?: Dayjs;
 }
@@ -206,7 +213,7 @@ const STEPS = [
   },
   {
     title: "Verfügbarkeit und Quelle",
-    hint: "Wann ist die Fläche frei und woher stammt die Information?",
+    hint: "Seit wann steht die Fläche leer, wann ist sie frei und woher stammt die Information?",
   },
   { title: "Prüfen und speichern", hint: "Letzter Blick vor dem Speichern." },
 ];
@@ -242,6 +249,7 @@ const emptyDraft = (geschosse?: number): Draft => ({
   ausstattung: "",
   sonstige_hinweise: "",
   link: "",
+  leerstandSeitModus: "sofort",
   verfuegbarModus: "sofort",
 });
 
@@ -254,6 +262,7 @@ const draftFromExisting = (existing: LeerstandProperties): Draft => {
       .filter((f) => f.artKey === group.artKey)
       .map((f) => ({ id: storedPhotoId(f), url: f.link }));
   }
+  const leerstandSeit = datumFromStored(existing.leerstand_seit);
   const verfuegbar = datumFromStored(existing.verfuegbar);
   return {
     ...draft,
@@ -273,14 +282,16 @@ const draftFromExisting = (existing: LeerstandProperties): Draft => {
     sonstige_hinweise: existing.sonstige_hinweise ?? "",
     quelle: existing.quelle ?? undefined,
     link: existing.link ?? "",
+    leerstandSeitModus: leerstandSeit.modus,
+    leerstandSeitMonat: leerstandSeit.monat,
     verfuegbarModus: verfuegbar.modus,
     verfuegbarMonat: verfuegbar.monat,
   };
 };
 
 const sameDraft = (a: Draft, b: Draft) => {
-  const { photos: pa, verfuegbarMonat: ma, ...ra } = a;
-  const { photos: pb, verfuegbarMonat: mb, ...rb } = b;
+  const { photos: pa, verfuegbarMonat: ma, leerstandSeitMonat: la, ...ra } = a;
+  const { photos: pb, verfuegbarMonat: mb, leerstandSeitMonat: lb, ...rb } = b;
   const photoIds = (photos: Draft["photos"]) =>
     PHOTO_GROUPS.map((g) => photos[g.name].map((p) => p.id).join(",")).join(
       "|"
@@ -288,6 +299,7 @@ const sameDraft = (a: Draft, b: Draft) => {
   return (
     photoIds(pa) === photoIds(pb) &&
     ma?.format("YYYY-MM") === mb?.format("YYYY-MM") &&
+    la?.format("YYYY-MM") === lb?.format("YYYY-MM") &&
     (Object.keys(ra) as (keyof typeof ra)[]).every((k) => ra[k] === rb[k]) &&
     Object.keys(ra).length === Object.keys(rb).length
   );
@@ -433,6 +445,9 @@ export const LeerstandForm = ({
   if (gastronomieJa && !trimmed(draft.gastronomie_begruendung)) {
     missing.push({ label: "Begründung Gastronomie fehlt", step: 2 });
   }
+  if (draft.leerstandSeitModus === "monat" && !draft.leerstandSeitMonat) {
+    missing.push({ label: "Monat des Leerstandsbeginns fehlt", step: 2 });
+  }
   if (draft.verfuegbarModus === "monat" && !draft.verfuegbarMonat) {
     missing.push({ label: "Monat der Verfügbarkeit fehlt", step: 2 });
   }
@@ -497,6 +512,11 @@ export const LeerstandForm = ({
           draft.verfuegbarModus,
           draft.verfuegbarMonat,
           existing?.verfuegbar
+        ),
+        leerstand_seit: storedDatumOf(
+          draft.leerstandSeitModus,
+          draft.leerstandSeitMonat,
+          existing?.leerstand_seit
         ),
         photos,
       };
@@ -666,6 +686,11 @@ export const LeerstandForm = ({
       miss:
         draft.gastronomie === undefined ||
         (gastronomieJa && !trimmed(draft.gastronomie_begruendung)),
+    },
+    {
+      k: "Leerstand seit",
+      v: datumText(draft.leerstandSeitModus, draft.leerstandSeitMonat),
+      miss: draft.leerstandSeitModus === "monat" && !draft.leerstandSeitMonat,
     },
     {
       k: "Verfügbar",
@@ -860,6 +885,15 @@ export const LeerstandForm = ({
               />
             </div>
           )}
+
+          <DatumField
+            label="Leerstand seit"
+            modus={draft.leerstandSeitModus}
+            monat={draft.leerstandSeitMonat}
+            onModus={(v) => set("leerstandSeitModus", v)}
+            onMonat={(v) => set("leerstandSeitMonat", v)}
+            noFuture
+          />
 
           <DatumField
             label="Verfügbar seit/ab"

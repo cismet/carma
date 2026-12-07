@@ -114,6 +114,9 @@ const SecondaryInfoModal = ({
                   "–"
                 )}
               </Descriptions.Item>
+              <Descriptions.Item label="Leerstand seit">
+                {p.leerstand_seit ? formatDate(p.leerstand_seit) : "unbekannt"}
+              </Descriptions.Item>
               <Descriptions.Item label="Verfügbar seit/ab">
                 {p.verfuegbar ? formatDate(p.verfuegbar) : "unbekannt"}
               </Descriptions.Item>
