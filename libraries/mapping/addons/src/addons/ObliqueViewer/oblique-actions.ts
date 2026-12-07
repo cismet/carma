@@ -85,6 +85,11 @@ export type ObliqueViewerState = {
   backdropLook: ObliqueBackdropLook;
   /** the selected image at download quality, for the ribbon's buttons */
   downloadUrl: string | null;
+  /**
+   * Whether the server has that file: null while asking or not asked,
+   * false when it is missing or the server does not answer
+   */
+  downloadAvailable: boolean | null;
   /** the ribbon's last command for the engine; the engine clears it */
   request: ObliqueRequest | null;
 };
@@ -108,6 +113,7 @@ export const OBLIQUE_STATE_DEFAULT: ObliqueViewerState = {
   previewQuality: "standard",
   backdropLook: BACKDROP_LOOK_DEFAULT,
   downloadUrl: null,
+  downloadAvailable: null,
   request: null,
 };
 

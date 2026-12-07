@@ -52,6 +52,8 @@ type ObliqueImagePreviewProps = {
   backdropLook: ObliqueBackdropLook;
   /** the image at download quality, for the buttons on it; null without JPEG levels */
   downloadUrl: string | null;
+  /** whether the server has that file; null while asking */
+  downloadAvailable: boolean | null;
   onClose?: () => void;
 };
 
@@ -80,6 +82,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   style,
   backdropLook,
   downloadUrl,
+  downloadAvailable,
   onClose,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -96,6 +99,10 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
 
   const [pyramidFailed, setPyramidFailed] = useState(false);
   const usePyramid = !!avifPyramidPath && !pyramidFailed;
+  // the JPEG did not come (not written yet, or its server is down): the
+  // pyramid goes on without waiting for it
+  const [jpegFailed, setJpegFailed] = useState(false);
+  const jpegCarries = jpegPreviews && !jpegFailed;
 
   // with a pyramid the JPEG is only the first thumbnail under it; without
   // one, or once it failed, the JPEG level carries the preview again
@@ -128,6 +135,11 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
       setIsVertical(img.naturalWidth < img.naturalHeight);
       setImageAspectRatio(img.naturalWidth / img.naturalHeight);
       setLoadedSrc(progressiveSrc);
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      console.debug("[OBLIQUE] preview JPEG missing", progressiveSrc);
+      setJpegFailed(true);
     };
     img.src = progressiveSrc;
     return () => {
@@ -193,7 +205,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
           rollDeg={PREVIEW_ROLL_SIGN * rollDeg}
         />
       )}
-      {(loadedSrc || !jpegPreviews) && usePyramid && avifPyramidPath && (
+      {(loadedSrc || !jpegCarries) && usePyramid && avifPyramidPath && (
         <PyramidImage
           map={map}
           avifPyramidPath={avifPyramidPath}
@@ -212,9 +224,10 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
       <ImageActions
         imageId={imageId}
         downloadUrl={jpegPreviews ? downloadUrl : null}
+        downloadAvailable={downloadAvailable}
         xOffset={xOffset}
         yOffset={yOffset}
-        shown={!dimImage && (loadedSrc !== null || !jpegPreviews)}
+        shown={!dimImage && (loadedSrc !== null || !jpegCarries)}
         onClose={onClose}
       />
     </div>

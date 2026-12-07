@@ -18,6 +18,7 @@ import {
 import { useActiveDirection } from "./hooks/useActiveDirection";
 import { useFootprintLayer } from "./hooks/useFootprintLayer";
 import { useFovWheelZoom } from "./hooks/useFovWheelZoom";
+import { useImageFileAvailable } from "./hooks/useImageFileAvailable";
 import { useNearestImage } from "./hooks/useNearestImage";
 import { useObliqueCameraMode } from "./hooks/useObliqueCameraMode";
 import { useObliqueData } from "./hooks/useObliqueData";
@@ -226,13 +227,20 @@ export const ObliqueViewer = ({
         : { downloadUrl: null },
     [selectedImageId, dataset, jpegPreviews]
   );
+  // asked only while something shows the buttons, not for every image
+  // the map passes while browsing
+  const downloadAvailable = useImageFileAvailable(
+    downloadUrl,
+    running && (previewVisible || panelOpen)
+  );
   useEffect(() => {
     publish({
       selectedImageId,
       selectedCameraId: selectedImage?.record.cameraId ?? null,
       downloadUrl,
+      downloadAvailable,
     });
-  }, [publish, selectedImageId, selectedImage, downloadUrl]);
+  }, [publish, selectedImageId, selectedImage, downloadUrl, downloadAvailable]);
 
   // the sector the camera looks into
   const onDirectionChange = useCallback(
@@ -671,6 +679,7 @@ export const ObliqueViewer = ({
             style={dataset.imagePreviewStyle}
             backdropLook={backdropLook}
             downloadUrl={downloadUrl}
+            downloadAvailable={downloadAvailable}
             onClose={closePreview}
           />
         </ObliqueOverlay>
