@@ -4,6 +4,7 @@ import { drawImageLevels, type ImageRect } from "@carma-commons/image-pyramid";
 import type { DevicePixels, Ratio } from "@carma-units";
 
 import { previewSize } from "./hooks/usePreviewSizeSync";
+import { readPanOffset } from "./utils/previewPan";
 import { getAvifPyramidSource, getObliquePyramidPool } from "./utils/avifPyramid";
 
 type PyramidImageProps = {
@@ -32,9 +33,10 @@ type PyramidImageProps = {
  * density needs, coarser levels showing through until finer tiles arrive.
  *
  * It lies over the JPEG thumbnail in exactly the box the JPEG fills: centred
- * on the principal point, sized by the camera, turned by the roll. The
- * canvas is the bounding box of the preview turned back by the roll, so the
- * turned canvas still covers every corner. Every map frame re-reads the camera, so a wheel zoom refines the
+ * on the principal point (the screen centre shifted by the pan), sized by
+ * the camera, turned by the roll about that point. The canvas is the
+ * bounding box of the screen turned back by the roll about the principal
+ * point, so the turned canvas still covers every corner. Every map frame re-reads the camera, so a wheel zoom refines the
  * photo without a React render.
  */
 export const PyramidImage: FC<PyramidImageProps> = ({
@@ -52,6 +54,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   onFailed,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const layout = useRef({
     isVertical,
     imageAspectRatio,
@@ -74,9 +77,10 @@ export const PyramidImage: FC<PyramidImageProps> = ({
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const wrapper = wrapperRef.current;
     const host = canvas?.parentElement;
     const context = canvas?.getContext("2d");
-    if (!canvas || !host || !context) return undefined;
+    if (!canvas || !wrapper || !host || !context) return undefined;
 
     const pool = getObliquePyramidPool();
     const { stack, release } = pool.acquire(
@@ -119,26 +123,53 @@ export const PyramidImage: FC<PyramidImageProps> = ({
       const ratio = window.devicePixelRatio || 1;
       const hostWidth = Math.max(1, host.clientWidth);
       const hostHeight = Math.max(1, host.clientHeight);
+      // the principal point on the screen, which the wrapper turns about
+      const pan = readPanOffset(map);
+      const principalX = hostWidth / 2 + pan.x;
+      const principalY = hostHeight / 2 + pan.y;
+      wrapper.style.transformOrigin = `${principalX}px ${principalY}px`;
+      // the screen's corners seen from the principal point, turned back by
+      // the roll: their bounding box is what the turned canvas must cover
       const roll = (rollDeg * Math.PI) / 180;
-      const cos = Math.abs(Math.cos(roll));
-      const sin = Math.abs(Math.sin(roll));
-      const boxWidth = Math.ceil(hostWidth * cos + hostHeight * sin);
-      const boxHeight = Math.ceil(hostWidth * sin + hostHeight * cos);
+      const cos = Math.cos(roll);
+      const sin = Math.sin(roll);
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const [cornerX, cornerY] of [
+        [0, 0],
+        [hostWidth, 0],
+        [0, hostHeight],
+        [hostWidth, hostHeight],
+      ]) {
+        const dx = cornerX - principalX;
+        const dy = cornerY - principalY;
+        const x = dx * cos + dy * sin;
+        const y = -dx * sin + dy * cos;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+      minX = Math.floor(minX);
+      minY = Math.floor(minY);
+      const boxWidth = Math.ceil(maxX) - minX;
+      const boxHeight = Math.ceil(maxY) - minY;
       const pixelWidth = Math.max(1, Math.round(boxWidth * ratio));
       const pixelHeight = Math.max(1, Math.round(boxHeight * ratio));
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
       canvas.style.width = `${boxWidth}px`;
       canvas.style.height = `${boxHeight}px`;
-      canvas.style.left = `${(hostWidth - boxWidth) / 2}px`;
-      canvas.style.top = `${(hostHeight - boxHeight) / 2}px`;
+      canvas.style.left = `${principalX + minX}px`;
+      canvas.style.top = `${principalY + minY}px`;
 
       // CSS pixels per native pixel, and the image's top left in canvas CSS
-      // pixels: the canvas centre is the screen centre, where the principal
-      // point sits
+      // pixels: the principal point lies at -minX, -minY in the canvas
       const cssPerNative = size.width / native.width;
-      const left = boxWidth / 2 + (xOffset - 0.5) * size.width;
-      const top = boxHeight / 2 + (yOffset - 0.5) * size.height;
+      const left = -minX + (xOffset - 0.5) * size.width;
+      const top = -minY + (yOffset - 0.5) * size.height;
       const visible: ImageRect = {
         x: (-left / cssPerNative) as DevicePixels,
         y: (-top / cssPerNative) as DevicePixels,
@@ -186,8 +217,8 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   const wrapperStyle: CSSProperties = {
     position: "absolute",
     inset: 0,
+    // turned about the principal point; its origin is set on every frame
     transform: `rotate(${rollDeg}deg)`,
-    transformOrigin: "50% 50%",
     pointerEvents: "none",
     zIndex: 3,
   };
@@ -198,7 +229,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
     transition: fadeIn ? "opacity 0.8s linear" : "opacity 0s linear",
   };
   return (
-    <div style={wrapperStyle}>
+    <div ref={wrapperRef} style={wrapperStyle}>
       <canvas ref={canvasRef} style={canvasStyle} />
     </div>
   );

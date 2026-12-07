@@ -3,6 +3,7 @@ import type { Map as MaplibreMap } from "maplibre-gl";
 
 import { PREVIEW_QUALITY, type PreviewQualityLevel } from "./constants";
 import { usePreviewSizeSync } from "./hooks/usePreviewSizeSync";
+import { usePreviewPan } from "./hooks/usePreviewPan";
 import { useProgressivePreviewSource } from "./hooks/useProgressivePreviewSource";
 import type {
   InteriorOrientationOffset,
@@ -86,6 +87,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   onClose,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const [isVertical, setIsVertical] = useState(
     camera ? camera.widthPx < camera.heightPx : false
   );
@@ -177,6 +179,13 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   }, [dimImage, backdropLook.contrast, backdropLook.saturation]);
 
   const { xOffset, yOffset } = interiorOrientationOffsets;
+  const { guardClick } = usePreviewPan({
+    map,
+    rootRef,
+    backdropRef,
+    enabled: !dimImage,
+    layout: { isVertical, imageAspectRatio, scaleFactor, xOffset, yOffset },
+  });
   const translate = `translate(${(xOffset - 0.5) * 100}%, ${(yOffset - 0.5) * 100}%)`;
 
   return (
@@ -191,7 +200,8 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
         brightness={backdropLook.brightness}
         saturation={saturation}
         interactive
-        onClick={onClose}
+        onClick={guardClick(onClose)}
+        elementRef={backdropRef}
       />
       {loadedSrc && (
         <PreviewImage

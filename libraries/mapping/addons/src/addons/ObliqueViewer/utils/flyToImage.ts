@@ -24,6 +24,7 @@ import {
   type CameraFlight,
   type CameraView,
 } from "./obliqueCamera";
+import { resetPreviewPan } from "./previewPan";
 
 /**
  * The flight to an image: the camera to the perspective centre, looking
@@ -135,6 +136,8 @@ export const flyToPose = (
     : maxDuration;
   const easing = animation?.easingFunction ?? Easing.LINEAR_NONE;
 
+  // a panned preview's lens shift would move where the pose lands
+  resetPreviewPan(map);
   map.setCenterClampedToGround(false);
   map.easeTo({ ...cameraOptions(), duration, easing, essential: true });
 
