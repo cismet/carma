@@ -12,6 +12,7 @@ Die Karte folgt dem Muster von `tz-baumbewirtschaftung`: ein Vektor-Layer (`Cism
 4. Fotos werden im Browser verkleinert (max. 1600 px, JPEG) und per WebDAV in den Ordner `leerstand/` des in `geoportal.files` konfigurierten Servers hochgeladen.
 5. Der Datensatz wird mit einem verschachtelten Insert (`ls_info` + `ls_info_ls_foto` + `ls_foto`) über den cids-GraphQL-Proxy gespeichert.
 6. Ein Tipp auf einen roten Punkt zeigt den Leerstand in der Infobox (mit Fotovorschau), das Info-Symbol öffnet das Datenblatt.
+7. Das Stift-Symbol in der Infobox lädt den Leerstand neu und öffnet ihn im selben Dialog zum Bearbeiten. Gespeichert wird in einem Request: `update_ls_info` (Erfasser und Erfassungsdatum bleiben, die letzte Änderung wird gesetzt), entfernte Fotos per `delete_ls_info_ls_foto` + `delete_ls_foto`, neue per `insert_ls_info_ls_foto`. Die Dateien entfernter Fotos bleiben auf dem WebDAV-Server.
 
 ## Konfiguration
 
