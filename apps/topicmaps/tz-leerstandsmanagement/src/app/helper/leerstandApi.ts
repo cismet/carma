@@ -130,6 +130,11 @@ const LIST_QUERY = `{
   }
 }`;
 
+const BY_ID_QUERY = `query($id: Int!) {
+  ls_info(where: { id: { _eq: $id } }) {${LS_INFO_FIELDS}
+  }
+}`;
+
 const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
   if (!row.geo_field || row.geo_field.type !== "Point") return undefined;
   const [lng, lat] = utmToLngLat(row.geo_field.coordinates);
@@ -188,6 +193,15 @@ export async function loadLeerstaende(
   const data = await gql<{ ls_info: LsInfoRow[] }>(jwt, LIST_QUERY);
   const features = data.ls_info.flatMap((row) => toFeature(row) ?? []);
   return { type: "FeatureCollection", features };
+}
+
+export async function loadLeerstand(
+  jwt: string,
+  id: number
+): Promise<LeerstandFeature | undefined> {
+  const data = await gql<{ ls_info: LsInfoRow[] }>(jwt, BY_ID_QUERY, { id });
+  const row = data.ls_info[0];
+  return row ? toFeature(row) : undefined;
 }
 
 export interface NewLeerstandPhoto {
@@ -329,4 +343,57 @@ export async function saveLeerstand(
     gql(jwt, FIX_ARRAY_KEY_MUTATION, { id, tmpKey })
   );
   return id;
+}
+
+export async function updateLeerstand(
+  jwt: string,
+  user: string,
+  existing: Pick<LeerstandProperties, "id" | "fotos_key">,
+  input: LeerstandInput,
+  removedPhotos: LeerstandPhoto[]
+): Promise<void> {
+  const id = existing.id;
+  const fotosKey = existing.fotos_key ?? id;
+  const variables: Record<string, unknown> = {
+    id,
+    set: {
+      ...columnsOf(input),
+      fotos: fotosKey,
+      letzte_aenderung_nutzer: user,
+      letzte_aenderung_zeit: localTimestamp(new Date()),
+    },
+  };
+  const params = ["$id: Int!", "$set: ls_info_set_input!"];
+  const fields = [
+    "update_ls_info(where: { id: { _eq: $id } }, _set: $set) { affected_rows }",
+  ];
+  if (removedPhotos.length > 0) {
+    variables.joinIds = removedPhotos.map((p) => p.joinId);
+    variables.fotoIds = removedPhotos.map((p) => p.fotoId);
+    params.push("$joinIds: [Int!]!", "$fotoIds: [Int!]!");
+    fields.push(
+      "delete_ls_info_ls_foto(where: { id: { _in: $joinIds } }) { affected_rows }",
+      "delete_ls_foto(where: { id: { _in: $fotoIds } }) { affected_rows }"
+    );
+  }
+  if (input.photos.length > 0) {
+    variables.newPhotos = input.photos.map((p) => ({
+      ls_info_reference: fotosKey,
+      ...fotoInsertOf(p),
+    }));
+    params.push("$newPhotos: [ls_info_ls_foto_insert_input!]!");
+    fields.push(
+      "insert_ls_info_ls_foto(objects: $newPhotos) { affected_rows }"
+    );
+  }
+  const mutation = `mutation(${params.join(", ")}) {\n  ${fields.join(
+    "\n  "
+  )}\n}`;
+
+  const result = await inStep("beim Speichern der Änderungen", () =>
+    gql<{ update_ls_info: { affected_rows: number } }>(jwt, mutation, variables)
+  );
+  if (result.update_ls_info.affected_rows === 0) {
+    throw new Error("Der Leerstand existiert nicht mehr");
+  }
 }
