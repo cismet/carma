@@ -4,6 +4,7 @@ import type { Map as MaplibreMap } from "maplibre-gl";
 import {
   WUPPERTAL_TERRAIN_SOURCE_ID,
   getCameraRestriction,
+  type CameraRestriction,
 } from "@carma-mapping/engines/maplibre";
 
 import type { ObliqueDataset } from "../types";
@@ -19,9 +20,9 @@ import {
 
 /**
  * The map's camera while the viewer is on: brought to browsing height on
- * switch-on, free to tilt and turn in between, back to the tilt, direction
- * and field of view it had before on switch-off, and handed back to
- * whoever restricted it.
+ * switch-on, free to tilt and turn in between, on switch-off left where it
+ * is (on a restricted map back to flat) with the field of view from before,
+ * and handed back to whoever restricted it.
  *
  * Terrain is switched on for the duration when the style has the source,
  * since the camera altitudes of the images are absolute and a flat map
@@ -34,6 +35,8 @@ export type CameraPhase = "idle" | "entering" | "active" | "leaving";
 
 type Session = {
   before: Pick<CameraView, "pitch" | "bearing" | "fovDeg">;
+  /** the map's restriction before the viewer freed it */
+  restrictionBefore: CameraRestriction | null;
   terrainByUs: boolean;
   flight: CameraFlight | null;
 };
@@ -85,6 +88,7 @@ export const useObliqueCameraMode = ({
           bearing: map.getBearing(),
           fovDeg: map.getVerticalFieldOfView(),
         },
+        restrictionBefore: getCameraRestriction(map),
         terrainByUs: ensureTerrain(map, terrainSourceId),
         flight: null,
       };
@@ -115,7 +119,12 @@ export const useObliqueCameraMode = ({
     setPhase("leaving");
 
     let cancelled = false;
-    const flight = leaveObliqueView(map, datasetRef.current, session.before);
+    const flight = leaveObliqueView(
+      map,
+      datasetRef.current,
+      session.before,
+      session.restrictionBefore
+    );
     flight.done.then(() => {
       releaseCamera(map);
       map.scrollZoom.enable();

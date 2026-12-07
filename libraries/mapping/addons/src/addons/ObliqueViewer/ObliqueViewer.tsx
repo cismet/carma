@@ -5,7 +5,10 @@ import { Button, Tooltip } from "antd";
 import type { MapMouseEvent } from "maplibre-gl";
 
 import { getProj4Converter } from "@carma-geo/proj";
-import { Control, ControlButtonStyler } from "@carma-mapping/map-controls-layout";
+import {
+  Control,
+  ControlButtonStyler,
+} from "@carma-mapping/map-controls-layout";
 
 import { AppHeaderControl } from "../../lib/AppHeaderControl";
 import type { AddonComponentProps } from "../../lib/registry";
@@ -23,6 +26,7 @@ import { useNearestImage } from "./hooks/useNearestImage";
 import { useObliqueCameraMode } from "./hooks/useObliqueCameraMode";
 import { useObliqueData } from "./hooks/useObliqueData";
 import { useObliqueDirectionKeybindings } from "./hooks/useObliqueDirectionKeybindings";
+import { usePreviewRefit } from "./hooks/usePreviewRefit";
 import { useObliqueViewerActions } from "./oblique-actions";
 import { ObliqueImagePreview } from "./ObliqueImagePreview";
 import { ObliqueOverlay } from "./ObliqueOverlay";
@@ -36,14 +40,15 @@ import {
   flyToPose,
   poseOf,
   resolveCameraAltitude,
-  restoreCenterOnGround,
   settleToView,
 } from "./utils/flyToImage";
+import { fitPreviewFov, fovKeepingZoom } from "./utils/previewFit";
 import { findMatchingFeature, isPointInRing } from "./utils/footprints";
 import { getImageUrls, prefetchSiblingPreviewFor } from "./utils/imageUrls";
 import {
-  captureView,
   nearestStripBearingDeg,
+  restoreCenterOnGround,
+  setFov,
   turnTo,
   type CameraView,
 } from "./utils/obliqueCamera";
@@ -213,7 +218,9 @@ export const ObliqueViewer = ({
   });
 
   const previewQualityLevel =
-    previewQuality === "hq" ? dataset.hqQualityLevel : dataset.previewQualityLevel;
+    previewQuality === "hq"
+      ? dataset.hqQualityLevel
+      : dataset.previewQualityLevel;
 
   const { downloadUrl } = useMemo(
     () =>
@@ -244,7 +251,8 @@ export const ObliqueViewer = ({
 
   // the sector the camera looks into
   const onDirectionChange = useCallback(
-    (direction: CardinalDirection | null) => publish({ activeDirection: direction }),
+    (direction: CardinalDirection | null) =>
+      publish({ activeDirection: direction }),
     [publish]
   );
   useActiveDirection({
@@ -292,13 +300,22 @@ export const ObliqueViewer = ({
     maxFovDeg: dataset.maxFovDeg,
     busyRef,
   });
+  // the ribbon opening, closing or growing over the open preview refits it
+  usePreviewRefit({
+    map: libreMap,
+    enabled: browsing && previewVisible && !isBusy,
+    dataset,
+    cameraId: selectedImage?.record.cameraId ?? null,
+  });
 
   /** fly the camera to an image's pose; settles when it has landed */
   const flyTo = useCallback(
     async (
       record: ObliqueImageRecord,
       animation: typeof dataset.animations.flyToNextImage,
-      dynamicDuration: boolean
+      dynamicDuration: boolean,
+      /** the fov to land at; the current one when left out */
+      fovDeg?: number
     ) => {
       if (!libreMap) return;
       setBusy(true);
@@ -309,8 +326,10 @@ export const ObliqueViewer = ({
           heightDatum,
           heightOffset
         );
-        await flyToPose(libreMap, pose, altitude, animation, { dynamicDuration })
-          .done;
+        await flyToPose(libreMap, pose, altitude, animation, {
+          dynamicDuration,
+          fovDeg,
+        }).done;
       } catch (flightError) {
         console.error("[OBLIQUE] the flight to the image failed", flightError);
       } finally {
@@ -320,10 +339,11 @@ export const ObliqueViewer = ({
     [libreMap, dataset, heightDatum, heightOffset, setBusy]
   );
 
-  // the view the preview was opened from; closing it flies back there
-  const previewReturnViewRef = useRef<CameraView | null>(null);
+  // the fov the preview was opened from; closing it goes back to it, and
+  // the camera stays where the preview left it
+  const previewReturnFovRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!running) previewReturnViewRef.current = null;
+    if (!running) previewReturnFovRef.current = null;
   }, [running]);
 
   /** back from an image's pose to browsing: centre on the ground, then the view */
@@ -342,27 +362,42 @@ export const ObliqueViewer = ({
     [libreMap, setBusy, refreshSearch]
   );
 
+  /**
+   * back to browsing where the camera is, at the fov from before the preview.
+   * The fov switches in one frame, while the photo still covers the map: an
+   * animated fov at a fixed zoom is a dolly zoom, and reads as a tilt.
+   */
+  const leavePreviewPose = useCallback(() => {
+    const fovDeg = previewReturnFovRef.current;
+    previewReturnFovRef.current = null;
+    if (fovDeg === null || !libreMap) return;
+    restoreCenterOnGround(libreMap);
+    setFov(libreMap, fovDeg);
+    refreshSearch({ immediate: true });
+  }, [libreMap, refreshSearch]);
+
   const closePreview = useCallback(() => {
     if (!previewVisibleRef.current) return;
     publish({ previewVisible: false });
     setDimImage(false);
-    const returnView = previewReturnViewRef.current;
-    previewReturnViewRef.current = null;
-    if (returnView) {
-      void settleToBrowsing(
-        returnView,
-        dataset.animations.flyToExteriorOrientation?.duration
-      );
-    }
-  }, [publish, settleToBrowsing, dataset.animations.flyToExteriorOrientation]);
+    leavePreviewPose();
+  }, [publish, leavePreviewPose]);
 
   const openPreview = useCallback(async () => {
     const record = selectedImageRef.current?.record;
     if (!record || busyRef.current || !libreMap) return;
-    previewReturnViewRef.current = captureView(libreMap);
-    await flyTo(record, dataset.animations.flyToExteriorOrientation, true);
+    previewReturnFovRef.current = libreMap.getVerticalFieldOfView();
+    // every flight's photo opens the same size, below the controls on top
+    const fovDeg =
+      fitPreviewFov(libreMap, dataset, record.cameraId) ?? undefined;
+    await flyTo(
+      record,
+      dataset.animations.flyToExteriorOrientation,
+      true,
+      fovDeg
+    );
     publish({ previewVisible: true });
-  }, [libreMap, flyTo, dataset.animations.flyToExteriorOrientation, publish]);
+  }, [libreMap, flyTo, dataset, publish]);
 
   // a double-click on the selected image's footprint flies into it, as the
   // row's plane does; anywhere else the map zooms as usual
@@ -373,8 +408,8 @@ export const ObliqueViewer = ({
       if (previewVisibleRef.current || busyRef.current) return;
       const imageId = selectedImageRef.current?.record.id;
       if (!imageId) return;
-      const ring = findMatchingFeature(footprintData.features, imageId)?.geometry
-        .coordinates[0];
+      const ring = findMatchingFeature(footprintData.features, imageId)
+        ?.geometry.coordinates[0];
       if (!ring || !isPointInRing(e.lngLat.lng, e.lngLat.lat, ring)) return;
       e.preventDefault();
       void openPreview();
@@ -410,6 +445,24 @@ export const ObliqueViewer = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [running, previewVisible, closePreview]);
 
+  /**
+   * With the preview up, a step within the flight keeps the fov, and with
+   * it the photo's size; a step that turns the photo from landscape to
+   * portrait or back fits it afresh, so it stays below the controls.
+   */
+  const turnedPhotoFov = useCallback(
+    (from: ObliqueImageRecord, to: ObliqueImageRecord): number | undefined =>
+      libreMap
+        ? fovKeepingZoom(
+            libreMap,
+            libreMap.getVerticalFieldOfView(),
+            { dataset, cameraId: from.cameraId },
+            { dataset, cameraId: to.cameraId }
+          )
+        : undefined,
+    [libreMap, dataset]
+  );
+
   /** step to a neighbour: the image goes dark, the camera hops, the next fades in */
   const goToSibling = useCallback(
     async (direction: CardinalDirection) => {
@@ -425,11 +478,19 @@ export const ObliqueViewer = ({
       // of view, over the new image
       const browsingLook =
         !withPreview && libreMap
-          ? { pitch: libreMap.getPitch(), fovDeg: libreMap.getVerticalFieldOfView() }
+          ? {
+              pitch: libreMap.getPitch(),
+              fovDeg: libreMap.getVerticalFieldOfView(),
+            }
           : null;
       if (withPreview) setDimImage(true);
       setSelectedImage(recordAsSelection(candidate));
-      await flyTo(candidate, dataset.animations.flyToNextImage, true);
+      await flyTo(
+        candidate,
+        dataset.animations.flyToNextImage,
+        true,
+        withPreview ? turnedPhotoFov(current, candidate) : undefined
+      );
       if (withPreview) {
         setDimImage(false);
         if (!jpegPreviews) return;
@@ -452,6 +513,7 @@ export const ObliqueViewer = ({
       settleToBrowsing,
       previewQualityLevel,
       jpegPreviews,
+      turnedPhotoFov,
     ]
   );
 
@@ -463,18 +525,26 @@ export const ObliqueViewer = ({
    */
   const pendingReopenRef = useRef<{
     staleData: typeof data;
+    /** the photo's size on the screen goes along: the old flight and fov */
+    fromDataset: typeof dataset;
+    fromCameraId: string;
+    fovDeg: number | null;
     sector: CardinalDirection;
     point: { x: number; y: number };
   } | null>(null);
-  const shownDatasetIdRef = useRef(dataset.id);
+  const shownDatasetRef = useRef(dataset);
   useEffect(() => {
-    if (shownDatasetIdRef.current === dataset.id) return;
-    shownDatasetIdRef.current = dataset.id;
+    const fromDataset = shownDatasetRef.current;
+    if (fromDataset.id === dataset.id) return;
+    shownDatasetRef.current = dataset;
     const previous = selectedImageRef.current;
     pendingReopenRef.current =
       previewVisibleRef.current && previous
         ? {
             staleData: data,
+            fromDataset,
+            fromCameraId: previous.record.cameraId,
+            fovDeg: libreMap?.getVerticalFieldOfView() ?? null,
             sector: previous.record.sector,
             point: { x: previous.imageCenter.x, y: previous.imageCenter.y },
           }
@@ -484,9 +554,9 @@ export const ObliqueViewer = ({
       setDimImage(false);
     }
     setSelectedImage(null);
-    // `data` is read for the moment of the switch only
+    // `data` and the map's fov are read for the moment of the switch only
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataset.id, publish]);
+  }, [dataset, publish]);
 
   useEffect(() => {
     const pending = pendingReopenRef.current;
@@ -499,21 +569,36 @@ export const ObliqueViewer = ({
       computeOnly: true,
     })?.[0];
     if (!nearest) {
-      const returnView = previewReturnViewRef.current;
-      previewReturnViewRef.current = null;
-      if (returnView) {
-        void settleToBrowsing(
-          returnView,
-          dataset.animations.flyToExteriorOrientation?.duration
-        );
-      }
+      leavePreviewPose();
       return;
     }
     setSelectedImage(nearest);
-    void flyTo(nearest.record, dataset.animations.flyToNextImage, true).then(
-      () => publish({ previewVisible: true })
-    );
-  }, [data, browsing, refreshSearch, settleToBrowsing, flyTo, publish, dataset]);
+    // the new flight's photo comes up zoomed as the old one was
+    const fovDeg =
+      pending.fovDeg === null || !libreMap
+        ? undefined
+        : fovKeepingZoom(
+            libreMap,
+            pending.fovDeg,
+            { dataset: pending.fromDataset, cameraId: pending.fromCameraId },
+            { dataset, cameraId: nearest.record.cameraId }
+          );
+    void flyTo(
+      nearest.record,
+      dataset.animations.flyToNextImage,
+      true,
+      fovDeg
+    ).then(() => publish({ previewVisible: true }));
+  }, [
+    data,
+    browsing,
+    refreshSearch,
+    leavePreviewPose,
+    flyTo,
+    publish,
+    dataset,
+    libreMap,
+  ]);
   useEffect(() => {
     if (!running) pendingReopenRef.current = null;
   }, [running]);
@@ -577,14 +662,23 @@ export const ObliqueViewer = ({
           immediate: true,
           computeOnly: true,
         })?.[0];
-        if (!nearest || nearest.record.id === selectedImageRef.current?.record.id) {
+        if (
+          !nearest ||
+          nearest.record.id === selectedImageRef.current?.record.id
+        ) {
           return;
         }
         lastMoveDirRef.current = direction;
         setDimImage(true);
         publish({ activeDirection: direction });
+        const current = selectedImageRef.current?.record;
         setSelectedImage(nearest);
-        await flyTo(nearest.record, dataset.animations.flyToRotatedImage, false);
+        await flyTo(
+          nearest.record,
+          dataset.animations.flyToRotatedImage,
+          false,
+          current ? turnedPhotoFov(current, nearest.record) : undefined
+        );
         setDimImage(false);
         return;
       }
@@ -603,7 +697,7 @@ export const ObliqueViewer = ({
       }
       refreshSearch({ immediate: true });
     },
-    [libreMap, dataset, setBusy, publish, refreshSearch, flyTo]
+    [libreMap, dataset, setBusy, publish, refreshSearch, flyTo, turnedPhotoFov]
   );
 
   // the ribbon's commands
@@ -615,7 +709,9 @@ export const ObliqueViewer = ({
     if (!browsing) return;
     switch (request.type) {
       case "rotate":
-        void turnToDirection(rotateCardinal(currentDirection(), request.clockwise));
+        void turnToDirection(
+          rotateCardinal(currentDirection(), request.clockwise)
+        );
         break;
       case "rotateTo":
         void turnToDirection(request.direction);
