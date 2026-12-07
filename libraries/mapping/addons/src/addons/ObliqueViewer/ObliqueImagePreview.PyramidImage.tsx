@@ -4,7 +4,7 @@ import { drawImageLevels, type ImageRect } from "@carma-commons/image-pyramid";
 import type { DevicePixels, Ratio } from "@carma-units";
 
 import { previewSize } from "./hooks/usePreviewSizeSync";
-import { readPanOffset } from "./utils/previewPan";
+import { onPhotoScale, readPreviewPan } from "./utils/previewPan";
 import { getAvifPyramidSource, getObliquePyramidPool } from "./utils/avifPyramid";
 
 type PyramidImageProps = {
@@ -25,6 +25,8 @@ type PyramidImageProps = {
   fadeIn: boolean;
   /** the pyramid could not be read; the JPEG has to carry the preview */
   onFailed: () => void;
+  /** the photo's full size in pixels, once the pyramid knows it */
+  onNativeSize?: (size: { width: number; height: number }) => void;
 };
 
 /**
@@ -52,6 +54,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   shown,
   fadeIn,
   onFailed,
+  onNativeSize,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -73,6 +76,8 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   };
   const failed = useRef(onFailed);
   failed.current = onFailed;
+  const nativeSize = useRef(onNativeSize);
+  nativeSize.current = onNativeSize;
   const redraw = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -94,6 +99,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
     stack.configure({ prefetchFiner: false, maxUpscale: 1.5 });
     let frame: number | undefined;
     let reportedFailure = false;
+    let reportedNative = false;
 
     const draw = () => {
       frame = undefined;
@@ -109,6 +115,10 @@ export const PyramidImage: FC<PyramidImageProps> = ({
         return;
       }
       const native = stack.pyramid?.native;
+      if (native && !reportedNative) {
+        reportedNative = true;
+        nativeSize.current?.({ width: native.width, height: native.height });
+      }
       const {
         isVertical,
         imageAspectRatio,
@@ -124,7 +134,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
       const hostWidth = Math.max(1, host.clientWidth);
       const hostHeight = Math.max(1, host.clientHeight);
       // the principal point on the screen, which the wrapper turns about
-      const pan = readPanOffset(map);
+      const pan = readPreviewPan(map);
       const principalX = hostWidth / 2 + pan.x;
       const principalY = hostHeight / 2 + pan.y;
       wrapper.style.transformOrigin = `${principalX}px ${principalY}px`;
@@ -195,6 +205,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
     const unsubscribe = stack.subscribe(schedule);
     map.on("render", schedule);
     map.on("resize", schedule);
+    const stopScale = onPhotoScale(map, schedule);
     void stack.ready.then(schedule, schedule);
     schedule();
 
@@ -202,6 +213,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
       if (frame !== undefined) cancelAnimationFrame(frame);
       map.off("render", schedule);
       map.off("resize", schedule);
+      stopScale();
       unsubscribe();
       redraw.current = null;
       release();
