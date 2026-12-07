@@ -22,7 +22,14 @@ import {
   type Lookups,
 } from "./helper/lookups";
 import { compressImage, uploadPhoto } from "./helper/photoUpload";
-import { saveLeerstand, type NewLeerstandPhoto } from "./helper/leerstandApi";
+import {
+  saveLeerstand,
+  updateLeerstand,
+  type LeerstandInput,
+  type LeerstandPhoto,
+  type LeerstandProperties,
+  type NewLeerstandPhoto,
+} from "./helper/leerstandApi";
 import { describeError, inStep } from "./helper/request";
 import { buildErrorReport } from "./helper/errorReport";
 import { CopyReportButton } from "./components/CopyReportButton";
@@ -45,6 +52,7 @@ interface LeerstandFormProps {
   user: string;
   point: PlacedPoint;
   lookups: Lookups;
+  existing?: LeerstandProperties;
   onSaved: (id: number) => void;
   onCancel: () => void;
 }
@@ -157,35 +165,93 @@ const nameOf = (entries: LookupEntry[], id?: number) =>
 
 let photoCounter = 0;
 
+const emptyDraft = (geschosse?: number): Draft => ({
+  photos: {
+    fotosAussen: [],
+    fotosLinks: [],
+    fotosRechts: [],
+    fotosInnen: [],
+  },
+  zus_adressangabe: "",
+  flaeche: "",
+  geschosse,
+  vorherige_nutzung: "",
+  gastronomie_begruendung: "",
+  ausstattung: "",
+  sonstige_hinweise: "",
+  link: "",
+  verfuegbarModus: "sofort",
+});
+
+const storedPhotoId = (photo: LeerstandPhoto) => `ls_foto_${photo.fotoId}`;
+
+const draftFromExisting = (existing: LeerstandProperties): Draft => {
+  const draft = emptyDraft(existing.geschosse ?? undefined);
+  for (const group of PHOTO_GROUPS) {
+    draft.photos[group.name] = existing.fotos
+      .filter((f) => f.artKey === group.artKey)
+      .map((f) => ({ id: storedPhotoId(f), url: f.link }));
+  }
+  const verfuegbar = existing.verfuegbar
+    ? dayjs(existing.verfuegbar)
+    : undefined;
+  return {
+    ...draft,
+    zus_adressangabe: existing.zus_adressangabe ?? "",
+    flaeche:
+      existing.flaechengroesse != null
+        ? String(existing.flaechengroesse).replace(".", ",")
+        : "",
+    rolltreppe: existing.rolltreppe_id ?? undefined,
+    personenaufzug: existing.personenaufzug_id ?? undefined,
+    lastenaufzug: existing.lastenaufzug_id ?? undefined,
+    vorherige_nutzungsart: existing.nutzungsart_id ?? undefined,
+    vorherige_nutzung: existing.vorherige_nutzung ?? "",
+    gastronomie: existing.gastronomie_id ?? undefined,
+    gastronomie_begruendung: existing.gastronomie_begruendung ?? "",
+    ausstattung: existing.ausstattung ?? "",
+    sonstige_hinweise: existing.sonstige_hinweise ?? "",
+    quelle: existing.quelle ?? undefined,
+    link: existing.link ?? "",
+    verfuegbarModus: verfuegbar?.isValid() ? "monat" : "unbekannt",
+    verfuegbarMonat: verfuegbar?.isValid() ? verfuegbar : undefined,
+  };
+};
+
+const sameDraft = (a: Draft, b: Draft) => {
+  const { photos: pa, verfuegbarMonat: ma, ...ra } = a;
+  const { photos: pb, verfuegbarMonat: mb, ...rb } = b;
+  const photoIds = (photos: Draft["photos"]) =>
+    PHOTO_GROUPS.map((g) => photos[g.name].map((p) => p.id).join(",")).join(
+      "|"
+    );
+  return (
+    photoIds(pa) === photoIds(pb) &&
+    ma?.format("YYYY-MM") === mb?.format("YYYY-MM") &&
+    (Object.keys(ra) as (keyof typeof ra)[]).every((k) => ra[k] === rb[k]) &&
+    Object.keys(ra).length === Object.keys(rb).length
+  );
+};
+
 export const LeerstandForm = ({
   jwt,
   user,
   point,
   lookups,
+  existing,
   onSaved,
   onCancel,
 }: LeerstandFormProps) => {
   const building = point.building;
   const suggestedStoreys = building?.geschosseOberirdisch ?? undefined;
+  const editing = existing !== undefined;
+  const title = editing ? "Leerstand bearbeiten" : "Leerstand erfassen";
 
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>(() => ({
-    photos: {
-      fotosAussen: [],
-      fotosLinks: [],
-      fotosRechts: [],
-      fotosInnen: [],
-    },
-    zus_adressangabe: "",
-    flaeche: "",
-    geschosse: suggestedStoreys,
-    vorherige_nutzung: "",
-    gastronomie_begruendung: "",
-    ausstattung: "",
-    sonstige_hinweise: "",
-    link: "",
-    verfuegbarModus: "sofort",
-  }));
+  const [initialDraft] = useState<Draft>(() =>
+    existing ? draftFromExisting(existing) : emptyDraft(suggestedStoreys)
+  );
+  const [draft, setDraft] = useState<Draft>(initialDraft);
   const [info, setInfo] = useState<LocationInfo>();
   const [infoLoading, setInfoLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -240,7 +306,9 @@ export const LeerstandForm = ({
     () => () => {
       Object.values(draftRef.current.photos)
         .flat()
-        .forEach((photo) => URL.revokeObjectURL(photo.url));
+        .forEach((photo) => {
+          if (photo.file) URL.revokeObjectURL(photo.url);
+        });
     },
     []
   );
@@ -264,7 +332,7 @@ export const LeerstandForm = ({
 
   const removePhoto = (group: PhotoField, id: string) => {
     const photo = draftRef.current.photos[group].find((p) => p.id === id);
-    if (photo) URL.revokeObjectURL(photo.url);
+    if (photo?.file) URL.revokeObjectURL(photo.url);
     uploaded.current.delete(id);
     setDraft((d) => ({
       ...d,
@@ -317,32 +385,45 @@ export const LeerstandForm = ({
     saveAttempts.current += 1;
     try {
       const jobs = PHOTO_GROUPS.flatMap((group) =>
-        draft.photos[group.name].map((photo) => ({
-          photo,
-          artId: idOfKey(lookups.fotoArt, group.artKey),
-          label: group.label,
-        }))
+        draft.photos[group.name].flatMap(({ id, file }) =>
+          file
+            ? [
+                {
+                  id,
+                  file,
+                  artId: idOfKey(lookups.fotoArt, group.artKey),
+                  label: group.label,
+                },
+              ]
+            : []
+        )
       );
       const photos: NewLeerstandPhoto[] = [];
       let n = 0;
       for (const job of jobs) {
         n += 1;
         setProgress(`Foto ${n} von ${jobs.length} wird hochgeladen …`);
-        let link = uploaded.current.get(job.photo.id);
+        let link = uploaded.current.get(job.id);
         if (!link) {
-          const blob = await compressImage(job.photo.file);
+          const blob = await compressImage(job.file);
           link = await inStep(
             `beim Hochladen von Foto ${n} von ${jobs.length}`,
             () => uploadPhoto(jwt, blob)
           );
-          uploaded.current.set(job.photo.id, link);
+          uploaded.current.set(job.id, link);
         }
         photos.push({ link, artId: job.artId, beschreibung: job.label });
       }
 
       setProgress("Datensatz wird gespeichert …");
       let verfuegbar: string | null = null;
-      if (draft.verfuegbarModus === "sofort") {
+      if (
+        existing?.verfuegbar &&
+        draft.verfuegbarModus === "monat" &&
+        draft.verfuegbarMonat?.isSame(dayjs(existing.verfuegbar), "month")
+      ) {
+        verfuegbar = existing.verfuegbar;
+      } else if (draft.verfuegbarModus === "sofort") {
         verfuegbar = dayjs().format("YYYY-MM-DD");
       } else if (draft.verfuegbarModus === "monat" && draft.verfuegbarMonat) {
         verfuegbar = draft.verfuegbarMonat
@@ -350,8 +431,7 @@ export const LeerstandForm = ({
           .format("YYYY-MM-DD");
       }
 
-      const id = await saveLeerstand(jwt, user, {
-        utm: point.utm,
+      const input: LeerstandInput = {
         zus_adressangabe: trimmed(draft.zus_adressangabe),
         flaechengroesse: flaeche!,
         geschosse: draft.geschosse!,
@@ -370,8 +450,27 @@ export const LeerstandForm = ({
         link: trimmed(draft.link),
         verfuegbar,
         photos,
-      });
-      onSaved(id);
+      };
+      if (existing) {
+        const keptIds = new Set(
+          Object.values(draft.photos)
+            .flat()
+            .map((p) => p.id)
+        );
+        const shownIds = new Set(
+          Object.values(initialDraft.photos)
+            .flat()
+            .map((p) => p.id)
+        );
+        const removed = existing.fotos.filter(
+          (f) =>
+            shownIds.has(storedPhotoId(f)) && !keptIds.has(storedPhotoId(f))
+        );
+        await updateLeerstand(jwt, user, existing, input, removed);
+        onSaved(existing.id);
+      } else {
+        onSaved(await saveLeerstand(jwt, user, { ...input, utm: point.utm }));
+      }
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
       const message = describeError(e);
@@ -384,18 +483,20 @@ export const LeerstandForm = ({
 
   const saveErrorReport = (error: unknown, message: string) => {
     const files = PHOTO_GROUPS.flatMap((g) =>
-      draft.photos[g.name].map((p) => p.file)
+      draft.photos[g.name].flatMap((p) => p.file ?? [])
     );
     const megabytes = files.reduce((sum, f) => sum + f.size, 0) / 1_000_000;
     return buildErrorReport({
-      action: "Leerstand speichern",
+      action: editing
+        ? `Leerstand ${existing.id} ändern`
+        : "Leerstand speichern",
       message,
       error,
       user,
       jwt,
       context: {
         "Save attempt": saveAttempts.current,
-        Photos: `${files.length} (${PHOTO_GROUPS.map(
+        Photos: `${files.length} new (${PHOTO_GROUPS.map(
           (g) => `${g.short} ${draft.photos[g.name].length}`
         ).join(", ")}), ${megabytes.toFixed(1)} MB before compression`,
         "Photos uploaded": `${uploaded.current.size} of ${files.length}`,
@@ -404,24 +505,7 @@ export const LeerstandForm = ({
     });
   };
 
-  const photoTotal = PHOTO_GROUPS.reduce(
-    (sum, g) => sum + draft.photos[g.name].length,
-    0
-  );
-  const dirty =
-    photoTotal > 0 ||
-    draft.flaeche !== "" ||
-    draft.vorherige_nutzungsart !== undefined ||
-    draft.gastronomie !== undefined ||
-    draft.quelle !== undefined ||
-    [
-      draft.zus_adressangabe,
-      draft.vorherige_nutzung,
-      draft.gastronomie_begruendung,
-      draft.ausstattung,
-      draft.sonstige_hinweise,
-      draft.link,
-    ].some((text) => text.trim() !== "");
+  const dirty = !sameDraft(draft, initialDraft);
 
   const cancel = () => {
     if (saving) return;
@@ -852,8 +936,11 @@ export const LeerstandForm = ({
           <div
             style={{ marginTop: 14, fontSize: 13, color: "var(--ls-faint)" }}
           >
-            Erfasser und Zeitstempel setzt die App beim Speichern: {user},
-            heute.
+            {editing
+              ? `Erfasst von ${
+                  existing.erfasser ?? "?"
+                }. Die letzte Änderung setzt die App beim Speichern: ${user}, heute.`
+              : `Erfasser und Zeitstempel setzt die App beim Speichern: ${user}, heute.`}
           </div>
         </div>
       )}
@@ -912,10 +999,13 @@ export const LeerstandForm = ({
   const confirmSheet = confirmCancel && (
     <div className="ls-wiz-confirm">
       <div className="ls-wiz-confirm-sheet">
-        <div className="ls-wiz-confirm-title">Erfassung verwerfen?</div>
+        <div className="ls-wiz-confirm-title">
+          {editing ? "Änderungen verwerfen?" : "Erfassung verwerfen?"}
+        </div>
         <div className="ls-wiz-confirm-text">
-          Die App speichert nichts zwischen. Fotos und Angaben dieser Erfassung
-          gehen verloren.
+          {editing
+            ? "Die App speichert nichts zwischen. Die Änderungen gehen verloren, der gespeicherte Leerstand bleibt unverändert."
+            : "Die App speichert nichts zwischen. Fotos und Angaben dieser Erfassung gehen verloren."}
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           <button
@@ -932,7 +1022,7 @@ export const LeerstandForm = ({
             style={{ flex: 1 }}
             onClick={() => setConfirmCancel(false)}
           >
-            Weiter erfassen
+            {editing ? "Weiter bearbeiten" : "Weiter erfassen"}
           </button>
         </div>
       </div>
@@ -952,10 +1042,10 @@ export const LeerstandForm = ({
         className="ls-wiz-modal"
         backdropClassName="ls-wiz-modal-backdrop"
         dialogClassName="modal-dialog-scrollable"
-        aria-label="Leerstand erfassen"
+        aria-label={title}
       >
         <Modal.Header closeButton={!saving}>
-          <Modal.Title>Leerstand erfassen</Modal.Title>
+          <Modal.Title>{title}</Modal.Title>
           <span className="ls-wiz-step ls-wiz-step-modal">{stepLabel}</span>
         </Modal.Header>
         <Modal.Body ref={bodyRef}>
@@ -977,7 +1067,7 @@ export const LeerstandForm = ({
         className="ls-wiz"
         role="dialog"
         aria-modal="true"
-        aria-label="Leerstand erfassen"
+        aria-label={title}
       >
         <div className="ls-wiz-hd">
           <div className="ls-wiz-hd-top">
@@ -986,7 +1076,9 @@ export const LeerstandForm = ({
               className="ls-wiz-x"
               onClick={cancel}
               disabled={saving}
-              aria-label="Erfassung abbrechen"
+              aria-label={
+                editing ? "Bearbeiten abbrechen" : "Erfassung abbrechen"
+              }
             >
               <FontAwesomeIcon icon={faXmark} />
             </button>

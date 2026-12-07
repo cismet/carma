@@ -81,7 +81,8 @@ const photoCaption = (photo: LeerstandPhoto) =>
 
 /** info box control object for a stored Leerstand, see tzb createInfoBoxControlObject */
 export const createLeerstandInfoBoxControlObject = (
-  properties: LeerstandProperties
+  properties: LeerstandProperties,
+  onBearbeiten: () => void
 ) => {
   const puretitle = properties.nutzungsart
     ? `Leerstand: ${properties.nutzungsart}`
@@ -106,6 +107,13 @@ export const createLeerstandInfoBoxControlObject = (
     foto: fotos[0],
     fotos: fotos.length > 0 ? fotos : undefined,
     fotoCaptions: fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
+    genericLinks: [
+      {
+        action: onBearbeiten,
+        tooltip: "Leerstand bearbeiten",
+        iconname: "edit",
+      },
+    ],
   };
 };
 
