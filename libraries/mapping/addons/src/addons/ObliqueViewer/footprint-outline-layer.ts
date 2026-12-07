@@ -20,7 +20,8 @@ import {
 import type { AnimationConfig } from "./types";
 
 /**
- * The outline of the selected image's footprint, drawn over everything 3D.
+ * The outline of the selected image's footprint, drawn over everything 3D,
+ * with a faint fill inside it.
  *
  * A MapLibre line layer is draped onto the terrain, and a city mesh brings its
  * own ground a little above that, so the mesh hides such a line wherever it is
@@ -46,6 +47,8 @@ export type FootprintOutlineStyle = {
   width: number;
   /** 0 to 1 */
   opacity: number;
+  /** of the fill inside the ring, 0 to 1; 0 draws no fill */
+  fillOpacity: number;
 };
 
 export type FootprintOutlineLayer = {
@@ -95,6 +98,9 @@ export const createFootprintOutlineLayer = (
   /** the densified ring in lon/lat, and the terrain height under each point */
   let points: [number, number][] = [];
   let heights: number[] = [];
+  /** the fill's hub: the mean of the ring's corners, and the terrain under it */
+  let hub: [number, number] = [0, 0];
+  let hubHeight = 0;
   /** the same points in the local frame, as drawn */
   let localPoints: THREE.Vector3[] = [];
   /** the local frame: metres around the ring's first corner, up is up */
@@ -112,7 +118,27 @@ export const createFootprintOutlineLayer = (
   });
   const line = new Line2(new LineGeometry(), material);
   line.frustumCulled = false;
+  line.renderOrder = 1;
+
+  /**
+   * The fill: a fan from the hub to every ring point. Without a depth test
+   * its fan triangles cover exactly what the drawn ring encloses on screen,
+   * and none of them overlap, so the tint is even.
+   */
+  const fillMaterial = new THREE.MeshBasicMaterial({
+    color: style.color,
+    transparent: true,
+    opacity: style.fillOpacity,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const fill = new THREE.Mesh(new THREE.BufferGeometry(), fillMaterial);
+  fill.frustumCulled = false;
+  fill.renderOrder = 0;
+
   const scene = new THREE.Scene();
+  scene.add(fill);
   scene.add(line);
   const camera = new THREE.Camera();
   let renderer: THREE.WebGLRenderer | null = null;
@@ -124,7 +150,12 @@ export const createFootprintOutlineLayer = (
    */
   const hostedLine = new Line2(new LineGeometry(), material);
   hostedLine.frustumCulled = false;
+  hostedLine.renderOrder = 1;
+  const hostedFill = new THREE.Mesh(new THREE.BufferGeometry(), fillMaterial);
+  hostedFill.frustumCulled = false;
+  hostedFill.renderOrder = 0;
   const hostedRoot = new THREE.Group();
+  hostedRoot.add(hostedFill);
   hostedRoot.add(hostedLine);
 
   /* ---------------------------------------------------------------- *
@@ -145,11 +176,19 @@ export const createFootprintOutlineLayer = (
     return fadeFrom + ((fadeTo - fadeFrom) * elapsed) / fadeDuration;
   };
 
-  /** the line's opacity now; asks for the next frame while a fade runs */
-  const opacityNow = (): number => {
+  /**
+   * How visible the footprint is now, 0 to 1, with the line's and the fill's
+   * opacity set to match; asks for the next frame while a fade runs.
+   */
+  const applyVisibility = (): number => {
     const now = performance.now();
     if (now < fadeStart + fadeDelay + fadeDuration) map.triggerRepaint();
-    return style.opacity * visibilityAt(now);
+    const visibility = visibilityAt(now);
+    material.opacity = style.opacity * visibility;
+    fillMaterial.opacity = style.fillOpacity * visibility;
+    fill.visible = style.fillOpacity > 0;
+    hostedFill.visible = style.fillOpacity > 0;
+    return visibility;
   };
 
   /* ---------------------------------------------------------------- *
@@ -175,14 +214,17 @@ export const createFootprintOutlineLayer = (
     const next = points.map(
       ([lng, lat]) => map.queryTerrainElevation([lng, lat]) ?? 0
     );
+    const nextHub = map.queryTerrainElevation(hub) ?? 0;
     const unchanged =
       next.length === heights.length &&
       next.every(
         (height, index) =>
           Math.abs(height - heights[index]) <= HEIGHT_TOLERANCE_METERS
-      );
+      ) &&
+      Math.abs(nextHub - hubHeight) <= HEIGHT_TOLERANCE_METERS;
     if (unchanged) return false;
     heights = next;
+    hubHeight = nextHub;
 
     localPoints = points.map(([lng, lat], index) =>
       toLocal(lng, lat, heights[index])
@@ -200,6 +242,35 @@ export const createFootprintOutlineLayer = (
     const previousHosted = hostedLine.geometry;
     hostedLine.geometry = new LineGeometry().setPositions(hostedPositions);
     previousHosted.dispose();
+
+    const hubPoint = toLocal(hub[0], hub[1], hubHeight);
+    const fan = [hubPoint, ...localPoints];
+    const fanIndex: number[] = [];
+    for (let index = 1; index + 1 < fan.length; index++) {
+      fanIndex.push(0, index, index + 1);
+    }
+    const previousFill = fill.geometry;
+    fill.geometry = new THREE.BufferGeometry()
+      .setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(
+          fan.flatMap((point) => [point.x, point.y, point.z]),
+          3
+        )
+      )
+      .setIndex(fanIndex);
+    previousFill.dispose();
+    const previousHostedFill = hostedFill.geometry;
+    hostedFill.geometry = new THREE.BufferGeometry()
+      .setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(
+          fan.flatMap((point) => [point.x, point.z, point.y]),
+          3
+        )
+      )
+      .setIndex(fanIndex);
+    previousHostedFill.dispose();
     return true;
   };
 
@@ -222,9 +293,7 @@ export const createFootprintOutlineLayer = (
     // after every surface, like the annotations
     updatePriority: 1000,
     update: () => {
-      const opacity = opacityNow();
-      material.opacity = opacity;
-      hostedRoot.visible = opacity > 0 && points.length >= 2;
+      hostedRoot.visible = applyVisibility() > 0 && points.length >= 2;
     },
     renderOverlay: (overlayRenderer, frame) => {
       if (!hostedRoot.visible) return;
@@ -323,8 +392,7 @@ export const createFootprintOutlineLayer = (
       if (destroyed || !renderer || points.length < 2) return;
       if (hostedInSharedScene()) return;
 
-      const opacity = opacityNow();
-      if (opacity <= 0) return;
+      if (applyVisibility() <= 0) return;
 
       const matrix = new THREE.Matrix4()
         .fromArray(args.defaultProjectionData.mainMatrix as unknown as number[])
@@ -335,7 +403,6 @@ export const createFootprintOutlineLayer = (
 
       const canvas = map.getCanvas();
       material.resolution.set(canvas.clientWidth, canvas.clientHeight);
-      material.opacity = opacity;
 
       // MapLibre's depth range must survive three's state reset, or the
       // layers after this one test against the wrong depth space
@@ -404,6 +471,17 @@ export const createFootprintOutlineLayer = (
         .scale(new THREE.Vector3(meterScale, meterScale, meterScale));
       points = densify(ring);
       heights = [];
+      // a closed ring repeats its first corner; the hub is the mean of the rest
+      const corners =
+        ring.length > 2 &&
+        ring[0][0] === ring[ring.length - 1][0] &&
+        ring[0][1] === ring[ring.length - 1][1]
+          ? ring.slice(0, -1)
+          : ring;
+      hub = [
+        corners.reduce((sum, corner) => sum + corner[0], 0) / corners.length,
+        corners.reduce((sum, corner) => sum + corner[1], 0) / corners.length,
+      ];
       updateHeights();
       map.triggerRepaint();
     },
@@ -411,6 +489,7 @@ export const createFootprintOutlineLayer = (
       style = next;
       material.color.set(next.color);
       material.linewidth = next.width;
+      fillMaterial.color.set(next.color);
       map.triggerRepaint();
     },
     setLocked: (locked, fade) => {
@@ -447,7 +526,10 @@ export const createFootprintOutlineLayer = (
       unmount();
       line.geometry.dispose();
       hostedLine.geometry.dispose();
+      fill.geometry.dispose();
+      hostedFill.geometry.dispose();
       material.dispose();
+      fillMaterial.dispose();
       renderer?.dispose();
       renderer = null;
     },
