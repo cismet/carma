@@ -18,7 +18,12 @@ import {
   tween,
 } from "./cameraMath";
 import { computePose } from "./exteriorOrientation";
-import { setFov, whenMoveEnds, type CameraFlight } from "./obliqueCamera";
+import {
+  setFov,
+  whenMoveEnds,
+  type CameraFlight,
+  type CameraView,
+} from "./obliqueCamera";
 
 /**
  * The flight to an image: the camera to the perspective centre, looking
@@ -171,16 +176,16 @@ export const restoreCenterOnGround = (map: MaplibreMap): void => {
 };
 
 /**
- * Ease the tilt back to the browsing pitch, for the pitch lock to take. With
- * `fovDeg`, the field of view goes back alongside, so a wide angle set in
- * the preview does not stay while browsing; the zoom stays, so the scale at
- * the centre holds and only the edges narrow.
+ * Ease back to a saved view, whole or in part: after the preview the view
+ * from before it opened; after a hop without preview only the tilt and the
+ * field of view, so the camera stays over the new image.
  */
-export const settleToPitch = (
+export const settleToView = (
   map: MaplibreMap,
-  pitchDeg: number,
-  { fovDeg, durationMs = 300 }: { fovDeg?: number; durationMs?: number } = {}
+  view: Partial<CameraView>,
+  durationMs = 300
 ): CameraFlight => {
+  const { fovDeg, ...camera } = view;
   const startFov = map.getVerticalFieldOfView();
   const fovTween =
     fovDeg !== undefined && Math.abs(startFov - fovDeg) > 1e-3
@@ -193,7 +198,7 @@ export const settleToPitch = (
         })
       : null;
   map.easeTo({
-    pitch: pitchDeg,
+    ...camera,
     duration: durationMs,
     easing: Easing.QUADRATIC_IN_OUT,
     essential: true,
