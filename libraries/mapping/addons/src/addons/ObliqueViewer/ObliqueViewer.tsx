@@ -34,10 +34,15 @@ import {
   poseOf,
   resolveCameraAltitude,
   restoreCenterOnGround,
-  settleToPitch,
+  settleToView,
 } from "./utils/flyToImage";
 import { getImageUrls, prefetchSiblingPreviewFor } from "./utils/imageUrls";
-import { nearestStripBearingDeg, turnTo } from "./utils/obliqueCamera";
+import {
+  captureView,
+  nearestStripBearingDeg,
+  turnTo,
+  type CameraView,
+} from "./utils/obliqueCamera";
 import {
   CARDINALS_CLOCKWISE,
   degToRad,
@@ -54,8 +59,8 @@ import {
 /**
  * The engine of the Schrägluftbild viewer on the MapLibre map.
  *
- * While on, it loads the flight's metadata, tilts the map into the oblique
- * view, finds the image nearest the map centre in the sector the camera
+ * While on, it loads the flight's metadata, brings the camera to the
+ * flight's height, finds the image nearest the map centre in the sector the camera
  * looks into, draws that image's footprint, and answers the ribbon's
  * requests: turning to another sector, flying to the image and showing it
  * as a preview aligned with the camera, stepping to a sibling. It draws no
@@ -136,8 +141,8 @@ export const ObliqueViewer = ({
     publish({ isLoading, isAllDataReady, error });
   }, [publish, isLoading, isAllDataReady, error]);
 
-  // the camera: tilted in while on, handed back when off
-  const { phase, freeCamera, lockCamera } = useObliqueCameraMode({
+  // the camera: at browsing height while on, handed back when off
+  const { phase } = useObliqueCameraMode({
     map: libreMap,
     enabled: running,
     dataset,
@@ -267,7 +272,6 @@ export const ObliqueViewer = ({
     ) => {
       if (!libreMap) return;
       setBusy(true);
-      freeCamera();
       try {
         const pose = poseOf(record, dataset);
         const altitude = await resolveCameraAltitude(
@@ -283,45 +287,52 @@ export const ObliqueViewer = ({
         setBusy(false);
       }
     },
-    [libreMap, dataset, heightDatum, heightOffset, setBusy, freeCamera]
+    [libreMap, dataset, heightDatum, heightOffset, setBusy]
   );
 
-  /** back from an image's pose to browsing: centre on the ground, tilt, lock */
-  const settleToBrowsing = useCallback(async () => {
-    if (!libreMap) return;
-    setBusy(true);
-    try {
-      restoreCenterOnGround(libreMap);
-      await settleToPitch(libreMap, dataset.pitchDeg, {
-        fovDeg: dataset.enterFovDeg,
-      }).done;
-      lockCamera();
-    } finally {
-      setBusy(false);
-    }
-    refreshSearch({ immediate: true });
-  }, [
-    libreMap,
-    dataset.pitchDeg,
-    dataset.enterFovDeg,
-    lockCamera,
-    setBusy,
-    refreshSearch,
-  ]);
+  // the view the preview was opened from; closing it flies back there
+  const previewReturnViewRef = useRef<CameraView | null>(null);
+  useEffect(() => {
+    if (!running) previewReturnViewRef.current = null;
+  }, [running]);
+
+  /** back from an image's pose to browsing: centre on the ground, then the view */
+  const settleToBrowsing = useCallback(
+    async (view: Partial<CameraView>, durationMs?: number) => {
+      if (!libreMap) return;
+      setBusy(true);
+      try {
+        restoreCenterOnGround(libreMap);
+        await settleToView(libreMap, view, durationMs).done;
+      } finally {
+        setBusy(false);
+      }
+      refreshSearch({ immediate: true });
+    },
+    [libreMap, setBusy, refreshSearch]
+  );
 
   const closePreview = useCallback(() => {
     if (!previewVisibleRef.current) return;
     publish({ previewVisible: false });
     setDimImage(false);
-    void settleToBrowsing();
-  }, [publish, settleToBrowsing]);
+    const returnView = previewReturnViewRef.current;
+    previewReturnViewRef.current = null;
+    if (returnView) {
+      void settleToBrowsing(
+        returnView,
+        dataset.animations.flyToExteriorOrientation?.duration
+      );
+    }
+  }, [publish, settleToBrowsing, dataset.animations.flyToExteriorOrientation]);
 
   const openPreview = useCallback(async () => {
     const record = selectedImageRef.current?.record;
-    if (!record || busyRef.current) return;
+    if (!record || busyRef.current || !libreMap) return;
+    previewReturnViewRef.current = captureView(libreMap);
     await flyTo(record, dataset.animations.flyToExteriorOrientation, true);
     publish({ previewVisible: true });
-  }, [flyTo, dataset.animations.flyToExteriorOrientation, publish]);
+  }, [libreMap, flyTo, dataset.animations.flyToExteriorOrientation, publish]);
 
   /** step to a neighbour: the image goes dark, the camera hops, the next fades in */
   const goToSibling = useCallback(
@@ -334,6 +345,12 @@ export const ObliqueViewer = ({
       if (!candidate) return;
       lastMoveDirRef.current = direction;
       const withPreview = previewVisibleRef.current;
+      // without the preview the hop ends at the user's own tilt and field
+      // of view, over the new image
+      const browsingLook =
+        !withPreview && libreMap
+          ? { pitch: libreMap.getPitch(), fovDeg: libreMap.getVerticalFieldOfView() }
+          : null;
       if (withPreview) setDimImage(true);
       setSelectedImage(recordAsSelection(candidate));
       await flyTo(candidate, dataset.animations.flyToNextImage, true);
@@ -346,11 +363,11 @@ export const ObliqueViewer = ({
           dataset.previewPath,
           previewQualityLevel
         );
-      } else {
-        await settleToBrowsing();
+      } else if (browsingLook) {
+        await settleToBrowsing(browsingLook);
       }
     },
-    [data, dataset, flyTo, settleToBrowsing, previewQualityLevel]
+    [data, dataset, libreMap, flyTo, settleToBrowsing, previewQualityLevel]
   );
 
   // a run of key presses is one step, taken after the last of them

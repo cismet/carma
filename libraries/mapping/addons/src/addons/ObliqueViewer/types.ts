@@ -166,15 +166,11 @@ export type ObliqueDataset = {
   /** one step sharper than the preview, for the ribbon's "HQ" */
   hqQualityLevel: PreviewQualityLevel;
   downloadQualityLevel: PreviewQualityLevel;
-  /** the tilt the map takes while browsing, degrees from nadir */
-  pitchDeg: number;
-  /** metres above the map centre the camera sits at while browsing */
+  /** metres above the map centre the camera climbs to on switch-on */
   cameraHeightAboveCenter: number;
   /** vertical field of view bounds for the wheel zoom, degrees */
   minFovDeg: number;
   maxFovDeg: number;
-  /** vertical field of view the map takes on entering, degrees */
-  enterFovDeg: number;
   /** the flight strips' rotation against north, degrees clockwise */
   headingOffsetDeg: number;
   /** camera id -> sector, for even and odd flight lines */
