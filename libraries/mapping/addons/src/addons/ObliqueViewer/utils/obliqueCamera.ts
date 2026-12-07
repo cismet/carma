@@ -15,8 +15,9 @@ import { findClosestCardinalIndex, getCardinalHeadings } from "./orientation";
 
 /**
  * The camera moves the viewer makes on the MapLibre map, as plain functions
- * over the map: tilting in, tilting out, turning to a sector, and the pitch
- * lock that holds the browsing tilt in between.
+ * over the map: the climb to browsing height on switch-on, the way back on
+ * switch-off, and turning to a sector. Tilt, direction and field of view
+ * stay the user's while browsing; nothing holds them.
  *
  * The map's own field of view is animated alongside the eases, which
  * MapLibre has no option for; every fov write fires its own move events, so
@@ -36,22 +37,7 @@ export const setFov = (map: MaplibreMap, fovDeg: number): void => {
   map.setVerticalFieldOfView(fovDeg, OBLIQUE_FOV_EVENT);
 };
 
-/**
- * Hold the map at the browsing tilt. The maximum goes through the override
- * so a later settle of the restriction store keeps it; the minimum is the
- * map's own, which the store never touches. Max before min: MapLibre
- * refuses a minimum above the maximum.
- */
-export const lockPitch = (map: MaplibreMap, pitchDeg: number): void => {
-  setCameraRestrictionOverride(
-    map,
-    { restricted: false, maxPitch: pitchDeg },
-    OBLIQUE_RESTRICTION_OWNER
-  );
-  map.setMinPitch(pitchDeg);
-};
-
-/** let a flight take any tilt an image was shot at */
+/** let the user and the flights to images take any tilt */
 export const freePitch = (map: MaplibreMap): void => {
   map.setMinPitch(0);
   setCameraRestrictionOverride(
@@ -133,10 +119,36 @@ export const nearestStripBearingDeg = (
   );
 };
 
+/** where the camera looks: enough to fly back to it */
+export type CameraView = {
+  center: [number, number];
+  zoom: number;
+  bearing: number;
+  pitch: number;
+  fovDeg: number;
+};
+
+export const captureView = (map: MaplibreMap): CameraView => {
+  const center = map.getCenter();
+  return {
+    center: [center.lng, center.lat],
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+    pitch: map.getPitch(),
+    fovDeg: map.getVerticalFieldOfView(),
+  };
+};
+
 /**
- * Tilt in: pitch to the browsing tilt, turn to the nearest strip heading,
- * pull the camera to its browsing height above the centre and narrow the
- * fov, all in one move around the centre.
+ * Above this tilt the browsing height is worked out as if the camera were
+ * tilted this far, so a camera near the horizon does not back off for
+ * kilometres to reach it.
+ */
+const MAX_HEIGHT_PITCH_DEG = 60;
+
+/**
+ * Climb or sink to the browsing height above the centre, roughly where the
+ * plane flew. Tilt, direction and field of view stay as they are.
  */
 export const enterObliqueView = (
   map: MaplibreMap,
@@ -147,46 +159,30 @@ export const enterObliqueView = (
     1400
   );
   const center = map.getCenter();
-  const targetFov = dataset.enterFovDeg;
-  const pitch = dataset.pitchDeg;
+  const pitch = Math.min(map.getPitch(), MAX_HEIGHT_PITCH_DEG);
   const distanceM = dataset.cameraHeightAboveCenter / Math.cos(degToRad(pitch));
   const zoom = zoomForCameraDistance(
     distanceM,
     map.transform.height,
-    targetFov,
+    map.getVerticalFieldOfView(),
     center.lat
   );
-  const bearing = nearestStripBearingDeg(
-    map.getBearing(),
-    dataset.headingOffsetDeg
-  );
-
-  const fovTween = tween({
-    from: map.getVerticalFieldOfView(),
-    to: targetFov,
-    durationMs: duration,
-    easing,
-    onUpdate: (value) => setFov(map, value),
-  });
-  map.easeTo({ pitch, zoom, bearing, duration, easing, essential: true });
-
+  map.easeTo({ zoom, duration, easing, essential: true });
   return {
-    done: whenMoveEnds(map, duration).then(() => {
-      fovTween.cancel();
-      setFov(map, targetFov);
-    }),
-    cancel: () => {
-      fovTween.cancel();
-      map.stop();
-    },
+    done: whenMoveEnds(map, duration),
+    cancel: () => map.stop(),
   };
 };
 
-/** tilt out: back to flat and north-up, and the fov the map had before */
+/**
+ * Back to the tilt, direction and field of view the map had before
+ * switch-on; centre and zoom stay where browsing left them. A restricted
+ * map would snap to flat and north-up anyway, this eases there instead.
+ */
 export const leaveObliqueView = (
   map: MaplibreMap,
   dataset: ObliqueDataset,
-  restoreFovDeg: number
+  before: Pick<CameraView, "pitch" | "bearing" | "fovDeg">
 ): CameraFlight => {
   const { duration, easing } = resolveAnimation(
     dataset.animations.leaveObliqueMode,
@@ -194,16 +190,22 @@ export const leaveObliqueView = (
   );
   const fovTween = tween({
     from: map.getVerticalFieldOfView(),
-    to: restoreFovDeg,
+    to: before.fovDeg,
     durationMs: duration,
     easing,
     onUpdate: (value) => setFov(map, value),
   });
-  map.easeTo({ pitch: 0, bearing: 0, duration, easing, essential: true });
+  map.easeTo({
+    pitch: before.pitch,
+    bearing: before.bearing,
+    duration,
+    easing,
+    essential: true,
+  });
   return {
     done: whenMoveEnds(map, duration).then(() => {
       fovTween.cancel();
-      setFov(map, restoreFovDeg);
+      setFov(map, before.fovDeg);
     }),
     cancel: () => {
       fovTween.cancel();

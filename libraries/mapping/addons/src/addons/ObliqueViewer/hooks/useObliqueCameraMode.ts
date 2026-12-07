@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
 import {
@@ -12,15 +12,16 @@ import {
   ensureTerrain,
   freePitch,
   leaveObliqueView,
-  lockPitch,
   releaseCamera,
   type CameraFlight,
+  type CameraView,
 } from "../utils/obliqueCamera";
 
 /**
- * The map's camera while the viewer is on: tilted in on switch-on, held at
- * the browsing tilt in between, tilted out on switch-off, and handed back
- * to whoever restricted it before.
+ * The map's camera while the viewer is on: brought to browsing height on
+ * switch-on, free to tilt and turn in between, back to the tilt, direction
+ * and field of view it had before on switch-off, and handed back to
+ * whoever restricted it.
  *
  * Terrain is switched on for the duration when the style has the source,
  * since the camera altitudes of the images are absolute and a flat map
@@ -32,7 +33,7 @@ import {
 export type CameraPhase = "idle" | "entering" | "active" | "leaving";
 
 type Session = {
-  savedFovDeg: number;
+  before: Pick<CameraView, "pitch" | "bearing" | "fovDeg">;
   terrainByUs: boolean;
   flight: CameraFlight | null;
 };
@@ -75,13 +76,17 @@ export const useObliqueCameraMode = ({
 
     if (enabled) {
       const session: Session = {
-        savedFovDeg: map.getVerticalFieldOfView(),
+        before: {
+          pitch: map.getPitch(),
+          bearing: map.getBearing(),
+          fovDeg: map.getVerticalFieldOfView(),
+        },
         terrainByUs: ensureTerrain(map, terrainSourceId),
         flight: null,
       };
       sessionRef.current = session;
-      // the override first: while restricted the map holds maxPitch 0, and
-      // any pitch set before the override would be clamped away
+      // while restricted the map holds maxPitch 0 and north-up; the override
+      // lets the user tilt and turn, and the flights take an image's tilt
       freePitch(map);
       map.scrollZoom.disable();
       setPhase("entering");
@@ -91,9 +96,7 @@ export const useObliqueCameraMode = ({
       session.flight = flight;
       flight.done.then(() => {
         session.flight = null;
-        if (cancelled) return;
-        lockPitch(map, dataset.pitchDeg);
-        setPhase("active");
+        if (!cancelled) setPhase("active");
       });
 
       return () => {
@@ -106,10 +109,9 @@ export const useObliqueCameraMode = ({
     if (!session) return undefined;
     sessionRef.current = null;
     setPhase("leaving");
-    freePitch(map);
 
     let cancelled = false;
-    const flight = leaveObliqueView(map, dataset, session.savedFovDeg);
+    const flight = leaveObliqueView(map, dataset, session.before);
     flight.done.then(() => {
       releaseCamera(map);
       map.scrollZoom.enable();
@@ -137,22 +139,12 @@ export const useObliqueCameraMode = ({
         releaseCamera(map);
         map.scrollZoom.enable();
         if (session.terrainByUs) map.setTerrain(null);
-        map.setVerticalFieldOfView(session.savedFovDeg);
+        map.setVerticalFieldOfView(session.before.fovDeg);
       } catch {
         // the map may already be removed
       }
     };
   }, [map]);
 
-  /** let a flight to an image take the image's tilt */
-  const freeCamera = useCallback(() => {
-    if (map && sessionRef.current) freePitch(map);
-  }, [map]);
-
-  /** back to the browsing tilt lock once the camera is level with it again */
-  const lockCamera = useCallback(() => {
-    if (map && sessionRef.current) lockPitch(map, dataset.pitchDeg);
-  }, [map, dataset.pitchDeg]);
-
-  return { phase, freeCamera, lockCamera };
+  return { phase };
 };
