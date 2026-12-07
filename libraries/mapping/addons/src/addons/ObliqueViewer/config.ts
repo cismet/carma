@@ -32,6 +32,14 @@ export type ObliqueViewerConfig = Partial<ObliqueDataset> & {
   /** Sort order within that corner. Default: 82 */
   controlOrder?: number;
   /**
+   * Whether the app header gets a button toggling the viewer, through
+   * `<AppHeaderControl>`. Default: true; an app without an
+   * `<AppHeaderControls />` outlet in its header shows nothing.
+   */
+  showHeaderControl?: boolean;
+  /** Position among the header's addon buttons. Default: 0 */
+  headerControlOrder?: number;
+  /**
    * `localStorage` entry the viewer's state is kept in across reloads.
    * Default: one entry shared by every route (`OBLIQUE_STATE_STORAGE_KEY`).
    */
@@ -206,6 +214,8 @@ const VIEWER_ONLY_KEYS = new Set<string>([
   "showControl",
   "controlPosition",
   "controlOrder",
+  "showHeaderControl",
+  "headerControlOrder",
   "storageKey",
   "heightDatum",
   "heightOffset",
