@@ -69,12 +69,6 @@ export const DEFAULT_CONTROL_POSITION: Positions = "topleft";
 export const DEFAULT_CONTROL_ORDER = 82;
 
 /**
- * tan of the half field of view along the sensor's long edge: the preview's
- * long edge in pixels is twice the focal length in pixels times this. The
- * value was tuned against the map rather than computed from the calibration
- * (which gives 0.2458); keep it.
- */
-/**
  * How far the buttons on the preview image keep from the map's edges once
  * the image is bigger than the screen. The map runs under the app's chrome:
  * the header along the top, the control column on the left.
@@ -94,6 +88,12 @@ export const FEEDBACK_MAIL = {
   portalName: "Wuppertaler Geodatenportal",
 } as const;
 
+/**
+ * tan of the half field of view along the sensor's long edge: the preview's
+ * long edge in pixels is twice the focal length in pixels times this. The
+ * value was tuned against the map rather than computed from the calibration
+ * (which gives 0.2458); keep it.
+ */
 export const PREVIEW_IMAGE_BASE_SCALE_FACTOR = 0.2462;
 
 export const BACKDROP_LOOK_DEFAULT: ObliqueBackdropLook = {
