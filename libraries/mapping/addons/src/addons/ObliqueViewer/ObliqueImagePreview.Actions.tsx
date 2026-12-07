@@ -22,6 +22,11 @@ type ImageActionsProps = {
   imageId: string;
   /** the image at download quality; null for a flight without the JPEG levels */
   downloadUrl: string | null;
+  /**
+   * Whether the server has that file: null while asking, false when it is
+   * missing. The open and download buttons stay greyed out until it is true.
+   */
+  downloadAvailable: boolean | null;
   /** the principal point's offsets, as the image is placed with them */
   xOffset: number;
   yOffset: number;
@@ -31,18 +36,25 @@ type ImageActionsProps = {
 };
 
 const BUTTON_CLASS =
-  "pointer-events-auto inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border-0 bg-white/90 text-sm text-gray-700 shadow-md backdrop-blur-sm hover:bg-white hover:text-gray-900";
+  "pointer-events-auto inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border-0 bg-white/90 text-sm text-gray-700 shadow-md backdrop-blur-sm hover:bg-white hover:text-gray-900 disabled:cursor-default disabled:text-gray-400 disabled:hover:bg-white/90 disabled:hover:text-gray-400";
 
 const PillButton = ({
   icon,
   label,
+  disabled,
   onClick,
 }: {
   icon: Parameters<typeof FontAwesomeIcon>[0]["icon"];
   label: string;
+  disabled?: boolean;
   onClick: () => void;
 }) => (
-  <button type="button" className={`${BUTTON_CLASS} h-8 px-3`} onClick={onClick}>
+  <button
+    type="button"
+    className={`${BUTTON_CLASS} h-8 px-3`}
+    disabled={disabled}
+    onClick={onClick}
+  >
     <FontAwesomeIcon icon={icon} />
     {label}
   </button>
@@ -68,6 +80,7 @@ const n = (value: number): string => value.toFixed(4);
 export const ImageActions: FC<ImageActionsProps> = ({
   imageId,
   downloadUrl,
+  downloadAvailable,
   xOffset,
   yOffset,
   shown,
@@ -101,7 +114,7 @@ export const ImageActions: FC<ImageActionsProps> = ({
         <ContactMailButton
           {...FEEDBACK_MAIL}
           imageId={imageId}
-          imageUri={downloadUrl ?? undefined}
+          imageUri={(downloadAvailable && downloadUrl) || undefined}
           renderTrigger={(open) => (
             <Tooltip title={strings.requestReview} placement="bottom">
               <span>
@@ -128,18 +141,26 @@ export const ImageActions: FC<ImageActionsProps> = ({
       {downloadUrl &&
         corner(
           { left: "50%", bottom: 0, transform: "translateX(-50%)" },
-          <span className="flex gap-2">
-            <PillButton
-              icon={faExternalLink}
-              label={strings.openImage}
-              onClick={() => window.open(downloadUrl, "_blank")}
-            />
-            <PillButton
-              icon={faFileArrowDown}
-              label={strings.downloadImage}
-              onClick={() => void downloadAsBlobAsync(downloadUrl)}
-            />
-          </span>
+          // the span takes the hover, as disabled buttons fire no events
+          <Tooltip
+            title={downloadAvailable === false ? strings.imageUnavailable : undefined}
+            placement="top"
+          >
+            <span className="pointer-events-auto flex gap-2">
+              <PillButton
+                icon={faExternalLink}
+                label={strings.openImage}
+                disabled={downloadAvailable !== true}
+                onClick={() => window.open(downloadUrl, "_blank")}
+              />
+              <PillButton
+                icon={faFileArrowDown}
+                label={strings.downloadImage}
+                disabled={downloadAvailable !== true}
+                onClick={() => void downloadAsBlobAsync(downloadUrl)}
+              />
+            </span>
+          </Tooltip>
         )}
     </div>
   );

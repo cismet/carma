@@ -297,7 +297,8 @@ const offsetFromCalibration = ({
 /**
  * The Wuppertal 2026 flight: the same strips as 2024 (the cameras look
  * along the same four headings, 34° off north), served as one compact
- * catalogue and as AVIF pyramids only.
+ * catalogue, AVIF pyramids and the JPEG levels. An image whose JPEGs are
+ * not there yet shows its pyramid and greys out open and download.
  */
 export const WUPPERTAL_OBLIQUE_2026: ObliqueDataset = {
   ...WUPPERTAL_OBLIQUE_2024,
@@ -310,7 +311,6 @@ export const WUPPERTAL_OBLIQUE_2026: ObliqueDataset = {
   cameras: CAMERAS_2026,
   previewPath: OBLIQUE_2026_PATH,
   avifPyramidPath: `${OBLIQUE_2026_PATH}/image`,
-  jpegPreviews: false,
   previewScaleFactor: 19136 / 2 / 44128.113879004,
   cameraIdToDirection: { EVEN: {}, ODD: {} },
   cameraIdToUpVector: Object.fromEntries(
