@@ -4,6 +4,7 @@ import { faInfoCircle } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Panel from "react-cismap/commons/Panel";
 import type { LeerstandPhoto, LeerstandProperties } from "./helper/leerstandApi";
+import { formatEuro, kaltmieteProQm } from "./helper/leerstandHelper";
 
 interface SecondaryInfoModalProps {
   feature?: { properties?: Partial<LeerstandProperties> };
@@ -11,6 +12,8 @@ interface SecondaryInfoModalProps {
   versionString?: string;
   Footer?: React.ComponentType<{ close: () => void; version: string }>;
 }
+
+const euroOrDash = (value?: number) => (value !== undefined ? formatEuro(value) : "–");
 
 const formatDate = (value?: string | null) => {
   if (!value) return "–";
@@ -83,6 +86,12 @@ const SecondaryInfoModal = ({
             <Descriptions column={1} layout="horizontal" bordered size="small">
               <Descriptions.Item label="Fläche">
                 {p.flaechengroesse != null ? `${p.flaechengroesse} m²` : "–"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Nettokaltmiete">
+                {p.kaltmiete != null ? formatEuro(p.kaltmiete) : "–"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Nettokaltmiete pro m²">
+                {euroOrDash(kaltmieteProQm(p.kaltmiete, p.flaechengroesse))}
               </Descriptions.Item>
               <Descriptions.Item label="Geschosse">{dash(p.geschosse)}</Descriptions.Item>
               {(p.geschosse ?? 0) > 1 && (

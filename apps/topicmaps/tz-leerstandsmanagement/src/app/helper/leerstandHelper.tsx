@@ -1,6 +1,13 @@
 import type { LeerstandPhoto, LeerstandProperties } from "./leerstandApi";
 import type { NearbyAddress } from "./locationInfo";
 
+const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+
+export const formatEuro = (value: number) => EURO.format(value);
+
+export const kaltmieteProQm = (kaltmiete?: number | null, flaeche?: number | null) =>
+  kaltmiete != null && flaeche != null && flaeche > 0 ? kaltmiete / flaeche : undefined;
+
 /** attributes of an ALKIS building as delivered by the vector tiles */
 export interface BuildingInfo {
   /** ALKIS object id, e.g. DENW29AL1000GXa6 */
