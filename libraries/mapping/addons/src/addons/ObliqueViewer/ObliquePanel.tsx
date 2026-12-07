@@ -216,10 +216,12 @@ const SeriesSwitch = ({
 const Segmented = <T extends string>({
   value,
   options,
+  disabled,
   onChange,
 }: {
   value: T;
   options: { value: T; label: string }[];
+  disabled?: boolean;
   onChange: (value: T) => void;
 }) => (
   <div className="inline-flex gap-1 rounded-lg bg-gray-100 p-1">
@@ -227,8 +229,9 @@ const Segmented = <T extends string>({
       <button
         key={option.value}
         type="button"
+        disabled={disabled}
         onClick={() => onChange(option.value)}
-        className={`cursor-pointer rounded-md border-0 px-2.5 py-0.5 text-sm ${
+        className={`cursor-pointer rounded-md border-0 px-2.5 py-0.5 text-sm disabled:cursor-default disabled:opacity-50 ${
           option.value === value
             ? "bg-white text-gray-900 shadow-sm"
             : "bg-transparent text-gray-500 hover:text-gray-900"
@@ -281,6 +284,7 @@ export const ObliquePanel = () => {
     previewQuality,
     backdropLook,
     downloadUrl,
+    downloadAvailable,
     seriesId,
     seriesOptions,
     jpegPreviews,
@@ -411,31 +415,40 @@ export const ObliquePanel = () => {
               <div className="flex flex-wrap items-center gap-2">
                 {/* a flight served as AVIF pyramids only has no file to hand out */}
                 {jpegPreviews && (
-                  <>
-                    <RibbonButton
-                      label={strings.openImage}
-                      icon={faExternalLink}
-                      disabled={!downloadUrl}
-                      onClick={() => {
-                        if (downloadUrl) window.open(downloadUrl, "_blank");
-                      }}
-                    />
-                    <RibbonButton
-                      label={strings.downloadImage}
-                      icon={faFileArrowDown}
-                      disabled={!downloadUrl}
-                      onClick={() => {
-                        if (downloadUrl) void downloadAsBlobAsync(downloadUrl);
-                      }}
-                    />
-                  </>
+                  <Tooltip
+                    title={
+                      downloadUrl && downloadAvailable === false
+                        ? strings.imageUnavailable
+                        : undefined
+                    }
+                    placement="top"
+                  >
+                    <span className="flex flex-wrap items-center gap-2">
+                      <RibbonButton
+                        label={strings.openImage}
+                        icon={faExternalLink}
+                        disabled={!downloadUrl || downloadAvailable !== true}
+                        onClick={() => {
+                          if (downloadUrl) window.open(downloadUrl, "_blank");
+                        }}
+                      />
+                      <RibbonButton
+                        label={strings.downloadImage}
+                        icon={faFileArrowDown}
+                        disabled={!downloadUrl || downloadAvailable !== true}
+                        onClick={() => {
+                          if (downloadUrl) void downloadAsBlobAsync(downloadUrl);
+                        }}
+                      />
+                    </span>
+                  </Tooltip>
                 )}
                 {selectedImageId && (
                   <ContactMailButton
                     width="auto"
                     {...FEEDBACK_MAIL}
                     imageId={selectedImageId}
-                    imageUri={downloadUrl ?? undefined}
+                    imageUri={(downloadAvailable && downloadUrl) || undefined}
                     tooltip={{ title: strings.requestReview, placement: "top" }}
                   />
                 )}
@@ -448,6 +461,7 @@ export const ObliquePanel = () => {
                   <span>{strings.quality}</span>
                   <Segmented
                     value={previewQuality}
+                    disabled={downloadAvailable === false}
                     options={[
                       { value: "standard", label: strings.qualityStandard },
                       { value: "hq", label: strings.qualityHq },

@@ -9,6 +9,7 @@ export const strings = {
   downloadImage: "Herunterladen",
   downloadImageTooltip: "Bild direkt herunterladen",
   feedback: "Rückmeldung",
+  imageUnavailable: "Bild nicht verfügbar",
   requestReview: "Datenschutzprüfung beantragen",
   rotateLeft: "Gegen den Uhrzeigersinn drehen",
   rotateRight: "Im Uhrzeigersinn drehen",
