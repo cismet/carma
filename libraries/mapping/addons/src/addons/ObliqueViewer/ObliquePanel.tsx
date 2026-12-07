@@ -19,7 +19,7 @@ import { Slider, Tooltip } from "antd";
 
 import { ContactMailButton } from "@carma-mapping/components";
 
-import { BACKDROP_LOOK_BOUNDS } from "./config";
+import { BACKDROP_LOOK_BOUNDS, FEEDBACK_MAIL } from "./config";
 import {
   activeSeriesOption,
   useObliqueViewerActions,
@@ -433,10 +433,7 @@ export const ObliquePanel = () => {
                 {selectedImageId && (
                   <ContactMailButton
                     width="auto"
-                    emailAddress="geodatenzentrum@stadt.wuppertal.de"
-                    subjectPrefix="Datenschutzprüfung Luftbildschrägaufnahme"
-                    productName="Luftbildschrägaufnahmen"
-                    portalName="Wuppertaler Geodatenportal"
+                    {...FEEDBACK_MAIL}
                     imageId={selectedImageId}
                     imageUri={downloadUrl ?? undefined}
                     tooltip={{ title: strings.requestReview, placement: "top" }}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Checkbox,
   Form,
@@ -40,6 +40,11 @@ interface ContactMailButtonProps {
   imageId?: string;
   imageUri?: string;
   tooltip?: TooltipProps;
+  /**
+   * Draws the trigger instead of the default control button, for a host
+   * with its own look; called with the function that opens the form
+   */
+  renderTrigger?: (open: () => void) => ReactNode;
 }
 
 interface ContactMailFormFields {
@@ -63,6 +68,7 @@ export const ContactMailButton = ({
   imageId,
   imageUri,
   tooltip,
+  renderTrigger,
 }: ContactMailButtonProps) => {
   const [visible, setVisible] = useState(false);
   const [form] = Form.useForm<ContactMailFormFields>();
@@ -118,7 +124,9 @@ Ansicht: ${url}
     //form.resetFields();
   };
 
-  const button = (
+  const button = renderTrigger ? (
+    renderTrigger(handleClick)
+  ) : (
     <ControlButtonStyler onClick={handleClick} width={width}>
       <span className="flex items-center text-base">
         <FontAwesomeIcon icon={faComment} className="mr-2" />
