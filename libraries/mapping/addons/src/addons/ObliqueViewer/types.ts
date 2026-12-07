@@ -120,6 +120,8 @@ export type ObliqueFootprintsStyle = {
   outlineColor?: string;
   outlineWidth?: number;
   outlineOpacity?: number;
+  /** the white fill inside the outline, 0 to 1; 0 draws none */
+  fillOpacity?: number;
 };
 
 export type ObliqueImagePreviewStyle = {

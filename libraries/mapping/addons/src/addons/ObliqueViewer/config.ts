@@ -201,6 +201,8 @@ export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
     outlineColor: "#ffffff",
     outlineWidth: 8,
     outlineOpacity: 0.85,
+    // a hint of the area the photo covers, fainter than #822's 0.08
+    fillOpacity: 0.05,
   },
   imagePreviewStyle: {
     backdropColor: "rgba(0, 0, 0, 0.13)",
