@@ -8,7 +8,7 @@ covers only what the user sees.
 Read this instead of collecting screenshots. Every surface below exists in the
 geoportal today and names the file it is implemented in.
 
-## The four surfaces
+## The five surfaces
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -35,8 +35,9 @@ geoportal today and names the file it is implemented in.
 | 2 | Layer bar row     | that the addon is running, its title, its live value  | the host app, from a `Layer`      |
 | 3 | Interaction view  | the panel the row opens: settings, transport, tools   | the host's `INTERACTION_COMPONENTS` |
 | 4 | Map overlays      | full-bleed UI over or instead of the map, no settings | the addon                         |
+| 5 | App header        | one on/off switch for a mode of the whole app         | `<AppHeaderControl>` inside the addon |
 
-These four are the only places an addon's UI may land. A panel with settings, a slider or a status readout in a `<Control>` corner (bottom-left under the gazetteer, top-right) is none of them, even though `Control` places it there without complaint: stateful UI goes into the interaction view (3), and a `<Control>` holds nothing but the on/off button of surface 1. A few older panels still sit in corners (`OriginSearch` bottom-left; `ShowScenes`' panel, `VisibleFeatureStatsPanel` and `VectorHighlightDebugPanel` top-right). They predate this rule and are not models to copy.
+These five are the only places an addon's UI may land. A panel with settings, a slider or a status readout in a `<Control>` corner (bottom-left under the gazetteer, top-right) is none of them, even though `Control` places it there without complaint: stateful UI goes into the interaction view (3), and a `<Control>` holds nothing but the on/off button of surface 1. A few older panels still sit in corners (`OriginSearch` bottom-left; `ShowScenes`' panel, `VisibleFeatureStatsPanel` and `VectorHighlightDebugPanel` top-right). They predate this rule and are not models to copy.
 
 An addon uses as few of them as it can. `libreTerrain` is surface 1 alone.
 `timeSlider` uses 1, 2 and 3. `comparing` uses all four. An engine a layer launches (`flowField`, `timeSlider` from a style, `trafficAnimation`) uses 2 and 3 on that layer's own button, see "Engines a layer launches" below.
@@ -245,6 +246,9 @@ Anything the row or the map layer also needs goes in the channel.
 ### 4. Map overlays
 
 Full-bleed UI: the comparison's panes, the spyglass, a legend. No shared rules beyond not colliding with the three surfaces above; see `src/addons/comparing/stage/`. Not a place for settings: anything the user adjusts belongs in the interaction view.
+### 5. App header
+
+A button in the app header, for an addon that switches the whole app into a mode (the Schrägluftbild viewer: `obliqueViewer`, config `showHeaderControl`). Like the control column it holds an on/off switch and nothing else. The addon renders `<AppHeaderControl order={…}>` with the button as its child; the host app renders `<AppHeaderControls />` once where its header has room (geoportal: `TopNavbar.tsx`, between the help button and the background switcher). The registry sits in `AddonProvider` (`@carma-mapping/contexts`, `AddonHeaderSlotContext.tsx`), so an app without the outlet shows nothing and loses nothing else.
 
 ## Visual tokens
 
