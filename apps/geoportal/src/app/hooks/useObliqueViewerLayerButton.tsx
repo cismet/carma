@@ -39,10 +39,10 @@ export function useObliqueViewerLayerButton() {
     panelOpen:
       activeInteractionLayerID === OBLIQUE_LAYER_ID &&
       activeInteractionButtonID === OBLIQUE_TOOLS_INTERACTION_ID,
-    onAdd: (layer) => {
-      dispatch(appendLayer(layer));
-      // open the ribbon right away, the way the flood does
-      dispatch(setActiveInteractionLayerID(layer.id));
+    onAdd: (layer) => dispatch(appendLayer(layer)),
+    // the ribbon stays closed unless it was open when the viewer last ran
+    onOpenPanel: () => {
+      dispatch(setActiveInteractionLayerID(OBLIQUE_LAYER_ID));
       dispatch(setActiveInteractionButtonID(OBLIQUE_TOOLS_INTERACTION_ID));
     },
     // the row carries the readout, so it goes stale on every move
