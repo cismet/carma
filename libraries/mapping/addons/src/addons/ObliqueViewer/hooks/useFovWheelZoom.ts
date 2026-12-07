@@ -8,6 +8,7 @@ import {
   type TweenHandle,
 } from "../utils/cameraMath";
 import { setFov, tweenFov } from "../utils/obliqueCamera";
+import { paddingForPan, previewPanController } from "../utils/previewPan";
 
 /**
  * The wheel changes the field of view instead of the zoom while the viewer
@@ -88,15 +89,22 @@ const isWheelNotch = (
   (Math.abs(event.deltaY) >= BIG_PIXEL_NOTCH_DELTA &&
     (previousWasNotch || msSincePrevious > NOTCH_PAUSE_MS));
 
-/** fov and zoom moved together so the camera stays put */
+/**
+ * fov and zoom moved together so the camera stays put. A panned preview's
+ * shift grows with the photo, so the spot at the screen centre stays.
+ */
 export const applyFovKeepingCamera = (map: MaplibreMap, fovDeg: number): void => {
-  const zoom = zoomKeepingCameraForFov(
-    map.getZoom(),
-    map.getVerticalFieldOfView(),
-    fovDeg
-  );
+  const currentFov = map.getVerticalFieldOfView();
+  const zoom = zoomKeepingCameraForFov(map.getZoom(), currentFov, fovDeg);
+  const pan = previewPanController(map);
+  // the photo's size goes with the focal length, 1 / tan(fov / 2)
+  const scale =
+    Math.tan((currentFov * Math.PI) / 360) / Math.tan((fovDeg * Math.PI) / 360);
   setFov(map, fovDeg);
-  map.jumpTo({ zoom }, { obliqueFov: true });
+  map.jumpTo(
+    pan ? { zoom, padding: paddingForPan(pan.offsetForScale(scale)) } : { zoom },
+    { obliqueFov: true }
+  );
 };
 
 type WheelHandler = {
