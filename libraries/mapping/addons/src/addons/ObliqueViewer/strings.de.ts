@@ -13,6 +13,7 @@ export const strings = {
   rotateRight: "Im Uhrzeigersinn drehen",
   loadingData: "Schrägluftbild-Daten werden geladen …",
   noImage: "Kein Bild in der Nähe der Kartenmitte",
+  seriesTooltip: "Befliegung wählen",
   readoutTooltip: "Schrägluftbild-Werkzeuge öffnen",
   controlOn: "Schrägluftbilder einschalten",
   controlOff: "Schrägluftbilder ausschalten",

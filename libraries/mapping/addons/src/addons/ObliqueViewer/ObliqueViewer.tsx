@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faImages, faPlane } from "@fortawesome/free-solid-svg-icons";
 import { Button, Tooltip } from "antd";
+import type { MapMouseEvent } from "maplibre-gl";
 
 import { getProj4Converter } from "@carma-geo/proj";
 import { Control, ControlButtonStyler } from "@carma-mapping/map-controls-layout";
@@ -37,6 +38,7 @@ import {
   restoreCenterOnGround,
   settleToView,
 } from "./utils/flyToImage";
+import { findMatchingFeature, isPointInRing } from "./utils/footprints";
 import { getImageUrls, prefetchSiblingPreviewFor } from "./utils/imageUrls";
 import {
   captureView,
@@ -353,6 +355,50 @@ export const ObliqueViewer = ({
     await flyTo(record, dataset.animations.flyToExteriorOrientation, true);
     publish({ previewVisible: true });
   }, [libreMap, flyTo, dataset.animations.flyToExteriorOrientation, publish]);
+
+  // a double-click on the selected image's footprint flies into it, as the
+  // row's plane does; anywhere else the map zooms as usual
+  const footprintData = data?.footprintData ?? null;
+  useEffect(() => {
+    if (!libreMap || !browsing || !footprintData) return undefined;
+    const onDblClick = (e: MapMouseEvent) => {
+      if (previewVisibleRef.current || busyRef.current) return;
+      const imageId = selectedImageRef.current?.record.id;
+      if (!imageId) return;
+      const ring = findMatchingFeature(footprintData.features, imageId)?.geometry
+        .coordinates[0];
+      if (!ring || !isPointInRing(e.lngLat.lng, e.lngLat.lat, ring)) return;
+      e.preventDefault();
+      void openPreview();
+    };
+    libreMap.on("dblclick", onDblClick);
+    return () => {
+      libreMap.off("dblclick", onDblClick);
+    };
+  }, [libreMap, browsing, footprintData, openPreview]);
+
+  // Esc closes the preview and flies back, wherever the focus is; a field
+  // keeps its own Esc, and a flight under way is not cut short
+  useEffect(() => {
+    if (!running || !previewVisible) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || busyRef.current) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      closePreview();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [running, previewVisible, closePreview]);
 
   /** step to a neighbour: the image goes dark, the camera hops, the next fades in */
   const goToSibling = useCallback(
