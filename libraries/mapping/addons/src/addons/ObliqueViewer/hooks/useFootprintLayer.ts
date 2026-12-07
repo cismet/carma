@@ -22,6 +22,7 @@ const DEFAULT_STYLE: Required<ObliqueFootprintsStyle> = {
   outlineColor: "#ffffff",
   outlineWidth: 5,
   outlineOpacity: 1,
+  fillOpacity: 0,
 };
 
 type UseFootprintLayerOptions = {
@@ -44,7 +45,7 @@ export const useFootprintLayer = ({
   style,
   fadeOut,
 }: UseFootprintLayerOptions): void => {
-  const { outlineColor, outlineWidth, outlineOpacity } = {
+  const { outlineColor, outlineWidth, outlineOpacity, fillOpacity } = {
     ...DEFAULT_STYLE,
     ...(style ?? {}),
   };
@@ -60,6 +61,7 @@ export const useFootprintLayer = ({
       color: outlineColor,
       width: outlineWidth,
       opacity: outlineOpacity,
+      fillOpacity,
     });
     layerRef.current = layer;
     return () => {
@@ -85,8 +87,9 @@ export const useFootprintLayer = ({
       color: outlineColor,
       width: outlineWidth,
       opacity: outlineOpacity,
+      fillOpacity,
     });
-  }, [map, enabled, outlineColor, outlineWidth, outlineOpacity]);
+  }, [map, enabled, outlineColor, outlineWidth, outlineOpacity, fillOpacity]);
 
   // the fade on lock
   useEffect(() => {
