@@ -185,7 +185,9 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   // geoportal yet
   {
     addon: "obliqueViewer",
-    // switched on from the header button, as in the Cesium viewer
+    // a 3D mode, as in the Cesium viewer: the header button is there in 3D
+    // only, and going to 2D turns it off (`useObliqueOffIn2d`)
+    mapViews: [ADDON_MAP_VIEW.THREE_D],
     config: { showControl: false },
     availability: { deployments: ["localDev", "dev", "pr"] },
   },
