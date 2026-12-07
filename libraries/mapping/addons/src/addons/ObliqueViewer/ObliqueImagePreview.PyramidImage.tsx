@@ -13,6 +13,8 @@ type PyramidImageProps = {
   /** the same shape the JPEG underneath has, so both cover one box */
   isVertical: boolean;
   imageAspectRatio: number;
+  /** tan of the half field of view along the long edge, as for the JPEG */
+  scaleFactor?: number;
   /** principal point offsets as fractions of the image, as for the JPEG */
   xOffset: number;
   yOffset: number;
@@ -41,6 +43,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   imageId,
   isVertical,
   imageAspectRatio,
+  scaleFactor,
   xOffset,
   yOffset,
   rollDeg,
@@ -52,11 +55,19 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   const layout = useRef({
     isVertical,
     imageAspectRatio,
+    scaleFactor,
     xOffset,
     yOffset,
     rollDeg,
   });
-  layout.current = { isVertical, imageAspectRatio, xOffset, yOffset, rollDeg };
+  layout.current = {
+    isVertical,
+    imageAspectRatio,
+    scaleFactor,
+    xOffset,
+    yOffset,
+    rollDeg,
+  };
   const failed = useRef(onFailed);
   failed.current = onFailed;
   const redraw = useRef<(() => void) | null>(null);
@@ -94,9 +105,15 @@ export const PyramidImage: FC<PyramidImageProps> = ({
         return;
       }
       const native = stack.pyramid?.native;
-      const { isVertical, imageAspectRatio, xOffset, yOffset, rollDeg } =
-        layout.current;
-      const size = previewSize(map, isVertical, imageAspectRatio);
+      const {
+        isVertical,
+        imageAspectRatio,
+        scaleFactor,
+        xOffset,
+        yOffset,
+        rollDeg,
+      } = layout.current;
+      const size = previewSize(map, isVertical, imageAspectRatio, scaleFactor);
       if (!native || !size) return;
 
       const ratio = window.devicePixelRatio || 1;
@@ -164,7 +181,7 @@ export const PyramidImage: FC<PyramidImageProps> = ({
   // still has to reach the canvas
   useEffect(() => {
     redraw.current?.();
-  }, [isVertical, imageAspectRatio, xOffset, yOffset, rollDeg]);
+  }, [isVertical, imageAspectRatio, scaleFactor, xOffset, yOffset, rollDeg]);
 
   const wrapperStyle: CSSProperties = {
     position: "absolute",

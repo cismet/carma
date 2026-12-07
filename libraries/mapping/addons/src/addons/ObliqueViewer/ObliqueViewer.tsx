@@ -11,7 +11,7 @@ import type { AddonComponentProps } from "../../lib/registry";
 import {
   DEFAULT_CONTROL_ORDER,
   DEFAULT_CONTROL_POSITION,
-  resolveDataset,
+  resolveDatasets,
   type ObliqueViewerConfig,
 } from "./config";
 import { useActiveDirection } from "./hooks/useActiveDirection";
@@ -112,13 +112,10 @@ export const ObliqueViewer = ({
     heightDatum = "dhhn2016",
     heightOffset = 0,
   } = viewerConfig;
-  const dataset = useMemo(() => resolveDataset(viewerConfig), [viewerConfig]);
-  const converter = useMemo(
-    () => getProj4Converter(dataset.crs, "EPSG:4326"),
-    [dataset.crs]
-  );
+  const datasets = useMemo(() => resolveDatasets(viewerConfig), [viewerConfig]);
 
   const {
+    seriesId,
     isOn,
     panelOpen,
     previewVisible,
@@ -131,6 +128,24 @@ export const ObliqueViewer = ({
     publish,
     clearRequest,
   } = useObliqueViewerActions();
+
+  // the flight the user chose in the ribbon, the first one by default
+  const dataset = useMemo(
+    () => datasets.find(({ id }) => id === seriesId) ?? datasets[0],
+    [datasets, seriesId]
+  );
+  const converter = useMemo(
+    () => getProj4Converter(dataset.crs, "EPSG:4326"),
+    [dataset.crs]
+  );
+  const seriesOptions = useMemo(
+    () => datasets.map(({ id, label, title }) => ({ id, label, title })),
+    [datasets]
+  );
+  const jpegPreviews = dataset.jpegPreviews !== false;
+  useEffect(() => {
+    publish({ seriesOptions, jpegPreviews });
+  }, [publish, seriesOptions, jpegPreviews]);
 
   const running = isOn && libreMap !== null;
 
@@ -199,13 +214,15 @@ export const ObliqueViewer = ({
 
   const { downloadUrl } = useMemo(
     () =>
-      getImageUrls(
-        selectedImageId ?? undefined,
-        dataset.previewPath,
-        dataset.previewQualityLevel,
-        dataset.downloadQualityLevel
-      ),
-    [selectedImageId, dataset]
+      jpegPreviews
+        ? getImageUrls(
+            selectedImageId ?? undefined,
+            dataset.previewPath,
+            dataset.previewQualityLevel,
+            dataset.downloadQualityLevel
+          )
+        : { downloadUrl: null },
+    [selectedImageId, dataset, jpegPreviews]
   );
   useEffect(() => {
     publish({
@@ -359,6 +376,7 @@ export const ObliqueViewer = ({
       await flyTo(candidate, dataset.animations.flyToNextImage, true);
       if (withPreview) {
         setDimImage(false);
+        if (!jpegPreviews) return;
         prefetchSiblingPreviewFor(
           candidate.id,
           direction,
@@ -370,8 +388,79 @@ export const ObliqueViewer = ({
         await settleToBrowsing(browsingLook);
       }
     },
-    [data, dataset, libreMap, flyTo, settleToBrowsing, previewQualityLevel]
+    [
+      data,
+      dataset,
+      libreMap,
+      flyTo,
+      settleToBrowsing,
+      previewQualityLevel,
+      jpegPreviews,
+    ]
   );
+
+  /**
+   * Another flight chosen: the selection belonged to the old one. With the
+   * preview up, it closes without the flight back (the view to return to
+   * is kept), and once the new flight is loaded the camera flies into its
+   * image nearest the old one, in the same sector, and the preview opens.
+   */
+  const pendingReopenRef = useRef<{
+    staleData: typeof data;
+    sector: CardinalDirection;
+    point: { x: number; y: number };
+  } | null>(null);
+  const shownDatasetIdRef = useRef(dataset.id);
+  useEffect(() => {
+    if (shownDatasetIdRef.current === dataset.id) return;
+    shownDatasetIdRef.current = dataset.id;
+    const previous = selectedImageRef.current;
+    pendingReopenRef.current =
+      previewVisibleRef.current && previous
+        ? {
+            staleData: data,
+            sector: previous.record.sector,
+            point: { x: previous.imageCenter.x, y: previous.imageCenter.y },
+          }
+        : null;
+    if (previewVisibleRef.current) {
+      publish({ previewVisible: false });
+      setDimImage(false);
+    }
+    setSelectedImage(null);
+    // `data` is read for the moment of the switch only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataset.id, publish]);
+
+  useEffect(() => {
+    const pending = pendingReopenRef.current;
+    if (!pending || !data || data === pending.staleData || !browsing) return;
+    pendingReopenRef.current = null;
+    const nearest = refreshSearch({
+      direction: pending.sector,
+      point: pending.point,
+      immediate: true,
+      computeOnly: true,
+    })?.[0];
+    if (!nearest) {
+      const returnView = previewReturnViewRef.current;
+      previewReturnViewRef.current = null;
+      if (returnView) {
+        void settleToBrowsing(
+          returnView,
+          dataset.animations.flyToExteriorOrientation?.duration
+        );
+      }
+      return;
+    }
+    setSelectedImage(nearest);
+    void flyTo(nearest.record, dataset.animations.flyToNextImage, true).then(
+      () => publish({ previewVisible: true })
+    );
+  }, [data, browsing, refreshSearch, settleToBrowsing, flyTo, publish, dataset]);
+  useEffect(() => {
+    if (!running) pendingReopenRef.current = null;
+  }, [running]);
 
   // a run of key presses is one step, taken after the last of them
   const pendingMoveRef = useRef<CardinalDirection | null>(null);
@@ -521,6 +610,9 @@ export const ObliqueViewer = ({
             map={libreMap}
             previewPath={dataset.previewPath}
             avifPyramidPath={dataset.avifPyramidPath}
+            jpegPreviews={jpegPreviews}
+            camera={dataset.cameras?.[selectedRecord.cameraId]}
+            scaleFactor={dataset.previewScaleFactor}
             imageId={selectedRecord.id}
             qualityLevel={previewQualityLevel}
             dimImage={dimImage}
