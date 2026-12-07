@@ -185,6 +185,8 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   // geoportal yet
   {
     addon: "obliqueViewer",
+    // switched on from the header button, as in the Cesium viewer
+    config: { showControl: false },
     availability: { deployments: ["localDev", "dev", "pr"] },
   },
 ];

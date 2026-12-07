@@ -26,6 +26,7 @@ export {
 export { useModelCollectionLayerButton } from "./addons/ModelCollection/use-model-collection-layer-button";
 export type { ModelCollectionLayerBridge } from "./addons/ModelCollection/use-model-collection-layer-button";
 export { TargetAddonHost } from "./lib/TargetAddonHost";
+export { AppHeaderControl, AppHeaderControls } from "./lib/AppHeaderControl";
 export {
   getTargetAddonsWithTrigger,
   hasTargetAddonsWithTrigger,

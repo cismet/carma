@@ -6,6 +6,11 @@ import {
   type ReactNode,
 } from "react";
 
+import {
+  AddonHeaderSlotContext,
+  createAddonHeaderSlotRegistry,
+} from "./AddonHeaderSlotContext";
+
 /**
  * Generic, string-keyed core of the state map addons share within one route:
  * headless addons write channels, UI addons read them. The typed surface (the
@@ -57,6 +62,7 @@ export const AddonProvider = ({
 }) => {
   const scope: unknown = scopeKey !== undefined ? scopeKey : addons;
   const [state, setState] = useState<AddonStateRecord>(EMPTY_ADDON_STATE);
+  const [headerSlot] = useState(createAddonHeaderSlotRegistry);
 
   const scopeRef = useRef(scope);
   if (!Object.is(scopeRef.current, scope)) {
@@ -83,7 +89,9 @@ export const AddonProvider = ({
       <AddonScopeContext.Provider value={scopeKey}>
         <AddonStateSetterContext.Provider value={set}>
           <AddonStateValueContext.Provider value={state}>
-            {children}
+            <AddonHeaderSlotContext.Provider value={headerSlot}>
+              {children}
+            </AddonHeaderSlotContext.Provider>
           </AddonStateValueContext.Provider>
         </AddonStateSetterContext.Provider>
       </AddonScopeContext.Provider>

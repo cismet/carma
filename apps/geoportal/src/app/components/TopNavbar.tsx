@@ -11,7 +11,7 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation } from "react-router-dom";
 
-import { useAddonState } from "@carma-mapping/addons";
+import { AppHeaderControls, useAddonState } from "@carma-mapping/addons";
 
 import { faCircleQuestion } from "@fortawesome/free-regular-svg-icons";
 import {
@@ -309,6 +309,7 @@ const TopNavbarContent = memo(function TopNavbarContent({
                 />
               </button>
             </Tooltip>
+            <AppHeaderControls />
             <div className="lg:flex hidden" ref={hintergrundTourRef}>
               {backgroundLayer && (
                 <Radio.Group

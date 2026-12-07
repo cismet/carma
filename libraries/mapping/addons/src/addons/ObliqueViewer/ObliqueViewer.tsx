@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Tooltip } from "antd";
+import { faImages, faPlane } from "@fortawesome/free-solid-svg-icons";
+import { Button, Tooltip } from "antd";
 
 import { getProj4Converter } from "@carma-geo/proj";
 import { Control, ControlButtonStyler } from "@carma-mapping/map-controls-layout";
 
+import { AppHeaderControl } from "../../lib/AppHeaderControl";
 import type { AddonComponentProps } from "../../lib/registry";
 import {
   DEFAULT_CONTROL_ORDER,
@@ -106,6 +107,8 @@ export const ObliqueViewer = ({
     showControl = true,
     controlPosition = DEFAULT_CONTROL_POSITION,
     controlOrder = DEFAULT_CONTROL_ORDER,
+    showHeaderControl = true,
+    headerControlOrder = 0,
     heightDatum = "dhhn2016",
     heightOffset = 0,
   } = viewerConfig;
@@ -530,6 +533,21 @@ export const ObliqueViewer = ({
             onClose={closePreview}
           />
         </ObliqueOverlay>
+      )}
+      {showHeaderControl && (
+        <AppHeaderControl order={headerControlOrder}>
+          <Tooltip title={isOn ? strings.controlOff : strings.controlOn}>
+            <Button
+              type={isOn ? "primary" : "default"}
+              onClick={toggle}
+              className="select-none"
+              data-test-id="oblique-viewer-header-control"
+            >
+              <FontAwesomeIcon icon={faPlane} rotation={270} />
+              <FontAwesomeIcon icon={faImages} />
+            </Button>
+          </Tooltip>
+        </AppHeaderControl>
       )}
       {showControl && (
         <Control position={controlPosition} order={controlOrder}>
