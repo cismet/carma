@@ -389,7 +389,9 @@ export const ObliqueViewer = ({
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          // a dialog opened from the preview, e.g. the feedback form, closes first
+          target.closest('.ant-modal-root, [role="dialog"]'))
       ) {
         return;
       }
@@ -668,6 +670,7 @@ export const ObliqueViewer = ({
             }
             style={dataset.imagePreviewStyle}
             backdropLook={backdropLook}
+            downloadUrl={downloadUrl}
             onClose={closePreview}
           />
         </ObliqueOverlay>

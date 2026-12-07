@@ -74,6 +74,26 @@ export const DEFAULT_CONTROL_ORDER = 82;
  * value was tuned against the map rather than computed from the calibration
  * (which gives 0.2458); keep it.
  */
+/**
+ * How far the buttons on the preview image keep from the map's edges once
+ * the image is bigger than the screen. The map runs under the app's chrome:
+ * the header along the top, the control column on the left.
+ */
+export const IMAGE_ACTIONS_SCREEN_INSET = {
+  top: 70,
+  right: 12,
+  bottom: 12,
+  left: 60,
+} as const;
+
+/** where the image's feedback button mails to, and how the mail is headed */
+export const FEEDBACK_MAIL = {
+  emailAddress: "geodatenzentrum@stadt.wuppertal.de",
+  subjectPrefix: "Datenschutzprüfung Luftbildschrägaufnahme",
+  productName: "Luftbildschrägaufnahmen",
+  portalName: "Wuppertaler Geodatenportal",
+} as const;
+
 export const PREVIEW_IMAGE_BASE_SCALE_FACTOR = 0.2462;
 
 export const BACKDROP_LOOK_DEFAULT: ObliqueBackdropLook = {
