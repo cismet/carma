@@ -11,15 +11,11 @@ import type {
   ObliqueImageRecord,
   ObliquePose,
 } from "../types";
-import {
-  degToRad,
-  dynamicDurationMs,
-  groundDistanceM,
-  tween,
-} from "./cameraMath";
+import { degToRad, dynamicDurationMs, groundDistanceM } from "./cameraMath";
 import { computePose } from "./exteriorOrientation";
 import {
   setFov,
+  tweenFovWithEase,
   whenMoveEnds,
   type CameraFlight,
   type CameraView,
@@ -107,14 +103,18 @@ const cameraErrorM = (
 /**
  * Fly the camera to a pose. `dynamicDuration` derives the duration from the
  * distance, capped at the animation's own; a sibling hop is short, a flight
- * across town is not.
+ * across town is not. `fovDeg` is the field of view to land at, eased along
+ * with the flight; without it the current one is kept.
  */
 export const flyToPose = (
   map: MaplibreMap,
   pose: ObliquePose,
   altitude: number,
   animation: AnimationConfig | undefined,
-  { dynamicDuration = true }: { dynamicDuration?: boolean } = {}
+  {
+    dynamicDuration = true,
+    fovDeg,
+  }: { dynamicDuration?: boolean; fovDeg?: number } = {}
 ): CameraFlight => {
   // The roll has to be passed even though the map stays unrolled: MapLibre
   // 5.18 hands it back as given, `undefined` included, and `jumpTo` and
@@ -139,49 +139,54 @@ export const flyToPose = (
   // a panned preview's lens shift would move where the pose lands
   resetPreviewPan(map);
   map.setCenterClampedToGround(false);
-  map.easeTo({ ...cameraOptions(), duration, easing, essential: true });
+
+  // the zoom that puts the camera on the pose depends on the fov, so the
+  // target is solved at the fov the flight lands at
+  const startFov = map.getVerticalFieldOfView();
+  const endFov = fovDeg ?? startFov;
+  const changesFov = Math.abs(endFov - startFov) > 1e-3;
+  let target = cameraOptions();
+  if (changesFov) {
+    setFov(map, endFov);
+    target = cameraOptions();
+    setFov(map, startFov);
+  }
+  map.easeTo({ ...target, duration, easing, essential: true });
+  const fovTween = changesFov
+    ? tweenFovWithEase(map, startFov, endFov, duration, easing)
+    : null;
 
   const done = whenMoveEnds(map, duration).then(() => {
+    if (fovTween) {
+      fovTween.cancel();
+      setFov(map, endFov);
+    }
     // an ease the user interrupted, or one the terrain moved under, lands
     // off the pose; a jump from where the camera is now settles it
     for (let attempt = 0; attempt < MAX_CORRECTIONS; attempt++) {
       const positionOk = cameraErrorM(map, pose, altitude) < CAMERA_TOLERANCE_M;
       const anglesOk =
-        angleDifferenceDeg(map.getBearing(), pose.bearingDeg) < ANGLE_TOLERANCE_DEG &&
+        angleDifferenceDeg(map.getBearing(), pose.bearingDeg) <
+          ANGLE_TOLERANCE_DEG &&
         Math.abs(map.getPitch() - pose.pitchDeg) < ANGLE_TOLERANCE_DEG;
       if (positionOk && anglesOk) break;
       map.jumpTo(cameraOptions(), { obliqueFov: true });
     }
   });
 
-  return { done, cancel: () => map.stop() };
-};
-
-/**
- * Put the centre back on the ground without moving the camera: the centre
- * and zoom are re-solved for the terrain under the current view first, so
- * clamping finds nothing to correct.
- */
-export const restoreCenterOnGround = (map: MaplibreMap): void => {
-  const terrain = map.terrain;
-  if (terrain) {
-    map.transform.recalculateZoomAndCenter(terrain);
-  }
-  map.setCenterClampedToGround(true);
-  map.jumpTo(
-    {
-      center: map.getCenter(),
-      zoom: map.getZoom(),
-      elevation: map.getCenterElevation(),
+  return {
+    done,
+    cancel: () => {
+      fovTween?.cancel();
+      map.stop();
     },
-    { obliqueFov: true }
-  );
+  };
 };
 
 /**
- * Ease back to a saved view, whole or in part: after the preview the view
- * from before it opened; after a hop without preview only the tilt and the
- * field of view, so the camera stays over the new image.
+ * Ease to a saved view, whole or in part: after the preview only the field
+ * of view, so the camera stays where it is; after a hop without preview the
+ * tilt and the field of view, so the camera stays over the new image.
  */
 export const settleToView = (
   map: MaplibreMap,
@@ -190,22 +195,22 @@ export const settleToView = (
 ): CameraFlight => {
   const { fovDeg, ...camera } = view;
   const startFov = map.getVerticalFieldOfView();
-  const fovTween =
-    fovDeg !== undefined && Math.abs(startFov - fovDeg) > 1e-3
-      ? tween({
-          from: startFov,
-          to: fovDeg,
-          durationMs,
-          easing: Easing.QUADRATIC_IN_OUT,
-          onUpdate: (value) => setFov(map, value),
-        })
-      : null;
   map.easeTo({
     ...camera,
     duration: durationMs,
     easing: Easing.QUADRATIC_IN_OUT,
     essential: true,
   });
+  const fovTween =
+    fovDeg !== undefined && Math.abs(startFov - fovDeg) > 1e-3
+      ? tweenFovWithEase(
+          map,
+          startFov,
+          fovDeg,
+          durationMs,
+          Easing.QUADRATIC_IN_OUT
+        )
+      : null;
   return {
     done: whenMoveEnds(map, durationMs).then(() => {
       if (!fovTween || fovDeg === undefined) return;
