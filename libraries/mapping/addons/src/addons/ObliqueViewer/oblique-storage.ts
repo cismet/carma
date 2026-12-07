@@ -10,8 +10,8 @@ import {
 } from "./oblique-actions";
 
 /**
- * Persistence for the viewer: whether it is on, which flight it shows, and
- * how the preview looks.
+ * Persistence for the viewer: whether it is on, which flight it shows, how
+ * the preview looks, and whether the ribbon was open when it last ran.
  *
  * The addon state map is session-only, so this channel is mirrored into
  * `localStorage` and seeded from there on the next load, the way the flood
@@ -63,6 +63,7 @@ export const loadObliqueState = (
           ? parsed.seriesId
           : null,
       previewQuality: parsed.previewQuality === "hq" ? "hq" : "standard",
+      ribbonOpen: parsed.ribbonOpen === true,
       backdropLook: resolveBackdropLook(
         isRecord(parsed.backdropLook)
           ? (parsed.backdropLook as Partial<ObliqueViewerState["backdropLook"]>)
@@ -80,10 +81,18 @@ export const saveObliqueState = (
   state: ObliqueViewerState
 ): void => {
   try {
-    const { isOn, title, seriesId, previewQuality, backdropLook } = state;
+    const { isOn, title, seriesId, previewQuality, backdropLook, ribbonOpen } =
+      state;
     window.localStorage.setItem(
       storageKey,
-      JSON.stringify({ isOn, title, seriesId, previewQuality, backdropLook })
+      JSON.stringify({
+        isOn,
+        title,
+        seriesId,
+        previewQuality,
+        backdropLook,
+        ribbonOpen,
+      })
     );
   } catch (error) {
     console.warn("[ADDON STATE] the oblique viewer state could not be stored", error);
