@@ -10,6 +10,7 @@ import {
 import dayjs, { type Dayjs } from "dayjs";
 import type { LngLat, Utm } from "./helper/geo";
 import type { BuildingInfo } from "./helper/leerstandHelper";
+import { formatEuro, kaltmieteProQm } from "./helper/leerstandHelper";
 import { fetchLocationInfo, type LocationInfo } from "./helper/locationInfo";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import {
@@ -184,6 +185,7 @@ interface Draft {
   zus_adressangabe: string;
   /** as typed, a decimal comma is fine */
   flaeche: string;
+  kaltmiete: string;
   geschosse?: number;
   rolltreppe?: number;
   personenaufzug?: number;
@@ -223,6 +225,15 @@ const parseFlaeche = (text: string) => {
   return isNaN(value) || value <= 0 ? undefined : value;
 };
 
+const parseEuro = (text: string) => {
+  let s = text.replace(/[\s€]/g, "");
+  if (s === "") return undefined;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  const value = Number(s);
+  return isNaN(value) || value < 0 ? undefined : value;
+};
+
 const trimmed = (text: string) =>
   text.trim() === "" ? undefined : text.trim();
 
@@ -243,6 +254,7 @@ const emptyDraft = (geschosse?: number): Draft => ({
   },
   zus_adressangabe: "",
   flaeche: "",
+  kaltmiete: "",
   geschosse,
   vorherige_nutzung: "",
   gastronomie_begruendung: "",
@@ -270,6 +282,10 @@ const draftFromExisting = (existing: LeerstandProperties): Draft => {
     flaeche:
       existing.flaechengroesse != null
         ? String(existing.flaechengroesse).replace(".", ",")
+        : "",
+    kaltmiete:
+      existing.kaltmiete != null
+        ? String(existing.kaltmiete).replace(".", ",")
         : "",
     rolltreppe: existing.rolltreppe_id ?? undefined,
     personenaufzug: existing.personenaufzug_id ?? undefined,
@@ -349,6 +365,10 @@ export const LeerstandForm = ({
     draft.gastronomie !== undefined && draft.gastronomie === gastronomieJaId;
   const multiStorey = (draft.geschosse ?? 0) > 1;
   const flaeche = parseFlaeche(draft.flaeche);
+  const kaltmiete = parseEuro(draft.kaltmiete);
+  const kaltmieteInvalid =
+    draft.kaltmiete.trim() !== "" && kaltmiete === undefined;
+  const proQm = kaltmieteProQm(kaltmiete, flaeche);
 
   useEffect(() => {
     let cancelled = false;
@@ -423,6 +443,8 @@ export const LeerstandForm = ({
   }
   if (flaeche === undefined)
     missing.push({ label: "Größe der Fläche fehlt", step: 1 });
+  if (kaltmieteInvalid)
+    missing.push({ label: "Nettokaltmiete ist keine gültige Zahl", step: 1 });
   if (draft.geschosse === undefined)
     missing.push({ label: "Anzahl Geschosse fehlt", step: 1 });
   if (
@@ -494,6 +516,7 @@ export const LeerstandForm = ({
       const input: LeerstandInput = {
         zus_adressangabe: trimmed(draft.zus_adressangabe),
         flaechengroesse: flaeche!,
+        kaltmiete,
         geschosse: draft.geschosse!,
         rolltreppe: multiStorey ? draft.rolltreppe : undefined,
         personenaufzug: multiStorey ? draft.personenaufzug : undefined,
@@ -649,6 +672,16 @@ export const LeerstandForm = ({
       miss: flaeche === undefined,
     },
     {
+      k: "Nettokaltmiete",
+      v: kaltmieteInvalid
+        ? "ungültig"
+        : kaltmiete !== undefined
+        ? formatEuro(kaltmiete) +
+          (proQm !== undefined ? ` (${formatEuro(proQm)} pro m²)` : "")
+        : "–",
+      miss: kaltmieteInvalid,
+    },
+    {
       k: "Geschosse",
       v:
         draft.geschosse === undefined
@@ -751,6 +784,27 @@ export const LeerstandForm = ({
           />
           <div className="ls-help">
             Größenklasse: <b>{sizeClass(flaeche) ?? "–"}</b>
+          </div>
+
+          <Label gap htmlFor="ls-kaltmiete">
+            Nettokaltmiete in € pro Monat
+          </Label>
+          <input
+            id="ls-kaltmiete"
+            className="ls-inp"
+            inputMode="decimal"
+            placeholder="optional"
+            value={draft.kaltmiete}
+            onChange={(e) => set("kaltmiete", e.target.value)}
+          />
+          <div className="ls-help">
+            {kaltmieteInvalid ? (
+              "Keine gültige Zahl"
+            ) : (
+              <>
+                Pro m²: <b>{proQm !== undefined ? formatEuro(proQm) : "–"}</b>
+              </>
+            )}
           </div>
 
           <Label required gap>

@@ -15,6 +15,7 @@ export interface LeerstandProperties {
   id: number;
   zus_adressangabe: string | null;
   flaechengroesse: number | null;
+  kaltmiete: number | null;
   geschosse: number | null;
   rolltreppe: string | null;
   personenaufzug: string | null;
@@ -63,6 +64,7 @@ interface LsInfoRow {
   id: number;
   zus_adressangabe: string | null;
   flaechengroesse: number | null;
+  kaltmiete: number | null;
   geschosse: number | null;
   vorherige_nutzung: string | null;
   gastronomie_begruendung: string | null;
@@ -98,6 +100,7 @@ const LS_INFO_FIELDS = `
     id
     zus_adressangabe
     flaechengroesse
+    kaltmiete
     geschosse
     vorherige_nutzung
     gastronomie_begruendung
@@ -149,6 +152,7 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
       id: row.id,
       zus_adressangabe: row.zus_adressangabe,
       flaechengroesse: row.flaechengroesse,
+      kaltmiete: row.kaltmiete,
       geschosse: row.geschosse,
       rolltreppe: row.rolltreppeObject?.name ?? null,
       personenaufzug: row.personenaufzugObject?.name ?? null,
@@ -219,6 +223,7 @@ export interface NewLeerstandPhoto {
 export interface LeerstandInput {
   zus_adressangabe?: string;
   flaechengroesse: number;
+  kaltmiete?: number;
   geschosse: number;
   /** ids of ls_vorhanden rows, only when geschosse > 1 */
   rolltreppe?: number;
@@ -257,6 +262,7 @@ const localDate = (d: Date) =>
 const columnsOf = (input: LeerstandInput) => ({
   zus_adressangabe: input.zus_adressangabe || null,
   flaechengroesse: input.flaechengroesse,
+  kaltmiete: input.kaltmiete ?? null,
   geschosse: input.geschosse,
   rolltreppe: input.rolltreppe ?? null,
   personenaufzug: input.personenaufzug ?? null,
