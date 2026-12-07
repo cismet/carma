@@ -9,15 +9,16 @@ export const PREVIEW_HEIGHT_VAR = "--oblique-preview-height";
 
 /**
  * The preview's size in CSS pixels at the map's current camera, or null
- * before the camera has a focal length.
+ * before the camera has a focal length. `scaleFactor` is the tan of the
+ * half field of view along the sensor's long edge.
  */
 export const previewSize = (
   map: MaplibreMap,
   isVertical: boolean,
-  imageAspectRatio: number
+  imageAspectRatio: number,
+  scaleFactor = PREVIEW_IMAGE_BASE_SCALE_FACTOR
 ): { width: number; height: number } | null => {
-  const base =
-    2 * readCameraToCenterDistancePx(map) * PREVIEW_IMAGE_BASE_SCALE_FACTOR;
+  const base = 2 * readCameraToCenterDistancePx(map) * scaleFactor;
   if (!(base > 0)) return null;
   return {
     width: base * (isVertical ? imageAspectRatio : 1),
@@ -38,12 +39,14 @@ export const usePreviewSizeSync = ({
   enabled,
   isVertical,
   imageAspectRatio,
+  scaleFactor,
 }: {
   map: MaplibreMap | null;
   rootRef: RefObject<HTMLElement>;
   enabled: boolean;
   isVertical: boolean;
   imageAspectRatio: number;
+  scaleFactor?: number;
 }): void => {
   useEffect(() => {
     const root = rootRef.current;
@@ -51,7 +54,7 @@ export const usePreviewSizeSync = ({
 
     let applied: { width: number; height: number } | null = null;
     const sync = () => {
-      const size = previewSize(map, isVertical, imageAspectRatio);
+      const size = previewSize(map, isVertical, imageAspectRatio, scaleFactor);
       if (!size) return;
       const { width, height } = size;
       if (applied?.width === width && applied.height === height) return;
@@ -69,5 +72,5 @@ export const usePreviewSizeSync = ({
       root.style.removeProperty(PREVIEW_WIDTH_VAR);
       root.style.removeProperty(PREVIEW_HEIGHT_VAR);
     };
-  }, [map, rootRef, enabled, isVertical, imageAspectRatio]);
+  }, [map, rootRef, enabled, isVertical, imageAspectRatio, scaleFactor]);
 };

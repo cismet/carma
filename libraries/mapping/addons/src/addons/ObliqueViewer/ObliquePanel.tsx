@@ -20,7 +20,11 @@ import { Slider, Tooltip } from "antd";
 import { ContactMailButton } from "@carma-mapping/components";
 
 import { BACKDROP_LOOK_BOUNDS } from "./config";
-import { useObliqueViewerActions } from "./oblique-actions";
+import {
+  activeSeriesOption,
+  useObliqueViewerActions,
+  type ObliqueSeriesOption,
+} from "./oblique-actions";
 import { strings } from "./strings.de";
 import type { CardinalDirection, ObliqueBackdropLook } from "./types";
 import { downloadAsBlobAsync } from "./utils/imageUrls";
@@ -136,6 +140,39 @@ const SectorSwitch = ({
   </div>
 );
 
+/** the flights as a segmented control, the year on each, the flight as tooltip */
+const SeriesSwitch = ({
+  options,
+  active,
+  disabled,
+  onSelect,
+}: {
+  options: readonly ObliqueSeriesOption[];
+  active: string | undefined;
+  disabled: boolean;
+  onSelect: (id: string) => void;
+}) => (
+  <div className="inline-flex shrink-0 gap-1 rounded-lg bg-gray-100 p-1">
+    {options.map((option) => (
+      <Tooltip key={option.id} title={option.title} placement="top">
+        <button
+          type="button"
+          disabled={disabled || option.id === active}
+          onClick={() => onSelect(option.id)}
+          className={`h-6 cursor-pointer rounded-md border-0 px-2 text-xs font-semibold tabular-nums disabled:cursor-default ${
+            option.id === active
+              ? "bg-white text-gray-900 shadow-sm"
+              : "bg-transparent text-gray-500 hover:text-gray-900 disabled:hover:text-gray-500"
+          }`}
+          aria-pressed={option.id === active}
+        >
+          {option.label}
+        </button>
+      </Tooltip>
+    ))}
+  </div>
+);
+
 /** a segmented pair, for the preview quality */
 const Segmented = <T extends string>({
   value,
@@ -205,8 +242,12 @@ export const ObliquePanel = () => {
     previewQuality,
     backdropLook,
     downloadUrl,
+    seriesId,
+    seriesOptions,
+    jpegPreviews,
     label,
     sendRequest,
+    setSeries,
     setPreviewQuality,
     setBackdropLook,
     resetLook,
@@ -247,6 +288,17 @@ export const ObliquePanel = () => {
       {/* No title here: the layer-bar row the ribbon hangs off already carries
           it, and repeating it costs the width the controls want. */}
       <div className="flex items-center gap-1.5 text-sm text-gray-700">
+        {seriesOptions.length > 1 && (
+          <>
+            <SeriesSwitch
+              options={seriesOptions}
+              active={activeSeriesOption(seriesId, seriesOptions)?.id}
+              disabled={isBusy}
+              onSelect={setSeries}
+            />
+            <Divider />
+          </>
+        )}
         <IconButton
           label={strings.rotateLeft}
           icon={faRotateLeft}
@@ -309,22 +361,27 @@ export const ObliquePanel = () => {
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 lg:grid-cols-2">
             <Section title={strings.sectionImage}>
               <div className="flex flex-wrap items-center gap-2">
-                <RibbonButton
-                  label={strings.openImage}
-                  icon={faExternalLink}
-                  disabled={!downloadUrl}
-                  onClick={() => {
-                    if (downloadUrl) window.open(downloadUrl, "_blank");
-                  }}
-                />
-                <RibbonButton
-                  label={strings.downloadImage}
-                  icon={faFileArrowDown}
-                  disabled={!downloadUrl}
-                  onClick={() => {
-                    if (downloadUrl) void downloadAsBlobAsync(downloadUrl);
-                  }}
-                />
+                {/* a flight served as AVIF pyramids only has no file to hand out */}
+                {jpegPreviews && (
+                  <>
+                    <RibbonButton
+                      label={strings.openImage}
+                      icon={faExternalLink}
+                      disabled={!downloadUrl}
+                      onClick={() => {
+                        if (downloadUrl) window.open(downloadUrl, "_blank");
+                      }}
+                    />
+                    <RibbonButton
+                      label={strings.downloadImage}
+                      icon={faFileArrowDown}
+                      disabled={!downloadUrl}
+                      onClick={() => {
+                        if (downloadUrl) void downloadAsBlobAsync(downloadUrl);
+                      }}
+                    />
+                  </>
+                )}
                 {selectedImageId && (
                   <ContactMailButton
                     width="auto"
@@ -341,17 +398,19 @@ export const ObliquePanel = () => {
             </Section>
 
             <Section title={strings.sectionLook}>
-              <div className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-3 text-sm text-gray-700">
-                <span>{strings.quality}</span>
-                <Segmented
-                  value={previewQuality}
-                  options={[
-                    { value: "standard", label: strings.qualityStandard },
-                    { value: "hq", label: strings.qualityHq },
-                  ]}
-                  onChange={setPreviewQuality}
-                />
-              </div>
+              {jpegPreviews && (
+                <div className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-3 text-sm text-gray-700">
+                  <span>{strings.quality}</span>
+                  <Segmented
+                    value={previewQuality}
+                    options={[
+                      { value: "standard", label: strings.qualityStandard },
+                      { value: "hq", label: strings.qualityHq },
+                    ]}
+                    onChange={setPreviewQuality}
+                  />
+                </div>
+              )}
               <LookSlider
                 label={strings.brightness}
                 knob="brightness"

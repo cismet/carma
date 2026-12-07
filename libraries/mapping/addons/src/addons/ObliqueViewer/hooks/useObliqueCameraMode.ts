@@ -60,6 +60,10 @@ export const useObliqueCameraMode = ({
 }: UseObliqueCameraModeOptions) => {
   const [phase, setPhase] = useState<CameraPhase>("idle");
   const sessionRef = useRef<Session | null>(null);
+  // read at the start and the end of a session only: switching to another
+  // flight while on keeps the session, the climb and the view to go back to
+  const datasetRef = useRef(dataset);
+  datasetRef.current = dataset;
 
   // the session holds the wheel zoom off; browsing without a preview lends
   // it back, and leaving the session takes it back before the tilt-out
@@ -92,7 +96,7 @@ export const useObliqueCameraMode = ({
       setPhase("entering");
 
       let cancelled = false;
-      const flight = enterObliqueView(map, dataset);
+      const flight = enterObliqueView(map, datasetRef.current);
       session.flight = flight;
       flight.done.then(() => {
         session.flight = null;
@@ -111,7 +115,7 @@ export const useObliqueCameraMode = ({
     setPhase("leaving");
 
     let cancelled = false;
-    const flight = leaveObliqueView(map, dataset, session.before);
+    const flight = leaveObliqueView(map, datasetRef.current, session.before);
     flight.done.then(() => {
       releaseCamera(map);
       map.scrollZoom.enable();
@@ -125,7 +129,7 @@ export const useObliqueCameraMode = ({
       // session then starts from wherever the camera is
       cancelled = true;
     };
-  }, [map, enabled, dataset, terrainSourceId]);
+  }, [map, enabled, terrainSourceId]);
 
   // the map going away, or the addon leaving the route while on
   useEffect(() => {

@@ -33,6 +33,8 @@ export type RefreshSearchArgs = {
   direction?: CardinalDirection;
   /** search for this heading rather than the camera's, radians */
   headingRad?: number;
+  /** search around this point (dataset CRS) rather than the map centre */
+  point?: { x: number; y: number };
   /** skip the debounce */
   immediate?: boolean;
   /** return the ranking without touching the selection */
@@ -100,8 +102,14 @@ export const useNearestImage = ({
       const heading = overrideHeading ?? degToRad(map.getBearing());
       const sector = getCardinalDirectionFromHeading(heading - headingOffsetRad);
 
-      const center = map.getCenter();
-      const [x, y] = wgs84ToDatasetXY(converter, center.lng, center.lat);
+      let x: number;
+      let y: number;
+      if (args?.point) {
+        ({ x, y } = args.point);
+      } else {
+        const center = map.getCenter();
+        [x, y] = wgs84ToDatasetXY(converter, center.lng, center.lat);
+      }
 
       const ranked: NearestObliqueImageRecord[] = [];
       for (const item of nearestInSector(

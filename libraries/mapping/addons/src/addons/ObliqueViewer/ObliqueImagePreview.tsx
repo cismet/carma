@@ -7,6 +7,7 @@ import { useProgressivePreviewSource } from "./hooks/useProgressivePreviewSource
 import type {
   InteriorOrientationOffset,
   ObliqueBackdropLook,
+  ObliqueCameraCalibration,
   ObliqueImagePreviewStyle,
 } from "./types";
 import { getPreviewImageUrl } from "./utils/imageUrls";
@@ -30,6 +31,15 @@ type ObliqueImagePreviewProps = {
   previewPath: string;
   /** where the photo's AVIF pyramid lives; without it the JPEG levels carry the preview */
   avifPyramidPath?: string;
+  /**
+   * Whether the JPEG levels exist. Without them the pyramid is the whole
+   * preview and its shape comes from `camera`.
+   */
+  jpegPreviews: boolean;
+  /** the image's camera, when the flight has calibrations */
+  camera?: ObliqueCameraCalibration;
+  /** tan of the half field of view along the sensor's long edge */
+  scaleFactor?: number;
   imageId: string;
   qualityLevel: PreviewQualityLevel;
   /** a flight to the next image is running: the image is hidden until it lands */
@@ -56,6 +66,9 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   map,
   previewPath,
   avifPyramidPath,
+  jpegPreviews,
+  camera,
+  scaleFactor,
   imageId,
   qualityLevel,
   dimImage,
@@ -66,8 +79,12 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   onClose,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [isVertical, setIsVertical] = useState(false);
-  const [imageAspectRatio, setImageAspectRatio] = useState(1);
+  const [isVertical, setIsVertical] = useState(
+    camera ? camera.widthPx < camera.heightPx : false
+  );
+  const [imageAspectRatio, setImageAspectRatio] = useState(
+    camera ? camera.widthPx / camera.heightPx : 1
+  );
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [shouldFadeIn, setShouldFadeIn] = useState(false);
   const [contrast, setContrast] = useState(backdropLook.contrast);
@@ -80,16 +97,18 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   // one, or once it failed, the JPEG level carries the preview again
   const finalPreviewUrl = useMemo(
     () =>
-      getPreviewImageUrl(
-        previewPath,
-        usePyramid ? PREVIEW_QUALITY.LEVEL_6 : qualityLevel,
-        imageId
-      ),
-    [previewPath, usePyramid, qualityLevel, imageId]
+      jpegPreviews
+        ? getPreviewImageUrl(
+            previewPath,
+            usePyramid ? PREVIEW_QUALITY.LEVEL_6 : qualityLevel,
+            imageId
+          )
+        : null,
+    [jpegPreviews, previewPath, usePyramid, qualityLevel, imageId]
   );
   const progressiveSrc = useProgressivePreviewSource({
     finalPreviewUrl,
-    previewPath,
+    previewPath: jpegPreviews ? previewPath : undefined,
     imageId,
   });
 
@@ -118,6 +137,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
     enabled: true,
     isVertical,
     imageAspectRatio,
+    scaleFactor,
   });
 
   // a tick after mounting, so the first appearance is a fade rather than a cut
@@ -169,13 +189,14 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
           rollDeg={PREVIEW_ROLL_SIGN * rollDeg}
         />
       )}
-      {loadedSrc && usePyramid && avifPyramidPath && (
+      {(loadedSrc || !jpegPreviews) && usePyramid && avifPyramidPath && (
         <PyramidImage
           map={map}
           avifPyramidPath={avifPyramidPath}
           imageId={imageId}
           isVertical={isVertical}
           imageAspectRatio={imageAspectRatio}
+          scaleFactor={scaleFactor}
           xOffset={xOffset}
           yOffset={yOffset}
           rollDeg={PREVIEW_ROLL_SIGN * rollDeg}
