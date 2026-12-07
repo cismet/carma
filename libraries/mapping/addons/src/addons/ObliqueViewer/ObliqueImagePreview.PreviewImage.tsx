@@ -1,6 +1,11 @@
 import type { CSSProperties, FC } from "react";
 
-import { PREVIEW_HEIGHT_VAR, PREVIEW_WIDTH_VAR } from "./hooks/usePreviewSizeSync";
+import {
+  PREVIEW_HEIGHT_VAR,
+  PREVIEW_PAN_X_VAR,
+  PREVIEW_PAN_Y_VAR,
+  PREVIEW_WIDTH_VAR,
+} from "./hooks/usePreviewSizeSync";
 
 type PreviewImageProps = {
   src: string;
@@ -13,14 +18,14 @@ type PreviewImageProps = {
   boxShadowStyle?: string;
   /** puts the principal point on the screen centre */
   translate: string;
-  /** turns the image about the screen centre, degrees */
+  /** turns the image about the principal point, degrees */
   rollDeg: number;
 };
 
 /**
  * The image itself, centred on the principal point and sized by the CSS
- * variables the size sync writes. The roll goes on a wrapper turning about
- * the screen centre, which is where the principal point sits.
+ * variables the size sync writes. The principal point is the screen centre
+ * shifted by the pan; the roll goes on a wrapper turning about it.
  */
 export const PreviewImage: FC<PreviewImageProps> = ({
   src,
@@ -36,14 +41,14 @@ export const PreviewImage: FC<PreviewImageProps> = ({
     position: "absolute",
     inset: 0,
     transform: `rotate(${rollDeg}deg)`,
-    transformOrigin: "50% 50%",
+    transformOrigin: `calc(50% + var(${PREVIEW_PAN_X_VAR}, 0px)) calc(50% + var(${PREVIEW_PAN_Y_VAR}, 0px))`,
     pointerEvents: "none",
     zIndex: 2,
   };
   const imageStyle: CSSProperties = {
     position: "absolute",
-    left: "50%",
-    top: "50%",
+    left: `calc(50% + var(${PREVIEW_PAN_X_VAR}, 0px))`,
+    top: `calc(50% + var(${PREVIEW_PAN_Y_VAR}, 0px))`,
     transform: translate,
     width: `var(${PREVIEW_WIDTH_VAR}, 0px)`,
     height: `var(${PREVIEW_HEIGHT_VAR}, 0px)`,

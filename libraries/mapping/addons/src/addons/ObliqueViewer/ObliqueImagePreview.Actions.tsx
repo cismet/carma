@@ -11,7 +11,12 @@ import { Tooltip } from "antd";
 import { ContactMailButton } from "@carma-mapping/components";
 
 import { FEEDBACK_MAIL, IMAGE_ACTIONS_SCREEN_INSET } from "./config";
-import { PREVIEW_HEIGHT_VAR, PREVIEW_WIDTH_VAR } from "./hooks/usePreviewSizeSync";
+import {
+  PREVIEW_HEIGHT_VAR,
+  PREVIEW_PAN_X_VAR,
+  PREVIEW_PAN_Y_VAR,
+  PREVIEW_WIDTH_VAR,
+} from "./hooks/usePreviewSizeSync";
 import { strings } from "./strings.de";
 import { downloadAsBlobAsync } from "./utils/imageUrls";
 
@@ -88,14 +93,16 @@ export const ImageActions: FC<ImageActionsProps> = ({
 }) => {
   const w = `var(${PREVIEW_WIDTH_VAR}, 0px)`;
   const h = `var(${PREVIEW_HEIGHT_VAR}, 0px)`;
-  // the image's left edge sits at 50% + (xOffset - 0.5) * width, its right
-  // edge one width further; top and bottom alike
+  const px = `var(${PREVIEW_PAN_X_VAR}, 0px)`;
+  const py = `var(${PREVIEW_PAN_Y_VAR}, 0px)`;
+  // the image's left edge sits at 50% + pan + (xOffset - 0.5) * width, its
+  // right edge one width further; top and bottom alike
   const box: CSSProperties = {
     position: "absolute",
-    left: edge(`50% + ${n(xOffset - 0.5)} * ${w}`, IMAGE_ACTIONS_SCREEN_INSET.left),
-    right: edge(`50% - ${n(xOffset + 0.5)} * ${w}`, IMAGE_ACTIONS_SCREEN_INSET.right),
-    top: edge(`50% + ${n(yOffset - 0.5)} * ${h}`, IMAGE_ACTIONS_SCREEN_INSET.top),
-    bottom: edge(`50% - ${n(yOffset + 0.5)} * ${h}`, IMAGE_ACTIONS_SCREEN_INSET.bottom),
+    left: edge(`50% + ${px} + ${n(xOffset - 0.5)} * ${w}`, IMAGE_ACTIONS_SCREEN_INSET.left),
+    right: edge(`50% - ${px} - ${n(xOffset + 0.5)} * ${w}`, IMAGE_ACTIONS_SCREEN_INSET.right),
+    top: edge(`50% + ${py} + ${n(yOffset - 0.5)} * ${h}`, IMAGE_ACTIONS_SCREEN_INSET.top),
+    bottom: edge(`50% - ${py} - ${n(yOffset + 0.5)} * ${h}`, IMAGE_ACTIONS_SCREEN_INSET.bottom),
     pointerEvents: "none",
     zIndex: 4,
     opacity: shown ? 1 : 0,

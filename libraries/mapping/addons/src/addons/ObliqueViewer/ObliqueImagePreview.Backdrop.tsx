@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEventHandler } from "react";
+import type { CSSProperties, KeyboardEventHandler, Ref } from "react";
 
 type BackdropProps = {
   /** percent */
@@ -10,6 +10,8 @@ type BackdropProps = {
   color?: string;
   onClick?: () => void;
   interactive?: boolean;
+  /** the element, for a drag the caller handles */
+  elementRef?: Ref<HTMLDivElement>;
 };
 
 /**
@@ -24,6 +26,7 @@ export const Backdrop = ({
   color,
   onClick,
   interactive = true,
+  elementRef,
 }: BackdropProps) => {
   const filterValue = `contrast(${contrast}%) brightness(${brightness}%) saturate(${saturation}%)`;
   const style: CSSProperties = {
@@ -50,6 +53,7 @@ export const Backdrop = ({
 
   return (
     <div
+      ref={elementRef}
       style={style}
       role="button"
       tabIndex={0}
