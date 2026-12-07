@@ -1,7 +1,10 @@
 import type { Map as MaplibreMap } from "maplibre-gl";
 
 import { Easing } from "@carma-commons/math";
-import { setCameraRestrictionOverride } from "@carma-mapping/engines/maplibre";
+import {
+  setCameraRestrictionOverride,
+  type CameraRestriction,
+} from "@carma-mapping/engines/maplibre";
 
 import type { AnimationConfig, ObliqueDataset } from "../types";
 import {
@@ -128,17 +131,6 @@ export type CameraView = {
   fovDeg: number;
 };
 
-export const captureView = (map: MaplibreMap): CameraView => {
-  const center = map.getCenter();
-  return {
-    center: [center.lng, center.lat],
-    zoom: map.getZoom(),
-    bearing: map.getBearing(),
-    pitch: map.getPitch(),
-    fovDeg: map.getVerticalFieldOfView(),
-  };
-};
-
 /**
  * Above this tilt the browsing height is worked out as if the camera were
  * tilted this far, so a camera near the horizon does not back off for
@@ -175,33 +167,93 @@ export const enterObliqueView = (
 };
 
 /**
- * Back to the tilt, direction and field of view the map had before
- * switch-on; centre and zoom stay where browsing left them. A restricted
- * map would snap to flat and north-up anyway, this eases there instead.
+ * Tween the fov alongside an ease that has just started. With terrain on,
+ * the ease moves a copy of the camera and writes all of it back on every
+ * frame, the fov included, so a fov set on the map alone is undone until
+ * the ease ends; the tween sets it on that copy too.
+ */
+export const tweenFovWithEase = (
+  map: MaplibreMap,
+  fromFov: number,
+  toFov: number,
+  durationMs: number,
+  easing: (t: number) => number
+) => {
+  const easeCamera = map._requestedCameraState;
+  return tween({
+    from: fromFov,
+    to: toFov,
+    durationMs,
+    easing,
+    onUpdate: (value) => {
+      easeCamera?.setFov(value);
+      setFov(map, value);
+    },
+  });
+};
+
+/**
+ * Put the centre back on the ground without moving the camera: the centre
+ * and zoom are re-solved for the terrain under the current view first, so
+ * clamping finds nothing to correct.
+ */
+export const restoreCenterOnGround = (map: MaplibreMap): void => {
+  const terrain = map.terrain;
+  if (terrain) {
+    map.transform.recalculateZoomAndCenter(terrain);
+  }
+  map.setCenterClampedToGround(true);
+  map.jumpTo(
+    {
+      center: map.getCenter(),
+      zoom: map.getZoom(),
+      elevation: map.getCenterElevation(),
+    },
+    { obliqueFov: true }
+  );
+};
+
+/**
+ * Switch-off. On a free map the camera stays where browsing left it, tilt
+ * and direction included, with the centre back on the ground; the tilt only
+ * comes down to what the map allows without the viewer. A restricted map
+ * would snap to flat and north-up anyway, so there the camera eases back to
+ * the tilt and direction it had before switch-on. Either way the field of
+ * view goes back to the one from before.
  */
 export const leaveObliqueView = (
   map: MaplibreMap,
   dataset: ObliqueDataset,
-  before: Pick<CameraView, "pitch" | "bearing" | "fovDeg">
+  before: Pick<CameraView, "pitch" | "bearing" | "fovDeg">,
+  restriction: CameraRestriction | null
 ): CameraFlight => {
   const { duration, easing } = resolveAnimation(
     dataset.animations.leaveObliqueMode,
     1100
   );
-  const fovTween = tween({
-    from: map.getVerticalFieldOfView(),
-    to: before.fovDeg,
-    durationMs: duration,
-    easing,
-    onUpdate: (value) => setFov(map, value),
-  });
+  const startFov = map.getVerticalFieldOfView();
+  const free = !restriction?.restricted;
+  if (free) restoreCenterOnGround(map);
   map.easeTo({
-    pitch: before.pitch,
-    bearing: before.bearing,
+    ...(free
+      ? {
+          pitch: Math.min(
+            map.getPitch(),
+            restriction?.maxPitch ?? FREE_MAX_PITCH_DEG
+          ),
+        }
+      : { pitch: before.pitch, bearing: before.bearing }),
     duration,
     easing,
     essential: true,
   });
+  const fovTween = tweenFovWithEase(
+    map,
+    startFov,
+    before.fovDeg,
+    duration,
+    easing
+  );
   return {
     done: whenMoveEnds(map, duration).then(() => {
       fovTween.cancel();

@@ -96,6 +96,9 @@ export const FEEDBACK_MAIL = {
  */
 export const PREVIEW_IMAGE_BASE_SCALE_FACTOR = 0.2462;
 
+/** the white frame around the preview photo, CSS pixels */
+export const PREVIEW_FRAME_PX = 2;
+
 export const BACKDROP_LOOK_DEFAULT: ObliqueBackdropLook = {
   brightness: 125,
   contrast: 95,
@@ -150,10 +153,30 @@ type InteriorOrientation = {
  * and sensor size per camera. iXM-RS150F, 3.76 µm pixels, ~110 mm lenses.
  */
 const INTERIOR_ORIENTATIONS: Record<string, InteriorOrientation> = {
-  "170": { principalPointX: 7102.5638, principalPointY: 5313, columns: 14204, rows: 10652 },
-  "171": { principalPointX: 5347.5745, principalPointY: 7078.0957, columns: 10652, rows: 14204 },
-  "174": { principalPointX: 7120.6489, principalPointY: 5336.9362, columns: 14204, rows: 10652 },
-  "176": { principalPointX: 5351.5638, principalPointY: 7099.9043, columns: 10652, rows: 14204 },
+  "170": {
+    principalPointX: 7102.5638,
+    principalPointY: 5313,
+    columns: 14204,
+    rows: 10652,
+  },
+  "171": {
+    principalPointX: 5347.5745,
+    principalPointY: 7078.0957,
+    columns: 10652,
+    rows: 14204,
+  },
+  "174": {
+    principalPointX: 7120.6489,
+    principalPointY: 5336.9362,
+    columns: 14204,
+    rows: 10652,
+  },
+  "176": {
+    principalPointX: 5351.5638,
+    principalPointY: 7099.9043,
+    columns: 10652,
+    rows: 14204,
+  },
 };
 
 /** how far the principal point sits from the sensor centre, in unit space */
@@ -196,6 +219,12 @@ export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
   cameraIdToDirection: CAMERA_ID_TO_DIRECTION,
   cameraIdToUpVector: CAMERA_ID_TO_UP_VECTOR,
   interiorOrientationOffsets: INTERIOR_ORIENTATION_OFFSETS,
+  sensorSizes: Object.fromEntries(
+    Object.entries(INTERIOR_ORIENTATIONS).map(([id, { columns, rows }]) => [
+      id,
+      { widthPx: columns, heightPx: rows },
+    ])
+  ),
   numNearestImages: 200,
   maxDistanceMeters: 5000,
   animations: {
@@ -239,7 +268,7 @@ export const WUPPERTAL_OBLIQUE_2024: ObliqueDataset = {
   },
   imagePreviewStyle: {
     backdropColor: "rgba(0, 0, 0, 0.13)",
-    border: "2px solid rgba(255, 255, 255, 0.9)",
+    border: `${PREVIEW_FRAME_PX}px solid rgba(255, 255, 255, 0.9)`,
     boxShadow: "0 0 50px rgba(255, 255, 255, 0.8)",
   },
 };
@@ -309,6 +338,7 @@ export const WUPPERTAL_OBLIQUE_2026: ObliqueDataset = {
   exteriorOrientationsURI: OBLIQUE_2026_CATALOG_URI,
   footprintsURI: undefined,
   cameras: CAMERAS_2026,
+  sensorSizes: undefined,
   previewPath: OBLIQUE_2026_PATH,
   avifPyramidPath: `${OBLIQUE_2026_PATH}/image`,
   previewScaleFactor: 19136 / 2 / 44128.113879004,

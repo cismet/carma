@@ -189,6 +189,12 @@ export type ObliqueDataset = {
    */
   cameras?: Record<string, ObliqueCameraCalibration>;
   /**
+   * The sensor's size in pixels per camera, for flights without `cameras`;
+   * the preview opening needs to know a portrait photo from a landscape one
+   * before the photo has loaded.
+   */
+  sensorSizes?: Record<string, { widthPx: number; heightPx: number }>;
+  /**
    * Whether the JPEG quality levels exist under `previewPath/<level>/`.
    * Default true; without them the preview is the AVIF pyramid alone and
    * there is nothing to download.
