@@ -35,7 +35,8 @@ export const Menu = ({
             Tipp auf ein ALKIS-Gebäude zeigt Adresse, Gebäudefunktion und
             Geschosszahl an; über das Plus-Symbol in der Infobox werden Fotos
             und die Angaben zum Leerstand erfasst. Bereits erfasste Leerstände
-            erscheinen als rote Punkte, ein Tipp darauf öffnet das Datenblatt.
+            erscheinen als rote Punkte; ein Tipp darauf zeigt sie in der
+            Infobox, das Stift-Symbol öffnet sie zum Bearbeiten.
           </p>
         }
         menuFooter={
