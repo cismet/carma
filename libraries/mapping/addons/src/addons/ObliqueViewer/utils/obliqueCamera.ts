@@ -234,10 +234,12 @@ export const tweenFov = (
   toFovDeg: number,
   durationMs: number,
   onFrame: (fovDeg: number) => void,
-  onComplete?: () => void
+  onComplete?: () => void,
+  /** where the tween starts; the map's fov when left out */
+  fromFovDeg?: number
 ): TweenHandle =>
   tween({
-    from: map.getVerticalFieldOfView(),
+    from: fromFovDeg ?? map.getVerticalFieldOfView(),
     to: toFovDeg,
     durationMs,
     easing: Easing.CUBIC_OUT,

@@ -100,6 +100,22 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   const [saturation, setSaturation] = useState(backdropLook.saturation);
 
   const [pyramidFailed, setPyramidFailed] = useState(false);
+  // the photo's full pixel size, from the pyramid once it is open, else
+  // from the camera's calibration
+  const [pyramidNative, setPyramidNative] = useState<{
+    imageId: string;
+    width: number;
+    height: number;
+  } | null>(null);
+  const nativeSize = useMemo(
+    () =>
+      pyramidNative?.imageId === imageId
+        ? { width: pyramidNative.width, height: pyramidNative.height }
+        : camera
+        ? { width: camera.widthPx, height: camera.heightPx }
+        : null,
+    [pyramidNative, imageId, camera]
+  );
   const usePyramid = !!avifPyramidPath && !pyramidFailed;
   // the JPEG did not come (not written yet, or its server is down): the
   // pyramid goes on without waiting for it
@@ -184,7 +200,15 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
     rootRef,
     backdropRef,
     enabled: !dimImage,
-    layout: { isVertical, imageAspectRatio, scaleFactor, xOffset, yOffset },
+    layout: {
+      isVertical,
+      imageAspectRatio,
+      scaleFactor,
+      xOffset,
+      yOffset,
+      rollDeg: PREVIEW_ROLL_SIGN * rollDeg,
+      nativeSize,
+    },
   });
   const translate = `translate(${(xOffset - 0.5) * 100}%, ${(yOffset - 0.5) * 100}%)`;
 
@@ -229,6 +253,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
           shown={!dimImage}
           fadeIn={shouldFadeIn && !dimImage}
           onFailed={() => setPyramidFailed(true)}
+          onNativeSize={(size) => setPyramidNative({ imageId, ...size })}
         />
       )}
       <ImageActions
