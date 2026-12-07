@@ -11,6 +11,7 @@ import type {
   ObliqueImagePreviewStyle,
 } from "./types";
 import { getPreviewImageUrl } from "./utils/imageUrls";
+import { ImageActions } from "./ObliqueImagePreview.Actions";
 import { Backdrop } from "./ObliqueImagePreview.Backdrop";
 import { PreviewImage } from "./ObliqueImagePreview.PreviewImage";
 import { PyramidImage } from "./ObliqueImagePreview.PyramidImage";
@@ -49,6 +50,8 @@ type ObliqueImagePreviewProps = {
   interiorOrientationOffsets?: InteriorOrientationOffset;
   style?: ObliqueImagePreviewStyle;
   backdropLook: ObliqueBackdropLook;
+  /** the image at download quality, for the buttons on it; null without JPEG levels */
+  downloadUrl: string | null;
   onClose?: () => void;
 };
 
@@ -76,6 +79,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   interiorOrientationOffsets = { xOffset: 0, yOffset: 0 },
   style,
   backdropLook,
+  downloadUrl,
   onClose,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -205,6 +209,14 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
           onFailed={() => setPyramidFailed(true)}
         />
       )}
+      <ImageActions
+        imageId={imageId}
+        downloadUrl={jpegPreviews ? downloadUrl : null}
+        xOffset={xOffset}
+        yOffset={yOffset}
+        shown={!dimImage && (loadedSrc !== null || !jpegPreviews)}
+        onClose={onClose}
+      />
     </div>
   );
 };
