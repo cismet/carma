@@ -41,6 +41,13 @@ export type ObliqueSeriesOption = {
   title: string;
 };
 
+/**
+ * The last sequence number handed out. It never goes back: the engine
+ * clears a request once taken and skips a number it has handled, so a
+ * number counted on from the cleared state (1 again) would be swallowed.
+ */
+let lastRequestSeq = 0;
+
 /** a command with the sequence number that tells one request from the next */
 export type ObliqueRequest = ObliqueCommand & { seq: number };
 
@@ -299,11 +306,10 @@ export const useObliqueViewerActions = () => {
 
   /** the ribbon's commands; each gets a fresh sequence number */
   const sendRequest = useCallback(
-    (command: ObliqueCommand) =>
-      setState((previous) => ({
-        ...previous,
-        request: { ...command, seq: (previous.request?.seq ?? 0) + 1 },
-      })),
+    (command: ObliqueCommand) => {
+      const seq = ++lastRequestSeq;
+      setState((previous) => ({ ...previous, request: { ...command, seq } }));
+    },
     [setState]
   );
 
