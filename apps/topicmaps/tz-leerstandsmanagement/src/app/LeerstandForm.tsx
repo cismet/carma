@@ -10,7 +10,12 @@ import {
 import dayjs, { type Dayjs } from "dayjs";
 import type { LngLat, Utm } from "./helper/geo";
 import type { BuildingInfo } from "./helper/leerstandHelper";
-import { formatEuro, kaltmieteProQm } from "./helper/leerstandHelper";
+import {
+  flaecheIdOfQm,
+  formatEuro,
+  kaltmieteProQm,
+  kaltmieteProQmRange,
+} from "./helper/leerstandHelper";
 import { fetchLocationInfo, type LocationInfo } from "./helper/locationInfo";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import {
@@ -95,15 +100,7 @@ const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
   },
 ];
 
-/** size class from #4137, derived from the entered area (no separate field) */
-export const sizeClass = (qm?: number | null) => {
-  if (qm === null || qm === undefined || isNaN(qm)) return undefined;
-  if (qm < 100) return "kleiner 100 m²";
-  if (qm < 200) return "100–199 m²";
-  if (qm < 400) return "200–399 m²";
-  if (qm < 800) return "400–799 m²";
-  return "größer 800 m²";
-};
+const SHOW_EXACT_FLAECHE = false;
 
 type DatumModus = "sofort" | "unbekannt" | "monat";
 
@@ -183,6 +180,7 @@ const DatumField = ({
 interface Draft {
   photos: Record<PhotoField, CapturedPhoto[]>;
   zus_adressangabe: string;
+  flaecheId?: number;
   /** as typed, a decimal comma is fine */
   flaeche: string;
   kaltmiete: string;
@@ -267,7 +265,10 @@ const emptyDraft = (geschosse?: number): Draft => ({
 
 const storedPhotoId = (photo: LeerstandPhoto) => `ls_foto_${photo.fotoId}`;
 
-const draftFromExisting = (existing: LeerstandProperties): Draft => {
+const draftFromExisting = (
+  existing: LeerstandProperties,
+  lookups: Lookups
+): Draft => {
   const draft = emptyDraft(existing.geschosse ?? undefined);
   for (const group of PHOTO_GROUPS) {
     draft.photos[group.name] = existing.fotos
@@ -279,6 +280,9 @@ const draftFromExisting = (existing: LeerstandProperties): Draft => {
   return {
     ...draft,
     zus_adressangabe: existing.zus_adressangabe ?? "",
+    flaecheId:
+      existing.flaeche?.id ??
+      flaecheIdOfQm(lookups.flaeche, existing.flaechengroesse),
     flaeche:
       existing.flaechengroesse != null
         ? String(existing.flaechengroesse).replace(".", ",")
@@ -337,7 +341,9 @@ export const LeerstandForm = ({
 
   const [step, setStep] = useState(0);
   const [initialDraft] = useState<Draft>(() =>
-    existing ? draftFromExisting(existing) : emptyDraft(suggestedStoreys)
+    existing
+      ? draftFromExisting(existing, lookups)
+      : emptyDraft(suggestedStoreys)
   );
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [info, setInfo] = useState<LocationInfo>();
@@ -368,7 +374,23 @@ export const LeerstandForm = ({
   const kaltmiete = parseEuro(draft.kaltmiete);
   const kaltmieteInvalid =
     draft.kaltmiete.trim() !== "" && kaltmiete === undefined;
-  const proQm = kaltmieteProQm(kaltmiete, flaeche);
+  const flaecheKlasse = lookups.flaeche.find((k) => k.id === draft.flaecheId);
+  const proQm =
+    flaeche !== undefined ? kaltmieteProQm(kaltmiete, flaeche) : undefined;
+  const proQmText =
+    proQm !== undefined
+      ? formatEuro(proQm)
+      : kaltmieteProQmRange(kaltmiete, flaecheKlasse);
+
+  const setFlaecheId = (id: number) =>
+    setDraft((d) => ({
+      ...d,
+      flaecheId: id,
+      flaeche:
+        flaecheIdOfQm(lookups.flaeche, parseFlaeche(d.flaeche)) === id
+          ? d.flaeche
+          : "",
+    }));
 
   useEffect(() => {
     let cancelled = false;
@@ -441,7 +463,7 @@ export const LeerstandForm = ({
       missing.push({ label: `Foto ${group.label} fehlt`, step: 0 });
     }
   }
-  if (flaeche === undefined)
+  if (flaecheKlasse === undefined)
     missing.push({ label: "Größe der Fläche fehlt", step: 1 });
   if (kaltmieteInvalid)
     missing.push({ label: "Nettokaltmiete ist keine gültige Zahl", step: 1 });
@@ -515,7 +537,8 @@ export const LeerstandForm = ({
       setProgress("Datensatz wird gespeichert …");
       const input: LeerstandInput = {
         zus_adressangabe: trimmed(draft.zus_adressangabe),
-        flaechengroesse: flaeche!,
+        flaeche: draft.flaecheId!,
+        flaechengroesse: flaeche,
         kaltmiete,
         geschosse: draft.geschosse!,
         rolltreppe: multiStorey ? draft.rolltreppe : undefined,
@@ -666,10 +689,12 @@ export const LeerstandForm = ({
     {
       k: "Fläche",
       v:
-        flaeche !== undefined
-          ? `${flaeche.toLocaleString("de-DE")} m² (${sizeClass(flaeche)})`
-          : FEHLT,
-      miss: flaeche === undefined,
+        flaecheKlasse === undefined
+          ? FEHLT
+          : flaeche !== undefined
+          ? `${flaeche.toLocaleString("de-DE")} m² (${flaecheKlasse.name})`
+          : flaecheKlasse.name,
+      miss: flaecheKlasse === undefined,
     },
     {
       k: "Nettokaltmiete",
@@ -677,7 +702,7 @@ export const LeerstandForm = ({
         ? "ungültig"
         : kaltmiete !== undefined
         ? formatEuro(kaltmiete) +
-          (proQm !== undefined ? ` (${formatEuro(proQm)} pro m²)` : "")
+          (proQmText !== undefined ? ` (${proQmText} pro m²)` : "")
         : "–",
       miss: kaltmieteInvalid,
     },
@@ -770,21 +795,29 @@ export const LeerstandForm = ({
 
       {step === 1 && (
         <div>
-          <Label required htmlFor="ls-flaeche">
-            Größe der Fläche in m²
-          </Label>
-          <input
-            id="ls-flaeche"
-            className="ls-inp"
-            style={{ fontSize: 19, fontWeight: 500 }}
-            inputMode="decimal"
-            placeholder="notfalls geschätzt"
-            value={draft.flaeche}
-            onChange={(e) => set("flaeche", e.target.value)}
+          <Label required>Größe der Fläche in m²</Label>
+          <Chips
+            grid
+            options={lookupOptions(lookups.flaeche)}
+            value={draft.flaecheId}
+            onChange={setFlaecheId}
           />
-          <div className="ls-help">
-            Größenklasse: <b>{sizeClass(flaeche) ?? "–"}</b>
-          </div>
+
+          {SHOW_EXACT_FLAECHE && (
+            <>
+              <Label gap htmlFor="ls-flaeche">
+                Genaue Größe in m²
+              </Label>
+              <input
+                id="ls-flaeche"
+                className="ls-inp"
+                inputMode="decimal"
+                placeholder="optional"
+                value={draft.flaeche}
+                onChange={(e) => set("flaeche", e.target.value)}
+              />
+            </>
+          )}
 
           <Label gap htmlFor="ls-kaltmiete">
             Nettokaltmiete in € pro Monat
@@ -802,7 +835,7 @@ export const LeerstandForm = ({
               "Keine gültige Zahl"
             ) : (
               <>
-                Pro m²: <b>{proQm !== undefined ? formatEuro(proQm) : "–"}</b>
+                Pro m²: <b>{proQmText ?? "–"}</b>
               </>
             )}
           </div>

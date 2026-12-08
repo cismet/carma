@@ -233,7 +233,8 @@ export interface NewLeerstandPhoto {
 
 export interface LeerstandInput {
   zus_adressangabe?: string;
-  flaechengroesse: number;
+  flaeche: number;
+  flaechengroesse?: number;
   kaltmiete?: number;
   geschosse: number;
   /** ids of ls_vorhanden rows, only when geschosse > 1 */
@@ -272,7 +273,8 @@ const localDate = (d: Date) =>
 
 const columnsOf = (input: LeerstandInput) => ({
   zus_adressangabe: input.zus_adressangabe || null,
-  flaechengroesse: input.flaechengroesse,
+  flaeche: input.flaeche,
+  flaechengroesse: input.flaechengroesse ?? null,
   kaltmiete: input.kaltmiete ?? null,
   geschosse: input.geschosse,
   rolltreppe: input.rolltreppe ?? null,
