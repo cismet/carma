@@ -26,6 +26,16 @@ export const kaltmieteProQmRange = (kaltmiete?: number | null, klasse?: Range | 
   return undefined;
 };
 
+export const flaecheIdOfQm = (klassen: (Range & { id: number })[], qm?: number | null) => {
+  if (qm == null || isNaN(qm)) return undefined;
+  const whole = Math.floor(qm);
+  return klassen.find((k) => {
+    const min = bound(k.min);
+    const max = bound(k.max);
+    return (min !== undefined || max !== undefined) && (min === undefined || whole >= min) && (max === undefined || whole <= max);
+  })?.id;
+};
+
 /** attributes of an ALKIS building as delivered by the vector tiles */
 export interface BuildingInfo {
   /** ALKIS object id, e.g. DENW29AL1000GXa6 */
