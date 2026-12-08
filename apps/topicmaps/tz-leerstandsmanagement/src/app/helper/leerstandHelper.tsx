@@ -1,4 +1,4 @@
-import type { LeerstandPhoto, LeerstandProperties } from "./leerstandApi";
+import type { FlaechenKlasse, LeerstandPhoto, LeerstandProperties } from "./leerstandApi";
 import type { NearbyAddress } from "./locationInfo";
 
 const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
@@ -7,6 +7,24 @@ export const formatEuro = (value: number) => EURO.format(value);
 
 export const kaltmieteProQm = (kaltmiete?: number | null, flaeche?: number | null) =>
   kaltmiete != null && flaeche != null && flaeche > 0 ? kaltmiete / flaeche : undefined;
+
+type Range = Pick<FlaechenKlasse, "min" | "max">;
+
+const bound = (n: number | null) => (n !== null && n > 0 ? n : undefined);
+
+export const kaltmieteProQmRange = (kaltmiete?: number | null, klasse?: Range | null) => {
+  if (kaltmiete == null || !klasse) return undefined;
+  const min = bound(klasse.min);
+  const max = bound(klasse.max);
+  const low = max !== undefined ? kaltmiete / max : undefined;
+  const high = min !== undefined ? kaltmiete / min : undefined;
+  if (low !== undefined && high !== undefined) {
+    return `${formatEuro(low)} – ${formatEuro(high)}`;
+  }
+  if (low !== undefined) return `ab ${formatEuro(low)}`;
+  if (high !== undefined) return `bis ${formatEuro(high)}`;
+  return undefined;
+};
 
 /** attributes of an ALKIS building as delivered by the vector tiles */
 export interface BuildingInfo {
