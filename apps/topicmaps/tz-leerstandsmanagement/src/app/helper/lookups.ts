@@ -6,11 +6,17 @@ export interface LookupEntry {
   name: string;
 }
 
+export interface FlaecheEntry extends LookupEntry {
+  min: number | null;
+  max: number | null;
+}
+
 export interface Lookups {
   fotoArt: LookupEntry[];
   vorhanden: LookupEntry[];
   nutzungsart: LookupEntry[];
   gastronomie: LookupEntry[];
+  flaeche: FlaecheEntry[];
 }
 
 /** keys of ls_foto_art (seeded from wupp #4137) */
@@ -41,6 +47,7 @@ const LOOKUP_QUERY = `{
   ls_vorhanden(order_by: {key: asc}) { id key name }
   ls_nutzungsart(order_by: {key: asc}) { id key name }
   ls_gastronomie(order_by: {key: asc}) { id key name }
+  ls_flaeche(order_by: {key: asc}) { id key name min max }
 }`;
 
 interface LookupResponse {
@@ -48,6 +55,7 @@ interface LookupResponse {
   ls_vorhanden: LookupEntry[];
   ls_nutzungsart: LookupEntry[];
   ls_gastronomie: LookupEntry[];
+  ls_flaeche: FlaecheEntry[];
 }
 
 export async function loadLookups(jwt: string): Promise<Lookups> {
@@ -57,6 +65,7 @@ export async function loadLookups(jwt: string): Promise<Lookups> {
     vorhanden: data.ls_vorhanden,
     nutzungsart: data.ls_nutzungsart,
     gastronomie: data.ls_gastronomie,
+    flaeche: data.ls_flaeche,
   };
 }
 

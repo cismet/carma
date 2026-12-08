@@ -25,7 +25,7 @@ Für die lokale Entwicklung kann `public/devSecrets.json` (git-ignoriert) mit `c
 
 ## Nachschlagetabellen
 
-Die App erwartet gefüllte Tabellen `ls_foto_art`, `ls_vorhanden`, `ls_nutzungsart` und `ls_gastronomie`. Die Zuordnung läuft über die Spalte `key`, die `id` ist egal. Auf „rot“ wurden sie am 09.09.2026 mit dieser Mutation angelegt (Werte aus wupp #4137):
+Die App erwartet gefüllte Tabellen `ls_foto_art`, `ls_vorhanden`, `ls_nutzungsart`, `ls_gastronomie` und `ls_flaeche` (Größenklassen mit `min`/`max` in m², `-1` bei offenem Ende). Die Zuordnung läuft über die Spalte `key`, die `id` ist egal. Auf „rot“ wurden sie am 09.09.2026 mit dieser Mutation angelegt (Werte aus wupp #4137):
 
 ```json
 {"query":"mutation($fotoArt:[ls_foto_art_insert_input!]!,$vorhanden:[ls_vorhanden_insert_input!]!,$nutzungsart:[ls_nutzungsart_insert_input!]!,$gastronomie:[ls_gastronomie_insert_input!]!){ insert_ls_foto_art(objects:$fotoArt){ affected_rows } insert_ls_vorhanden(objects:$vorhanden){ affected_rows } insert_ls_nutzungsart(objects:$nutzungsart){ affected_rows } insert_ls_gastronomie(objects:$gastronomie){ affected_rows } }",

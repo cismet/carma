@@ -11,9 +11,17 @@ export interface LeerstandPhoto {
   joinId: number;
 }
 
+export interface FlaechenKlasse {
+  id: number;
+  name: string;
+  min: number | null;
+  max: number | null;
+}
+
 export interface LeerstandProperties {
   id: number;
   zus_adressangabe: string | null;
+  flaeche: FlaechenKlasse | null;
   flaechengroesse: number | null;
   kaltmiete: number | null;
   geschosse: number | null;
@@ -82,6 +90,7 @@ interface LsInfoRow {
   geo_field: { type: string; coordinates: [number, number] } | null;
   ls_nutzungsart: LookupRef | null;
   ls_gastronomie: LookupRef | null;
+  flaecheObject: FlaechenKlasse | null;
   rolltreppeObject: LookupRef | null;
   personenaufzugObject: LookupRef | null;
   lastenaufzugObject: LookupRef | null;
@@ -118,6 +127,7 @@ const LS_INFO_FIELDS = `
     geo_field
     ls_nutzungsart { id name }
     ls_gastronomie { id name }
+    flaecheObject { id name min max }
     rolltreppeObject { id name }
     personenaufzugObject { id name }
     lastenaufzugObject { id name }
@@ -151,6 +161,7 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
     properties: {
       id: row.id,
       zus_adressangabe: row.zus_adressangabe,
+      flaeche: row.flaecheObject,
       flaechengroesse: row.flaechengroesse,
       kaltmiete: row.kaltmiete,
       geschosse: row.geschosse,
