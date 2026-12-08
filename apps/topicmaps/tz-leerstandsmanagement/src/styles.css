@@ -170,6 +170,10 @@ textarea.ls-inp {
   display: flex;
   gap: 6px;
 }
+.ls-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
 .ls-chip {
   flex: 1;
   min-height: 52px;
