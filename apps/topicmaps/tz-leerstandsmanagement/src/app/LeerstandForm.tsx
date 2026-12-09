@@ -1003,9 +1003,9 @@ export const LeerstandForm = ({
               "Adresse wird gesucht …"
             ) : suggestedAdresse === undefined ? (
               infoFailed ? (
-                "Adresse konnte nicht geladen werden. Bitte von Hand eingeben."
+                "Die Adresse konnte nicht geladen werden. Bitte geben Sie eine von Hand ein."
               ) : (
-                "Keine Adresse gefunden. Bitte von Hand eingeben."
+                "Es wurde keine Adresse gefunden. Bitte geben Sie eine von Hand ein."
               )
             ) : buildingAddresses.length > 1 ? (
               "Mehrere Adressen am Standort, bitte auswählen:"
