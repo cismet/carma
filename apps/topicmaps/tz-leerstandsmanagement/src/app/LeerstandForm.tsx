@@ -17,6 +17,8 @@ import {
   formatEuro,
   kaltmieteProQm,
   kaltmieteProQmRange,
+  isLinkReachable,
+  parseLink,
 } from "./helper/leerstandHelper";
 import { fetchLocationInfo, type LocationInfo } from "./helper/locationInfo";
 import { useIsDesktop } from "./hooks/useIsDesktop";
@@ -238,30 +240,6 @@ const parseEuro = (text: string) => {
 const trimmed = (text: string) =>
   text.trim() === "" ? undefined : text.trim();
 
-/**
- * Normalized http(s) URL, "" for an empty field, undefined if invalid.
- * A missing scheme gets https:// so "www.example.de" is accepted.
- */
-const parseLink = (raw: string): string | undefined => {
-  const s = raw.trim();
-  if (s === "") return "";
-  if (/\s/.test(s)) return undefined;
-  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(s) ? s : `https://${s}`;
-  let url: URL;
-  try {
-    url = new URL(withScheme);
-  } catch {
-    return undefined;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
-  // the URL parser turns "4444" into the IPv4 host 0.0.17.92, so insist on
-  // a real top level domain
-  const tld = url.hostname.split(".").slice(1).pop();
-  if (!tld || !/^([a-z]{2,}|xn--[a-z\d-]+)$/i.test(tld)) return undefined;
-  const bare = url.pathname === "/" && !url.search && !url.hash;
-  return bare ? url.href.slice(0, -1) : url.href;
-};
-
 const linkText = (href: string) => {
   const url = new URL(href);
   const rest = url.pathname + url.search + url.hash;
@@ -392,6 +370,7 @@ export const LeerstandForm = ({
   }>();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [linkBlurred, setLinkBlurred] = useState(false);
+  const [linkCheck, setLinkCheck] = useState<{ url: string; ok: boolean }>();
   const bodyRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
@@ -413,6 +392,9 @@ export const LeerstandForm = ({
     draft.kaltmiete.trim() !== "" && kaltmiete === undefined;
   const link = parseLink(draft.link);
   const linkInvalid = link === undefined;
+  const linkUnreachable = !!link && linkCheck?.url === link && !linkCheck.ok;
+  const linkBad = linkInvalid || linkUnreachable;
+  const showLinkError = (linkInvalid && linkBlurred) || linkUnreachable;
   const flaecheKlasse = lookups.flaeche.find((k) => k.id === draft.flaecheId);
   const proQm =
     flaeche !== undefined ? kaltmieteProQm(kaltmiete, flaeche) : undefined;
@@ -457,6 +439,20 @@ export const LeerstandForm = ({
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
   }, [step]);
+
+  useEffect(() => {
+    if (!link) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void isLinkReachable(link).then((ok) => {
+        if (!cancelled) setLinkCheck({ url: link, ok });
+      });
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [link]);
 
   // thumbnails are object URLs; free them when the dialog goes away
   useEffect(
@@ -539,7 +535,7 @@ export const LeerstandForm = ({
     missing.push({ label: "Monat der Verfügbarkeit fehlt", step: 2 });
   }
   if (!draft.quelle) missing.push({ label: "Quelle fehlt", step: 2 });
-  if (linkInvalid) missing.push({ label: "Link ist ungültig", step: 2 });
+  if (linkBad) missing.push({ label: "Link ist nicht gültig", step: 2 });
 
   const submit = async () => {
     if (missing.length > 0 || saving) return;
@@ -802,7 +798,7 @@ export const LeerstandForm = ({
     },
     { k: "Quelle", v: draft.quelle ?? FEHLT, miss: !draft.quelle },
   ];
-  if (linkInvalid) summary.push({ k: "Link", v: "ungültig", miss: true });
+  if (linkBad) summary.push({ k: "Link", v: "ungültig", miss: true });
   else if (link) {
     summary.push({
       k: "Link",
@@ -1119,9 +1115,7 @@ export const LeerstandForm = ({
             <FontAwesomeIcon icon={faLink} className="ls-inp-lead" />
             <input
               id="ls-link"
-              className={
-                "ls-inp" + (linkInvalid && linkBlurred ? " ls-inp-bad" : "")
-              }
+              className={"ls-inp" + (showLinkError ? " ls-inp-bad" : "")}
               type="url"
               inputMode="url"
               autoComplete="url"
@@ -1129,10 +1123,8 @@ export const LeerstandForm = ({
               autoCorrect="off"
               spellCheck={false}
               placeholder="optional"
-              aria-invalid={linkInvalid && linkBlurred}
-              aria-describedby={
-                linkInvalid && linkBlurred ? "ls-link-help" : undefined
-              }
+              aria-invalid={showLinkError}
+              aria-describedby={showLinkError ? "ls-link-help" : undefined}
               value={draft.link}
               onChange={(e) => set("link", e.target.value)}
               onBlur={() => {
@@ -1140,7 +1132,7 @@ export const LeerstandForm = ({
                 if (link) set("link", link);
               }}
             />
-            {link && (
+            {link && !linkUnreachable && (
               <a
                 className="ls-inp-trail"
                 href={link}
@@ -1153,9 +1145,9 @@ export const LeerstandForm = ({
               </a>
             )}
           </div>
-          {linkInvalid && linkBlurred && (
+          {showLinkError && (
             <div id="ls-link-help" className="ls-help ls-help-bad">
-              Keine gültige Webadresse
+              Der eingegebene Link ist nicht gültig
             </div>
           )}
 
