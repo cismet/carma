@@ -488,6 +488,7 @@ export const InfoBox = ({
     actionLinkInfos.length > 0
   ) {
     // Add large action buttons above the infobox when not collapsed
+    const largeButtonStyle = { opacity: 0.7, margin: 0, flex: 1, minWidth: 0 };
     const largeButtonsElement = (
       <div
         key="large-action-buttons"
@@ -504,14 +505,10 @@ export const InfoBox = ({
               <SubActionsDropUp
                 key={`dropdown.${actionKey(li, index)}`}
                 subs={li.subs}
-                style={{ flex: 1, display: "flex" }}
+                style={{ flex: 1, display: "flex", minWidth: 0 }}
               >
                 <Button
-                  style={{
-                    opacity: 0.7,
-                    margin: 0,
-                    flex: 1,
-                  }}
+                  style={largeButtonStyle}
                   size="lg"
                   variant="light"
                   title={li.tooltip}
@@ -524,40 +521,27 @@ export const InfoBox = ({
               </SubActionsDropUp>
             );
           } else {
-            // If there's an href, wrap the button in an anchor tag
             if (li.href) {
               return (
-                <a
+                <Button
                   key={`actionlink.${actionKey(li, index)}`}
                   href={li.href}
                   target={li.target}
-                  style={{ flex: 1, textDecoration: "none" }}
+                  style={largeButtonStyle}
+                  size="lg"
+                  variant="light"
+                  title={li.tooltip}
                 >
-                  <Button
-                    style={{
-                      opacity: 0.7,
-                      margin: 0,
-                      width: "100%",
-                    }}
-                    size="lg"
-                    variant="light"
-                    title={li.tooltip}
-                  >
-                    <h2>
-                      {li.iconname && <Icon name={li.iconname} />}
-                      {li.iconspan && li.iconspan}
-                    </h2>
-                  </Button>
-                </a>
+                  <h2>
+                    {li.iconname && <Icon name={li.iconname} />}
+                    {li.iconspan && li.iconspan}
+                  </h2>
+                </Button>
               );
             } else {
               return (
                 <Button
-                  style={{
-                    opacity: 0.7,
-                    margin: 0,
-                    flex: 1,
-                  }}
+                  style={largeButtonStyle}
                   key={`actionbutton.${actionKey(li, index)}`}
                   size="lg"
                   variant="light"
