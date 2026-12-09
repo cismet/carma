@@ -436,7 +436,8 @@ p {
   background: var(--video-bg);
 }
 
-.clip-frame img {
+.clip-frame img,
+.clip-frame video {
   display: block;
   width: 100%;
   height: 100%;

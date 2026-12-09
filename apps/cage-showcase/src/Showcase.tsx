@@ -235,6 +235,44 @@ function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
   );
 }
 
+/**
+ * A muted looping video that loads and plays only while it is in view, so a
+ * long page does not pull every video at load.
+ */
+function ClipVideo({ src, label }: { src: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void video.play().catch(() => undefined);
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <video
+      ref={ref}
+      src={src}
+      aria-label={label}
+      muted
+      loop
+      playsInline
+      controls
+      preload="none"
+    />
+  );
+}
+
 function Demo({ item }: { item: ShowcaseItem }) {
   if (item.demo.kind === "carousel") {
     return <Carousel slides={item.demo.slides} label={item.title} />;
@@ -243,7 +281,11 @@ function Demo({ item }: { item: ShowcaseItem }) {
     return (
       <figure className="clip">
         <div className="clip-frame">
-          <img src={item.demo.src} alt={item.demo.caption} loading="lazy" />
+          {item.demo.video ? (
+            <ClipVideo src={item.demo.src} label={item.demo.caption} />
+          ) : (
+            <img src={item.demo.src} alt={item.demo.caption} loading="lazy" />
+          )}
         </div>
         <figcaption>{item.demo.caption}</figcaption>
       </figure>

@@ -34,8 +34,11 @@ export type Demo =
   | { kind: "screenshots"; images: { src: string; caption: string }[] }
   /** one 16:9 frame, a slide at a time */
   | { kind: "carousel"; slides: Slide[] }
-  /** one moving picture (animated WebP), whole, in a 16:9 frame */
-  | { kind: "clip"; src: string; caption: string };
+  /**
+   * one moving picture, whole, in a 16:9 frame: an animated image, or with
+   * `video` a muted looping video that plays while it is in view
+   */
+  | { kind: "clip"; src: string; caption: string; video?: boolean };
 
 export type ShowcaseItem = {
   id: string;
@@ -168,7 +171,13 @@ export const items: ShowcaseItem[] = [
     title: "Tilt-Shift-Miniatur",
     lead: "Die 3D-Stadt wirkt wie ein Modell: Oben und unten im Bild wird sie unscharf, wie auf einem Foto mit Tilt-Shift-Objektiv.",
     path: "noch nicht in cage (carma, Zweig tilt-shift-miniature)",
-    demo: { kind: "live", note: "3D-Stadt im Miniaturlook" },
+    demo: {
+      kind: "clip",
+      video: true,
+      src: "https://assets.cismet.de/cache/tiltshift-orbit-720p.mp4",
+      caption:
+        "Einmal um das Rathaus in Wuppertal-Barmen, im fotorealistischen 3D-Mesh",
+    },
     license: "MIT",
     effortDays: 2.5,
     status: "caged",
