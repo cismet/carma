@@ -175,7 +175,19 @@ export const buildGenericThreeShadowBridge = (
       sourceMeshes.push(mesh);
     });
     for (const source of sourceMeshes) {
-      const copy = source.clone(false) as THREE.Mesh;
+      // Object3D.copy deep-copies userData through JSON. Layers keep large
+      // typed arrays there (per-vertex colours of merged tree crowns), which
+      // turns every clone into seconds of main-thread work. The copy only
+      // reads flags from userData, so a shallow copy is enough.
+      const userData = source.userData;
+      source.userData = {};
+      let copy: THREE.Mesh;
+      try {
+        copy = source.clone(false) as THREE.Mesh;
+      } finally {
+        source.userData = userData;
+      }
+      copy.userData = { ...userData };
       copy.name = `${source.name || "mesh"}-shadow-simulation-copy`;
       copy.visible = true;
       copy.matrixAutoUpdate = false;
