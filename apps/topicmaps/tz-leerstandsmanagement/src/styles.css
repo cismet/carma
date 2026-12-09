@@ -122,6 +122,60 @@ textarea.ls-inp {
   line-height: 1.4;
   color: var(--ls-ink-3);
 }
+.ls-help-bad {
+  color: var(--ls-red-dark);
+}
+.ls-inp-bad,
+.ls-inp-bad:focus {
+  border-color: var(--ls-red);
+}
+.ls-inp-bad:focus {
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.14);
+}
+.ls-inp-wrap {
+  position: relative;
+}
+.ls-inp-wrap .ls-inp {
+  padding-left: 44px;
+}
+.ls-inp-wrap:has(.ls-inp-trail) .ls-inp {
+  padding-right: 104px;
+}
+.ls-inp-lead {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ls-faint);
+  pointer-events: none;
+}
+.ls-inp-wrap:focus-within .ls-inp-lead {
+  color: var(--ls-navy);
+}
+.ls-inp-trail {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--ls-navy-tint);
+  color: var(--ls-navy);
+  font: 600 14px var(--ls-font);
+  text-decoration: none;
+}
+.ls-inp-trail:hover {
+  background: var(--ls-navy-soft);
+  color: var(--ls-navy);
+}
+.ls-row-v a {
+  color: var(--ls-navy);
+  text-decoration: underline;
+}
 .ls-help-link {
   border: none;
   background: none;
