@@ -99,6 +99,46 @@ export const buildingInfoFromProperties = (
   };
 };
 
+export const parseLink = (raw: string): string | undefined => {
+  const s = raw.trim();
+  if (s === "") return "";
+  if (/\s/.test(s)) return undefined;
+  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(s) ? s : `https://${s}`;
+  let url: URL;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+  const tld = url.hostname.split(".").slice(1).pop();
+  if (!tld || !/^([a-z]{2,}|xn--[a-z\d-]+)$/i.test(tld)) return undefined;
+  const bare = url.pathname === "/" && !url.search && !url.hash;
+  return bare ? url.href.slice(0, -1) : url.href;
+};
+
+export const isLinkReachable = async (url: string, timeoutMs = 8000) => {
+  const target =
+    window.location.protocol === "https:" && url.startsWith("http:")
+      ? `https:${url.slice(5)}`
+      : url;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    await fetch(target, {
+      method: "HEAD",
+      mode: "no-cors",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /**
  * MapLibre hands GeoJSON properties back with nested values serialised, so
  * the photo list arrives as a JSON string and nulls as "null". Normalises
@@ -147,6 +187,7 @@ export const createLeerstandInfoBoxControlObject = (
     properties.zus_adressangabe,
   ].filter(Boolean);
   const fotos = properties.fotos.map((f) => f.link);
+  const link = parseLink(properties.link ?? "");
 
   return {
     headerColor: "#c62828",
@@ -162,6 +203,9 @@ export const createLeerstandInfoBoxControlObject = (
     fotos: fotos.length > 0 ? fotos : undefined,
     fotoCaptions: fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
     genericLinks: [
+      ...(link
+        ? [{ url: link, tooltip: "Link öffnen", iconname: "external-link-square" }]
+        : []),
       {
         action: onBearbeiten,
         tooltip: "Leerstand bearbeiten",
