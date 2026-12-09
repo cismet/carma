@@ -20,6 +20,7 @@ export interface FlaechenKlasse {
 
 export interface LeerstandProperties {
   id: number;
+  adresse: string | null;
   zus_adressangabe: string | null;
   flaeche: FlaechenKlasse | null;
   flaechengroesse: number | null;
@@ -70,6 +71,7 @@ interface LookupRef {
 
 interface LsInfoRow {
   id: number;
+  adresse: string | null;
   zus_adressangabe: string | null;
   flaechengroesse: number | null;
   kaltmiete: number | null;
@@ -107,6 +109,7 @@ interface LsInfoRow {
 
 const LS_INFO_FIELDS = `
     id
+    adresse
     zus_adressangabe
     flaechengroesse
     kaltmiete
@@ -160,6 +163,7 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
     geometry: { type: "Point", coordinates: [lng, lat] },
     properties: {
       id: row.id,
+      adresse: row.adresse,
       zus_adressangabe: row.zus_adressangabe,
       flaeche: row.flaecheObject,
       flaechengroesse: row.flaechengroesse,
@@ -232,6 +236,7 @@ export interface NewLeerstandPhoto {
 }
 
 export interface LeerstandInput {
+  adresse?: string;
   zus_adressangabe?: string;
   flaeche: number;
   flaechengroesse?: number;
@@ -272,6 +277,7 @@ const localDate = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const columnsOf = (input: LeerstandInput) => ({
+  adresse: input.adresse || null,
   zus_adressangabe: input.zus_adressangabe || null,
   flaeche: input.flaeche,
   flaechengroesse: input.flaechengroesse ?? null,

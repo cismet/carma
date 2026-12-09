@@ -179,6 +179,7 @@ const DatumField = ({
 
 interface Draft {
   photos: Record<PhotoField, CapturedPhoto[]>;
+  adresse?: string;
   zus_adressangabe: string;
   flaecheId?: number;
   /** as typed, a decimal comma is fine */
@@ -250,6 +251,7 @@ const emptyDraft = (geschosse?: number): Draft => ({
     fotosRechts: [],
     fotosInnen: [],
   },
+  adresse: undefined,
   zus_adressangabe: "",
   flaeche: "",
   kaltmiete: "",
@@ -279,6 +281,7 @@ const draftFromExisting = (
   const verfuegbar = datumFromStored(existing.verfuegbar);
   return {
     ...draft,
+    adresse: existing.adresse ?? undefined,
     zus_adressangabe: existing.zus_adressangabe ?? "",
     flaecheId:
       existing.flaeche?.id ??
@@ -536,6 +539,7 @@ export const LeerstandForm = ({
 
       setProgress("Datensatz wird gespeichert …");
       const input: LeerstandInput = {
+        adresse: trimmed(adresse),
         zus_adressangabe: trimmed(draft.zus_adressangabe),
         flaeche: draft.flaecheId!,
         flaechengroesse: flaeche,
@@ -639,17 +643,24 @@ export const LeerstandForm = ({
     else setStep(step + 1);
   };
 
-  const addressText = building?.mainAddress
-    ? building.mainAddress +
-      (building.addressCount > 1
-        ? ` (+${building.addressCount - 1} weitere Adressen am Gebäude)`
-        : "")
+  const adresseLoading = infoLoading && !building?.mainAddress;
+  const suggestedAdresse =
+    building?.mainAddress ??
+    (info?.address
+      ? `${info.address.street} ${info.address.number}`.trim()
+      : undefined);
+  const suggestionSource = building?.mainAddress
+    ? building.addressCount > 1
+      ? `aus ALKIS, ${building.addressCount - 1} weitere Adressen am Gebäude`
+      : "aus ALKIS"
     : info?.address
-    ? `${info.address.street} ${info.address.number}` +
-      (info.address.distance > 15
-        ? ` (nächste Adresse, ${Math.round(info.address.distance)} m entfernt)`
-        : " (nächste Adresse)")
-    : "keine Adresse in der Nähe gefunden";
+    ? info.address.distance > 15
+      ? `nächste Adresse, ${Math.round(info.address.distance)} m entfernt`
+      : "nächste Adresse"
+    : undefined;
+  const adresse = draft.adresse ?? suggestedAdresse ?? "";
+  const adresseIsSuggestion =
+    suggestedAdresse !== undefined && adresse.trim() === suggestedAdresse;
 
   const buildingText = building
     ? [
@@ -670,9 +681,9 @@ export const LeerstandForm = ({
     {
       k: "Adresse",
       v:
-        infoLoading && !building?.mainAddress
+        draft.adresse === undefined && adresseLoading
           ? "wird ermittelt …"
-          : addressText,
+          : trimmed(adresse) ?? "–",
     },
     {
       k: "Stadtbezirk",
@@ -928,6 +939,41 @@ export const LeerstandForm = ({
             value={draft.vorherige_nutzung}
             onChange={(e) => set("vorherige_nutzung", e.target.value)}
           />
+
+          <Label gap htmlFor="ls-adresse">
+            Adresse
+          </Label>
+          <input
+            id="ls-adresse"
+            className="ls-inp"
+            placeholder={
+              draft.adresse === undefined && adresseLoading
+                ? "wird ermittelt …"
+                : "z. B. Wall 1"
+            }
+            value={adresse}
+            onChange={(e) => set("adresse", e.target.value)}
+          />
+          <div className="ls-help">
+            {draft.adresse === undefined && adresseLoading ? (
+              "Adresse wird ermittelt …"
+            ) : suggestedAdresse === undefined ? (
+              "Keine Adresse in der Nähe gefunden."
+            ) : adresseIsSuggestion ? (
+              `Vorschlag ${suggestionSource}.`
+            ) : (
+              <>
+                Vorschlag: {suggestedAdresse} ({suggestionSource}){" "}
+                <button
+                  type="button"
+                  className="ls-help-link"
+                  onClick={() => set("adresse", undefined)}
+                >
+                  übernehmen
+                </button>
+              </>
+            )}
+          </div>
 
           <Label gap htmlFor="ls-zusatz">
             Zusätzliche Adressangabe
