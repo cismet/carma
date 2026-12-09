@@ -40,7 +40,7 @@ import {
   type LeerstandProperties,
   type NewLeerstandPhoto,
 } from "./helper/leerstandApi";
-import { describeError, inStep } from "./helper/request";
+import { describeError, describeErrorParts, inStep } from "./helper/request";
 import { buildErrorReport } from "./helper/errorReport";
 import { CopyReportButton } from "./components/CopyReportButton";
 import { Chips, Label, OptionList } from "./components/formPieces";
@@ -365,7 +365,8 @@ export const LeerstandForm = ({
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [saveError, setSaveError] = useState<{
-    message: string;
+    lead: string;
+    reason: string;
     report: string;
   }>();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -629,8 +630,11 @@ export const LeerstandForm = ({
       }
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
-      const message = describeError(e);
-      setSaveError({ message, report: saveErrorReport(e, message) });
+      const parts = describeErrorParts(e);
+      setSaveError({
+        ...parts,
+        report: saveErrorReport(e, describeError(e)),
+      });
     } finally {
       setSaving(false);
       setProgress(undefined);
@@ -1247,8 +1251,12 @@ export const LeerstandForm = ({
       {saveError && !saving && (
         <div className="ls-wiz-status">
           <div className="ls-note ls-note-bad" role="alert">
-            {saveError.message} Die Eingaben bleiben erhalten, bitte erneut
-            versuchen.
+            <div>
+              {saveError.lead}: <strong>{saveError.reason}.</strong>
+            </div>
+            <div className="ls-note-hint">
+              Die Eingaben bleiben erhalten, bitte erneut versuchen.
+            </div>
             <CopyReportButton report={saveError.report} />
           </div>
         </div>

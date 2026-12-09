@@ -352,26 +352,31 @@ textarea.ls-inp {
   color: var(--ls-red-dark);
 }
 
+.ls-note-bad strong {
+  font-weight: 700;
+}
+.ls-note-hint {
+  margin-top: 4px;
+}
+
 .ls-report {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
   margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--ls-red-line);
 }
 .ls-report-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1.5px solid var(--ls-red-line);
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ls-red-line);
   border-radius: 999px;
-  background: #fff;
+  background: transparent;
   color: var(--ls-red-dark);
-  font: 600 14px var(--ls-font);
+  font: 500 12px var(--ls-font);
   cursor: pointer;
 }
 .ls-report-btn:hover {
