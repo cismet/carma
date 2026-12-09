@@ -1,6 +1,11 @@
 import flug from "./assets/pm/flug.jpg";
 import highlighting from "./assets/pm/highlighting.jpg";
 import schatten from "./assets/pm/schatten.jpg";
+import studioArbeitslicht from "./assets/pm/studio-arbeitslicht.webp";
+import studioEinrichten from "./assets/pm/studio-einrichten.webp";
+import studioKalibrieren from "./assets/pm/studio-kalibrieren.webp";
+import studioLive from "./assets/pm/studio-live.webp";
+import studioPruefen from "./assets/pm/studio-pruefen.webp";
 import zeitreise from "./assets/pm/zeitreise.jpg";
 import giebelBaustelle from "./assets/plan/giebel-baustelle.webp";
 import giebelParkplatz from "./assets/plan/giebel-parkplatz.webp";
@@ -166,12 +171,42 @@ export const items: ShowcaseItem[] = [
     lead: "Projektionsstudio für Stadtmodelle: Kartenebenen werden auf ein physisches Modell projiziert und vom Smartphone aus gesteuert.",
     path: "apps/carmaPM",
     demo: {
-      kind: "screenshots",
-      images: [
-        { src: flug, caption: "Flug" },
-        { src: highlighting, caption: "Hervorhebung" },
-        { src: schatten, caption: "Schatten" },
-        { src: zeitreise, caption: "Zeitreise" },
+      kind: "carousel",
+      slides: [
+        { kind: "image", src: flug, caption: "Flug" },
+        { kind: "image", src: highlighting, caption: "Hervorhebung" },
+        { kind: "image", src: schatten, caption: "Schatten" },
+        { kind: "image", src: zeitreise, caption: "Zeitreise" },
+        {
+          kind: "image",
+          src: studioEinrichten,
+          caption:
+            "Studio, Schritt 1: Zwilling, Kartenquelle und Projektor einrichten",
+        },
+        {
+          kind: "image",
+          src: studioArbeitslicht,
+          caption:
+            "Schritt 2: Weißes Licht zum Ausrichten und Scharfstellen des Projektors",
+        },
+        {
+          kind: "image",
+          src: studioKalibrieren,
+          caption:
+            "Schritt 3: Passpunkte am Modell mit dem Fadenkreuz anfahren",
+        },
+        {
+          kind: "image",
+          src: studioPruefen,
+          caption:
+            "Schritt 4: Die Kanten des Zwillings liegen zur Kontrolle auf dem Modell",
+        },
+        {
+          kind: "image",
+          src: studioLive,
+          caption:
+            "Schritt 5: Die Karte auf dem Modell des Wuppertaler Zoos, Maßstab 1:2000",
+        },
       ],
     },
     license: "Namensnennung mit Plakette am physischen Modell",
