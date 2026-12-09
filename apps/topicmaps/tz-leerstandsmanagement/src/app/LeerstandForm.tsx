@@ -1008,12 +1008,12 @@ export const LeerstandForm = ({
                 "Keine Adresse gefunden. Bitte von Hand eingeben."
               )
             ) : buildingAddresses.length > 1 ? (
-              "Automatisch ausgefüllt Adressen:"
+              "Mehrere Adressen am Standort, bitte auswählen:"
             ) : adresseIsSuggestion ? (
-              "Automatisch ausgefüllt"
+              "Aus dem Standort ermittelt"
             ) : (
               <>
-                Vorschlag: {suggestedAdresse}{" "}
+                Adresse am Standort: {suggestedAdresse}{" "}
                 <button
                   type="button"
                   className="ls-help-link"
