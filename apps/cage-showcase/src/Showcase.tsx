@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 
+import { liveDemos } from "./demos";
 import { items, statusLabel, type ShowcaseItem } from "./items";
 import { CageFigure } from "./CageFigure";
 import { Signet } from "./Signet";
@@ -114,9 +115,52 @@ function Demo({ item }: { item: ShowcaseItem }) {
       </div>
     );
   }
+  const Live = liveDemos[item.id];
+  if (Live) return <LiveDemo item={item} Live={Live} />;
   return (
     <div className="demo-slot" data-item={item.id}>
       <span>Live-Demo folgt: {item.demo.note}</span>
+    </div>
+  );
+}
+
+/**
+ * Mounts a live demo once its slot comes near the viewport and keeps it from
+ * then on, so a page with several maps does not open every WebGL context at
+ * load.
+ */
+function LiveDemo({
+  item,
+  Live,
+}: {
+  item: ShowcaseItem;
+  Live: NonNullable<(typeof liveDemos)[string]>;
+}) {
+  const slot = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const el = slot.current;
+    if (!el || near) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true);
+      },
+      { rootMargin: "300px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [near]);
+
+  const placeholder = (
+    <div className="demo-slot">
+      <span>{item.demo.kind === "live" ? item.demo.note : ""}</span>
+    </div>
+  );
+
+  return (
+    <div ref={slot} data-item={item.id}>
+      {near ? <Suspense fallback={placeholder}><Live /></Suspense> : placeholder}
     </div>
   );
 }
