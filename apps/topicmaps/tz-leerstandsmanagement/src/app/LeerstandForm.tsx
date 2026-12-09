@@ -961,9 +961,11 @@ export const LeerstandForm = ({
               ) : (
                 "Keine Adresse gefunden. Bitte von Hand eingeben."
               )
+            ) : buildingAddresses.length > 1 ? (
+              "Automatisch ausgefüllt Adressen:"
             ) : adresseIsSuggestion ? (
               "Automatisch ausgefüllt"
-            ) : buildingAddresses.length > 1 ? null : (
+            ) : (
               <>
                 Vorschlag: {suggestedAdresse}{" "}
                 <button
@@ -977,23 +979,20 @@ export const LeerstandForm = ({
             )}
           </div>
           {buildingAddresses.length > 1 && (
-            <div>
-              <div className="ls-help">Alle Adressen des Gebäudes:</div>
-              <div className="ls-addr-chips">
-                {buildingAddresses.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    className="ls-chip ls-chip-sm"
-                    aria-pressed={adresse.trim() === a}
-                    onClick={() =>
-                      set("adresse", a === suggestedAdresse ? undefined : a)
-                    }
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
+            <div className="ls-addr-chips">
+              {buildingAddresses.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  className="ls-chip ls-chip-sm"
+                  aria-pressed={adresse.trim() === a}
+                  onClick={() =>
+                    set("adresse", a === suggestedAdresse ? undefined : a)
+                  }
+                >
+                  {a}
+                </button>
+              ))}
             </div>
           )}
 
