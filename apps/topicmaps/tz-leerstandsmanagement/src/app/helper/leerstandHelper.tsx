@@ -1,18 +1,35 @@
-import type { FlaechenKlasse, LeerstandPhoto, LeerstandProperties } from "./leerstandApi";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPenToSquare } from "@fortawesome/free-solid-svg-icons";
+import type {
+  FlaechenKlasse,
+  LeerstandPhoto,
+  LeerstandProperties,
+} from "./leerstandApi";
 import type { NearbyAddress } from "./locationInfo";
 
-const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const EURO = new Intl.NumberFormat("de-DE", {
+  style: "currency",
+  currency: "EUR",
+});
 
 export const formatEuro = (value: number) => EURO.format(value);
 
-export const kaltmieteProQm = (kaltmiete?: number | null, flaeche?: number | null) =>
-  kaltmiete != null && flaeche != null && flaeche > 0 ? kaltmiete / flaeche : undefined;
+export const kaltmieteProQm = (
+  kaltmiete?: number | null,
+  flaeche?: number | null
+) =>
+  kaltmiete != null && flaeche != null && flaeche > 0
+    ? kaltmiete / flaeche
+    : undefined;
 
 type Range = Pick<FlaechenKlasse, "min" | "max">;
 
 const bound = (n: number | null) => (n !== null && n > 0 ? n : undefined);
 
-export const kaltmieteProQmRange = (kaltmiete?: number | null, klasse?: Range | null) => {
+export const kaltmieteProQmRange = (
+  kaltmiete?: number | null,
+  klasse?: Range | null
+) => {
   if (kaltmiete == null || !klasse) return undefined;
   const min = bound(klasse.min);
   const max = bound(klasse.max);
@@ -26,13 +43,20 @@ export const kaltmieteProQmRange = (kaltmiete?: number | null, klasse?: Range | 
   return undefined;
 };
 
-export const flaecheIdOfQm = (klassen: (Range & { id: number })[], qm?: number | null) => {
+export const flaecheIdOfQm = (
+  klassen: (Range & { id: number })[],
+  qm?: number | null
+) => {
   if (qm == null || isNaN(qm)) return undefined;
   const whole = Math.floor(qm);
   return klassen.find((k) => {
     const min = bound(k.min);
     const max = bound(k.max);
-    return (min !== undefined || max !== undefined) && (min === undefined || whole >= min) && (max === undefined || whole <= max);
+    return (
+      (min !== undefined || max !== undefined) &&
+      (min === undefined || whole >= min) &&
+      (max === undefined || whole <= max)
+    );
   })?.id;
 };
 
@@ -55,7 +79,11 @@ export interface BuildingInfo {
 
 const asNumber = (value: unknown): number | null => {
   if (typeof value === "number" && !isNaN(value)) return value;
-  if (typeof value === "string" && value.trim() !== "" && !isNaN(Number(value))) {
+  if (
+    typeof value === "string" &&
+    value.trim() !== "" &&
+    !isNaN(Number(value))
+  ) {
     return Number(value);
   }
   return null;
@@ -78,7 +106,9 @@ const parseAddresses = (props: Record<string, unknown>): string[] => {
   return adressen.split(",").flatMap((entry) => {
     const [strschl = "", hausnr = ""] = entry.split("_");
     if (!strschl || !hausnr) return [];
-    return [`${streetOf.get(strschl.trim()) ?? strschl.trim()} ${hausnr.trim()}`];
+    return [
+      `${streetOf.get(strschl.trim()) ?? strschl.trim()} ${hausnr.trim()}`,
+    ];
   });
 };
 
@@ -171,6 +201,21 @@ const formatDate = (value: string | null | undefined) => {
 const photoCaption = (photo: LeerstandPhoto) =>
   [photo.artName, photo.beschreibung].filter(Boolean).join(" · ");
 
+// "edit" is not in react-cismap's icon map and falls back to the larger
+// FontAwesome 4 font glyph; this matches IconLink's own SVG icons
+const EDIT_ICON = (
+  <FontAwesomeIcon
+    icon={faPenToSquare}
+    size="2x"
+    style={{
+      color: "grey",
+      width: "24px",
+      textAlign: "center",
+      marginLeft: "1px",
+    }}
+  />
+);
+
 /** info box control object for a stored Leerstand, see tzb createInfoBoxControlObject */
 export const createLeerstandInfoBoxControlObject = (
   properties: LeerstandProperties,
@@ -182,7 +227,9 @@ export const createLeerstandInfoBoxControlObject = (
   const details = [
     properties.adresse,
     properties.flaeche?.name ??
-      (properties.flaechengroesse != null ? `${properties.flaechengroesse} m²` : null),
+      (properties.flaechengroesse != null
+        ? `${properties.flaechengroesse} m²`
+        : null),
     properties.geschosse != null ? `${properties.geschosse} Geschosse` : null,
     properties.zus_adressangabe,
   ].filter(Boolean);
@@ -201,15 +248,23 @@ export const createLeerstandInfoBoxControlObject = (
     modal: true,
     foto: fotos[0],
     fotos: fotos.length > 0 ? fotos : undefined,
-    fotoCaptions: fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
+    fotoCaptions:
+      fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
     genericLinks: [
       ...(link
-        ? [{ url: link, tooltip: "Link öffnen", iconname: "external-link-square" }]
+        ? [
+            {
+              url: link,
+              tooltip: "Link öffnen",
+              iconname: "external-link-square",
+            },
+          ]
         : []),
       {
         action: onBearbeiten,
         tooltip: "Leerstand bearbeiten",
         iconname: "edit",
+        icon: EDIT_ICON,
       },
     ],
   };
@@ -256,7 +311,8 @@ export type NearestAddress = NearbyAddress | "loading" | "none" | "failed";
 const nearestAddressLine = (nearest: NearestAddress) => {
   if (nearest === "loading") return "Nächste Adresse wird ermittelt …";
   if (nearest === "none") return "Keine Adresse in der Nähe gefunden";
-  if (nearest === "failed") return "Nächste Adresse konnte nicht ermittelt werden";
+  if (nearest === "failed")
+    return "Nächste Adresse konnte nicht ermittelt werden";
   return `Nächste Adresse: ${`${nearest.street} ${nearest.number}`.trim()}, ${Math.round(
     nearest.distance
   )} m entfernt`;
