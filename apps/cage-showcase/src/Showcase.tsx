@@ -1,7 +1,14 @@
-import { Fragment, Suspense, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 
 import { liveDemos } from "./demos";
-import { items, statusLabel, type ShowcaseItem } from "./items";
+import { items, statusLabel, type ShowcaseItem, type Slide } from "./items";
 import { CageFigure } from "./CageFigure";
 import { Signet } from "./Signet";
 import "./showcase.css";
@@ -77,7 +84,13 @@ function Step() {
   );
 }
 
-function Bar({ onToggleTheme, theme }: { onToggleTheme: () => void; theme: Theme }) {
+function Bar({
+  onToggleTheme,
+  theme,
+}: {
+  onToggleTheme: () => void;
+  theme: Theme;
+}) {
   const label = theme === "light" ? "Dunkle Darstellung" : "Helle Darstellung";
   return (
     <header className="bar">
@@ -91,9 +104,22 @@ function Bar({ onToggleTheme, theme }: { onToggleTheme: () => void; theme: Theme
             {label}
           </a>
         ))}
-        <button className="theme" type="button" onClick={onToggleTheme} aria-label={label} title={label}>
+        <button
+          className="theme"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={label}
+          title={label}
+        >
           <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+            <circle
+              cx="8"
+              cy="8"
+              r="6.4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+            />
             <path d="M8 1.6a6.4 6.4 0 0 0 0 12.8z" fill="currentColor" />
           </svg>
         </button>
@@ -102,7 +128,117 @@ function Bar({ onToggleTheme, theme }: { onToggleTheme: () => void; theme: Theme
   );
 }
 
+/**
+ * One 16:9 frame showing a slide at a time, with back/next, dots and the
+ * caption underneath. The arrow keys work while back or next has focus. A
+ * video slide gets its source only when it is shown and pauses when left,
+ * so the page does not fetch it up front.
+ */
+function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
+  const [index, setIndex] = useState(0);
+  const [seen, setSeen] = useState<Set<number>>(() => new Set([0]));
+  const videos = useRef(new Map<number, HTMLVideoElement>());
+  const count = slides.length;
+
+  const go = (next: number) => {
+    const i = (next + count) % count;
+    setIndex(i);
+    setSeen((prev) => (prev.has(i) ? prev : new Set(prev).add(i)));
+  };
+
+  useEffect(() => {
+    videos.current.forEach((video, i) => {
+      if (i === index) {
+        void video.play().catch(() => undefined);
+      } else {
+        video.pause();
+      }
+    });
+  }, [index]);
+
+  const current = slides[index];
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowLeft") go(index - 1);
+    if (e.key === "ArrowRight") go(index + 1);
+  };
+
+  return (
+    <figure
+      className="carousel"
+      aria-roledescription="Karussell"
+      aria-label={label}
+    >
+      <div className="carousel-frame">
+        {slides.map((slide, i) => (
+          <div
+            key={slide.src}
+            className="carousel-slide"
+            aria-hidden={i !== index}
+            data-active={i === index}
+          >
+            {slide.kind === "image" ? (
+              <img src={slide.src} alt={slide.caption} loading="lazy" />
+            ) : seen.has(i) ? (
+              <video
+                ref={(el) => {
+                  if (el) videos.current.set(i, el);
+                  else videos.current.delete(i);
+                }}
+                src={slide.src}
+                muted
+                loop
+                playsInline
+                controls
+                preload="metadata"
+              />
+            ) : null}
+          </div>
+        ))}
+        <button
+          type="button"
+          className="carousel-nav carousel-prev"
+          aria-label="Zurück"
+          onClick={() => go(index - 1)}
+          onKeyDown={onKey}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="carousel-nav carousel-next"
+          aria-label="Weiter"
+          onClick={() => go(index + 1)}
+          onKeyDown={onKey}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+      <figcaption className="carousel-caption">
+        <span>{current.caption}</span>
+        <span className="carousel-dots">
+          {slides.map((slide, i) => (
+            <button
+              key={slide.src}
+              type="button"
+              aria-label={`${i + 1} von ${count}: ${slide.caption}`}
+              aria-current={i === index}
+              onClick={() => go(i)}
+            />
+          ))}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
 function Demo({ item }: { item: ShowcaseItem }) {
+  if (item.demo.kind === "carousel") {
+    return <Carousel slides={item.demo.slides} label={item.title} />;
+  }
   if (item.demo.kind === "screenshots") {
     return (
       <div className="shots">
@@ -160,7 +296,13 @@ function LiveDemo({
 
   return (
     <div ref={slot} data-item={item.id}>
-      {near ? <Suspense fallback={placeholder}><Live /></Suspense> : placeholder}
+      {near ? (
+        <Suspense fallback={placeholder}>
+          <Live />
+        </Suspense>
+      ) : (
+        placeholder
+      )}
     </div>
   );
 }
@@ -193,8 +335,10 @@ function Effort({ item }: { item: ShowcaseItem }) {
         {funded === 0
           ? `noch nichts finanziert, ${days(open)} offen`
           : open === 0
-            ? "vollständig finanziert"
-            : `${days(funded)} finanziert${by ? ` (${by})` : ""}, ${days(open)} offen`}
+          ? "vollständig finanziert"
+          : `${days(funded)} finanziert${by ? ` (${by})` : ""}, ${days(
+              open
+            )} offen`}
       </span>
     </dd>
   );
@@ -253,7 +397,9 @@ export function Showcase() {
         <div className="hero">
           <Signet className="hero-signet" />
           <h1>Bausteine für carma</h1>
-          <p className="claim">Entwickelt von cismet, freigegeben, sobald ihr Aufwand bezahlt ist</p>
+          <p className="claim">
+            Entwickelt von cismet, freigegeben, sobald ihr Aufwand bezahlt ist
+          </p>
         </div>
 
         {/* text from www.cismet.de (web-main-website src/texts/de.md, section "cage") */}
@@ -265,17 +411,23 @@ export function Showcase() {
           <div className="with-figure">
             <div>
               <p>
-                cage (carma Add-ons, Gated Edition) enthält Erweiterungen für carma, die noch nicht Open Source sind.
-                Unsere Kunden können sie in ihren Anwendungen nutzen. carma läuft auch ohne sie: Wo ein Modul fehlt,
-                greift eine einfachere Lösung oder die Funktion entfällt.
+                cage (carma Add-ons, Gated Edition) enthält Erweiterungen für
+                carma, die noch nicht Open Source sind. Unsere Kunden können sie
+                in ihren Anwendungen nutzen. carma läuft auch ohne sie: Wo ein
+                Modul fehlt, greift eine einfachere Lösung oder die Funktion
+                entfällt.
               </p>
               <p>
-                Ein Modul bleibt im cage, bis es „befreit“ ist, bis also die Tage ausgeglichen sind, die seine
-                Entwicklung gedauert hat. Diese Kosten können sich mehrere Kunden teilen. Ist ein Modul „befreit“,
-                wandert es nach carma und wird unter MIT-Lizenz veröffentlicht. Für unsere Kunden ist die Nutzung von
+                Ein Modul bleibt im cage, bis es „befreit“ ist, bis also die
+                Tage ausgeglichen sind, die seine Entwicklung gedauert hat.
+                Diese Kosten können sich mehrere Kunden teilen. Ist ein Modul
+                „befreit“, wandert es nach carma und wird unter MIT-Lizenz
+                veröffentlicht. Für unsere Kunden ist die Nutzung von
                 cage-Modulen kostenlos.
               </p>
-              <div className="draft">Ablauf, Kontakt und Konditionen folgen.</div>
+              <div className="draft">
+                Ablauf, Kontakt und Konditionen folgen.
+              </div>
             </div>
             <CageFigure />
           </div>
@@ -283,7 +435,9 @@ export function Showcase() {
 
         {items.map((item, i) => (
           <Fragment key={item.id}>
-            {item.group && item.group !== items[i - 1]?.group && <GroupHead group={item.group} />}
+            {item.group && item.group !== items[i - 1]?.group && (
+              <GroupHead group={item.group} />
+            )}
             <ItemSection item={item} />
           </Fragment>
         ))}

@@ -2,6 +2,12 @@ import flug from "./assets/pm/flug.jpg";
 import highlighting from "./assets/pm/highlighting.jpg";
 import schatten from "./assets/pm/schatten.jpg";
 import zeitreise from "./assets/pm/zeitreise.jpg";
+import giebelBaustelle from "./assets/plan/giebel-baustelle.webp";
+import giebelParkplatz from "./assets/plan/giebel-parkplatz.webp";
+import giebelSpielplatz from "./assets/plan/giebel-spielplatz.webp";
+import l4Baustelle from "./assets/plan/l4-baustelle.webp";
+import l4Parkplatz from "./assets/plan/l4-parkplatz.webp";
+import l4Spielplatz from "./assets/plan/l4-spielplatz.webp";
 
 /**
  * The caged items offered for release. One entry per section of the page.
@@ -12,9 +18,16 @@ import zeitreise from "./assets/pm/zeitreise.jpg";
 
 export type ItemStatus = "developing" | "caged" | "funding" | "freed";
 
+export type Slide =
+  | { kind: "image"; src: string; caption: string }
+  /** a video loads only once its slide is shown */
+  | { kind: "video"; src: string; caption: string };
+
 export type Demo =
   | { kind: "live"; note: string }
-  | { kind: "screenshots"; images: { src: string; caption: string }[] };
+  | { kind: "screenshots"; images: { src: string; caption: string }[] }
+  /** one 16:9 frame, a slide at a time */
+  | { kind: "carousel"; slides: Slide[] };
 
 export type ShowcaseItem = {
   id: string;
@@ -52,7 +65,35 @@ export const items: ShowcaseItem[] = [
     title: "carmaPlan",
     lead: "Low-Poly-3D-Modelle für Planungsszenarien in der Karte: Camping, Baustelle, Spielplatz, Straße, Grün, Menschen und Fahrzeuge.",
     path: "src/mapping-addons/CarmaPlan",
-    demo: { kind: "live", note: "Modellbaukasten im 3D-Viewer" },
+    demo: {
+      kind: "carousel",
+      slides: [
+        { kind: "image", src: l4Baustelle, caption: "Fläche L4: Baustelle" },
+        { kind: "image", src: l4Parkplatz, caption: "Fläche L4: Parkplatz" },
+        { kind: "image", src: l4Spielplatz, caption: "Fläche L4: Spielplatz" },
+        {
+          kind: "image",
+          src: giebelBaustelle,
+          caption: "Beispiel Giebel: Baustelle",
+        },
+        {
+          kind: "image",
+          src: giebelParkplatz,
+          caption: "Beispiel Giebel: Parkplatz",
+        },
+        {
+          kind: "image",
+          src: giebelSpielplatz,
+          caption: "Beispiel Giebel: Spielplatz",
+        },
+        {
+          kind: "video",
+          src: "https://assets.cismet.de/cache/carmaplan-camping-tour-720p.mp4",
+          caption:
+            "Campingplatz in Tholey: Rundflug vom Ankommen bis in die Nacht",
+        },
+      ],
+    },
     license: "MIT",
     status: "developing",
   },
