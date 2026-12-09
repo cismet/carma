@@ -229,7 +229,15 @@ function ItemSection({ item }: { item: ShowcaseItem }) {
       <div className="body">
         <p className="lead">{item.lead}</p>
         <Demo item={item} />
-        <div className="draft">Beschreibung folgt.</div>
+        {item.description ? (
+          <div className="description">
+            {item.description.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
+        ) : (
+          <div className="draft">Beschreibung folgt.</div>
+        )}
         <Facts item={item} />
       </div>
     </section>

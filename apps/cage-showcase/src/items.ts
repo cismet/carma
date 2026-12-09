@@ -23,6 +23,8 @@ export type ShowcaseItem = {
   title: string;
   /** one sentence under the title */
   lead: string;
+  /** paragraphs under the demo; undefined shows "Beschreibung folgt" */
+  description?: string[];
   /** where the code sits in cage, for the facts block */
   path: string;
   demo: Demo;
@@ -59,6 +61,13 @@ export const items: ShowcaseItem[] = [
     group: "Strömungspartikel",
     title: "Fließpartikel auf der Karte",
     lead: "Partikel zeigen Richtung und Geschwindigkeit des Wassers aus einer Starkregensimulation, flach in 2D und über dem einfachen 3D-Stadtmodell (LoD2).",
+    description: [
+      "Das Modul ist die Portierung der Fließpartikel aus der bisherigen Starkregengefahrenkarte, die auf Leaflet lief, auf MapLibre GL. MapLibre ist die Kartenbibliothek, auf der carma heute aufbaut.",
+      "Grundlage sind die u- und v-Komponenten der Fließgeschwindigkeit aus der Simulation, als GeoTIFF vom Rasterdienst des Szenarios. Geladen wird nur der sichtbare Ausschnitt. Für ein festes Gebiet lässt sich das Raster vorab laden, dann braucht es beim Verschieben keine weitere Anfrage.",
+      "Gezeichnet wird wie im Original auf einer eigenen Zeichenfläche über der Karte: Jedes Bild lässt die vorhandenen Spuren etwas verblassen und setzt je Partikel ein kurzes Stück Linie an. So entstehen die dünnen, auslaufenden Striche. Anzahl, Tempo und Strichstärke richten sich nach der Zoomstufe, bis zu 40.000 Partikel gleichzeitig. Wird die Hintergrundkarte gewechselt, läuft die Animation unverändert weiter.",
+      "Neu gegenüber der Leaflet-Fassung: Die Partikel laufen weiter, während die Karte verschoben, gezoomt, gedreht oder geneigt wird. Die Umrechnung vom Boden auf den Bildschirm ist eine projektive Abbildung, die einmal je Kamerastellung bestimmt wird. Pro Partikel kostet das neun Multiplikationen und eine Division.",
+      "In der geneigten 3D-Ansicht verschwinden die Partikel hinter Gebäuden (LoD2), Bäumen und 3D-Tiles. Dazu liest das Modul den Tiefenpuffer der Karte aus, ein eigenes Gebäudemodell braucht es nicht. Das gilt für jedes 3D-Objekt, das MapLibre zeichnet, und setzt WebGL2 voraus.",
+    ],
     path: "src/mapping-addons/FlowFieldParticles/createFlowLayer.ts",
     demo: { kind: "live", note: "Starkregenszenario auf einer MapLibre-Karte" },
     license: "MIT",

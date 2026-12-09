@@ -373,6 +373,16 @@ p {
 
 /* text not written yet */
 
+.description {
+  max-width: var(--measure);
+  margin: 0 0 1.5rem;
+}
+
+.description p {
+  margin: 0 0 0.9rem;
+  line-height: 1.6;
+}
+
 .draft {
   margin: 0 0 1.5rem;
   padding: 0.6rem 0.9rem;
