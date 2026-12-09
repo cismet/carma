@@ -388,7 +388,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
                 collapsible={responsiveState !== "small"}
                 selectedFeature={selectedFeature}
                 versionData={versionData}
-                bigMobileIconsInsteadOfCollapsing={true}
+                bigMobileIconsInsteadOfCollapsing={responsiveState === "small"}
                 Modal={InfoModal}
                 libreMap={libreMap ?? undefined}
               />
