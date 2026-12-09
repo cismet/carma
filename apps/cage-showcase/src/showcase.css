@@ -1,0 +1,464 @@
+/* Look of www.cismet.de, ported from web-main-website src/styles/site.css:
+   radial dark background with survey crosses and grain, signet with a glowing
+   C, the hairline step with its orange riser, titles in a legend column.
+   Keep the tokens in step with that file when the website changes. */
+
+:root {
+  color-scheme: dark;
+  --bg-center: #141416;
+  --bg-edge: #060607;
+  --ink: #dcd9d3;
+  --ink-soft: #8f8b84;
+  --claim: #6f6c66;
+  --line: #4a4a4f;
+  --rule: #232327;
+  --orange: #fa8f10;
+  --link: #fa8f10;
+  --bar-bg: rgb(10 10 11 / 0.82);
+  --video-bg: #0c0c0d;
+  --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M26.5 30.5h8M30.5 26.5v8' stroke='white' stroke-opacity='0.06'/%3E%3C/svg%3E");
+  --signet-hi: #cccccc;
+  --signet-lo: #7f7f7f;
+  /* the website ships Nunito Sans Variable through fontsource; cage does not
+     have that package, so the stack falls back to Avenir Next */
+  --font: "Nunito Sans Variable", "Nunito Sans", "Avenir Next", system-ui, sans-serif;
+  --measure: 64ch;
+  --wide: 88rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --legend: 17rem;
+  --colgap: clamp(2rem, 5vw, 4.5rem);
+  --step--1: 0.889rem;
+  --step-0: 1.125rem;
+  --step-1: 1.4rem;
+  --step-2: 1.9rem;
+  --step-3: 2.5rem;
+
+  --hairline-plate: #111113;
+  --hairline-hi: #fa8f10;
+  --hairline-edge: #8f8b84;
+  --hairline-mid: #4a4a4f;
+  --hairline-lo: #232327;
+  --hairline-stroke: 1;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-center: #f4f4f1;
+  --bg-edge: #e4e5e1;
+  --ink: #2f2f31;
+  --ink-soft: #5b5f63;
+  --line: #b4b7b2;
+  --rule: #d3d5d0;
+  --link: #a35500;
+  --bar-bg: rgb(238 239 236 / 0.86);
+  --video-bg: #e7e8e4;
+  --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M26.5 30.5h8M30.5 26.5v8' stroke='black' stroke-opacity='0.08'/%3E%3C/svg%3E");
+  --signet-hi: #333333;
+  --signet-lo: #666666;
+
+  --hairline-plate: #eeefec;
+  --hairline-hi: #e57f00;
+  --hairline-edge: #5b5f63;
+  --hairline-mid: #a3a7aa;
+  --hairline-lo: #d3d5d0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  background-color: var(--bg-edge);
+  background-image: var(--cross), radial-gradient(75% 75% at 50% 45%, var(--bg-center), var(--bg-edge));
+  background-position: center, center;
+  background-attachment: fixed, fixed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+h1,
+h3 {
+  font-weight: 400;
+  line-height: 1.15;
+  margin: 0;
+}
+
+p {
+  margin: 0 0 1em;
+  max-width: var(--measure);
+}
+
+/* the step: a hairline that rises at an orange riser and goes on one step higher */
+
+.step {
+  display: grid;
+  grid-template-columns: var(--step-x, 50%) 2px 1fr;
+  height: var(--step-h, 14px);
+}
+
+.step i {
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--line));
+  align-self: end;
+}
+
+.step i + b + i {
+  background: linear-gradient(to right, var(--line), transparent);
+  align-self: start;
+}
+
+.step b {
+  position: relative;
+  background: var(--orange);
+}
+
+.step b::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+  transform: translate(-50%, -50%);
+}
+
+/* header bar */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 1rem var(--gutter);
+  background: var(--bar-bg);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 0 var(--rule);
+}
+
+.bar .home svg {
+  display: block;
+  height: 1.5rem;
+  width: auto;
+}
+
+.bar nav {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  font-size: var(--step--1);
+  letter-spacing: 0.04em;
+}
+
+.bar nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.bar nav a:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 54rem) {
+  .bar nav a {
+    display: none;
+  }
+}
+
+.theme {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin: -0.5rem 0;
+  border-radius: 50%;
+  color: var(--ink-soft);
+}
+
+.theme:hover {
+  color: var(--ink);
+}
+
+.theme svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* hero */
+
+.hero {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: clamp(4rem, 12vw, 9rem) var(--gutter) clamp(2rem, 6vw, 4rem);
+  text-align: center;
+}
+
+.hero-signet {
+  width: min(22rem, 70vw);
+  height: auto;
+  margin-bottom: 2.5rem;
+}
+
+.hero h1 {
+  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  font-weight: 200;
+  letter-spacing: 0.01em;
+}
+
+.hero .claim {
+  margin: 1rem auto 0;
+  color: var(--claim);
+  font-size: var(--step--1);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+/* sections: the title sits in a narrow column like a map legend */
+
+.sec {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: clamp(3.5rem, 8vw, 6.5rem) var(--gutter);
+  display: grid;
+  grid-template-columns: var(--legend) minmax(0, 1fr);
+  gap: clamp(2.5rem, 5vw, 4rem) var(--colgap);
+}
+
+.sec > .step {
+  grid-column: 1 / -1;
+  --step-x: calc(var(--legend) + var(--colgap) / 2 - 1px);
+}
+
+.sec > header h3 {
+  position: sticky;
+  top: 6rem;
+  font-size: var(--step-3);
+  font-weight: 300;
+  letter-spacing: 0.005em;
+}
+
+.sec .lead {
+  font-size: var(--step-1);
+  line-height: 1.45;
+}
+
+@media (max-width: 54rem) {
+  .sec {
+    grid-template-columns: 1fr;
+  }
+  .sec > .step {
+    --step-x: 35%;
+  }
+  .sec > header h3 {
+    position: static;
+    font-size: var(--step-2);
+  }
+}
+
+/* demo: a live slot or a screenshot grid */
+
+.demo-slot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin: 1.5rem 0;
+  background: var(--video-bg);
+  border: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  letter-spacing: 0.04em;
+}
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.shots figure {
+  margin: 0;
+}
+
+.shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--video-bg);
+}
+
+.shots figcaption {
+  margin-top: 0.4rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+/* text not written yet */
+
+.draft {
+  margin: 0 0 1.5rem;
+  padding: 0.6rem 0.9rem;
+  max-width: var(--measure);
+  border-left: 2px solid var(--orange);
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-style: italic;
+}
+
+/* facts: effort, licence, status */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.facts > div {
+  padding: 0.8rem 1rem 0.8rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.facts dt {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  letter-spacing: 0.04em;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+}
+
+.effort {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.effort-bar {
+  display: block;
+  height: 4px;
+  background: var(--rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.effort-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+}
+
+.effort-note {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+/* footer */
+
+.foot {
+  display: flex;
+  justify-content: center;
+  gap: 0.8rem;
+  padding: 3rem var(--gutter) 4rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+/* a family of items (the flow field particles): a title larger than the
+   sections', like the website's groups */
+
+.group-head {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: clamp(4.5rem, 11vw, 8.5rem) var(--gutter) 0;
+}
+
+.group-head h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  font-weight: 200;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+}
+
+/* the intro: text and the vending machine side by side, as on the website */
+
+.sec:has(> .with-figure) > header {
+  grid-column: 1 / -1;
+}
+
+.with-figure {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(24rem, 1fr) minmax(14rem, 45rem);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.with-figure > .fig {
+  position: sticky;
+  top: 7rem;
+  margin: 0;
+}
+
+@media (max-width: 68rem) {
+  .with-figure {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .with-figure > .fig {
+    position: static;
+    width: 100%;
+    max-width: 45rem;
+  }
+}
