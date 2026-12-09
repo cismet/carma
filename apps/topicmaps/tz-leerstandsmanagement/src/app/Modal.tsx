@@ -78,7 +78,9 @@ const SecondaryInfoModal = ({
           <h2 style={{ marginTop: 0 }}>
             {p.nutzungsart ? `Leerstand: ${p.nutzungsart}` : `Leerstand ${p.id ?? ""}`}
           </h2>
-          <div style={{ fontSize: "16px", color: "#666" }}>{p.zus_adressangabe}</div>
+          <div style={{ fontSize: "16px", color: "#666" }}>
+            {[p.adresse, p.zus_adressangabe].filter(Boolean).join(" · ")}
+          </div>
         </div>
 
         <Accordion style={{ marginBottom: 6 }} defaultActiveKey="0">
