@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DatePicker } from "antd";
 import { Modal } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpFromBracket,
+  faArrowUpRightFromSquare,
   faCircleCheck,
+  faLink,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -236,6 +238,36 @@ const parseEuro = (text: string) => {
 const trimmed = (text: string) =>
   text.trim() === "" ? undefined : text.trim();
 
+/**
+ * Normalized http(s) URL, "" for an empty field, undefined if invalid.
+ * A missing scheme gets https:// so "www.example.de" is accepted.
+ */
+const parseLink = (raw: string): string | undefined => {
+  const s = raw.trim();
+  if (s === "") return "";
+  if (/\s/.test(s)) return undefined;
+  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(s) ? s : `https://${s}`;
+  let url: URL;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+  // the URL parser turns "4444" into the IPv4 host 0.0.17.92, so insist on
+  // a real top level domain
+  const tld = url.hostname.split(".").slice(1).pop();
+  if (!tld || !/^([a-z]{2,}|xn--[a-z\d-]+)$/i.test(tld)) return undefined;
+  const bare = url.pathname === "/" && !url.search && !url.hash;
+  return bare ? url.href.slice(0, -1) : url.href;
+};
+
+const linkText = (href: string) => {
+  const url = new URL(href);
+  const rest = url.pathname + url.search + url.hash;
+  return url.hostname.replace(/^www\./, "") + (rest === "/" ? "" : rest);
+};
+
 const lookupOptions = (entries: LookupEntry[]) =>
   entries.map((e) => ({ value: e.id, label: e.name }));
 
@@ -359,6 +391,7 @@ export const LeerstandForm = ({
     report: string;
   }>();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [linkBlurred, setLinkBlurred] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
@@ -378,6 +411,8 @@ export const LeerstandForm = ({
   const kaltmiete = parseEuro(draft.kaltmiete);
   const kaltmieteInvalid =
     draft.kaltmiete.trim() !== "" && kaltmiete === undefined;
+  const link = parseLink(draft.link);
+  const linkInvalid = link === undefined;
   const flaecheKlasse = lookups.flaeche.find((k) => k.id === draft.flaecheId);
   const proQm =
     flaeche !== undefined ? kaltmieteProQm(kaltmiete, flaeche) : undefined;
@@ -504,6 +539,7 @@ export const LeerstandForm = ({
     missing.push({ label: "Monat der Verfügbarkeit fehlt", step: 2 });
   }
   if (!draft.quelle) missing.push({ label: "Quelle fehlt", step: 2 });
+  if (linkInvalid) missing.push({ label: "Link ist ungültig", step: 2 });
 
   const submit = async () => {
     if (missing.length > 0 || saving) return;
@@ -562,7 +598,7 @@ export const LeerstandForm = ({
         ausstattung: trimmed(draft.ausstattung),
         sonstige_hinweise: trimmed(draft.sonstige_hinweise),
         quelle: draft.quelle!,
-        link: trimmed(draft.link),
+        link: link || undefined,
         verfuegbar: storedDatumOf(
           draft.verfuegbarModus,
           draft.verfuegbarMonat,
@@ -675,7 +711,7 @@ export const LeerstandForm = ({
     : "–";
 
   const FEHLT = "fehlt";
-  const summary: { k: string; v: string; miss?: boolean }[] = [
+  const summary: { k: string; v: ReactNode; miss?: boolean }[] = [
     {
       k: "Adresse",
       v:
@@ -766,7 +802,17 @@ export const LeerstandForm = ({
     },
     { k: "Quelle", v: draft.quelle ?? FEHLT, miss: !draft.quelle },
   ];
-  if (trimmed(draft.link)) summary.push({ k: "Link", v: draft.link.trim() });
+  if (linkInvalid) summary.push({ k: "Link", v: "ungültig", miss: true });
+  else if (link) {
+    summary.push({
+      k: "Link",
+      v: (
+        <a href={link} target="_blank" rel="noreferrer">
+          {linkText(link)}
+        </a>
+      ),
+    });
+  }
   if (trimmed(draft.ausstattung))
     summary.push({ k: "Ausstattung", v: draft.ausstattung.trim() });
   if (trimmed(draft.sonstige_hinweise)) {
@@ -1069,15 +1115,49 @@ export const LeerstandForm = ({
           <Label gap htmlFor="ls-link">
             Link
           </Label>
-          <input
-            id="ls-link"
-            className="ls-inp"
-            type="url"
-            inputMode="url"
-            placeholder="https://…"
-            value={draft.link}
-            onChange={(e) => set("link", e.target.value)}
-          />
+          <div className="ls-inp-wrap">
+            <FontAwesomeIcon icon={faLink} className="ls-inp-lead" />
+            <input
+              id="ls-link"
+              className={
+                "ls-inp" + (linkInvalid && linkBlurred ? " ls-inp-bad" : "")
+              }
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="optional"
+              aria-invalid={linkInvalid && linkBlurred}
+              aria-describedby={
+                linkInvalid && linkBlurred ? "ls-link-help" : undefined
+              }
+              value={draft.link}
+              onChange={(e) => set("link", e.target.value)}
+              onBlur={() => {
+                setLinkBlurred(true);
+                if (link) set("link", link);
+              }}
+            />
+            {link && (
+              <a
+                className="ls-inp-trail"
+                href={link}
+                target="_blank"
+                rel="noreferrer"
+                title="Link in neuem Tab öffnen"
+              >
+                öffnen
+                <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+              </a>
+            )}
+          </div>
+          {linkInvalid && linkBlurred && (
+            <div id="ls-link-help" className="ls-help ls-help-bad">
+              Keine gültige Webadresse
+            </div>
+          )}
 
           <Label gap htmlFor="ls-ausstattung">
             Ausstattung
