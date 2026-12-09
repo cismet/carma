@@ -206,6 +206,18 @@ textarea.ls-inp {
   border-color: var(--ls-navy);
   color: #fff;
 }
+.ls-addr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ls-chip-sm {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
 .ls-opts {
   display: flex;
   flex-direction: column;

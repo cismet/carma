@@ -48,6 +48,7 @@ export interface BuildingInfo {
   mainAddress: string | null;
   /** number of addresses attached to the building */
   addressCount: number;
+  addresses: string[];
   /** footprint in m² */
   grundflaeche: number | null;
 }
@@ -66,6 +67,21 @@ const asText = (value: unknown): string | null => {
   return text === "" ? null : text;
 };
 
+const parseAddresses = (props: Record<string, unknown>): string[] => {
+  const adressen = asText(props.adressen);
+  if (!adressen) return [];
+  const codes = (asText(props.strschl) ?? "").split(",");
+  const names = (asText(props.strname) ?? "").split(",");
+  const streetOf = new Map(
+    codes.map((code, i) => [code.trim(), names[i]?.trim() || code.trim()])
+  );
+  return adressen.split(",").flatMap((entry) => {
+    const [strschl = "", hausnr = ""] = entry.split("_");
+    if (!strschl || !hausnr) return [];
+    return [`${streetOf.get(strschl.trim()) ?? strschl.trim()} ${hausnr.trim()}`];
+  });
+};
+
 export const buildingInfoFromProperties = (
   props: Record<string, unknown>
 ): BuildingInfo | undefined => {
@@ -78,6 +94,7 @@ export const buildingInfoFromProperties = (
     geschosseOberirdisch: asNumber(props.og_geschosse),
     mainAddress: asText(props.main_address),
     addressCount: asNumber(props.anz_adress) ?? (props.main_address ? 1 : 0),
+    addresses: parseAddresses(props),
     grundflaeche: asNumber(props.flaeche),
   };
 };

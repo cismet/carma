@@ -650,11 +650,13 @@ export const LeerstandForm = ({
 
   const adresseLoading = infoLoading && !building?.mainAddress;
   const suggestedAdresse =
+    building?.addresses[0] ??
     building?.mainAddress ??
     (info?.address
       ? `${info.address.street} ${info.address.number}`.trim()
       : undefined);
   const adresse = draft.adresse ?? suggestedAdresse ?? "";
+  const buildingAddresses = building?.addresses ?? [];
   const adresseIsSuggestion =
     suggestedAdresse !== undefined && adresse.trim() === suggestedAdresse;
 
@@ -961,7 +963,7 @@ export const LeerstandForm = ({
               )
             ) : adresseIsSuggestion ? (
               "Automatisch ausgefüllt"
-            ) : (
+            ) : buildingAddresses.length > 1 ? null : (
               <>
                 Vorschlag: {suggestedAdresse}{" "}
                 <button
@@ -974,6 +976,26 @@ export const LeerstandForm = ({
               </>
             )}
           </div>
+          {buildingAddresses.length > 1 && (
+            <div>
+              <div className="ls-help">Alle Adressen des Gebäudes:</div>
+              <div className="ls-addr-chips">
+                {buildingAddresses.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    className="ls-chip ls-chip-sm"
+                    aria-pressed={adresse.trim() === a}
+                    onClick={() =>
+                      set("adresse", a === suggestedAdresse ? undefined : a)
+                    }
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <Label gap htmlFor="ls-zusatz">
             Zusätzliche Adressangabe
