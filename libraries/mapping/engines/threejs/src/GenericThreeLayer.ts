@@ -7,7 +7,9 @@ import type {
 import * as THREE from "three";
 
 import { hasRecolorableCrowns, recolorCrowns } from "./factories/crownColors";
+import type { CrownDetailView } from "./factories/crownDetail";
 import { updateLatheCrownDetail } from "./factories/LatheFactory";
+import { updateLoftCrownDetail } from "./factories/LoftFactory";
 import {
   mapFeatures,
   deduplicateFeatures,
@@ -304,6 +306,8 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   _config: Carma3dConfig;
   _rebuildFn: RebuildFn;
   _hasRendered: boolean;
+  /** A build waits for a camera to split its crowns by distance; the next frame brings one. */
+  _detailPending: boolean;
   /** Raw source features (from querySourceFeatures, deduplicated). Parallel to _features via _sourceIndex. */
   _sourceFeatures: SourceFeatureData[];
   /** Current highlight state (for restoring colors on unhighlight) */
@@ -365,6 +369,7 @@ export function buildGenericLayer(
     _config: config,
     _rebuildFn: rebuildFn,
     _hasRendered: false,
+    _detailPending: false,
     _sourceFeatures: [],
     _highlightState: null,
     _highlightedFeatureId: null,
@@ -481,6 +486,10 @@ export function buildGenericLayer(
         .copy(this.camera.projectionMatrix)
         .invert();
       this._hasRendered = true;
+      if (this._detailPending) {
+        this._detailPending = false;
+        updateGenericLayerDetail(this);
+      }
 
       const gl = _gl;
 
@@ -887,19 +896,28 @@ export function recolorGenericLayer(layer: GenericCustomLayer): boolean {
 
 /**
  * Gives far crowns their coarse shape and near ones their full shape again,
- * for the camera the layer last rendered with, see `updateLatheCrownDetail`.
- * A selected crown stays highlighted.
+ * for the camera the layer last rendered with, see `updateLatheCrownDetail`
+ * and `updateLoftCrownDetail`. Before the first frame it leaves that to the
+ * frame. A selected crown stays highlighted.
  *
  * @returns whether the split changed
  */
 export function updateGenericLayerDetail(layer: GenericCustomLayer): boolean {
-  if (!layer._hasRendered || !layer.map || !layer.scene) return false;
+  if (!layer.map || !layer.scene) return false;
+  if (!layer._hasRendered) {
+    layer._detailPending = true;
+    return false;
+  }
   const canvas = layer.map.getCanvas();
-  const drawn = updateLatheCrownDetail(layer.scene, {
+  const view: CrownDetailView = {
     projection: layer.camera.projectionMatrix,
     width: canvas.clientWidth,
     height: canvas.clientHeight,
-  });
+  };
+  // A scene holds crowns of one kind only.
+  const drawn =
+    updateLatheCrownDetail(layer.scene, view) ??
+    updateLoftCrownDetail(layer.scene, view);
   if (!drawn) return false;
   layer._stats = { ...layer._stats, ...drawn };
 

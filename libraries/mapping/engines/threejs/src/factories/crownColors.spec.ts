@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Carma3dConfig, MappedFeature } from "../types";
 import { CROWN_UNDERSIDE_SHADE, hasRecolorableCrowns, recolorCrowns } from "./crownColors";
+import type { CrownDetailView } from "./crownDetail";
 import { buildLatheInstances } from "./LatheFactory";
-import { buildLoftMeshes } from "./LoftFactory";
+import { buildLoftMeshes, updateLoftCrownDetail } from "./LoftFactory";
 
 const config: Carma3dConfig = {
   sourceId: "trees",
@@ -124,14 +125,21 @@ describe("recolorCrowns on instanced crowns", () => {
 });
 
 describe("recolorCrowns on merged crowns", () => {
-  const crownMesh = (scene: THREE.Scene): THREE.Mesh =>
-    scene.children.find(
-      (child) =>
-        (child as THREE.Mesh).isMesh &&
-        (child as THREE.Mesh).material instanceof THREE.MeshLambertMaterial &&
-        ((child as THREE.Mesh).material as THREE.MeshLambertMaterial).side ===
-          THREE.DoubleSide
-    ) as THREE.Mesh;
+  // 50 m south of both crowns (scene-local z points south), level with their
+  // middle and looking north: each is about 60 px wide, so both are merged.
+  const nearView = (): CrownDetailView => {
+    const camera = new THREE.PerspectiveCamera(90, 1, 1, 100_000);
+    camera.position.set(3.5, 6.5, 50);
+    camera.lookAt(3.5, 6.5, 0);
+    camera.updateMatrixWorld();
+    return {
+      projection: camera.projectionMatrix
+        .clone()
+        .multiply(camera.matrixWorldInverse),
+      width: 1000,
+      height: 1000,
+    };
+  };
 
   it("repaints a crown's vertices, its underside darker, and what a highlight restores", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
@@ -139,7 +147,8 @@ describe("recolorCrowns on merged crowns", () => {
       feature(2, 7.2, "#ff0000"),
       feature(5, 7.2001, "#0000ff"),
     ]);
-    const crowns = crownMesh(scene);
+    updateLoftCrownDetail(scene, nearView());
+    const crowns = scene.getObjectByName("loft-crowns") as THREE.Mesh;
     const colors = crowns.geometry.getAttribute("color") as THREE.BufferAttribute;
     const ranges = crowns.userData["vertexRanges"] as Array<{
       vertexStart: number;
