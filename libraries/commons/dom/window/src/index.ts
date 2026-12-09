@@ -33,4 +33,6 @@ export {
   watchLostGraphics,
 } from "./lib/lost-graphics";
 
+export { isWebGLUnavailableError } from "./lib/webgl-unavailable";
+
 export { WindowEventNames, type WindowEventName } from "./lib/events";

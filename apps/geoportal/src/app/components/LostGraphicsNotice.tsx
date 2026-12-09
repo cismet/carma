@@ -12,7 +12,14 @@ import {
 } from "@carma-commons/utils";
 import { getFromWGS84ToWebMercator } from "@carma-geo/proj";
 
+/**
+ * lost: the browser took the map's graphics context away while it ran;
+ * unavailable: the browser gave the page no WebGL context at all.
+ */
+export type GraphicsProblem = "lost" | "unavailable";
+
 interface LostGraphicsNoticeProps {
+  problem: GraphicsProblem;
   version: string;
   /** switches to the full error page with stack and problem report */
   onShowReport: () => void;
@@ -101,12 +108,18 @@ const reloadAsTwoDimensionalMap = (): void => {
  * it also offers the 2D map, which needs far less graphics memory than the
  * mesh and the 3D tiles. Behind it a dimmed still picture of the same place,
  * plain grey when that picture does not load.
+ *
+ * Also shown when the browser gives the page no WebGL at all. Then the 2D map
+ * cannot draw either, so the notice lists what usually brings WebGL back.
  */
 const LostGraphicsNotice = ({
+  problem,
   version,
   onShowReport,
 }: LostGraphicsNoticeProps) => {
-  const [offerTwoDimensionalMap] = useState(isThreeDimensionalView);
+  const [offerTwoDimensionalMap] = useState(
+    () => problem === "lost" && isThreeDimensionalView()
+  );
   const [pictureUrl] = useState(stillMapPictureUrl);
   const [pictureFailed, setPictureFailed] = useState(false);
 
@@ -122,21 +135,53 @@ const LostGraphicsNotice = ({
         />
       )}
       <div className="relative max-w-lg p-8 rounded-lg shadow-xl bg-white/95">
-        <Typography.Title level={3} className="!mt-0">
-          Die Karte kann nicht mehr gezeichnet werden
-        </Typography.Title>
-        <Typography.Paragraph>
-          Der Browser hat der Karte den Zugriff auf die Grafikkarte entzogen.
-          Das passiert meist, wenn der Grafikspeicher knapp wird, etwa weil
-          viele Tabs mit Karten oder 3D-Ansichten offen sind.
-        </Typography.Paragraph>
-        <Typography.Paragraph>
-          {offerTwoDimensionalMap
-            ? "Laden Sie die Seite neu oder wechseln Sie zur 2D-Karte, die viel weniger Grafikspeicher braucht. Der Kartenausschnitt bleibt in beiden Fällen erhalten."
-            : "Laden Sie die Seite neu, der Kartenausschnitt bleibt dabei erhalten."}{" "}
-          Hilft das nicht, schließen Sie andere Tabs mit Karten oder starten Sie
-          den Browser neu.
-        </Typography.Paragraph>
+        {problem === "unavailable" ? (
+          <>
+            <Typography.Title level={3} className="!mt-0">
+              Ihr Browser kann die Karte gerade nicht darstellen
+            </Typography.Title>
+            <Typography.Paragraph>
+              Die Karte im Geoportal braucht WebGL, also den Zugriff des
+              Browsers auf die Grafikkarte. Dieser Zugriff ist im Moment nicht
+              möglich.
+            </Typography.Paragraph>
+            <Typography.Paragraph className="!mb-1">
+              Das hilft meistens:
+            </Typography.Paragraph>
+            <ul className="pl-5 mb-4 list-disc">
+              <li>Seite neu laden</li>
+              <li>
+                Hardwarebeschleunigung einschalten: Chrome: Einstellungen ›
+                System; Edge: Einstellungen › System und Leistung; Firefox:
+                Einstellungen › Allgemein › Leistung
+              </li>
+              <li>Browser neu starten oder einen anderen Browser versuchen</li>
+            </ul>
+            <Typography.Paragraph>
+              Auf Dienstrechnern, in virtuellen Maschinen oder bei Fernzugriff
+              ist die Grafikkarte oft gesperrt. Dann kann Ihre IT-Abteilung
+              helfen.
+            </Typography.Paragraph>
+          </>
+        ) : (
+          <>
+            <Typography.Title level={3} className="!mt-0">
+              Die Karte kann nicht mehr gezeichnet werden
+            </Typography.Title>
+            <Typography.Paragraph>
+              Der Browser hat der Karte den Zugriff auf die Grafikkarte
+              entzogen. Das passiert meist, wenn der Grafikspeicher knapp wird,
+              etwa weil viele Tabs mit Karten oder 3D-Ansichten offen sind.
+            </Typography.Paragraph>
+            <Typography.Paragraph>
+              {offerTwoDimensionalMap
+                ? "Laden Sie die Seite neu oder wechseln Sie zur 2D-Karte, die viel weniger Grafikspeicher braucht. Der Kartenausschnitt bleibt in beiden Fällen erhalten."
+                : "Laden Sie die Seite neu, der Kartenausschnitt bleibt dabei erhalten."}{" "}
+              Hilft das nicht, schließen Sie andere Tabs mit Karten oder
+              starten Sie den Browser neu.
+            </Typography.Paragraph>
+          </>
+        )}
         <Space size="middle" wrap>
           <Button
             type="primary"
