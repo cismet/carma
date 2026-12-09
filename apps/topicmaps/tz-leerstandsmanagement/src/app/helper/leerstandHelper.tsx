@@ -123,6 +123,7 @@ export const createLeerstandInfoBoxControlObject = (
     ? `Leerstand: ${properties.nutzungsart}`
     : `Leerstand ${properties.id}`;
   const details = [
+    properties.adresse,
     properties.flaeche?.name ??
       (properties.flaechengroesse != null ? `${properties.flaechengroesse} m²` : null),
     properties.geschosse != null ? `${properties.geschosse} Geschosse` : null,
