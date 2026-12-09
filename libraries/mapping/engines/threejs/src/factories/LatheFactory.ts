@@ -4,14 +4,20 @@ import * as THREE from "three";
 import { getProfile } from "../profileRegistry";
 import type { Carma3dConfig, MappedFeature, FactoryStats } from "../types";
 import { randomCrownLightness, rememberCrownColors } from "./crownColors";
+import {
+  type CrownDetailView,
+  sameCrownSplit,
+  splitCrownsByWidth,
+} from "./crownDetail";
+
+export {
+  CROWN_MIN_PX,
+  type CrownDetailView,
+  FULL_CROWN_MIN_PX,
+} from "./crownDetail";
 // ─────────────────────────────────────────────────────────────
 //  Instanced mode: prototype geometry + InstancedMesh per type
 // ─────────────────────────────────────────────────────────────
-
-/** Crowns at least this wide on screen, in CSS pixels, get their full shape. */
-export const FULL_CROWN_MIN_PX = 12;
-/** Crowns narrower than this on screen, in CSS pixels, are left out. */
-export const CROWN_MIN_PX = 1;
 
 interface Prototype {
   trunk: THREE.BufferGeometry;
@@ -49,36 +55,62 @@ function buildPrototype(entry: {
   const trunkH = height * entry.trunkFrac;
   const crownH = height - trunkH;
 
-  const trunkTopR = 0.06 * radius;
-  const trunkBotR = 0.088 * radius;
-  const trunk = new THREE.CylinderGeometry(trunkTopR, trunkBotR, trunkH, 6);
-  trunk.translate(0, trunkH / 2, 0);
-  const coarseTrunk = new THREE.CylinderGeometry(
-    trunkTopR,
-    trunkBotR,
+  const trunk = new THREE.CylinderGeometry(
+    TRUNK_TOP_RADIUS * radius,
+    TRUNK_BOTTOM_RADIUS * radius,
     trunkH,
-    3,
-    1,
-    true
+    6
   );
-  coarseTrunk.translate(0, trunkH / 2, 0);
+  trunk.translate(0, trunkH / 2, 0);
 
   const profileFn = getProfile(entry.profileName);
   const crown = makeCrown(profileFn, radius, crownH, 16, 8);
   crown.translate(0, trunkH, 0);
   crown.computeVertexNormals();
-  const coarseCrown = makeCrown(profileFn, radius, crownH, 3, 5);
-  coarseCrown.translate(0, trunkH, 0);
-  coarseCrown.computeVertexNormals();
+  const coarse = buildCoarseTreeShapes(entry);
 
   return {
     trunk,
     crown,
-    coarseCrown,
-    coarseTrunk,
+    coarseCrown: coarse.crown,
+    coarseTrunk: coarse.trunk,
     baseHeight: height,
     baseRadius: radius,
   };
+}
+
+/** Trunk radii as a share of the crown radius. */
+const TRUNK_TOP_RADIUS = 0.06;
+const TRUNK_BOTTOM_RADIUS = 0.088;
+
+/**
+ * A tree of the entry's base size in a few faces, for crowns a few pixels
+ * wide: a crown of 3 x 5 segments (40 triangles) and a three-sided trunk
+ * without caps.
+ */
+export function buildCoarseTreeShapes(entry: {
+  profileName: string;
+  baseDims: { height: number; radius: number };
+  trunkFrac: number;
+}): { crown: THREE.BufferGeometry; trunk: THREE.BufferGeometry } {
+  const { height, radius } = entry.baseDims;
+  const trunkH = height * entry.trunkFrac;
+  const crownH = height - trunkH;
+
+  const trunk = new THREE.CylinderGeometry(
+    TRUNK_TOP_RADIUS * radius,
+    TRUNK_BOTTOM_RADIUS * radius,
+    trunkH,
+    3,
+    1,
+    true
+  );
+  trunk.translate(0, trunkH / 2, 0);
+
+  const crown = makeCrown(getProfile(entry.profileName), radius, crownH, 3, 5);
+  crown.translate(0, trunkH, 0);
+  crown.computeVertexNormals();
+  return { crown, trunk };
 }
 
 /**
@@ -182,15 +214,6 @@ const drawnStats = (
   return { triangles, drawCalls };
 };
 
-/** The camera a split by on-screen size is made for. */
-export interface CrownDetailView {
-  /** scene-local metres to clip space */
-  projection: THREE.Matrix4;
-  /** the map's size in CSS pixels */
-  width: number;
-  height: number;
-}
-
 /**
  * Splits the scene's lathe crowns by how wide they are on screen: from
  * `FULL_CROWN_MIN_PX` they keep their full shape, below it they are drawn
@@ -205,48 +228,15 @@ export function updateLatheCrownDetail(
 ): Pick<FactoryStats, "triangles" | "drawCalls"> | null {
   const groups = groupsByScene.get(scene);
   if (!groups || groups.length === 0) return null;
-  const e = view.projection.elements;
-  const halfWidth = view.width / 2;
-  const halfHeight = view.height / 2;
   let changed = false;
 
   for (const group of groups) {
-    const near = new Int32Array(group.count);
-    const far = new Int32Array(group.count);
-    let nearCount = 0;
-    let farCount = 0;
-    const { spheres } = group;
-    for (let i = 0; i < group.count; i++) {
-      const x = spheres[i * 4];
-      const y = spheres[i * 4 + 1];
-      const z = spheres[i * 4 + 2];
-      const radius = spheres[i * 4 + 3];
-      const w = e[3] * x + e[7] * y + e[11] * z + e[15];
-      if (w <= 1e-9) {
-        far[farCount++] = i;
-        continue;
-      }
-      // How fast the projected point moves per metre, the most in any
-      // direction: times the radius, how far the crown reaches on screen.
-      const ndcX = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w;
-      const ndcY = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w;
-      const gx = Math.hypot(e[0] - ndcX * e[3], e[4] - ndcX * e[7], e[8] - ndcX * e[11]);
-      const gy = Math.hypot(e[1] - ndcY * e[3], e[5] - ndcY * e[7], e[9] - ndcY * e[11]);
-      const widthPx = (2 * radius * Math.max(gx * halfWidth, gy * halfHeight)) / w;
-      if (widthPx >= FULL_CROWN_MIN_PX) near[nearCount++] = i;
-      else if (widthPx >= CROWN_MIN_PX) far[farCount++] = i;
-    }
-
-    const same =
-      nearCount === group.nearCount &&
-      farCount === group.farCount &&
-      near.subarray(0, nearCount).every((v, k) => v === group.near[k]) &&
-      far.subarray(0, farCount).every((v, k) => v === group.far[k]);
-    if (same) continue;
-    group.near = near;
-    group.nearCount = nearCount;
-    group.far = far;
-    group.farCount = farCount;
+    const split = splitCrownsByWidth(group.spheres, group.count, view);
+    if (sameCrownSplit(split, group)) continue;
+    group.near = split.near;
+    group.nearCount = split.nearCount;
+    group.far = split.far;
+    group.farCount = split.farCount;
     writeGroup(group);
     changed = true;
   }
