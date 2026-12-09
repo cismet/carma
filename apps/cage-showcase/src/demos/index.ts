@@ -9,4 +9,5 @@ export const liveDemos: Partial<
 > = {
   "flow-2d": lazy(() => import("./FlowDemo2d")),
   "flow-volume": lazy(() => import("./FlowDemoVolume")),
+  "wms-blend": lazy(() => import("./WmsBlendDemo")),
 };

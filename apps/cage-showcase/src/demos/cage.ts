@@ -42,8 +42,27 @@ export type FlowLayerHandle = {
   destroy: () => void;
 };
 
+export type BlendLayerOptions = {
+  map: MapLibreMap;
+  wmsUrl: string;
+  layers: string[];
+  styles: string;
+  intermediateValuesCount?: number;
+  opacity?: number;
+  onFrameLoaded?: (loaded: number, total: number) => void;
+  onFramesReset?: (total: number) => void;
+  onError?: (index: number, error: unknown) => void;
+};
+
+export type BlendLayerHandle = {
+  setPosition: (position: number) => void;
+  getMaxPosition: () => number;
+  destroy: () => void;
+};
+
 type CagedMappingAddons = {
   createFlowLayer?: (options: FlowLayerOptions) => FlowLayerHandle;
+  createBlendLayer?: (options: BlendLayerOptions) => BlendLayerHandle;
 };
 
 const modules = import.meta.glob<CagedMappingAddons>(
@@ -54,3 +73,4 @@ const modules = import.meta.glob<CagedMappingAddons>(
 const caged: CagedMappingAddons = Object.values(modules)[0] ?? {};
 
 export const createFlowLayer = caged.createFlowLayer;
+export const createBlendLayer = caged.createBlendLayer;

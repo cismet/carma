@@ -349,6 +349,56 @@ p {
   pointer-events: none;
 }
 
+/* the time bar of the WMS crossfade demo, over the bottom of the map */
+.demo-timebar {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 2.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.4rem 0.8rem;
+  background: var(--bar-bg);
+  color: var(--ink);
+  font-size: var(--step--1);
+}
+
+.demo-timebar input[type="range"] {
+  flex: 1;
+  accent-color: var(--orange);
+}
+
+.demo-play {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  cursor: pointer;
+}
+
+.demo-play svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.demo-time {
+  min-width: 6.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* above the time bar */
+.demo-hint-high {
+  bottom: 5.4rem;
+}
+
 .shots {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
