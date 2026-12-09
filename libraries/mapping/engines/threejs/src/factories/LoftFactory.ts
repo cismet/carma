@@ -8,8 +8,16 @@ import {
   randomCrownLightness,
   rememberCrownColors,
 } from "./crownColors";
+import {
+  type CrownDetailView,
+  type CrownSplit,
+  sameCrownSplit,
+  splitCrownsByWidth,
+} from "./crownDetail";
+import { buildCoarseTreeShapes } from "./LatheFactory";
 // ─────────────────────────────────────────────────────────────
-//  Merged loft mode: all features -> ONE crown mesh + ONE trunk mesh
+//  Merged loft mode: the near crowns -> ONE crown mesh + ONE trunk mesh,
+//  the far ones as coarse round stand-ins, one InstancedMesh pair per type
 // ─────────────────────────────────────────────────────────────
 
 const CIRCLE_SEGMENTS = 12;
@@ -51,69 +59,76 @@ export interface VertexRange {
   sourceIndex: number;
 }
 
+/** The coarse stand-ins of one crown type. */
+interface CoarseTrees {
+  crown: THREE.InstancedMesh;
+  trunk: THREE.InstancedMesh;
+}
+
+/**
+ * The loft crowns of one scene. The arrays hold every crown in build order;
+ * the near ones are merged into `crownMesh`/`trunkMesh` with their outline,
+ * the far ones drawn by the coarse meshes of their type, see
+ * `updateLoftCrownDetail`.
+ */
+interface LoftCrowns extends CrownSplit {
+  scene: THREE.Object3D;
+  /** every crown with its ring, in build order */
+  trees: MappedFeature[];
+  originMerc: MercatorCoordinate;
+  mScale: number;
+  config: Carma3dConfig;
+  numSlices: number;
+  count: number;
+  /** crown centre (scene-local metres) and horizontal radius, four per crown */
+  spheres: Float32Array;
+  /** the coarse stand-in's matrix, 16 per crown */
+  coarseMatrices: Float32Array;
+  /** crown colour with its lightness offset, rgb per crown */
+  crownColors: Float32Array;
+  trunkColors: Float32Array;
+  sourceIndices: number[];
+  coarse: Map<string, CoarseTrees>;
+  crownMesh: THREE.Mesh | null;
+  trunkMesh: THREE.Mesh | null;
+  /** vertices of the near crowns in `crownMesh`, parallel to `near` */
+  nearVertexRanges: VertexRange[];
+  /** carries the colour record; the merged meshes come and go */
+  anchor: THREE.Object3D;
+}
+
+const crownsByScene = new WeakMap<THREE.Object3D, LoftCrowns>();
+
 interface BuildResult {
   crownGeo: THREE.BufferGeometry;
   trunkGeo: THREE.BufferGeometry;
-  treeCount: number;
   crownTris: number;
   trunkTris: number;
   crownFaceRanges: FaceRange[];
   trunkFaceRanges: FaceRange[];
   crownVertexRanges: VertexRange[];
   trunkVertexRanges: VertexRange[];
-  /** per crown, parallel to `crownVertexRanges` */
-  crownDefaultColors: string[];
-  crownLightness: number[];
 }
 
-function buildMergedGeometry(
-  trees: MappedFeature[],
-  originMerc: MercatorCoordinate,
-  mScale: number,
-  config: Carma3dConfig,
-  numSlices: number
-): BuildResult {
+/** Merges the near crowns, outline and all, into one crown and one trunk geometry. */
+function buildMergedGeometry(crowns: LoftCrowns): BuildResult {
+  const { near, nearCount, trees, originMerc, mScale, config, numSlices } =
+    crowns;
+
   // Pass 1: count totals
   let totalCV = 0;
   let totalCI = 0;
-  let totalTV = 0;
-  let totalTI = 0;
-  const validTrees: MappedFeature[] = [];
-
-  for (const tree of trees) {
-    const ring = tree.ring;
-    const nR = ring ? ring.length : 0;
-    if (nR < 3) continue;
-    validTrees.push(tree);
-
+  for (let k = 0; k < nearCount; k++) {
+    const nR = trees[near[k]].ring!.length;
     // Crown: slices x ring verts + tip + bottom center
     totalCV += nR * numSlices + 2;
     // Sides + tip fan + bottom fan
     totalCI += (numSlices - 1) * nR * 6 + nR * 3 + nR * 3;
-
-    // Trunk: top ring + bottom ring + 2 cap centers
-    totalTV += TSEG * 2 + 2;
-    // Side quads + bottom fan + top fan
-    totalTI += TSEG * 6 + TSEG * 3 + TSEG * 3;
   }
+  // Trunk: top ring + bottom ring + 2 cap centers; side quads + bottom fan + top fan
+  const totalTV = nearCount * (TSEG * 2 + 2);
+  const totalTI = nearCount * (TSEG * 6 + TSEG * 3 + TSEG * 3);
 
-  if (validTrees.length === 0) {
-    return {
-      crownGeo: new THREE.BufferGeometry(),
-      trunkGeo: new THREE.BufferGeometry(),
-      treeCount: 0,
-      crownTris: 0,
-      trunkTris: 0,
-      crownFaceRanges: [],
-      trunkFaceRanges: [],
-      crownVertexRanges: [],
-      trunkVertexRanges: [],
-      crownDefaultColors: [],
-      crownLightness: [],
-    };
-  }
-
-  // Allocate typed arrays
   const cP = new Float32Array(totalCV * 3);
   const cN = new Float32Array(totalCV * 3);
   const cC = new Float32Array(totalCV * 3);
@@ -129,21 +144,18 @@ function buildMergedGeometry(
   let tv = 0;
   let ti = 0;
 
-  const trunkBaseCol = new THREE.Color(config.trunkColors![0]);
-
   const crownFaceRanges: FaceRange[] = [];
   const trunkFaceRanges: FaceRange[] = [];
   const crownVertexRanges: VertexRange[] = [];
   const trunkVertexRanges: VertexRange[] = [];
-  const crownDefaultColors: string[] = [];
-  const crownLightness: number[] = [];
 
   // Pass 2: build geometry
-  for (const tree of validTrees) {
+  for (let k = 0; k < nearCount; k++) {
+    const i = near[k];
+    const tree = trees[i];
     const ring = tree.ring!;
     const nR = ring.length;
     const entry = config.typeMap![tree.type];
-    if (!entry) continue;
     const profileFn = getProfile(entry.profileName);
 
     const totalH = tree.heightMax;
@@ -162,16 +174,14 @@ function buildMergedGeometry(
     // Ring coordinates to local meter offsets
     const mlng = degToMLng(tree.lat);
     const rl = new Float64Array(nR * 2);
-    for (let i = 0; i < nR; i++) {
-      rl[i * 2] = (ring[i][0] - tree.lng) * mlng;
-      rl[i * 2 + 1] = -(ring[i][1] - tree.lat) * DEG_TO_M_LAT;
+    for (let r = 0; r < nR; r++) {
+      rl[r * 2] = (ring[r][0] - tree.lng) * mlng;
+      rl[r * 2 + 1] = -(ring[r][1] - tree.lat) * DEG_TO_M_LAT;
     }
 
-    // Crown color
-    const crownColor = tree.color ?? entry.defaultColor;
-    const cc = new THREE.Color(crownColor);
-    const lightness = randomCrownLightness();
-    cc.offsetHSL(0, 0, lightness);
+    const cr = crowns.crownColors[i * 3];
+    const cg = crowns.crownColors[i * 3 + 1];
+    const cb = crowns.crownColors[i * 3 + 2];
 
     const cvBase = cv;
     const crownFaceStart = ci / 3;
@@ -197,9 +207,9 @@ function buildMergedGeometry(
         cN[v3 + 1] = 0.3;
         cN[v3 + 2] = dz / len;
 
-        cC[v3] = cc.r;
-        cC[v3 + 1] = cc.g;
-        cC[v3 + 2] = cc.b;
+        cC[v3] = cr;
+        cC[v3 + 1] = cg;
+        cC[v3 + 2] = cb;
       }
     }
 
@@ -212,9 +222,9 @@ function buildMergedGeometry(
     cN[v3] = 0;
     cN[v3 + 1] = 1;
     cN[v3 + 2] = 0;
-    cC[v3] = cc.r;
-    cC[v3 + 1] = cc.g;
-    cC[v3 + 2] = cc.b;
+    cC[v3] = cr;
+    cC[v3 + 1] = cg;
+    cC[v3 + 2] = cb;
 
     // Bottom center vertex
     const btmI = tipI + 1;
@@ -225,9 +235,9 @@ function buildMergedGeometry(
     cN[v3] = 0;
     cN[v3 + 1] = -1;
     cN[v3 + 2] = 0;
-    cC[v3] = cc.r * CROWN_UNDERSIDE_SHADE;
-    cC[v3 + 1] = cc.g * CROWN_UNDERSIDE_SHADE;
-    cC[v3 + 2] = cc.b * CROWN_UNDERSIDE_SHADE;
+    cC[v3] = cr * CROWN_UNDERSIDE_SHADE;
+    cC[v3 + 1] = cg * CROWN_UNDERSIDE_SHADE;
+    cC[v3 + 2] = cb * CROWN_UNDERSIDE_SHADE;
 
     // Side quads
     for (let s = 0; s < numSlices - 1; s++) {
@@ -262,8 +272,6 @@ function buildMergedGeometry(
     }
 
     crownVertexRanges.push({ vertexStart: cvBase, vertexEnd: cv + numSlices * nR + 2, sourceIndex: tree._sourceIndex });
-    crownDefaultColors.push(entry.defaultColor);
-    crownLightness.push(lightness);
     cv += numSlices * nR + 2;
     crownFaceRanges.push({ faceStart: crownFaceStart, faceEnd: ci / 3, sourceIndex: tree._sourceIndex });
 
@@ -272,8 +280,9 @@ function buildMergedGeometry(
     const tvBase = tv;
     const trunkFaceStart = ti / 3;
 
-    const tc = trunkBaseCol.clone();
-    tc.offsetHSL(0, 0, Math.random() * 0.04 - 0.02);
+    const tr = crowns.trunkColors[i * 3];
+    const tg = crowns.trunkColors[i * 3 + 1];
+    const tb = crowns.trunkColors[i * 3 + 2];
 
     for (let half = 0; half < 2; half++) {
       const y = half === 0 ? by : by + trunkH;
@@ -289,9 +298,9 @@ function buildMergedGeometry(
         tN[v3] = co;
         tN[v3 + 1] = 0;
         tN[v3 + 2] = si;
-        tC[v3] = tc.r;
-        tC[v3 + 1] = tc.g;
-        tC[v3 + 2] = tc.b;
+        tC[v3] = tr;
+        tC[v3 + 1] = tg;
+        tC[v3 + 2] = tb;
       }
     }
 
@@ -305,9 +314,9 @@ function buildMergedGeometry(
     tN[v3] = 0;
     tN[v3 + 1] = -1;
     tN[v3 + 2] = 0;
-    tC[v3] = tc.r;
-    tC[v3 + 1] = tc.g;
-    tC[v3 + 2] = tc.b;
+    tC[v3] = tr;
+    tC[v3 + 1] = tg;
+    tC[v3 + 2] = tb;
     v3 = tci * 3;
     tP[v3] = bx;
     tP[v3 + 1] = by + trunkH;
@@ -315,9 +324,9 @@ function buildMergedGeometry(
     tN[v3] = 0;
     tN[v3 + 1] = 1;
     tN[v3 + 2] = 0;
-    tC[v3] = tc.r;
-    tC[v3 + 1] = tc.g;
-    tC[v3 + 2] = tc.b;
+    tC[v3] = tr;
+    tC[v3 + 1] = tg;
+    tC[v3 + 2] = tb;
 
     // Side quads
     for (let seg = 0; seg < TSEG; seg++) {
@@ -349,47 +358,26 @@ function buildMergedGeometry(
 
   // Build BufferGeometry objects
   const crownGeo = new THREE.BufferGeometry();
-  crownGeo.setAttribute(
-    "position",
-    new THREE.BufferAttribute(cP.subarray(0, cv * 3), 3)
-  );
-  crownGeo.setAttribute(
-    "normal",
-    new THREE.BufferAttribute(cN.subarray(0, cv * 3), 3)
-  );
-  crownGeo.setAttribute(
-    "color",
-    new THREE.BufferAttribute(cC.subarray(0, cv * 3), 3)
-  );
-  crownGeo.setIndex(new THREE.BufferAttribute(cI.subarray(0, ci), 1));
+  crownGeo.setAttribute("position", new THREE.BufferAttribute(cP, 3));
+  crownGeo.setAttribute("normal", new THREE.BufferAttribute(cN, 3));
+  crownGeo.setAttribute("color", new THREE.BufferAttribute(cC, 3));
+  crownGeo.setIndex(new THREE.BufferAttribute(cI, 1));
 
   const trunkGeo = new THREE.BufferGeometry();
-  trunkGeo.setAttribute(
-    "position",
-    new THREE.BufferAttribute(tP.subarray(0, tv * 3), 3)
-  );
-  trunkGeo.setAttribute(
-    "normal",
-    new THREE.BufferAttribute(tN.subarray(0, tv * 3), 3)
-  );
-  trunkGeo.setAttribute(
-    "color",
-    new THREE.BufferAttribute(tC.subarray(0, tv * 3), 3)
-  );
-  trunkGeo.setIndex(new THREE.BufferAttribute(tI.subarray(0, ti), 1));
+  trunkGeo.setAttribute("position", new THREE.BufferAttribute(tP, 3));
+  trunkGeo.setAttribute("normal", new THREE.BufferAttribute(tN, 3));
+  trunkGeo.setAttribute("color", new THREE.BufferAttribute(tC, 3));
+  trunkGeo.setIndex(new THREE.BufferAttribute(tI, 1));
 
   return {
     crownGeo,
     trunkGeo,
-    treeCount: validTrees.length,
     crownTris: ci / 3,
     trunkTris: ti / 3,
     crownFaceRanges,
     trunkFaceRanges,
     crownVertexRanges,
     trunkVertexRanges,
-    crownDefaultColors,
-    crownLightness,
   };
 }
 
@@ -407,11 +395,201 @@ function buildSourceIndexMap(ranges: VertexRange[]): Map<number, VertexRange[]> 
   return map;
 }
 
+const disposeMesh = (mesh: THREE.Mesh) => {
+  mesh.geometry.dispose();
+  if (Array.isArray(mesh.material)) {
+    mesh.material.forEach((mat) => mat.dispose());
+  } else {
+    mesh.material.dispose();
+  }
+};
+
+/** Builds the merged meshes of the near crowns anew, in place of the old ones. */
+const writeNear = (crowns: LoftCrowns) => {
+  for (const old of [crowns.crownMesh, crowns.trunkMesh]) {
+    if (!old) continue;
+    crowns.scene.remove(old);
+    disposeMesh(old);
+  }
+  crowns.crownMesh = null;
+  crowns.trunkMesh = null;
+  crowns.nearVertexRanges = [];
+  if (crowns.nearCount === 0) return;
+
+  const result = buildMergedGeometry(crowns);
+  const crownMat = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    flatShading: true,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 1,
+    depthWrite: true,
+  });
+  const trunkMat = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    flatShading: true,
+  });
+
+  const crownMesh = new THREE.Mesh(result.crownGeo, crownMat);
+  crownMesh.name = "loft-crowns";
+  crownMesh.userData.faceRanges = result.crownFaceRanges;
+  crownMesh.userData.vertexRanges = result.crownVertexRanges;
+  crownMesh.userData.originalColors = (result.crownGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
+  crownMesh.userData.sourceIndexMap = buildSourceIndexMap(result.crownVertexRanges);
+  crownMesh.frustumCulled = false;
+
+  const trunkMesh = new THREE.Mesh(result.trunkGeo, trunkMat);
+  trunkMesh.name = "loft-trunks";
+  trunkMesh.userData.faceRanges = result.trunkFaceRanges;
+  trunkMesh.userData.vertexRanges = result.trunkVertexRanges;
+  trunkMesh.userData.originalColors = (result.trunkGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
+  trunkMesh.userData.sourceIndexMap = buildSourceIndexMap(result.trunkVertexRanges);
+  trunkMesh.frustumCulled = false;
+
+  crowns.crownMesh = crownMesh;
+  crowns.trunkMesh = trunkMesh;
+  crowns.nearVertexRanges = result.crownVertexRanges;
+  crowns.scene.add(crownMesh, trunkMesh);
+};
+
+/** Paints the near crowns' vertices from `crownColors`, the underside darker. */
+const writeNearColors = (crowns: LoftCrowns) => {
+  const mesh = crowns.crownMesh;
+  if (!mesh) return;
+  const attribute = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
+  const colors = attribute.array as Float32Array;
+  const source = crowns.crownColors;
+  for (let k = 0; k < crowns.nearCount; k++) {
+    const i = crowns.near[k];
+    const { vertexStart, vertexEnd } = crowns.nearVertexRanges[k];
+    const underside = vertexEnd - 1;
+    for (let v = vertexStart; v < vertexEnd; v++) {
+      const factor = v === underside ? CROWN_UNDERSIDE_SHADE : 1;
+      colors[v * 3] = source[i * 3] * factor;
+      colors[v * 3 + 1] = source[i * 3 + 1] * factor;
+      colors[v * 3 + 2] = source[i * 3 + 2] * factor;
+    }
+  }
+  // What a highlight restores from; it must show the new colours too.
+  (mesh.userData.originalColors as Float32Array).set(colors);
+  attribute.needsUpdate = true;
+};
+
+const writeCoarse = (
+  mesh: THREE.InstancedMesh,
+  order: readonly number[],
+  crowns: LoftCrowns,
+  colors: Float32Array,
+  withMatrices: boolean
+) => {
+  const count = order.length;
+  const instanceColor = mesh.instanceColor!;
+  const colorArray = instanceColor.array as Float32Array;
+  for (let k = 0; k < count; k++) {
+    const i = order[k];
+    colorArray[k * 3] = colors[i * 3];
+    colorArray[k * 3 + 1] = colors[i * 3 + 1];
+    colorArray[k * 3 + 2] = colors[i * 3 + 2];
+  }
+  instanceColor.clearUpdateRanges();
+  instanceColor.addUpdateRange(0, count * 3);
+  instanceColor.needsUpdate = true;
+  if (!withMatrices) return;
+
+  const matrixArray = mesh.instanceMatrix.array as Float32Array;
+  const sourceIndices = new Array<number>(count);
+  for (let k = 0; k < count; k++) {
+    const i = order[k];
+    for (let e = 0; e < 16; e++) {
+      matrixArray[k * 16 + e] = crowns.coarseMatrices[i * 16 + e];
+    }
+    sourceIndices[k] = crowns.sourceIndices[i];
+  }
+  mesh.instanceMatrix.clearUpdateRanges();
+  mesh.instanceMatrix.addUpdateRange(0, count * 16);
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.count = count;
+  // instance id -> source feature, for picking and highlighting
+  mesh.userData.sourceIndices = sourceIndices;
+};
+
+/** Writes the far crowns into the coarse meshes of their type; only colours when `colorsOnly`. */
+const writeFar = (crowns: LoftCrowns, colorsOnly = false) => {
+  const byType = new Map<string, number[]>();
+  for (const type of crowns.coarse.keys()) byType.set(type, []);
+  for (let k = 0; k < crowns.farCount; k++) {
+    const i = crowns.far[k];
+    byType.get(crowns.trees[i].type)!.push(i);
+  }
+  for (const [type, order] of byType) {
+    const { crown, trunk } = crowns.coarse.get(type)!;
+    writeCoarse(crown, order, crowns, crowns.crownColors, !colorsOnly);
+    writeCoarse(trunk, order, crowns, crowns.trunkColors, !colorsOnly);
+  }
+};
+
+const indexTriangles = (geometry: THREE.BufferGeometry): number =>
+  (geometry.index ? geometry.index.count : geometry.attributes.position.count) /
+  3;
+
+/** What the scene's loft crowns draw right now. */
+const drawnStats = (
+  crowns: LoftCrowns
+): Pick<FactoryStats, "triangles" | "drawCalls"> => {
+  let triangles = 0;
+  let drawCalls = 0;
+  for (const mesh of [crowns.crownMesh, crowns.trunkMesh]) {
+    if (!mesh) continue;
+    drawCalls++;
+    triangles += indexTriangles(mesh.geometry);
+  }
+  for (const { crown, trunk } of crowns.coarse.values()) {
+    for (const mesh of [crown, trunk]) {
+      if (mesh.count === 0) continue;
+      drawCalls++;
+      triangles += mesh.count * indexTriangles(mesh.geometry);
+    }
+  }
+  return { triangles, drawCalls };
+};
+
 /**
- * Build merged lofted geometry for all features.
- * Produces ONE crown Mesh + ONE trunk Mesh (2 draw calls total).
+ * Splits the scene's loft crowns by how wide they are on screen: from
+ * `FULL_CROWN_MIN_PX` they are merged with their outline, below it drawn as a
+ * coarse round crown, below `CROWN_MIN_PX` not at all. A crown behind the
+ * camera stays coarse; its shadow can still fall into view.
  *
- * Features without ring data get a circular ring fallback.
+ * @returns what the crowns draw now, or null when the split did not change
+ */
+export function updateLoftCrownDetail(
+  scene: THREE.Object3D,
+  view: CrownDetailView
+): Pick<FactoryStats, "triangles" | "drawCalls"> | null {
+  const crowns = crownsByScene.get(scene);
+  if (!crowns || crowns.count === 0) return null;
+  const split = splitCrownsByWidth(crowns.spheres, crowns.count, view);
+  if (sameCrownSplit(split, crowns)) return null;
+  const nearChanged =
+    split.nearCount !== crowns.nearCount ||
+    split.near.subarray(0, split.nearCount).some((v, k) => v !== crowns.near[k]);
+  crowns.near = split.near;
+  crowns.nearCount = split.nearCount;
+  crowns.far = split.far;
+  crowns.farCount = split.farCount;
+  if (nearChanged) writeNear(crowns);
+  writeFar(crowns);
+  return drawnStats(crowns);
+}
+
+/**
+ * Build the loft crowns of all features: each crown follows its outline ring,
+ * scaled by its type's profile. Features without ring data get a circular
+ * ring fallback.
+ *
+ * All crowns start as coarse round stand-ins (two draw calls per type);
+ * `updateLoftCrownDetail` merges the ones near enough into ONE crown Mesh +
+ * ONE trunk Mesh with their outline. Building every outline up front costs
+ * about 800 triangles per crown, too much for a city district.
  */
 export function buildLoftMeshes(
   features: MappedFeature[],
@@ -428,85 +606,169 @@ export function buildLoftMeshes(
       !(c as THREE.Mesh).userData.isBuilding,
   );
   for (const m of toRemove) {
-    m.geometry.dispose();
-    if (Array.isArray(m.material)) {
-      m.material.forEach((mat) => mat.dispose());
-    } else {
-      m.material.dispose();
-    }
+    disposeMesh(m);
     scene.remove(m);
   }
+  const previous = crownsByScene.get(scene);
+  if (previous) scene.remove(previous.anchor);
+  crownsByScene.delete(scene);
 
-  if (features.length === 0) {
+  const typeMap = config.typeMap ?? {};
+  const trees = features
+    .filter((f) => typeMap[f.type])
+    .map((f) =>
+      f.ring && f.ring.length >= 3
+        ? f
+        : { ...f, ring: makeCircleRing(f.lng, f.lat, f.radiusMax) }
+    );
+  if (trees.length === 0) {
     return { treeCount: 0, triangles: 0, drawCalls: 0 };
   }
 
-  // Ensure every feature has a ring (fall back to circle)
-  const withRings = features.map((f) =>
-    f.ring && f.ring.length >= 3
-      ? f
-      : { ...f, ring: makeCircleRing(f.lng, f.lat, f.radiusMax) }
-  );
+  const count = trees.length;
+  const spheres = new Float32Array(count * 4);
+  const coarseMatrices = new Float32Array(count * 16);
+  const crownColors = new Float32Array(count * 3);
+  const crownLightness = new Float32Array(count);
+  const trunkColors = new Float32Array(count * 3);
+  const trunkBaseCol = new THREE.Color(config.trunkColors![0]);
+  const color = new THREE.Color();
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const upright = new THREE.Quaternion();
+  const perType = new Map<string, number>();
 
-  const result = buildMergedGeometry(
-    withRings,
+  for (let i = 0; i < count; i++) {
+    const tree = trees[i];
+    const entry = typeMap[tree.type];
+    perType.set(tree.type, (perType.get(tree.type) ?? 0) + 1);
+
+    const mrc = MercatorCoordinate.fromLngLat(
+      [tree.lng, tree.lat],
+      tree.elevation
+    );
+    const bx = (mrc.x - originMerc.x) / mScale;
+    const by = (mrc.z - originMerc.z) / mScale;
+    const bz = (mrc.y - originMerc.y) / mScale;
+
+    // The outline's middle and its mean distance from it: where the coarse
+    // stand-in stands and how wide it is.
+    const ring = tree.ring!;
+    const mlng = degToMLng(tree.lat);
+    let cx = 0;
+    let cz = 0;
+    for (const [lng, lat] of ring) {
+      cx += (lng - tree.lng) * mlng;
+      cz -= (lat - tree.lat) * DEG_TO_M_LAT;
+    }
+    cx /= ring.length;
+    cz /= ring.length;
+    let radius = 0;
+    for (const [lng, lat] of ring) {
+      radius += Math.hypot(
+        (lng - tree.lng) * mlng - cx,
+        -(lat - tree.lat) * DEG_TO_M_LAT - cz
+      );
+    }
+    radius = radius / ring.length || tree.radiusMax;
+
+    const trunkH = tree.heightMax * entry.trunkFrac;
+    const crownH = tree.heightMax - trunkH;
+    spheres[i * 4] = bx + cx;
+    spheres[i * 4 + 1] = by + trunkH + crownH / 2;
+    spheres[i * 4 + 2] = bz + cz;
+    spheres[i * 4 + 3] = radius;
+
+    position.set(bx + cx, by, bz + cz);
+    scale.set(radius, tree.heightMax, radius);
+    matrix.compose(position, upright, scale).toArray(coarseMatrices, i * 16);
+
+    crownLightness[i] = randomCrownLightness();
+    color
+      .set(tree.color ?? entry.defaultColor)
+      .offsetHSL(0, 0, crownLightness[i]);
+    crownColors.set([color.r, color.g, color.b], i * 3);
+
+    color.copy(trunkBaseCol).offsetHSL(0, 0, Math.random() * 0.04 - 0.02);
+    trunkColors.set([color.r, color.g, color.b], i * 3);
+  }
+
+  // Coarse stand-ins: a tree 1 m wide and 1 m high, scaled per crown.
+  const coarse = new Map<string, CoarseTrees>();
+  const instancedMesh = (
+    name: string,
+    geometry: THREE.BufferGeometry,
+    capacity: number
+  ): THREE.InstancedMesh => {
+    const material = new THREE.MeshLambertMaterial({
+      color: 0xffffff,
+      flatShading: true,
+      depthWrite: true,
+    });
+    const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+    mesh.name = name;
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(
+      new Float32Array(capacity * 3),
+      3
+    );
+    mesh.frustumCulled = false;
+    return mesh;
+  };
+  for (const [type, capacity] of perType) {
+    const entry = typeMap[type];
+    const shapes = buildCoarseTreeShapes({
+      profileName: entry.profileName,
+      baseDims: { height: 1, radius: 1 },
+      trunkFrac: entry.trunkFrac,
+    });
+    coarse.set(type, {
+      crown: instancedMesh(`crown-coarse-${type}`, shapes.crown, capacity),
+      trunk: instancedMesh(`trunk-coarse-${type}`, shapes.trunk, capacity),
+    });
+  }
+
+  const all = new Int32Array(count);
+  for (let i = 0; i < count; i++) all[i] = i;
+  const anchor = new THREE.Group();
+  anchor.name = "loft-crown-colors";
+  const crowns: LoftCrowns = {
+    scene,
+    trees,
     originMerc,
     mScale,
     config,
-    numSlices
-  );
-
-  if (result.treeCount > 0) {
-    const crownMat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      flatShading: true,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 1,
-      depthWrite: true,
-    });
-    const trunkMat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      flatShading: true,
-    });
-
-    const crownMesh = new THREE.Mesh(result.crownGeo, crownMat);
-    crownMesh.userData.faceRanges = result.crownFaceRanges;
-    crownMesh.userData.vertexRanges = result.crownVertexRanges;
-    crownMesh.userData.originalColors = (result.crownGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
-    crownMesh.userData.sourceIndexMap = buildSourceIndexMap(result.crownVertexRanges);
-    const crownColorAttribute = result.crownGeo.getAttribute(
-      "color"
-    ) as THREE.BufferAttribute;
-    rememberCrownColors(crownMesh, {
-      sourceIndices: result.crownVertexRanges.map((r) => r.sourceIndex),
-      defaultColors: result.crownDefaultColors,
-      lightness: Float32Array.from(result.crownLightness),
-      colors: crownColorAttribute.array as Float32Array,
-      vertexRanges: result.crownVertexRanges,
-      commit: () => {
-        // What a highlight restores from; it must show the new colours too.
-        (crownMesh.userData.originalColors as Float32Array).set(
-          crownColorAttribute.array as Float32Array
-        );
-        crownColorAttribute.needsUpdate = true;
-      },
-    });
-    crownMesh.frustumCulled = false;
-    scene.add(crownMesh);
-
-    const trunkMesh = new THREE.Mesh(result.trunkGeo, trunkMat);
-    trunkMesh.userData.faceRanges = result.trunkFaceRanges;
-    trunkMesh.userData.vertexRanges = result.trunkVertexRanges;
-    trunkMesh.userData.originalColors = (result.trunkGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
-    trunkMesh.userData.sourceIndexMap = buildSourceIndexMap(result.trunkVertexRanges);
-    trunkMesh.frustumCulled = false;
-    scene.add(trunkMesh);
-  }
-
-  return {
-    treeCount: result.treeCount,
-    triangles: result.crownTris + result.trunkTris,
-    drawCalls: result.treeCount > 0 ? 2 : 0,
+    numSlices,
+    count,
+    spheres,
+    coarseMatrices,
+    crownColors,
+    trunkColors,
+    sourceIndices: trees.map((tree) => tree._sourceIndex),
+    coarse,
+    crownMesh: null,
+    trunkMesh: null,
+    nearVertexRanges: [],
+    anchor,
+    near: new Int32Array(count),
+    nearCount: 0,
+    far: all,
+    farCount: count,
   };
+  writeFar(crowns);
+  rememberCrownColors(anchor, {
+    sourceIndices: crowns.sourceIndices,
+    defaultColors: trees.map((tree) => typeMap[tree.type].defaultColor),
+    lightness: crownLightness,
+    colors: crownColors,
+    commit: () => {
+      writeNearColors(crowns);
+      writeFar(crowns, true);
+    },
+  });
+  scene.add(anchor);
+  for (const { crown, trunk } of coarse.values()) scene.add(crown, trunk);
+  crownsByScene.set(scene, crowns);
+
+  return { treeCount: count, ...drawnStats(crowns) };
 }

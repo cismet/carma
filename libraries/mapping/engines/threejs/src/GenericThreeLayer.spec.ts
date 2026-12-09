@@ -1,10 +1,15 @@
-import type { Map as MaplibreMap } from "maplibre-gl";
+import type {
+  CustomRenderMethodInput,
+  Map as MaplibreMap,
+} from "maplibre-gl";
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildLatheInstances } from "./factories/LatheFactory";
+import { buildLoftMeshes } from "./factories/LoftFactory";
 import {
   buildGenericLayer,
+  type RebuildFn,
   recolorGenericLayer,
   updateGenericLayerDetail,
 } from "./GenericThreeLayer";
@@ -129,9 +134,9 @@ describe("updateGenericLayerDetail", () => {
   // Tree a about 20 m east and 50 m north of the origin, tree b 1 km north.
   // Seen from the origin, 6.5 m up (crown middle), looking north with a 90°
   // view, a is drawn full and b coarse, about 3 px wide.
-  const buildRenderedLayer = () => {
+  const buildRenderedLayer = (factory: RebuildFn = buildLatheInstances) => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const layer = buildGenericLayer(config, buildLatheInstances, "trees-3d");
+    const layer = buildGenericLayer(config, factory, "trees-3d");
     layer.scene = new THREE.Scene();
     const canvas = {
       clientWidth: SIZE,
@@ -214,5 +219,113 @@ describe("updateGenericLayerDetail", () => {
 
     expect(updateGenericLayerDetail(layer)).toBe(false);
     expect(meshNamed(layer, "crown-CONICAL").count).toBe(2);
+  });
+
+  describe("with loft crowns", () => {
+    const mergedColor = (
+      layer: ReturnType<typeof buildRenderedLayer>,
+      sourceIndex: number
+    ): string => {
+      const mesh = layer.scene.getObjectByName("loft-crowns") as THREE.Mesh;
+      const range = (
+        mesh.userData["vertexRanges"] as Array<{
+          vertexStart: number;
+          sourceIndex: number;
+        }>
+      ).find((r) => r.sourceIndex === sourceIndex)!;
+      const color = new THREE.Color().fromBufferAttribute(
+        mesh.geometry.getAttribute("color") as THREE.BufferAttribute,
+        range.vertexStart
+      );
+      return `#${color.getHexString()}`;
+    };
+
+    const merged = (layer: ReturnType<typeof buildRenderedLayer>): number[] => {
+      const mesh = layer.scene.getObjectByName("loft-crowns") as
+        | THREE.Mesh
+        | undefined;
+      if (!mesh) return [];
+      return (
+        mesh.userData["faceRanges"] as Array<{ sourceIndex: number }>
+      ).map((r) => r.sourceIndex);
+    };
+
+    it("keeps a selected crown highlighted when the split merges it", () => {
+      const layer = buildRenderedLayer(buildLoftMeshes);
+      layer.highlight(0);
+      expect(colorAt(meshNamed(layer, "crown-coarse-CONICAL"), 0)).toBe(
+        "#3a7ceb"
+      );
+
+      expect(updateGenericLayerDetail(layer)).toBe(true);
+
+      expect(merged(layer)).toEqual([0]);
+      expect(mergedColor(layer, 0)).toBe("#3a7ceb");
+      expect(colorAt(meshNamed(layer, "crown-coarse-CONICAL"), 0)).toBe(
+        "#0000ff"
+      );
+      expect(layer._highlightedFeatureId).toBe("a");
+      layer.unhighlight();
+      expect(mergedColor(layer, 0)).toBe("#ff0000");
+    });
+
+    it("picks a far crown drawn coarse", () => {
+      const layer = buildRenderedLayer(buildLoftMeshes);
+      updateGenericLayerDetail(layer);
+
+      const hit = layer.raycast(SIZE / 2, SIZE / 2 + 1);
+
+      expect(hit?.resolvedSourceIndex).toBe(1);
+    });
+
+    it("picks a near crown merged with its outline", () => {
+      const layer = buildRenderedLayer(buildLoftMeshes);
+      updateGenericLayerDetail(layer);
+      const centre = new THREE.Vector3();
+      const crowns = layer.scene.getObjectByName("loft-crowns") as THREE.Mesh;
+      crowns.geometry.computeBoundingBox();
+      crowns.geometry.boundingBox!.getCenter(centre).project(layer.camera);
+
+      // a few pixels below the middle: a level ray finds no candidates
+      const hit = layer.raycast(
+        ((centre.x + 1) / 2) * SIZE,
+        ((1 - centre.y) / 2) * SIZE + 5
+      );
+
+      expect(hit?.resolvedSourceIndex).toBe(0);
+    });
+
+    it("splits on the first frame when the build came before it", () => {
+      const layer = buildRenderedLayer(buildLoftMeshes);
+      const view = layer.camera.projectionMatrix.clone();
+      layer._hasRendered = false;
+
+      expect(updateGenericLayerDetail(layer)).toBe(false);
+      expect(layer._detailPending).toBe(true);
+      expect(merged(layer)).toEqual([]);
+
+      // The map's matrix that, with the layer's own placement, gives `view`.
+      const origin = layer._originMerc!;
+      const placement = new THREE.Matrix4()
+        .makeTranslation(origin.x, origin.y, origin.z)
+        .scale(new THREE.Vector3(layer._mScale, -layer._mScale, layer._mScale))
+        .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+      const mainMatrix = view.multiply(placement.invert()).elements;
+      const gl = {
+        DEPTH_RANGE: 0x0b70,
+        getParameter: () => new Float32Array([0, 1]),
+        depthRange: vi.fn(),
+      } as unknown as WebGL2RenderingContext;
+      // the host draws, so no WebGL renderer is needed here
+      layer._sceneHost = { takesOver: () => true, dispose: vi.fn() };
+
+      layer.render(gl, {
+        defaultProjectionData: { mainMatrix },
+      } as unknown as CustomRenderMethodInput);
+
+      expect(layer._detailPending).toBe(false);
+      expect(merged(layer)).toEqual([0]);
+      expect(meshNamed(layer, "crown-coarse-CONICAL").userData["sourceIndices"]).toEqual([1]);
+    });
   });
 });
