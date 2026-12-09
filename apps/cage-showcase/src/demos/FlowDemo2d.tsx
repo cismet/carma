@@ -9,19 +9,17 @@ import { createFlowLayer } from "./cage";
  * geoportal's "Starkregen T50 Fließwege" card launches
  * (`apps/geoportal/src/app/constants/fachzwillinge/workflows.ts`).
  *
- * The view starts inside the preloaded u/v box (Elberfeld, the projection
- * model's area), so the first frame needs no rasterfari request; panning out
- * of it fetches per view from the service as in the geoportal.
+ * The view starts at Mühlenweg / Große Flurstraße; the u/v data comes per
+ * view from the rasterfari service as in the geoportal.
  */
 
 const STYLE = "https://tiles.cismet.de/stadtplan/style.json";
 const SERVICE = "https://rain-rasterfari-wuppertal.cismet.de";
-const PRELOAD = {
-  u: "https://assets.cismet.de/cache/t50_u.tif",
-  v: "https://assets.cismet.de/cache/t50_v.tif",
-};
-// centre of the preload raster (gdalinfo of t50_u.tif)
-const CENTER: [number, number] = [7.112, 51.2454];
+// Mühlenweg / Große Flurstraße, as in rainhazardmap-wuppertal
+// ?lat=51.27390058385119&lng=7.20206379890442&zoom=18
+const CENTER: [number, number] = [7.20206379890442, 51.27390058385119];
+// Leaflet zoom 18 (256 px tiles) is MapLibre zoom 17 (512 px tiles)
+const START_ZOOM = 17;
 // MapLibre zoom from which the animation runs, as in the geoportal card
 const MIN_ZOOM = 16;
 
@@ -45,7 +43,7 @@ export default function FlowDemo2d() {
       container: el,
       style: STYLE,
       center: CENTER,
-      zoom: 16.6,
+      zoom: START_ZOOM,
       minZoom: 12,
       maxZoom: 19,
       attributionControl: { compact: true },
@@ -57,8 +55,7 @@ export default function FlowDemo2d() {
     let layer: { destroy: () => void } | undefined;
     let active = true;
     let loading = true;
-    const update = () =>
-      setHint(!active ? "zoom" : loading ? "loading" : null);
+    const update = () => setHint(!active ? "zoom" : loading ? "loading" : null);
 
     map.once("load", () => {
       layer = createFlowLayer?.({
@@ -66,7 +63,6 @@ export default function FlowDemo2d() {
         service: SERVICE,
         scenario: "T50/",
         minZoom: MIN_ZOOM,
-        preload: PRELOAD,
         onActiveChange: (a) => {
           active = a;
           update();
@@ -88,7 +84,9 @@ export default function FlowDemo2d() {
   if (!createFlowLayer) {
     return (
       <div className="demo-slot">
-        <span>Diese Demo braucht cage und ist in diesem Build nicht enthalten.</span>
+        <span>
+          Diese Demo braucht cage und ist in diesem Build nicht enthalten.
+        </span>
       </div>
     );
   }
