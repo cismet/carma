@@ -351,6 +351,7 @@ export const LeerstandForm = ({
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [info, setInfo] = useState<LocationInfo>();
   const [infoLoading, setInfoLoading] = useState(true);
+  const [infoFailed, setInfoFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [saveError, setSaveError] = useState<{
@@ -398,13 +399,17 @@ export const LeerstandForm = ({
   useEffect(() => {
     let cancelled = false;
     setInfoLoading(true);
+    setInfoFailed(false);
     fetchLocationInfo(jwt, point.utm)
       .then((result) => {
         if (!cancelled) setInfo(result);
       })
       .catch((e) => {
         console.warn("[LEERSTAND] location info failed", e);
-        if (!cancelled) setInfo({});
+        if (!cancelled) {
+          setInfo({});
+          setInfoFailed(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setInfoLoading(false);
@@ -649,15 +654,6 @@ export const LeerstandForm = ({
     (info?.address
       ? `${info.address.street} ${info.address.number}`.trim()
       : undefined);
-  const suggestionSource = building?.mainAddress
-    ? building.addressCount > 1
-      ? `aus ALKIS, ${building.addressCount - 1} weitere Adressen am Gebäude`
-      : "aus ALKIS"
-    : info?.address
-    ? info.address.distance > 15
-      ? `nächste Adresse, ${Math.round(info.address.distance)} m entfernt`
-      : "nächste Adresse"
-    : undefined;
   const adresse = draft.adresse ?? suggestedAdresse ?? "";
   const adresseIsSuggestion =
     suggestedAdresse !== undefined && adresse.trim() === suggestedAdresse;
@@ -682,7 +678,7 @@ export const LeerstandForm = ({
       k: "Adresse",
       v:
         draft.adresse === undefined && adresseLoading
-          ? "wird ermittelt …"
+          ? "wird gesucht …"
           : trimmed(adresse) ?? "–",
     },
     {
@@ -948,22 +944,26 @@ export const LeerstandForm = ({
             className="ls-inp"
             placeholder={
               draft.adresse === undefined && adresseLoading
-                ? "wird ermittelt …"
-                : "z. B. Wall 1"
+                ? "wird gesucht …"
+                : "Straße und Hausnummer"
             }
             value={adresse}
             onChange={(e) => set("adresse", e.target.value)}
           />
           <div className="ls-help">
             {draft.adresse === undefined && adresseLoading ? (
-              "Adresse wird ermittelt …"
+              "Adresse wird gesucht …"
             ) : suggestedAdresse === undefined ? (
-              "Keine Adresse in der Nähe gefunden."
+              infoFailed ? (
+                "Adresse konnte nicht geladen werden. Bitte von Hand eingeben."
+              ) : (
+                "Keine Adresse gefunden. Bitte von Hand eingeben."
+              )
             ) : adresseIsSuggestion ? (
-              `Vorschlag ${suggestionSource}.`
+              "Automatisch ausgefüllt"
             ) : (
               <>
-                Vorschlag: {suggestedAdresse} ({suggestionSource}){" "}
+                Vorschlag: {suggestedAdresse}{" "}
                 <button
                   type="button"
                   className="ls-help-link"
