@@ -8,4 +8,5 @@ export const liveDemos: Partial<
   Record<string, LazyExoticComponent<ComponentType>>
 > = {
   "flow-2d": lazy(() => import("./FlowDemo2d")),
+  "flow-volume": lazy(() => import("./FlowDemoVolume")),
 };

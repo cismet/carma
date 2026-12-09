@@ -10,12 +10,28 @@ import type { Map as MapLibreMap } from "maplibre-gl";
  * use, matched structurally against cage.
  */
 
+export type FlowVolumeOptions = {
+  url: string;
+  heightColors?: string[];
+  minHeightM?: number;
+  maxHeightM?: number;
+  colorBy?: "height" | "speed";
+  speedColors?: string[];
+  maxSpeedMps?: number;
+};
+
 export type FlowLayerOptions = {
   map: MapLibreMap;
   service?: string;
   scenario: string;
+  layerPostfix?: string;
+  uvCorrection?: { u: number; v: number };
   minZoom?: number;
   preload?: { u: string; v: string };
+  altitudeM?: number;
+  renderer?: "canvas" | "webgl";
+  params?: { color?: string };
+  volume?: FlowVolumeOptions;
   onActiveChange?: (active: boolean) => void;
   onLoadingChange?: (loading: boolean) => void;
   onError?: (error: unknown) => void;
