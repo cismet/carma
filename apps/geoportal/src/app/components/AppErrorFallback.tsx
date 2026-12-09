@@ -7,11 +7,12 @@ import UAParser from "ua-parser-js";
 import {
   isLostGraphicsError,
   isStaleChunkError,
+  isWebGLUnavailableError,
 } from "@carma-commons/dom/window";
 import { getApplicationVersion } from "@carma-commons/utils";
 import versionData from "../../version.json";
 import store from "../store";
-import LostGraphicsNotice from "./LostGraphicsNotice";
+import LostGraphicsNotice, { type GraphicsProblem } from "./LostGraphicsNotice";
 
 // Types
 type ErrorWithCause = Error & { cause?: unknown };
@@ -119,7 +120,13 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
     stringifiedStack?: string;
   }>({});
   // asked on the first render, while the failed map is still on the page
-  const [lostGraphics] = useState(() => isLostGraphicsError(error));
+  const [graphicsProblem] = useState<GraphicsProblem | null>(() =>
+    isWebGLUnavailableError(error)
+      ? "unavailable"
+      : isLostGraphicsError(error)
+        ? "lost"
+        : null
+  );
   const [showReport, setShowReport] = useState(false);
 
   const parser = useMemo(() => new UAParser(), []);
@@ -150,9 +157,10 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
 
   const branding = { ...defaultBranding, ...(extra?.branding ?? {}) };
 
-  if (lostGraphics && !showReport) {
+  if (graphicsProblem && !showReport) {
     return (
       <LostGraphicsNotice
+        problem={graphicsProblem}
         version={version}
         onShowReport={() => setShowReport(true)}
       />
