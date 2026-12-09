@@ -373,6 +373,32 @@ p {
   font-size: var(--step--1);
 }
 
+/* clip: one moving picture, whole, in the carousel's 16:9 frame */
+
+.clip {
+  margin: 1.5rem 0;
+}
+
+.clip-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--video-bg);
+}
+
+.clip-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.clip figcaption {
+  margin-top: 0.4rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
 /* carousel: one 16:9 frame, slides cross-fade */
 
 .carousel {

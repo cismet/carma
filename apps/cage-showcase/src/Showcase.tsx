@@ -239,6 +239,16 @@ function Demo({ item }: { item: ShowcaseItem }) {
   if (item.demo.kind === "carousel") {
     return <Carousel slides={item.demo.slides} label={item.title} />;
   }
+  if (item.demo.kind === "clip") {
+    return (
+      <figure className="clip">
+        <div className="clip-frame">
+          <img src={item.demo.src} alt={item.demo.caption} loading="lazy" />
+        </div>
+        <figcaption>{item.demo.caption}</figcaption>
+      </figure>
+    );
+  }
   if (item.demo.kind === "screenshots") {
     return (
       <div className="shots">

@@ -1,3 +1,4 @@
+import treibgutMesh from "./assets/flow/treibgut-mesh.webp";
 import flug from "./assets/pm/flug.jpg";
 import highlighting from "./assets/pm/highlighting.jpg";
 import schatten from "./assets/pm/schatten.jpg";
@@ -32,7 +33,9 @@ export type Demo =
   | { kind: "live"; note: string }
   | { kind: "screenshots"; images: { src: string; caption: string }[] }
   /** one 16:9 frame, a slide at a time */
-  | { kind: "carousel"; slides: Slide[] };
+  | { kind: "carousel"; slides: Slide[] }
+  /** one moving picture (animated WebP), whole, in a 16:9 frame */
+  | { kind: "clip"; src: string; caption: string };
 
 export type ShowcaseItem = {
   id: string;
@@ -140,7 +143,12 @@ export const items: ShowcaseItem[] = [
     title: "Treibgut auf dem Abfluss",
     lead: "Schaum, Treibgut, Blätter, Luftblasen und Ölschlieren treiben auf dem abfließenden Regenwasser und werden um Hindernisse wie Autos herumgetragen.",
     path: "noch nicht in cage (carma, Zweig runoff-water-3d)",
-    demo: { kind: "live", note: "Abfließendes Wasser in der 3D-Stadt" },
+    demo: {
+      kind: "clip",
+      src: treibgutMesh,
+      caption:
+        "Treibgut auf dem Abfluss im fotorealistischen Mesh, erster Stand vom 6. Dezember 2026",
+    },
     license: "MIT",
     effortDays: 10.5,
     status: "caged",
