@@ -182,7 +182,6 @@ export const items: ShowcaseItem[] = [
       "Grundlage ist die Starkregensimulation, also die maximale Wassertiefe und die Fließgeschwindigkeit, dazu das Geländemodell DGM1. Die Wasseroberfläche liegt um die maximale Tiefe über dem Gelände, die Partikel treiben mit der simulierten Geschwindigkeit auf ihr. Damit die Bewegung aus der Höhe zu sehen ist, laufen sie 1,8-mal so schnell. Der Weg des Wassers ändert sich dadurch nicht.",
       "Jede Art verhält sich anders. Schaumflocken zerplatzen nach und nach, Treibgut und Blätter drehen sich, Luftblasen gibt es nur auf schnellerem Wasser, Ölfilme nur auf langsamem, wo sie in Regenbogenfarben schillern. In Wirbeln, Senken und hinter Ecken altern die Partikel langsamer und sammeln sich dort. Bei schwächerem Regen sind es weniger.",
       "Parkende Autos kommen in der Simulation nicht vor, sie rechnet auf dem nackten Gelände. Das Modul erkennt sie im Mesh als Hindernisse von 0,4 bis 3 Meter Höhe auf nasser Fläche, die Partikel gleiten an ihnen entlang. Zustand und Bewegung der bis zu 65.536 Partikel rechnet die Grafikkarte, gezeichnet werden sie auf der Wasseroberfläche in der 3D-Szene der Karte.",
-      "Das Modul ist ein Versuch. Das Aussehen ist noch nicht abgestimmt, und in cage ist es noch nicht.",
     ],
     path: "noch nicht in cage (carma, Zweig runoff-water-3d)",
     demo: {
@@ -192,8 +191,8 @@ export const items: ShowcaseItem[] = [
         "Treibgut auf dem Abfluss im fotorealistischen Mesh, erster Stand vom 6. Dezember 2026",
     },
     license: "MIT",
-    effortDays: 10.5,
-    status: "caged",
+    effortDays: 10,
+    status: "developing",
   },
   {
     id: "wms-blend",

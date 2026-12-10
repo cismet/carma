@@ -46,6 +46,11 @@ const open = (m: Module) => Math.max(0, m.days - m.paid);
 const num = (n: number) =>
   n.toLocaleString("de-DE", { maximumFractionDigits: 1 });
 const pt = (n: number) => `${num(n)} PT`;
+/** "A", "A und B", "A, B und C" */
+const listDe = (xs: string[]) =>
+  xs.length < 2
+    ? xs.join("")
+    : `${xs.slice(0, -1).join(", ")} und ${xs[xs.length - 1]}`;
 const half = (n: number) => Math.round(n * 2) / 2;
 const EPS = 1e-9;
 
@@ -145,7 +150,9 @@ function Share({ card, disabled }: { card: ShareCard; disabled?: boolean }) {
       ]);
       setMsg("Das Bild ist in der Zwischenablage.");
     } catch {
-      setMsg("Kopieren geht in diesem Browser nicht, bitte das Bild speichern.");
+      setMsg(
+        "Kopieren geht in diesem Browser nicht, bitte das Bild speichern."
+      );
     }
   };
   const close = () => dialog.current?.close();
@@ -456,7 +463,7 @@ function Budget() {
           })}
           {developing.length > 0 && (
             <p className="calc-note">
-              {developing.map((m) => m.title).join(" und ")}{" "}
+              {listDe(developing.map((m) => m.title))}{" "}
               {developing.length === 1 ? "ist" : "sind"} noch in Entwicklung und{" "}
               {developing.length === 1 ? "nimmt" : "nehmen"} nur Anteile an. Was
               vom Budget übrig bleibt, kann dorthin gehen.
