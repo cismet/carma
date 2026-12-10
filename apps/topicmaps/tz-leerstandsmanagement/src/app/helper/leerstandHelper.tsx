@@ -1,5 +1,3 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPenToSquare } from "@fortawesome/free-solid-svg-icons";
 import type {
   FlaechenKlasse,
   LeerstandPhoto,
@@ -201,21 +199,6 @@ const formatDate = (value: string | null | undefined) => {
 const photoCaption = (photo: LeerstandPhoto) =>
   [photo.artName, photo.beschreibung].filter(Boolean).join(" · ");
 
-// "edit" is not in react-cismap's icon map and falls back to the larger
-// FontAwesome 4 font glyph; this matches IconLink's own SVG icons
-const EDIT_ICON = (
-  <FontAwesomeIcon
-    icon={faPenToSquare}
-    size="2x"
-    style={{
-      color: "grey",
-      width: "24px",
-      textAlign: "center",
-      marginLeft: "1px",
-    }}
-  />
-);
-
 /** info box control object for a stored Leerstand, see tzb createInfoBoxControlObject */
 export const createLeerstandInfoBoxControlObject = (
   properties: LeerstandProperties,
@@ -250,23 +233,7 @@ export const createLeerstandInfoBoxControlObject = (
     fotos: fotos.length > 0 ? fotos : undefined,
     fotoCaptions:
       fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
-    genericLinks: [
-      ...(link
-        ? [
-            {
-              url: link,
-              tooltip: "Link öffnen",
-              iconname: "external-link-square",
-            },
-          ]
-        : []),
-      {
-        action: onBearbeiten,
-        tooltip: "Leerstand bearbeiten",
-        iconname: "edit",
-        icon: EDIT_ICON,
-      },
-    ],
+    leerstandActions: { link, onEdit: onBearbeiten },
   };
 };
 
