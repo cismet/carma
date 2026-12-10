@@ -70,6 +70,7 @@ import { useFloodLayerButton } from "../../hooks/useFloodLayerButton";
 import { useTrafficAnimationLayerButton } from "../../hooks/useTrafficAnimationLayerButton";
 import { useSpotHighlightsLayerButton } from "../../hooks/useSpotHighlightsLayerButton";
 import { useObliqueViewerLayerButton } from "../../hooks/useObliqueViewerLayerButton";
+import { useTiltShiftLayerButton } from "../../hooks/useTiltShiftLayerButton";
 import { useComparingSelectionReset } from "../../hooks/useComparingSelectionReset";
 
 const scrollLayerBarBy = (left: number) => {
@@ -92,6 +93,7 @@ const LayerWrapper = () => {
   useTrafficAnimationLayerButton();
   useSpotHighlightsLayerButton();
   useObliqueViewerLayerButton();
+  useTiltShiftLayerButton();
   useComparingSelectionReset();
   const { routedMapRef } = useContext<typeof TopicMapContext>(TopicMapContext);
   const size = useWindowSize();
