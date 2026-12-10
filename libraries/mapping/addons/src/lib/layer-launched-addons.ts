@@ -256,6 +256,24 @@ export const getLayerLaunchedAddons = (
 };
 
 /**
+ * `next` with every entry whose content equals one in `previous` replaced by
+ * that earlier object. A host rebuilds all launched entries whenever one of
+ * them changes; an engine whose own entry did not change must get the same
+ * object back, or its config's arrays read as new and it restarts. The
+ * Schwebebahn fleet then rebuilds, which blocks the page for seconds, only
+ * because a dropped style launched a time slider next to it.
+ */
+export const keepUnchangedLaunchedEntries = (
+  previous: readonly AddonEntry[],
+  next: readonly AddonEntry[]
+): AddonEntry[] => {
+  const byContent = new Map(
+    previous.map((entry) => [JSON.stringify(entry), entry] as const)
+  );
+  return next.map((entry) => byContent.get(JSON.stringify(entry)) ?? entry);
+};
+
+/**
  * The route's addon list with the layer-launched engines in it. A launched
  * engine replaces the route's entry of the same kind, the precedence a route
  * already has over the app's defaults: the layer is the more specific
