@@ -70,8 +70,8 @@ export type ShowcaseItem = {
 
 export const statusLabel: Record<ItemStatus, string> = {
   developing: "in Entwicklung, noch nicht zu befreien",
-  caged: "geschlossen",
-  funding: "Finanzierung läuft",
+  caged: "im cage",
+  funding: "teilfinanziert, noch im cage",
   freed: "freigegeben, Teil von carma",
 };
 
@@ -140,7 +140,7 @@ export const items: ShowcaseItem[] = [
     license: "MIT",
     effortDays: 16,
     funding: [{ by: "Stadt Wuppertal", days: 5.5 }],
-    status: "caged",
+    status: "funding",
   },
   {
     id: "flow-volume",
@@ -158,7 +158,7 @@ export const items: ShowcaseItem[] = [
     license: "MIT",
     effortDays: 7.5,
     funding: [{ by: "Stadt Wuppertal", days: 4 }],
-    status: "caged",
+    status: "funding",
   },
   {
     id: "flow-debris",
