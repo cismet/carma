@@ -8,6 +8,11 @@ export default defineConfig({
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/envirometrics/wuppertal/rainhazardmap',
 
+  // @excalidraw/excalidraw's entry reads process.env, which the browser has not
+  define: {
+    'process.env.IS_PREACT': JSON.stringify('true'),
+  },
+
   server: {
     port: 4200,
     host: 'localhost',
@@ -23,10 +28,31 @@ export default defineConfig({
 
   plugins: [react(), nxViteTsPaths()],
 
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [ nxViteTsPaths() ],
-  // },
+  // maplibre-gl turns functions into worker code; esbuild must leave class
+  // fields alone, or the workers call a `__publicField` helper they lack
+  optimizeDeps: {
+    esbuildOptions: {
+      target: 'es2022',
+      supported: {
+        'class-field': true,
+        'class-static-field': true,
+      },
+    },
+  },
+
+  esbuild: {
+    supported: {
+      'class-field': true,
+      'class-static-field': true,
+    },
+  },
+
+  worker: {
+    // Module workers need ES output for their dynamically imported chunks,
+    // and the path aliases they import need the tsconfig paths plugin.
+    format: 'es',
+    plugins: () => [nxViteTsPaths()],
+  },
 
   build: {
     outDir: '../../../dist/envirometrics/wuppertal/rainhazardmap',

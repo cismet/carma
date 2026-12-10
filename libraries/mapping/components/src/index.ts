@@ -37,6 +37,17 @@ export {
 export { MobileWarningMessage } from "./lib/components/MobileWarningMessage";
 export { LayerButton } from "./lib/components/LayerButton";
 export { LayerIcon } from "./lib/components/LayerIcon";
+export {
+  LayerRow,
+  FilterBackdrop,
+  useFilterBackground,
+  getLayerRowElementId,
+  LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES,
+  getLayerToolActionButtonClassName,
+  type LayerRowProps,
+  type BgData,
+  type BgRect,
+} from "./lib/components/LayerRow";
 export { iconMap, iconColorMap } from "./lib/components/iconMapping";
 export { ToolButton } from "./lib/components/ToolButton";
 export {

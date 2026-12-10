@@ -14,6 +14,8 @@ import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
 import { UIDispatchContext } from "react-cismap/contexts/UIContextProvider";
 
 import { getHashParams, updateHashHistoryState } from "@carma-commons/utils";
+import { RunoffWaterTuningPanel } from "@carma-mapping/addons";
+import { AddonProvider } from "@carma-mapping/contexts";
 import { CarmaMap } from "@carma-mapping/core";
 import {
   type LibreLayer,
@@ -24,12 +26,21 @@ import { Control } from "@carma-mapping/map-controls-layout";
 import { ControlInfoBox } from "./components/ControlInfoBox";
 import { useEnvirometrics3d } from "./envirometrics-3d";
 import { FeatureInfoControls } from "./components/FeatureInfoControls";
-import { ModeSwitcher } from "./components/ModeSwitcher";
 import { starkregenConstants, type DisplayMode } from "./constants";
 import { EnviroMetricMapContextProvider } from "./EnviroMetricMapContextProvider";
 import { getFeatureInfoRequest, webMercatorToLngLat } from "./feature-info";
+import { isFlowAnimationWanted, useFlowAnimation } from "./flow-animation";
 import { getModelLayers } from "./model-layers";
 import { getQueryCellLayer } from "./query-cell-layer";
+import {
+  useRunoffWater,
+  type RunoffWater3dOptions,
+} from "./runoff-water/use-runoff-water";
+import {
+  EnvirometricsTimeSeries,
+  TimeSeriesModeLink,
+  TimeSeriesModeSwitcher,
+} from "./time-series";
 // the stylesheets the old EnviroMetricMap brought along; the info box (react-
 // bootstrap badges, react-cismap wells) and the gazetteer depend on them
 import "bootstrap/dist/css/bootstrap.min.css";
@@ -157,6 +168,18 @@ export type EnvirometricsMapProps = {
   libre3dLayers?: (state: EnvirometricsControlState) => LibreLayer[];
   /** colour corrections of 3D tilesets, by tileset url */
   tilesetColorCorrections?: LibreMapProps["tilesetColorCorrections"];
+  /**
+   * Whether the model (depth or velocity WMS, direction arrows, particles)
+   * stays on in 3D, laid on the terrain. Default false: the app shows the
+   * model its own way in 3D (the floodingmap: water surface and gauge).
+   */
+  modelLayersIn3d?: boolean;
+  /**
+   * The moving runoff water in 3D (`runoff-water/`): in the 3D views the
+   * app names, with max values shown and the animation switched on, it takes
+   * the particles' place. Left out: particles everywhere, as before.
+   */
+  runoffWater3d?: RunoffWater3dOptions;
   /** passed through to CarmaMap's LibreMap: backgroundColor, minZoom, maxZoom */
   libreMapProps?: Pick<Partial<LibreMapProps>, "backgroundColor" | "maxZoom">;
 };
@@ -168,8 +191,8 @@ export type EnvirometricsMapProps = {
  * gives its children the same contexts.
  *
  * The 3D view (see `Envirometrics3dProvider`) behaves as in geoportal 1.5.
- * Not ported yet: velocity directions, the animation and
- * time series.
+ * The flow animation is cage's particle layer (`useFlowAnimation`).
+ * The course in time runs on the `TimeSlider` addon (`time-series.tsx`).
  */
 export const EnvirometricsMap = ({
   config,
@@ -199,6 +222,8 @@ export const EnvirometricsMap = ({
   setLibreMap,
   libre3dLayers,
   tilesetColorCorrections,
+  modelLayersIn3d = false,
+  runoffWater3d,
   libreMapProps,
 }: EnvirometricsMapProps) => {
   const { appKey: contextAppKey } =
@@ -429,6 +454,36 @@ export const EnvirometricsMap = ({
     };
   }, [map, setX]);
 
+  // the direction arrows depend on the zoom; whole Leaflet zoom steps are
+  // enough, the old map compared its integer zoom
+  const [zoom256, setZoom256] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!map) return;
+    const update = () => setZoom256(Math.floor(libreZoomAs256(map.getZoom())));
+    update();
+    map.on("zoomend", update);
+    return () => {
+      map.off("zoomend", update);
+    };
+  }, [map]);
+
+  const runoffWaterWanted =
+    is3d &&
+    Boolean(runoffWater3d?.when(state)) &&
+    isFlowAnimationWanted(state);
+  const runoffWater = useRunoffWater(map, config, state, runoffWaterWanted);
+  // without cage there is no water, and the particles stay on in 3D
+  const runoffWaterActive = runoffWaterWanted && runoffWater.available;
+
+  const { available: flowAnimationAvailable } = useFlowAnimation(
+    map,
+    config,
+    state,
+    (is3d && !modelLayersIn3d) || runoffWaterActive
+  );
+  const animationRunning =
+    flowAnimationAvailable && isFlowAnimationWanted(state);
+
   useEffect(() => {
     if (!map) return;
     map.getCanvas().style.cursor = state.featureInfoModeActivated
@@ -444,18 +499,35 @@ export const EnvirometricsMap = ({
   const show3dLayers = is3d || transition3d;
   const keep2dBackground = !is3d || transition3d;
 
-  // the model layers and the query cell are 2D only; in 3D the app shows the
-  // model its own way (in the floodingmap: the water surface and the gauge)
+  // the query cell is 2D only, and so are the model layers unless the app
+  // keeps them in 3D; otherwise the app shows the model its own way in 3D
+  // (in the floodingmap: the water surface and the gauge)
   const layers = useMemo(() => {
     const result: LibreLayer[] = [
       ...(show3dLayers ? libre3dLayers?.(state) ?? [] : []),
-      ...(is3d ? [] : getModelLayers(config, state)),
+      ...(is3d && !modelLayersIn3d
+        ? []
+        : getModelLayers(
+            config,
+            state,
+            zoom256 === undefined ? undefined : { zoom256, animationRunning }
+          )),
     ];
     result.push(...(additionalLibreLayers?.(state, { is3d }) ?? []));
     const queryCell = is3d ? undefined : getQueryCellLayer(config, state);
     if (queryCell) result.push(queryCell);
     return result;
-  }, [config, state, additionalLibreLayers, libre3dLayers, show3dLayers, is3d]);
+  }, [
+    config,
+    state,
+    additionalLibreLayers,
+    libre3dLayers,
+    show3dLayers,
+    is3d,
+    modelLayersIn3d,
+    zoom256,
+    animationRunning,
+  ]);
 
   const showModalMenu = useCallback(
     (section: string) => {
@@ -541,55 +613,79 @@ export const EnvirometricsMap = ({
   );
 
   return (
-    <EnviroMetricMapContextProvider controlState={state} {...setX}>
-      <CarmaMap
-        mapEngine="maplibre"
-        appKey={appKey}
-        backgroundLayers={
-          keep2dBackground ? background?.layerkey ?? null : null
-        }
-        libreLayers={layers}
-        setLibreMap={handleLibreMap}
-        zoomControls={zoomControls}
-        fullScreenControl={fullScreenControl}
-        locatorControl={locatorControl}
-        terrainControl={false}
-        compassControl={false}
-        modalMenu={appMenu}
-        modalMenuControl={Boolean(appMenu) && hamburgerMenu}
-        applicationMenuTooltipString={applicationMenuTooltipString}
-        gazetteerSearchControl={gazetteerSearchControl}
-        gazetteerSearchComponent={gazetteerSearchComponent}
-        {...(gazetteerSearchPlaceholder !== undefined
-          ? { gazetteerSearchPlaceholder }
-          : {})}
-        selectionEnabled={false}
-        disableInternalSelection={true}
-        gazetteerInfoOnClick={false}
-        // north-up and flat, as the Leaflet map was; the 3D view frees it.
-        // The map takes the tilt and heading of a link only when it is built,
-        // under this limit: a 3D link must find it free and at the 3D limit,
-        // or it opens flat and the 3D enter tilts it to the default
-        restrictCamera={!is3d}
-        {...(is3d && view3d ? { maxPitch: view3d.maxPitch } : {})}
-        {...(has3dView
-          ? {
-              threeRuntimeParams: THREE_RUNTIME_PARAMS,
-              hashKeepLaunchFlag3d: is3d,
-            }
-          : {})}
-        {...(tilesetColorCorrections ? { tilesetColorCorrections } : {})}
-        {...(minZoom !== undefined ? { minZoom: minZoom - 1 } : {})}
-        {...libreMapProps}
-        extraControls={extraControls}
-      />
-      <ModeSwitcher
-        titleString={modeSwitcherTitle}
-        displayMode={state.displayMode}
-        possibleModes={possibleModes}
-        valueMode={state.valueMode}
-      />
-    </EnviroMetricMapContextProvider>
+    // the time series' slider, chart and map layer share the addon state
+    <AddonProvider>
+      <EnviroMetricMapContextProvider controlState={state} {...setX}>
+        <CarmaMap
+          mapEngine="maplibre"
+          appKey={appKey}
+          backgroundLayers={
+            keep2dBackground ? background?.layerkey ?? null : null
+          }
+          libreLayers={layers}
+          setLibreMap={handleLibreMap}
+          zoomControls={zoomControls}
+          fullScreenControl={fullScreenControl}
+          locatorControl={locatorControl}
+          terrainControl={false}
+          compassControl={false}
+          modalMenu={appMenu}
+          modalMenuControl={Boolean(appMenu) && hamburgerMenu}
+          applicationMenuTooltipString={applicationMenuTooltipString}
+          gazetteerSearchControl={gazetteerSearchControl}
+          gazetteerSearchComponent={gazetteerSearchComponent}
+          {...(gazetteerSearchPlaceholder !== undefined
+            ? { gazetteerSearchPlaceholder }
+            : {})}
+          selectionEnabled={false}
+          disableInternalSelection={true}
+          gazetteerInfoOnClick={false}
+          // north-up and flat, as the Leaflet map was; the 3D view frees it.
+          // The map takes the tilt and heading of a link only when it is built,
+          // under this limit: a 3D link must find it free and at the 3D limit,
+          // or it opens flat and the 3D enter tilts it to the default
+          restrictCamera={!is3d}
+          {...(is3d && view3d ? { maxPitch: view3d.maxPitch } : {})}
+          {...(has3dView
+            ? {
+                threeRuntimeParams: THREE_RUNTIME_PARAMS,
+                hashKeepLaunchFlag3d: is3d,
+              }
+            : {})}
+          {...(tilesetColorCorrections ? { tilesetColorCorrections } : {})}
+          {...(minZoom !== undefined ? { minZoom: minZoom - 1 } : {})}
+          {...libreMapProps}
+          extraControls={extraControls}
+        />
+        <TimeSeriesModeSwitcher
+          titleString={modeSwitcherTitle}
+          displayMode={state.displayMode}
+          possibleModes={possibleModes}
+          valueMode={state.valueMode}
+          additionalControlsToggle={
+            config.timeSeriesAvailable ? (
+              <TimeSeriesModeLink
+                state={state}
+                setValueMode={setX.setValueMode}
+              />
+            ) : undefined
+          }
+        />
+        {/* in 3D only where the model layers show as well */}
+        <EnvirometricsTimeSeries
+          map={map}
+          config={config}
+          state={state}
+          enabled={!(is3d && !modelLayersIn3d)}
+        />
+        {runoffWater3d?.debug && runoffWater.running && RunoffWaterTuningPanel && (
+          <RunoffWaterTuningPanel
+            control={runoffWater}
+            languageStorageKey={`@${appKey}.runoffWater.panelLanguage`}
+          />
+        )}
+      </EnviroMetricMapContextProvider>
+    </AddonProvider>
   );
 };
 

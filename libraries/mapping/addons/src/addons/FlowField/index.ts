@@ -1,4 +1,5 @@
 export { FlowField, type FlowFieldConfig } from "./FlowField";
+export { attachToSharedScene } from "./flow-scene-host";
 export {
   FlowFieldTuningPanel,
   FlowFieldTuningInteractionPanel,

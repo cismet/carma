@@ -1,6 +1,7 @@
 import { createElement, type FunctionComponent } from "react";
 
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type * as THREE from "three";
 
 import { useFeatureFlags } from "@carma-providers/feature-flag";
 import type { Positions } from "@carma-mapping/map-controls-layout";
@@ -424,10 +425,109 @@ export type FlowLayerHandle = {
   destroy: () => void;
 };
 
+/**
+ * The ripple simulation behind the rippling flood water and the runoff
+ * water's waves. Mirrors cage's `RunoffWater/ripple-sim.ts`.
+ */
+export type RippleSim = {
+  /** red: height in metres; sample it with `uv = (local - origin) / size` */
+  readonly texture: () => THREE.Texture;
+  /** with `motion`: flow and shift, sampled as `texture`; null without */
+  readonly motionTexture: () => THREE.Texture | null;
+  /** scene-local metres of the field's (u = 0, v = 0) corner: x, z */
+  readonly origin: THREE.Vector2;
+  readonly sizeMeters: number;
+  /** a drop at scene-local metres; applied with the next `advance` */
+  drop: (x: number, z: number, radiusMeters: number, strengthMeters: number) => void;
+  /** keeps the point inside the field's middle, shifting it if needed */
+  follow: (x: number, z: number, margin?: number) => void;
+  /** 0 to 1: how thick the water is; short waves die out first */
+  setViscosity: (viscosity: number) => void;
+  /** a fixed point the waves run around */
+  setObstacle: (x: number, z: number, radiusMeters: number) => void;
+  clearObstacle: () => void;
+  /** the water runs under the waves; null: still water */
+  setCurrent: (
+    current: { texture: THREE.Texture; origin: THREE.Vector2; sizeMeters: THREE.Vector2 } | null
+  ) => void;
+  /** in running water: how high a pole piles the water up, m per (m/s)^2 */
+  setObstacleWake: (metersPerSpeed2: number) => void;
+  /** runs the pending drops, shifts and the steps that `seconds` call for */
+  advance: (renderer: THREE.WebGLRenderer, seconds: number) => void;
+  /** whether waves are still under way, so frames are worth drawing */
+  isActive: () => boolean;
+  dispose: () => void;
+};
+
+/**
+ * Texels per side of the ripple field. Mirrors cage's `RIPPLE_RESOLUTION`;
+ * the flood water's shader needs it only when cage provides the simulation.
+ */
+export const RIPPLE_RESOLUTION_FALLBACK = 1024;
+
+/**
+ * The runoff water's knobs, by name. Cage owns the keys and their defaults
+ * (`RunoffWater/runoff-water-tuning.ts`); carma only keeps what was set and
+ * hands it back, so the values stay opaque here.
+ */
+export type RunoffWaterParams = Record<string, number | string | boolean>;
+
+/** The engine functions the caged runoff water draws through. */
+export type RunoffWaterEngine = {
+  acquireSharedThreeScene: (map: MapLibreMap) => unknown;
+  getMapPlaneHeight: (map: MapLibreMap) => number;
+  hasStandaloneTerrain: (map: MapLibreMap) => boolean;
+};
+
+/**
+ * Options for the caged 3D runoff water. Matched structurally against cage's
+ * `RunoffWater/runoff-water-layer.ts`.
+ */
+export type RunoffWaterOptions = {
+  map: MapLibreMap;
+  /** carma's `acquireSharedThreeScene`, `getMapPlaneHeight`, `hasStandaloneTerrain` */
+  engine: RunoffWaterEngine;
+  /** rasterfari base, e.g. `https://rain-rasterfari-wuppertal.cismet.de` */
+  service: string;
+  /** scenario folder, e.g. `"90mm/"` */
+  scenario: string;
+  uvCorrection?: UvCorrection;
+  /** MapLibre zoom below which nothing is loaded or drawn */
+  minZoom?: number;
+  /** the look; what is left out takes cage's default */
+  params?: Partial<RunoffWaterParams>;
+  onLoadingChange?: (loading: boolean) => void;
+  onError?: (error: unknown) => void;
+};
+
+export type RunoffWaterHandle = {
+  /** changes one knob of the look while the water runs */
+  setParam: (key: string, value: number | string | boolean) => void;
+  /** the query's staff gauge stands here (lng, lat), or nowhere */
+  setPole: (lngLat: [number, number] | null) => void;
+  destroy: () => void;
+};
+
+/** What the tuning panel reads and changes. */
+export type RunoffWaterTuningControl = {
+  setParam: (key: string, value: number | string | boolean) => void;
+  getParams: () => Partial<RunoffWaterParams>;
+};
+
+export type RunoffWaterTuningPanelProps = {
+  control: RunoffWaterTuningControl;
+  /** where the panel's language is kept; the app prefixes it with its key */
+  languageStorageKey: string;
+};
+
 type CagedMappingAddons = {
   CageIndicatorBadge?: FunctionComponent<{ config?: CageIndicatorBadgeConfig }>;
   createBlendLayer?: (options: BlendLayerOptions) => BlendLayerHandle;
   createFlowLayer?: (options: FlowLayerOptions) => FlowLayerHandle;
+  createRippleSim?: (options?: { motion?: boolean }) => RippleSim;
+  RIPPLE_RESOLUTION?: number;
+  createRunoffWater?: (options: RunoffWaterOptions) => RunoffWaterHandle;
+  RunoffWaterTuningPanel?: FunctionComponent<RunoffWaterTuningPanelProps>;
 };
 
 // Exact path rather than a wildcard: this is a single known entry point, and an
@@ -501,6 +601,32 @@ export const createFlowLayer = caged.createFlowLayer;
 /** `createFlowLayer`, or undefined while the no-cage flag is on. */
 export const useCreateFlowLayer = (): typeof createFlowLayer =>
   useCageDisabled() ? undefined : createFlowLayer;
+
+/**
+ * The ripple simulation of the rippling flood water. Undefined without cage;
+ * the flood water then lies still, with its sky and colour but no waves.
+ */
+export const createRippleSim = caged.createRippleSim;
+
+/** Texels per side of the ripple field cage simulates. */
+export const RIPPLE_RESOLUTION =
+  caged.RIPPLE_RESOLUTION ?? RIPPLE_RESOLUTION_FALLBACK;
+
+/**
+ * The moving runoff water of the rain hazard maps in 3D, with its floating
+ * debris. Undefined without cage; the map then keeps the particle animation
+ * in 3D as well.
+ *
+ * Prefer `useCreateRunoffWater` in a component.
+ */
+export const createRunoffWater = caged.createRunoffWater;
+
+/** `createRunoffWater`, or undefined while the no-cage flag is on. */
+export const useCreateRunoffWater = (): typeof createRunoffWater =>
+  useCageDisabled() ? undefined : createRunoffWater;
+
+/** The runoff water's tuning panel (the apps' debug flag). Undefined without cage. */
+export const RunoffWaterTuningPanel = caged.RunoffWaterTuningPanel;
 
 /** Whether the caged implementations were compiled into this build. */
 export const isCagedAvailable = Boolean(cagedIndicatorBadge);
