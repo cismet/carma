@@ -19,7 +19,11 @@ interface SecondaryInfoModalProps {
   feature?: { properties?: Partial<LeerstandProperties> };
   setOpen?: (open: boolean) => void;
   versionString?: string;
-  Footer?: React.ComponentType<{ close: () => void; version: string }>;
+  Footer?: React.ComponentType<{
+    close: () => void;
+    version: string;
+    skipCloseButton?: boolean;
+  }>;
 }
 
 const formatDate = (value?: string | null) => {
@@ -138,6 +142,7 @@ const SecondaryInfoModal = ({
       className="ls-info"
     >
       <Modal.Header
+        closeButton
         style={{
           backgroundColor: "#fafafa",
           borderBottom: "1px solid #e0e0e0",
@@ -282,7 +287,9 @@ const SecondaryInfoModal = ({
         )}
       </Modal.Body>
       <Modal.Footer>
-        {Footer && <Footer close={close} version={versionString} />}
+        {Footer && (
+          <Footer close={close} version={versionString} skipCloseButton />
+        )}
       </Modal.Footer>
     </Modal>
   );
