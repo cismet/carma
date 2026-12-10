@@ -17,8 +17,10 @@
   --bar-bg: rgb(10 10 11 / 0.82);
   --video-bg: #0c0c0d;
   --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M26.5 30.5h8M30.5 26.5v8' stroke='white' stroke-opacity='0.06'/%3E%3C/svg%3E");
-  --signet-hi: #cccccc;
-  --signet-lo: #7f7f7f;
+  /* the website's bar and hero draw the signet in its original greys on the
+     dark page too (Signet.astro palette "dark"), not in the light variant */
+  --signet-hi: #333333;
+  --signet-lo: #666666;
   /* the website ships Nunito Sans Variable through fontsource; cage does not
      have that package, so the stack falls back to Avenir Next */
   --font: "Nunito Sans Variable", "Nunito Sans", "Avenir Next", system-ui,

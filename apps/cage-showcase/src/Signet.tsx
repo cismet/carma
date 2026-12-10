@@ -2,9 +2,9 @@ import paths from "./signet-paths.json";
 
 /**
  * The cismet signet, from the same vector paths the website draws it with
- * (web-main-website `src/lib/signet-paths.json`, `Signet.astro`, palette
- * "light"). The greys follow --signet-hi / --signet-lo, so the theme switch
- * recolours it; the orange C keeps its colour and gets the glow.
+ * (web-main-website `src/lib/signet-paths.json`, `Signet.astro`). The greys
+ * follow --signet-hi / --signet-lo; both themes set the original #333 / #666,
+ * as the website's palette "dark" does. The orange C gets the glow.
  */
 
 const fills: Record<string, string> = {
