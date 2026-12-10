@@ -636,6 +636,14 @@ p {
   font-size: var(--step--1);
 }
 
+.facts-note {
+  margin: 0.6rem 0 0;
+  max-width: var(--measure);
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  line-height: 1.5;
+}
+
 /* footer */
 
 .foot {

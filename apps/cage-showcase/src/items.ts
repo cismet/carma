@@ -53,7 +53,12 @@ export type ShowcaseItem = {
   path: string;
   demo: Demo;
   license: string;
-  /** person-days, 8 h each; undefined until the figure is settled */
+  /** footnote to the licence, shown under the facts with an asterisk */
+  licenseNote?: string;
+  /**
+   * person-days, 8 h each; undefined until the figure is settled. For an item
+   * still `developing` it is a lower bound and shows as "> n".
+   */
   effortDays?: number;
   /**
    * shares already paid under the framework agreement, in person-days;
@@ -75,6 +80,14 @@ export const items: ShowcaseItem[] = [
     id: "carma-plan",
     title: "carmaPlan",
     lead: "Low-Poly-3D-Modelle für Planungsszenarien in der Karte: Camping, Baustelle, Spielplatz, Straße, Grün, Menschen und Fahrzeuge.",
+    description: [
+      "carmaPlan zeigt geplante Vorhaben als 3D-Szene in der Karte, bevor etwas gebaut wird: eine Baustelle, einen Parkplatz, einen Spielplatz oder einen Campingplatz. Grundlage ist ein Plandokument je Fläche. Es enthält den Umriss der Fläche, ihre Zufahrten, auf Wunsch ein Planbild, die Geländeformen und beliebig viele Szenarien. Ein Szenario ist eine Liste platzierter Objekte. Alle Szenarien eines Dokuments stehen auf demselben Gelände und lassen sich direkt vergleichen.",
+      "Die Objekte stammen aus einem wachsenden Katalog mit derzeit 55 Modellen in sieben Gruppen: Menschen und Tiere, Fahrzeuge, Stadtmobiliar, Grün, Baustelle, Spielplatz und Camping. Modelldateien gibt es keine, three.js erzeugt jedes Modell aus Programmcode, im Low-Poly-Stil und in echtem Maßstab. Farbe, Haltung oder Variante lassen sich je Objekt einstellen. Licht und Sonnenschatten sind eingerechnet, ein ganzes Szenario wird mit einem einzigen Zeichenaufruf dargestellt.",
+      "Das Gelände kommt aus dem DGM1, dem digitalen Geländemodell von NRW mit einem Meter Raster. Innerhalb der Fläche wird das 3D-Mesh ausgeschnitten und durch den geplanten Boden ersetzt. Ebenen mit Böschung, Rampen, Höhenlinien und Höhenpunkte formen ihn, Sperrflächen halten Objekte fern.",
+      "Ein Szenario entsteht im Editor in sechs Schritten, von der Fläche über Gelände, Plan und Formen bis zu den Objekten. Aus einer Beschreibung in Worten stellt die Anwendung einen Auftrag für einen KI-Chat zusammen. Dessen Antwort wird übernommen und geprüft: Objekte außerhalb der Fläche oder in einer Sperrfläche fallen weg. Danach lassen sich die Objekte von Hand verschieben, drehen und ergänzen.",
+      "Vorläufer war ein Modell für einen Campingplatz in Tholey: 48 Stellplätze auf fünf Terrassen an einem Hang von 2,5 Hektar, mit Tageszeiten bis zur Lagerfeuernacht und dem Rundflug, den das Video zeigt. carmaPlan ist noch in Entwicklung, die Modelle sind Entwürfe.",
+      "Weil das Projekt noch nicht abgeschlossen ist, bewirkt eine Beteiligung an den Entwicklungskosten hier noch keinen Lizenzwechsel. Beim Aufwand steht deshalb ein „>“. Teilbeträge können trotzdem gerne schon beigesteuert werden.",
+    ],
     path: "src/mapping-addons/CarmaPlan",
     demo: {
       kind: "carousel",
@@ -106,6 +119,7 @@ export const items: ShowcaseItem[] = [
       ],
     },
     license: "MIT",
+    effortDays: 35,
     status: "developing",
   },
   {
@@ -133,6 +147,12 @@ export const items: ShowcaseItem[] = [
     group: "Strömungspartikel",
     title: "Freie 3D-Partikel",
     lead: "Die Partikel bewegen sich frei durch ein räumliches Windfeld, seitlich ebenso wie auf und ab.",
+    description: [
+      "Die Partikel bewegen sich durch ein dreidimensionales Windfeld. Das Feld enthält auch die senkrechte Komponente des Windes: Vor einem Gebäude steigt die Luft auf, dahinter sinkt sie wieder ab. Die Fließpartikel auf der Karte kennen nur eine Ebene, hier kommen die Höhen aus den Daten.",
+      "Die Demo zeigt einen Testlauf des Stadtklimamodells PALM-4U rund um das Rathaus in Barmen: 1200 mal 1200 Meter in Zellen von 5 Metern, das Stundenmittel um 21 Uhr, die unteren 12 von 39 Schichten bis 60 Meter Höhe. Die Schichten folgen dem Gelände, Gebäude sind ausgespart. Der Datensatz ist ein Test und beschreibt keine gemessene Nacht. Ein Skript schreibt die Werte aus der NetCDF-Ausgabe des Modells in eine kompakte Binärdatei, hier gut 4 MB, die einmal geladen wird.",
+      "Jeder Partikel bewegt sich mit dem Wind an seiner Stelle, zwischen den Zellen gemittelt. Gerät er in ein Gebäude, verlässt er das Modell oder steigt er oben hinaus, entsteht er an einer sichtbaren Stelle neu. Die Anzahl richtet sich nach der sichtbaren Bodenfläche und der dargestellten Höhe, höchstens 40.000. Die Farbe zeigt die Windgeschwindigkeit, wahlweise die Höhe über dem Boden.",
+      "Gezeichnet wird mit WebGL2 im 3D-Raum der Karte, jede Spur in ihrer Höhe über dem Gelände. Gebäude, Gelände und das fotorealistische Mesh verdecken die Partikel dahinter. Ein schwacher Kasten zeigt den Raum des Modells auch dann, wenn die Partikel bei kleiner Zoomstufe ruhen. Die Anwendung kann ihn auswählen und auf ihn zoomen. Ohne WebGL2 erscheint das flache Feld.",
+    ],
     path: "src/mapping-addons/FlowFieldParticles/createFlowVolumeLayer.ts",
     demo: { kind: "live", note: "Windfeld als Volumen über der Stadt" },
     license: "MIT",
@@ -145,6 +165,13 @@ export const items: ShowcaseItem[] = [
     group: "Strömungspartikel",
     title: "Treibgut auf dem Abfluss",
     lead: "Schaum, Treibgut, Blätter, Luftblasen und Ölschlieren treiben auf dem abfließenden Regenwasser und werden um Hindernisse wie Autos herumgetragen.",
+    description: [
+      "Im fotorealistischen 3D-Mesh gehen die üblichen Fließpartikel unter. Eine Wasserfläche allein zeigt die Strömung aber auch nicht, und Wellen werfen nur bei Sonne Schatten, die bei Starkregen selten scheint. Darum sehen die Partikel hier aus wie das, was bei Starkregen im Wasser treibt: Schaum, Treibgut, Blätter, Luftblasen und Ölfilm. Wie die Fließpartikel zeigen sie Richtung und Tempo des Wassers.",
+      "Grundlage ist die Starkregensimulation, also die maximale Wassertiefe und die Fließgeschwindigkeit, dazu das Geländemodell DGM1. Die Wasseroberfläche liegt um die maximale Tiefe über dem Gelände, die Partikel treiben mit der simulierten Geschwindigkeit auf ihr. Damit die Bewegung aus der Höhe zu sehen ist, laufen sie 1,8-mal so schnell. Der Weg des Wassers ändert sich dadurch nicht.",
+      "Jede Art verhält sich anders. Schaumflocken zerplatzen nach und nach, Treibgut und Blätter drehen sich, Luftblasen gibt es nur auf schnellerem Wasser, Ölfilme nur auf langsamem, wo sie in Regenbogenfarben schillern. In Wirbeln, Senken und hinter Ecken altern die Partikel langsamer und sammeln sich dort. Bei schwächerem Regen sind es weniger.",
+      "Parkende Autos kommen in der Simulation nicht vor, sie rechnet auf dem nackten Gelände. Das Modul erkennt sie im Mesh als Hindernisse von 0,4 bis 3 Meter Höhe auf nasser Fläche, die Partikel gleiten an ihnen entlang. Zustand und Bewegung der bis zu 65.536 Partikel rechnet die Grafikkarte, gezeichnet werden sie auf der Wasseroberfläche in der 3D-Szene der Karte.",
+      "Das Modul ist ein Versuch. Das Aussehen ist noch nicht abgestimmt, und in cage ist es noch nicht.",
+    ],
     path: "noch nicht in cage (carma, Zweig runoff-water-3d)",
     demo: {
       kind: "clip",
@@ -160,6 +187,13 @@ export const items: ShowcaseItem[] = [
     id: "wms-blend",
     title: "WMS-Überblendung",
     lead: "Die Zeitschritte einer WMS-Zeitreihe gehen weich ineinander über, auch zwischen zwei gelieferten Bildern.",
+    description: [
+      "Das Modul ist die Portierung der Zeitreihen-Überblendung aus der bisherigen Leaflet-Bibliothek für Umweltkarten (Starkregen, Hochwasser, Hitze) auf MapLibre GL. Zu jedem Zeitschritt gehört ein WMS-Bild, dazwischen liegen 20 Zwischenstufen. Der Schieberegler läuft in diesen Stufen, und das Bild blendet weich von einem Zeitschritt zum nächsten über.",
+      "Je Zeitschritt wird ein Bild für den ganzen Ausschnitt geladen, keine Kacheln, denn für die Überblendung müssen zwei Bilder Pixel für Pixel dieselbe Fläche zeigen. Die Bilder sind auf jeder Achse 1,5-mal so groß wie der Ausschnitt, ein Verschieben innerhalb dieses Rands braucht keine neue Anfrage. Bis zu sechs Bilder laden gleichzeitig, die für die aktuelle Stellung des Reglers zuerst. Nach dem Zoomen oder einem weiteren Verschieben bleibt das alte Bild an seiner Stelle stehen, bis die neuen Bilder da sind. Die Karte wird also nicht leer.",
+      "Die beiden Bilder werden in eine Zeichenfläche gemalt, jedes mit der Deckkraft, die zur Stellung des Reglers gehört. Die Kurve dafür ist die der Leaflet-Fassung: Zur Mitte einer Überblendung hin steigt die Summe der Deckkräfte etwas über 1, weil zwei halbdurchsichtige Bilder übereinander sonst dunkler wirken als jedes allein. Neu ist ein Ausgleich am Ruhepunkt, damit ein stehendes Bild genauso aussieht wie die normale Kartenebene.",
+      "Regler, Wiedergabe und die Zeile in der Ebenenleiste stellt carma selbst, das ist offener Code. Im Ruhezustand zeigt carma eine gewöhnliche WMS-Kachelebene, die Überblendung übernimmt nur, solange die Zeitreihe läuft oder der Regler bewegt wird. Ohne dieses Modul springt der Regler von Zeitschritt zu Zeitschritt, es fehlt dann nur der weiche Übergang.",
+      "Im Einsatz ist es für die Starkregenszenarien T50 und T100, zwei Stunden in 24 Schritten, und für die Tagesgänge der PALM-4U-Klimaindizes PET, gefühlte Temperatur und UTCI von 6 bis 20 Uhr. Die Demo oben zeigt den PET-Tagesgang rund um das Rathaus in Barmen.",
+    ],
     path: "src/mapping-addons/WmsBlend",
     demo: { kind: "live", note: "Zeitreihe mit Zeitschieber" },
     license: "MIT",
@@ -170,6 +204,12 @@ export const items: ShowcaseItem[] = [
     id: "tilt-shift",
     title: "Tilt-Shift-Miniatur",
     lead: "Die 3D-Stadt wirkt wie ein Modell: Oben und unten im Bild wird sie unscharf, wie auf einem Foto mit Tilt-Shift-Objektiv.",
+    description: [
+      "Die Miniaturansicht lässt die 3D-Stadt wie ein Modell auf dem Tisch wirken. Ein waagerechter Streifen bleibt scharf, darüber und darunter nimmt die Unschärfe zu, wie bei einem Foto mit Tilt-Shift-Objektiv.",
+      "Die Unschärfe macht der Browser. Über der Karte liegen schmale Streifen mit dem CSS-Filter backdrop-filter, die Karte selbst wird unverändert gezeichnet. Je Seite sind es vier Streifen übereinander, nach außen zeichnet jeder doppelt so stark weich wie der vorige. So wächst die Unschärfe stufenlos an. Eine einzelne weichgezeichnete Fläche würde nur zwischen scharf und verschwommen überblenden, und das sieht eher nach Dunst aus als nach einem Objektiv.",
+      "Vier Werte bestimmen das Aussehen: die Lage des scharfen Streifens, seine Höhe, die Länge des Übergangs und die Stärke der Unschärfe, standardmäßig 8 Pixel am Rand. Der scharfe Streifen sitzt etwas unterhalb der Bildmitte, denn dort liegt bei geneigter Kamera der nahe Boden. Eine Anwendung legt die Werte in ihrer Konfiguration fest und kann einen Knopf zum Ein- und Ausschalten dazunehmen.",
+      "Die Streifen stehen fest auf dem Bildschirm und wissen nichts von der Entfernung der Gebäude, sie folgen weder Neigung noch Zoom. Eine Unschärfe nach echter Tiefe bräuchte den Tiefenpuffer der Karte, und den gibt MapLibre nicht heraus. Die Ansicht gibt es nur in 3D.",
+    ],
     path: "noch nicht in cage (carma, Zweig tilt-shift-miniature)",
     demo: {
       kind: "clip",
@@ -185,7 +225,14 @@ export const items: ShowcaseItem[] = [
   {
     id: "carma-pm",
     title: "carmaPM",
-    lead: "Projektionsstudio für Stadtmodelle: Kartenebenen werden auf ein physisches Modell projiziert und vom Smartphone aus gesteuert.",
+    lead: "Projektionsstudio für Stadtmodelle: Es kalibriert den Projektor und korrigiert die Projektion, damit Kartenebenen passgenau auf einem physischen Modell liegen.",
+    description: [
+      "carmaPM projiziert Karteninhalte auf ein gedrucktes Stadtmodell, so dass jeder Bildpunkt an der passenden Stelle des Modells landet. Das Modell des Wuppertaler Zoos ist im Maßstab 1:2000 gedruckt und gut 1,80 mal 1,00 Meter groß. Die Anwendung läuft als Desktop-Programm auf dem Rechner am Projektor.",
+      "Die erste Fassung verzerrte das Bild in 2D über seine Ecken (affine Transformation). Das war weniger genau und taugte nur für Modelle mit geringen Höhenunterschieden. Die heutige bestimmt den Projektor selbst: Position, Ausrichtung, Brennweite und Objektivverschiebung, bezogen auf das Modell in Millimetern. Wird ein Modellteil ausgetauscht, ist keine neue Kalibrierung nötig.",
+      "Die Einrichtung folgt fünf Schritten: Einrichten (3D-Modell, Kartenquelle und Projektor), Arbeitslicht zum Ausrichten und Scharfstellen, Kalibrieren, Prüfen und Live. Beim Kalibrieren fährt man mit einem Fadenkreuz nacheinander Passpunkte auf dem Modell an, beim Zoo sind es 24, ab sechs Punkten wird gerechnet. Bei sorgfältiger Arbeit liegt die Abweichung bei 0,5 bis 2 Pixeln. Beim Prüfen liegen die Kanten des 3D-Modells auf dem gedruckten Modell, so sieht man, ob beides zusammenpasst.",
+      "Der Inhalt ist eine Webseite: das Geoportal in einer Ansicht ohne Bedienelemente, fest auf den Ausschnitt des Modells eingestellt. carmaPM nimmt sie mit bis zu 30 Bildern pro Sekunde auf und legt sie nach ihrer Lage in der Welt auf das Modell. Wände übernehmen die Farbe der Kante, auf der sie stehen. Andere Webkarten wie das Masterportal kommen ebenso in Frage: Es reicht eine fernsteuerbare Instanz ohne Bedienoberfläche.",
+      "carmaPM ist dabei nur die Engine für Projektionskorrektur und Kalibrierung. Die Fernsteuerung vom Smartphone aus, mit Szenen, Hervorhebungen, Schattenwurf, Zeitreihen und einem Zeiger, gehört zu carma und ist dort schon enthalten.",
+    ],
     path: "apps/carmaPM",
     demo: {
       kind: "carousel",
@@ -226,7 +273,9 @@ export const items: ShowcaseItem[] = [
         },
       ],
     },
-    license: "Namensnennung mit Plakette am physischen Modell",
+    license: "carmaPM Badge License 1.0",
+    licenseNote:
+      "Eigene Lizenz nach Vorbild der MIT-Lizenz, mit Pflicht zu einer Plakette „carmaPM“ am Modell oder am Projektor.",
     effortDays: 85,
     status: "caged",
   },

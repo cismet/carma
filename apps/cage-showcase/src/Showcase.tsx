@@ -362,9 +362,16 @@ function LiveDemo({
 const days = (n: number) => n.toLocaleString("de-DE");
 
 function Effort({ item }: { item: ShowcaseItem }) {
-  if (item.status === "developing") return <dd>steht nach Abschluss fest</dd>;
-  if (item.effortDays === undefined) return <dd>folgt</dd>;
+  if (item.effortDays === undefined) {
+    return (
+      <dd>
+        {item.status === "developing" ? "steht nach Abschluss fest" : "folgt"}
+      </dd>
+    );
+  }
   const total = item.effortDays;
+  /** still in development: the figure is a lower bound */
+  const atLeast = item.status === "developing" ? "> " : "";
   const shares = item.funding ?? [];
   const paid = shares.reduce((sum, s) => sum + s.days, 0);
   const funded = item.status === "freed" ? total : Math.min(paid, total);
@@ -372,7 +379,10 @@ function Effort({ item }: { item: ShowcaseItem }) {
   const by = shares.map((s) => s.by).join(", ");
   return (
     <dd className="effort">
-      <span>{days(total)} Personentage</span>
+      <span>
+        {atLeast}
+        {days(total)} Personentage
+      </span>
       <span
         className="effort-bar"
         role="progressbar"
@@ -385,12 +395,12 @@ function Effort({ item }: { item: ShowcaseItem }) {
       </span>
       <span className="effort-note">
         {funded === 0
-          ? `noch nichts finanziert, ${days(open)} offen`
+          ? `noch nichts finanziert, ${atLeast}${days(open)} offen`
           : open === 0
           ? "vollständig finanziert"
-          : `${days(funded)} finanziert${by ? ` (${by})` : ""}, ${days(
-              open
-            )} offen`}
+          : `${days(funded)} finanziert${
+              by ? ` (${by})` : ""
+            }, ${atLeast}${days(open)} offen`}
       </span>
     </dd>
   );
@@ -398,20 +408,26 @@ function Effort({ item }: { item: ShowcaseItem }) {
 
 function Facts({ item }: { item: ShowcaseItem }) {
   return (
-    <dl className="facts">
-      <div>
-        <dt>Aufwand</dt>
-        <Effort item={item} />
-      </div>
-      <div>
-        <dt>Lizenz nach Freigabe</dt>
-        <dd>{item.license}</dd>
-      </div>
-      <div>
-        <dt>Stand</dt>
-        <dd>{statusLabel[item.status]}</dd>
-      </div>
-    </dl>
+    <>
+      <dl className="facts">
+        <div>
+          <dt>Aufwand</dt>
+          <Effort item={item} />
+        </div>
+        <div>
+          <dt>Lizenz nach Freigabe</dt>
+          <dd>
+            {item.license}
+            {item.licenseNote && "*"}
+          </dd>
+        </div>
+        <div>
+          <dt>Stand</dt>
+          <dd>{statusLabel[item.status]}</dd>
+        </div>
+      </dl>
+      {item.licenseNote && <p className="facts-note">* {item.licenseNote}</p>}
+    </>
   );
 }
 
@@ -473,13 +489,25 @@ export function Showcase() {
                 Ein Modul bleibt im cage, bis es „befreit“ ist, bis also die
                 Tage ausgeglichen sind, die seine Entwicklung gedauert hat.
                 Diese Kosten können sich mehrere Kunden teilen. Ist ein Modul
-                „befreit“, wandert es nach carma und wird unter MIT-Lizenz
-                veröffentlicht. Für unsere Kunden ist die Nutzung von
-                cage-Modulen kostenlos.
+                „befreit“, wandert es nach carma und wird veröffentlicht, in der
+                Regel unter MIT-Lizenz. Wo eine andere Lizenz gilt, steht das
+                beim Modul. Für unsere Kunden ist die Nutzung von cage-Modulen
+                kostenlos.
               </p>
-              <div className="draft">
-                Ablauf, Kontakt und Konditionen folgen.
-              </div>
+              <p>
+                Jedes Modul unten nennt seinen Aufwand in Personentagen und
+                zeigt, wie viel davon schon finanziert ist. Anteile können in
+                beliebiger Höhe übernommen werden. Kunden mit Rahmenvereinbarung
+                beauftragen ihren Anteil darüber, alle anderen erhalten ein
+                eigenes Angebot. Sind die offenen Personentage gedeckt, wird das
+                Modul befreit und unter der angegebenen Lizenz veröffentlicht.
+              </p>
+              <p>
+                Ansprechpartner: Thorsten Hell,{" "}
+                <a href="mailto:thorsten.hell@cismet.de">
+                  thorsten.hell@cismet.de
+                </a>
+              </p>
             </div>
             <CageFigure />
           </div>
