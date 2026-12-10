@@ -10,7 +10,6 @@ interface LeerstandInfoFeature {
   properties?: { info?: { leerstandActions?: LeerstandActions } };
 }
 
-/** action buttons of the Leerstand info box; other features keep the default links */
 export const getLeerstandActionLinks = (
   feature: unknown,
   { zoomToFeature, openSecondaryInfo }: FeatureInfoboxActions

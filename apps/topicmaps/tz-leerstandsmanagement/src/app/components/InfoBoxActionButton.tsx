@@ -14,8 +14,6 @@ interface Glyph {
   dy?: number;
 }
 
-// Solid glyphs fill their box and look bigger than outline glyphs at the same
-// font size; these sizes and shifts make all four read the same size.
 const GLYPHS: Record<ActionIcon, Glyph> = {
   "search-location": {
     icon: cismapIcons["search-location"],
@@ -28,12 +26,10 @@ const GLYPHS: Record<ActionIcon, Glyph> = {
     icon: cismapIcons["external-link-square"],
     fontSize: 18.3,
   },
-  // centers the square, not the pen sticking out of it
   edit: { icon: faPenToSquare, fontSize: 19, dx: 1.6, dy: -1 },
 };
 
 interface ActionButtonProps {
-  // InfoBox reads these props to build its big mobile buttons
   iconname: ActionIcon;
   tooltip: string;
   onClick?: () => void;

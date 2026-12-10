@@ -223,7 +223,7 @@ export const createLeerstandInfoBoxControlObject = (
     headerColor: "#c62828",
     header: "Leerstand",
     puretitle,
-    title: "<html><h3>" + puretitle + "</html>",
+    title: '<html><h3 class="ls-infobox-title">' + puretitle + "</h3></html>",
     subtitle: details.join(" · "),
     additionalInfo: `erfasst von ${properties.erfasser ?? "?"} am ${formatDate(
       properties.erfassungsdatum
