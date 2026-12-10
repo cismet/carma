@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import { Calculator } from "./Calculator";
 import { liveDemos } from "./demos";
 import { items, statusLabel, type ShowcaseItem, type Slide } from "./items";
 import { CageFigure } from "./CageFigure";
@@ -103,6 +104,7 @@ function Bar({
             {label}
           </a>
         ))}
+        <a href="#rechner">Rechner</a>
         <button
           className="theme"
           type="button"
@@ -524,6 +526,22 @@ export function Showcase() {
             <ItemSection item={item} />
           </Fragment>
         ))}
+
+        <section className="sec" id="rechner">
+          <Step />
+          <header>
+            <h3>Rechner</h3>
+          </header>
+          <div className="body">
+            <p className="lead">
+              Hier könnt ihr unverbindlich kalkulieren, was bis zur Freigabe
+              eines Moduls noch fehlt. Module im cage lassen sich ganz befreien.
+              Module in Entwicklung nehmen nur Anteile an, weil ihr Aufwand erst
+              nach Abschluss feststeht.
+            </p>
+            <Calculator />
+          </div>
+        </section>
       </main>
       <footer className="foot">
         <a href="https://www.cismet.de">cismet GmbH</a>
