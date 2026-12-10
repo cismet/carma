@@ -27,6 +27,7 @@ import { APP_CONFIG } from "../config/appConfig";
 import { Menu } from "./Menu";
 import SecondaryInfoModal from "./Modal";
 import { LeerstandForm, type PlacedPoint } from "./LeerstandForm";
+import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
   LEERSTAND_SOURCE,
@@ -391,6 +392,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
                 bigMobileIconsInsteadOfCollapsing={responsiveState === "small"}
                 Modal={InfoModal}
                 libreMap={libreMap ?? undefined}
+                getActionLinks={getLeerstandActionLinks}
               />
             }
           />

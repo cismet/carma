@@ -1225,3 +1225,41 @@ textarea.ls-inp {
     animation: none;
   }
 }
+
+/* ---------- info box action buttons ---------- */
+
+.ls-infobox-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #4a5260;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.ls-infobox-action + .ls-infobox-action {
+  margin-left: 2px;
+}
+
+.ls-infobox-action:hover {
+  background: #e3ebf2;
+  color: #102c4b;
+}
+
+.ls-infobox-action:focus {
+  outline: none;
+}
+
+.ls-infobox-action:focus-visible {
+  box-shadow: 0 0 0 3px #6c9bd2;
+}
+
+.ls-infobox-action svg {
+  display: block;
+}
