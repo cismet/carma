@@ -23,6 +23,9 @@ import {
 } from "./helper/lookups";
 import { compressImage, uploadPhoto } from "./helper/photoUpload";
 import { saveLeerstand, type NewLeerstandPhoto } from "./helper/leerstandApi";
+import { describeError, inStep } from "./helper/request";
+import { buildErrorReport } from "./helper/errorReport";
+import { CopyReportButton } from "./components/CopyReportButton";
 import { Chips, Label, OptionList } from "./components/formPieces";
 import {
   PhotoStep,
@@ -49,10 +52,38 @@ interface LeerstandFormProps {
 type PhotoField = "fotosAussen" | "fotosLinks" | "fotosRechts" | "fotosInnen";
 
 const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
-  { name: "fotosAussen", short: "Außen", label: "Außenansicht", artKey: FOTO_ART_KEY.AUSSEN, min: 1, max: 3 },
-  { name: "fotosLinks", short: "Links", label: "Zuweg/Umgebung links", artKey: FOTO_ART_KEY.ZUWEG_LINKS, min: 1, max: 3 },
-  { name: "fotosRechts", short: "Rechts", label: "Zuweg/Umgebung rechts", artKey: FOTO_ART_KEY.ZUWEG_RECHTS, min: 1, max: 3 },
-  { name: "fotosInnen", short: "Innen", label: "Innen", artKey: FOTO_ART_KEY.INNEN, min: 0, max: 5 },
+  {
+    name: "fotosAussen",
+    short: "Außen",
+    label: "Außenansicht",
+    artKey: FOTO_ART_KEY.AUSSEN,
+    min: 1,
+    max: 3,
+  },
+  {
+    name: "fotosLinks",
+    short: "Links",
+    label: "Zuweg/Umgebung links",
+    artKey: FOTO_ART_KEY.ZUWEG_LINKS,
+    min: 1,
+    max: 3,
+  },
+  {
+    name: "fotosRechts",
+    short: "Rechts",
+    label: "Zuweg/Umgebung rechts",
+    artKey: FOTO_ART_KEY.ZUWEG_RECHTS,
+    min: 1,
+    max: 3,
+  },
+  {
+    name: "fotosInnen",
+    short: "Innen",
+    label: "Innen",
+    artKey: FOTO_ART_KEY.INNEN,
+    min: 0,
+    max: 5,
+  },
 ];
 
 /** size class from #4137, derived from the entered area (no separate field) */
@@ -115,7 +146,8 @@ const parseFlaeche = (text: string) => {
   return isNaN(value) || value <= 0 ? undefined : value;
 };
 
-const trimmed = (text: string) => (text.trim() === "" ? undefined : text.trim());
+const trimmed = (text: string) =>
+  text.trim() === "" ? undefined : text.trim();
 
 const lookupOptions = (entries: LookupEntry[]) =>
   entries.map((e) => ({ value: e.id, label: e.name }));
@@ -138,7 +170,12 @@ export const LeerstandForm = ({
 
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(() => ({
-    photos: { fotosAussen: [], fotosLinks: [], fotosRechts: [], fotosInnen: [] },
+    photos: {
+      fotosAussen: [],
+      fotosLinks: [],
+      fotosRechts: [],
+      fotosInnen: [],
+    },
     zus_adressangabe: "",
     flaeche: "",
     geschosse: suggestedStoreys,
@@ -153,12 +190,16 @@ export const LeerstandForm = ({
   const [infoLoading, setInfoLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<string>();
-  const [saveError, setSaveError] = useState<string>();
+  const [saveError, setSaveError] = useState<{
+    message: string;
+    report: string;
+  }>();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
   const uploaded = useRef(new Map<string, string>());
+  const saveAttempts = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
@@ -214,7 +255,10 @@ export const LeerstandForm = ({
     }));
     setDraft((d) => ({
       ...d,
-      photos: { ...d.photos, [group]: [...d.photos[group], ...added].slice(0, max) },
+      photos: {
+        ...d.photos,
+        [group]: [...d.photos[group], ...added].slice(0, max),
+      },
     }));
   };
 
@@ -224,7 +268,10 @@ export const LeerstandForm = ({
     uploaded.current.delete(id);
     setDraft((d) => ({
       ...d,
-      photos: { ...d.photos, [group]: d.photos[group].filter((p) => p.id !== id) },
+      photos: {
+        ...d.photos,
+        [group]: d.photos[group].filter((p) => p.id !== id),
+      },
     }));
   };
 
@@ -234,15 +281,20 @@ export const LeerstandForm = ({
       missing.push({ label: `Foto ${group.label} fehlt`, step: 0 });
     }
   }
-  if (flaeche === undefined) missing.push({ label: "Größe der Fläche fehlt", step: 1 });
-  if (draft.geschosse === undefined) missing.push({ label: "Anzahl Geschosse fehlt", step: 1 });
+  if (flaeche === undefined)
+    missing.push({ label: "Größe der Fläche fehlt", step: 1 });
+  if (draft.geschosse === undefined)
+    missing.push({ label: "Anzahl Geschosse fehlt", step: 1 });
   if (
     multiStorey &&
     (draft.rolltreppe === undefined ||
       draft.personenaufzug === undefined ||
       draft.lastenaufzug === undefined)
   ) {
-    missing.push({ label: "Angaben zu Rolltreppe und Aufzügen fehlen", step: 1 });
+    missing.push({
+      label: "Angaben zu Rolltreppe und Aufzügen fehlen",
+      step: 1,
+    });
   }
   if (draft.vorherige_nutzungsart === undefined) {
     missing.push({ label: "Vorherige Nutzungsart fehlt", step: 1 });
@@ -262,6 +314,7 @@ export const LeerstandForm = ({
     if (missing.length > 0 || saving) return;
     setSaving(true);
     setSaveError(undefined);
+    saveAttempts.current += 1;
     try {
       const jobs = PHOTO_GROUPS.flatMap((group) =>
         draft.photos[group.name].map((photo) => ({
@@ -278,7 +331,10 @@ export const LeerstandForm = ({
         let link = uploaded.current.get(job.photo.id);
         if (!link) {
           const blob = await compressImage(job.photo.file);
-          link = await uploadPhoto(jwt, blob);
+          link = await inStep(
+            `beim Hochladen von Foto ${n} von ${jobs.length}`,
+            () => uploadPhoto(jwt, blob)
+          );
           uploaded.current.set(job.photo.id, link);
         }
         photos.push({ link, artId: job.artId, beschreibung: job.label });
@@ -289,7 +345,9 @@ export const LeerstandForm = ({
       if (draft.verfuegbarModus === "sofort") {
         verfuegbar = dayjs().format("YYYY-MM-DD");
       } else if (draft.verfuegbarModus === "monat" && draft.verfuegbarMonat) {
-        verfuegbar = draft.verfuegbarMonat.startOf("month").format("YYYY-MM-DD");
+        verfuegbar = draft.verfuegbarMonat
+          .startOf("month")
+          .format("YYYY-MM-DD");
       }
 
       const id = await saveLeerstand(jwt, user, {
@@ -316,14 +374,40 @@ export const LeerstandForm = ({
       onSaved(id);
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
-      setSaveError((e as Error).message || "Speichern fehlgeschlagen");
+      const message = describeError(e);
+      setSaveError({ message, report: saveErrorReport(e, message) });
     } finally {
       setSaving(false);
       setProgress(undefined);
     }
   };
 
-  const photoTotal = PHOTO_GROUPS.reduce((sum, g) => sum + draft.photos[g.name].length, 0);
+  const saveErrorReport = (error: unknown, message: string) => {
+    const files = PHOTO_GROUPS.flatMap((g) =>
+      draft.photos[g.name].map((p) => p.file)
+    );
+    const megabytes = files.reduce((sum, f) => sum + f.size, 0) / 1_000_000;
+    return buildErrorReport({
+      action: "Leerstand speichern",
+      message,
+      error,
+      user,
+      jwt,
+      context: {
+        "Save attempt": saveAttempts.current,
+        Photos: `${files.length} (${PHOTO_GROUPS.map(
+          (g) => `${g.short} ${draft.photos[g.name].length}`
+        ).join(", ")}), ${megabytes.toFixed(1)} MB before compression`,
+        "Photos uploaded": `${uploaded.current.size} of ${files.length}`,
+        Location: `${point.utm.map(Math.round).join(", ")} (EPSG:25832)`,
+      },
+    });
+  };
+
+  const photoTotal = PHOTO_GROUPS.reduce(
+    (sum, g) => sum + draft.photos[g.name].length,
+    0
+  );
   const dirty =
     photoTotal > 0 ||
     draft.flaeche !== "" ||
@@ -384,8 +468,17 @@ export const LeerstandForm = ({
 
   const FEHLT = "fehlt";
   const summary: { k: string; v: string; miss?: boolean }[] = [
-    { k: "Adresse", v: infoLoading && !building?.mainAddress ? "wird ermittelt …" : addressText },
-    { k: "Stadtbezirk", v: infoLoading ? "wird ermittelt …" : info?.stadtbezirk ?? "–" },
+    {
+      k: "Adresse",
+      v:
+        infoLoading && !building?.mainAddress
+          ? "wird ermittelt …"
+          : addressText,
+    },
+    {
+      k: "Stadtbezirk",
+      v: infoLoading ? "wird ermittelt …" : info?.stadtbezirk ?? "–",
+    },
     { k: "ALKIS-Gebäude", v: buildingText },
     { k: "Zusatz", v: trimmed(draft.zus_adressangabe) ?? "–" },
     {
@@ -409,9 +502,15 @@ export const LeerstandForm = ({
           ? FEHLT
           : String(draft.geschosse) +
             (multiStorey
-              ? ` · Rolltreppe ${nameOf(lookups.vorhanden, draft.rolltreppe) ?? "?"}` +
-                `, Personenaufzug ${nameOf(lookups.vorhanden, draft.personenaufzug) ?? "?"}` +
-                `, Lastenaufzug ${nameOf(lookups.vorhanden, draft.lastenaufzug) ?? "?"}`
+              ? ` · Rolltreppe ${
+                  nameOf(lookups.vorhanden, draft.rolltreppe) ?? "?"
+                }` +
+                `, Personenaufzug ${
+                  nameOf(lookups.vorhanden, draft.personenaufzug) ?? "?"
+                }` +
+                `, Lastenaufzug ${
+                  nameOf(lookups.vorhanden, draft.lastenaufzug) ?? "?"
+                }`
               : ""),
       miss: draft.geschosse === undefined,
     },
@@ -448,7 +547,8 @@ export const LeerstandForm = ({
     { k: "Quelle", v: draft.quelle ?? FEHLT, miss: !draft.quelle },
   ];
   if (trimmed(draft.link)) summary.push({ k: "Link", v: draft.link.trim() });
-  if (trimmed(draft.ausstattung)) summary.push({ k: "Ausstattung", v: draft.ausstattung.trim() });
+  if (trimmed(draft.ausstattung))
+    summary.push({ k: "Ausstattung", v: draft.ausstattung.trim() });
   if (trimmed(draft.sonstige_hinweise)) {
     summary.push({ k: "Sonstige Hinweise", v: draft.sonstige_hinweise.trim() });
   }
@@ -508,7 +608,9 @@ export const LeerstandForm = ({
               type="button"
               className="ls-btn ls-act"
               aria-label="Ein Geschoss weniger"
-              onClick={() => set("geschosse", Math.max(1, (draft.geschosse ?? 1) - 1))}
+              onClick={() =>
+                set("geschosse", Math.max(1, (draft.geschosse ?? 1) - 1))
+              }
             >
               −
             </button>
@@ -610,8 +712,15 @@ export const LeerstandForm = ({
           />
           {gastronomieJa && (
             <div className="ls-cond">
-              <label className="ls-cond-title" htmlFor="ls-begruendung" style={{ display: "block", marginBottom: 8 }}>
-                Begründung <span className="ls-req" style={{ fontWeight: 500 }}>Pflicht</span>
+              <label
+                className="ls-cond-title"
+                htmlFor="ls-begruendung"
+                style={{ display: "block", marginBottom: 8 }}
+              >
+                Begründung{" "}
+                <span className="ls-req" style={{ fontWeight: 500 }}>
+                  Pflicht
+                </span>
               </label>
               <textarea
                 id="ls-begruendung"
@@ -700,7 +809,10 @@ export const LeerstandForm = ({
       {step === 3 && (
         <div>
           {missing.length > 0 ? (
-            <div className="ls-note ls-note-bad" style={{ marginBottom: 16, padding: "14px 16px" }}>
+            <div
+              className="ls-note ls-note-bad"
+              style={{ marginBottom: 16, padding: "14px 16px" }}
+            >
               <div className="ls-missing-title">
                 {missing.length === 1
                   ? "Eine Pflichtangabe fehlt noch"
@@ -719,7 +831,10 @@ export const LeerstandForm = ({
               ))}
             </div>
           ) : (
-            <div className="ls-note ls-note-ok" style={{ marginBottom: 16, padding: "14px 16px" }}>
+            <div
+              className="ls-note ls-note-ok"
+              style={{ marginBottom: 16, padding: "14px 16px" }}
+            >
               <FontAwesomeIcon icon={faCircleCheck} />
               Alle Pflichtangaben sind vollständig.
             </div>
@@ -728,12 +843,17 @@ export const LeerstandForm = ({
             {summary.map((row) => (
               <div key={row.k} className="ls-row">
                 <div className="ls-row-k">{row.k}</div>
-                <div className={"ls-row-v" + (row.miss ? " ls-miss" : "")}>{row.v}</div>
+                <div className={"ls-row-v" + (row.miss ? " ls-miss" : "")}>
+                  {row.v}
+                </div>
               </div>
             ))}
           </div>
-          <div style={{ marginTop: 14, fontSize: 13, color: "var(--ls-faint)" }}>
-            Erfasser und Zeitstempel setzt die App beim Speichern: {user}, heute.
+          <div
+            style={{ marginTop: 14, fontSize: 13, color: "var(--ls-faint)" }}
+          >
+            Erfasser und Zeitstempel setzt die App beim Speichern: {user},
+            heute.
           </div>
         </div>
       )}
@@ -752,9 +872,10 @@ export const LeerstandForm = ({
       )}
       {saveError && !saving && (
         <div className="ls-wiz-status">
-          <div className="ls-note ls-note-bad">
-            Speichern fehlgeschlagen: {saveError}. Die Eingaben bleiben erhalten,
-            bitte erneut versuchen.
+          <div className="ls-note ls-note-bad" role="alert">
+            {saveError.message} Die Eingaben bleiben erhalten, bitte erneut
+            versuchen.
+            <CopyReportButton report={saveError.report} />
           </div>
         </div>
       )}
@@ -763,7 +884,12 @@ export const LeerstandForm = ({
 
   const footButtons = (
     <>
-      <button type="button" className="ls-btn ls-sec" onClick={back} disabled={saving}>
+      <button
+        type="button"
+        className="ls-btn ls-sec"
+        onClick={back}
+        disabled={saving}
+      >
         {step === 0 ? "Abbrechen" : "Zurück"}
       </button>
       <button
@@ -788,8 +914,8 @@ export const LeerstandForm = ({
       <div className="ls-wiz-confirm-sheet">
         <div className="ls-wiz-confirm-title">Erfassung verwerfen?</div>
         <div className="ls-wiz-confirm-text">
-          Die App speichert nichts zwischen. Fotos und Angaben dieser
-          Erfassung gehen verloren.
+          Die App speichert nichts zwischen. Fotos und Angaben dieser Erfassung
+          gehen verloren.
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           <button
@@ -847,7 +973,12 @@ export const LeerstandForm = ({
 
   return (
     <div className="ls-wiz-backdrop">
-      <div className="ls-wiz" role="dialog" aria-modal="true" aria-label="Leerstand erfassen">
+      <div
+        className="ls-wiz"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Leerstand erfassen"
+      >
         <div className="ls-wiz-hd">
           <div className="ls-wiz-hd-top">
             <button

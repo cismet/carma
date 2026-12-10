@@ -41,6 +41,9 @@ interface MastFormFieldsProps {
    * the Standort tab when creating a Leuchte against an existing Mast,
    * to signal the data belongs to that Mast and is not editable here. */
   locked?: boolean;
+  /** Hide Kennziffer "1 - nur Mast" (the Mast is created together with a
+   * Leuchte). Defaults to `isCreation`. */
+  hideNurMastKennziffer?: boolean;
   /** Edit-geometry selector, rendered above Strassenschlüssel. Only supplied
    * for the Standort's own Allgemein tab (not the Leuchte-creation Mast tab). */
   geometrySelector?: React.ReactNode;
@@ -205,6 +208,7 @@ const MastFormFields = ({
   featureId,
   readOnlyStrassenschluessel = false,
   locked = false,
+  hideNurMastKennziffer = isCreation,
   geometrySelector,
   form: externalForm,
   onFormInstance,
@@ -255,14 +259,13 @@ const MastFormFields = ({
         { numeric: true }
       )
     );
-    // Mirrors the Leuchten-side filter: "1 - nur Mast" is meaningless when
-    // the Mast is being created as part of a new Leuchte. Existing Masten
-    // carrying kennziffer=1 still see the option in edit mode so their
-    // current value remains visible.
-    return isCreation
+    return hideNurMastKennziffer
       ? sorted.filter((item) => String(item.kennziffer) !== "1")
       : sorted;
-  }, [keyTablesData.kennziffer, isCreation]);
+  }, [keyTablesData.kennziffer, hideNurMastKennziffer]);
+  const nurMastKennzifferId = (
+    (keyTablesData.kennziffer || []) as KennzifferItem[]
+  ).find((item) => String(item.kennziffer) === "1")?.id;
   const anlagengruppeOptions = (keyTablesData.anlagengruppe ||
     []) as AnlagengruppeItem[];
 
@@ -320,6 +323,21 @@ const MastFormFields = ({
     // out the synthetic-record churn during creation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [featureId, mast, form]);
+
+  // A Leuchte was added after "1 - nur Mast" was picked: drop the now hidden value.
+  useEffect(() => {
+    if (!hideNurMastKennziffer || nurMastKennzifferId == null) return;
+    const name = fieldName("fk_kennziffer");
+    if (form.getFieldValue(name) !== nurMastKennzifferId) return;
+    form.setFieldValue(name, null);
+    onValuesChange?.(
+      namePrefix
+        ? { [namePrefix]: { fk_kennziffer: null } }
+        : { fk_kennziffer: null },
+      form.getFieldsValue()
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hideNurMastKennziffer, nurMastKennzifferId, form, draftValues]);
 
   useEffect(() => {
     if (externalForm) return;

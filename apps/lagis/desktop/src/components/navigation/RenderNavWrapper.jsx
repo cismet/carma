@@ -11,10 +11,10 @@ const RenderNavWrapper = ({ children }) => {
           <div className="flex flex-wrap justify-center items-center gap-1">
             <img
               src={urlPrefix + logoSrc}
-              alt="LagIS-online"
+              alt="LagIS"
               style={{ width: "28px" }}
             />
-            <span>LagIS-online - ALKIS Auskunft</span>
+            <span>LagIS - ALKIS Auskunft</span>
           </div>
         </div>
       </header>

@@ -1,7 +1,7 @@
 {
   "pr-deployment-project": {
-    "org": "cismet",
-    "prj": "carma-pr-deployments"
+    "org": "carma-pr-deployments",
+    "template": "carma-pr-deployments/deployment_template"
   },
   "projects": {
     "stadtplan": {
@@ -57,6 +57,27 @@
         }
       },
       "projectPath": "./dist/apps/legals"
+    },
+    "cage-showcase": {
+      "deployment": {
+        "manual": {
+          "dev": {
+            "pages": {
+              "org": "carma-dev-deployments",
+              "prj": "cage-showcase"
+            }
+          }
+        },
+        "auto": {
+          "dev": {
+            "pages": {
+              "org": "carma-dev-deployments",
+              "prj": "cage-showcase"
+            }
+          }
+        }
+      },
+      "projectPath": "./dist/apps/cage-showcase"
     },
     "kulturstadtplan": {
       "deployment": {
@@ -1192,7 +1213,7 @@
               "org": "carma-dev-deployments",
               "prj": "verdis-online",
               "envs": [
-                "VITE_CIDS_SERVICE=https://verdis-cloud.cismet.de/verdis/api/"
+                "VITE_CIDS_SERVICE=https://verdis-blau-cloud-api.cismet.de"
               ]
             }
           },
@@ -1211,7 +1232,7 @@
               "org": "carma-dev-deployments",
               "prj": "verdis-online",
               "envs": [
-                "VITE_CIDS_SERVICE=https://verdis-cloud.cismet.de/verdis/api/"
+                "VITE_CIDS_SERVICE=https://verdis-blau-cloud-api.cismet.de"
               ]
             }
           }
@@ -1235,7 +1256,8 @@
               "envs": [
                 "VITE_LAGIS_DESKTOP_DMS_DOCUMENT_SERVER=http://dokumente.sl0548.wuppertal-intra.de",
                 "VITE_REST_SERVICE_LAGIS=https://lagis-api.cismet.de",
-                "VITE_REST_SERVICE_WUNDA=https://wunda-api.cismet.de"
+                "VITE_REST_SERVICE_WUNDA=https://wunda-api.cismet.de",
+                "VITE_REST_SERVICE_VERDIS=https://verdis-api.cismet.de"
               ]
             }
           }

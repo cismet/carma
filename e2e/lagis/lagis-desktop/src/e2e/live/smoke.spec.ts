@@ -25,7 +25,7 @@ test.describe("lagis smoke test", () => {
       })
     );
 
-    await context.route("https://lagis-api.cismet.de/users", (route) =>
+    await context.route("https://lagis-cloud-blau-api.cismet.de/users", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -40,7 +40,7 @@ test.describe("lagis smoke test", () => {
     );
     // Add this mock for flurstuecke data
     await context.route(
-      "https://lagis-api.cismet.de/graphql/LAGIS/execute",
+      "https://lagis-cloud-blau-api.cismet.de/graphql/LAGIS/execute",
       (route) => {
         const requestBody = route.request().postDataJSON();
 
@@ -201,7 +201,7 @@ test.describe("lagis smoke test", () => {
     // Check one office
     const officeName = page.getByRole("row", { name: "GMW." }).locator("div");
     await expect(officeName).toBeVisible();
-    const officeArea = page.getByRole("cell", { name: "7719" });
+    const officeArea = page.getByRole("cell", { name: "7.719" });
     await expect(officeArea).toBeVisible();
 
     // Logout

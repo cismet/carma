@@ -252,7 +252,7 @@ jobs:
 
           # Get PR deployment configuration
           pr_org=$(echo "$config" | jq -r '.["pr-deployment-project"].org')
-          pr_prj=$(echo "$config" | jq -r '.["pr-deployment-project"].prj')
+          pr_template=$(echo "$config" | jq -r '.["pr-deployment-project"].template')
 
           # Get project path
           projectPath=$(echo "$config" | jq -r --arg project "$project_name" '.projects[$project].projectPath // "null"')
@@ -269,13 +269,14 @@ jobs:
           srcMD5="$(echo -n $(find $srcPath -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' ') | md5sum | cut -f 1 -d ' ')"
           srcMD5short="${srcMD5:0:4}"
 
-          # Set base URL for PR deployment
-          baseUrl="https://${pr_org}.github.io/${pr_prj}/${pr_number}/${project_name}/"
-
-          # Set deployment repository
-          deployment_project="${pr_org}/${pr_prj}"
+          # Every PR and app gets a repository of its own, so its Pages site holds this one build.
+          # The PR deployment cleanup deletes all pr-<number>-* repositories when the PR closes.
+          repo_name="pr-${pr_number}-${project_name}"
+          baseUrl="https://${pr_org}.github.io/${repo_name}/"
+          deployment_project="${pr_org}/${repo_name}"
 
           echo "EXTERNAL_REPO=${deployment_project}" >> $GITHUB_ENV
+          echo "PR_TEMPLATE=${pr_template}" >> $GITHUB_ENV
           echo "BASE_URL=${baseUrl}" >> $GITHUB_ENV
           echo "PROJECT_PATH=${projectPath}" >> $GITHUB_ENV
           echo "PR_NUMBER=${pr_number}" >> $GITHUB_ENV
@@ -284,6 +285,15 @@ jobs:
           echo "TARGET=pr.${pr_number}" >> $GITHUB_ENV
 
         shell: bash
+
+      # Created before the build, so GitHub Pages is set up by the time the build is pushed
+      - name: Ensure PR preview repository exists
+        uses: ./.github/actions/ensure-deployment-repository
+        with:
+          repository: ${{ env.EXTERNAL_REPO }}
+          template: ${{ env.PR_TEMPLATE }}
+          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          pages-on-existing: "true"
 
       - name: Create version.json if it doesn't exist
         run: |
@@ -337,42 +347,44 @@ jobs:
           $TIME_CMD npx nx run ${{ matrix.project }}:build --configuration=production --base="${{ env.BASE_URL }}" --output-style=stream-without-prefixes
         shell: bash
 
-      # All PRs share gh-pages. Retry with a fresh clone if another preview
-      # advances it between cloning and the normal, non-forced push.
-      # Replace only destination_dir: retaining obsolete hashed assets bloats
-      # the shared Pages artifact until its deployment exceeds the time limit.
-      - name: Deploy to PR deployment repository
-        id: publish
-        continue-on-error: true
+      # The preview repository holds this one build: a single orphan commit replaces the previous one,
+      # so neither the branch history nor the Pages site grows with every push.
+      - name: Deploy to PR preview repository
         uses: peaceiris/actions-gh-pages@v4
         with:
           personal_token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
           external_repository: ${{ env.EXTERNAL_REPO }}
           publish_dir: ${{ env.PROJECT_PATH }}
-          destination_dir: ${{ env.PR_NUMBER }}/${{ matrix.project }}
-          keep_files: false
+          force_orphan: true
 
-      - name: Retry PR deployment publication
-        id: publish_retry
-        if: ${{ steps.publish.outcome == 'failure' }}
-        continue-on-error: true
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
-          external_repository: ${{ env.EXTERNAL_REPO }}
-          publish_dir: ${{ env.PROJECT_PATH }}
-          destination_dir: ${{ env.PR_NUMBER }}/${{ matrix.project }}
-          keep_files: false
-
-      - name: Final PR deployment publication attempt
-        if: ${{ steps.publish.outcome == 'failure' && steps.publish_retry.outcome == 'failure' }}
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
-          external_repository: ${{ env.EXTERNAL_REPO }}
-          publish_dir: ${{ env.PROJECT_PATH }}
-          destination_dir: ${{ env.PR_NUMBER }}/${{ matrix.project }}
-          keep_files: false
+      # The push only updates gh-pages. The preview is live once the repository's own
+      # "pages build and deployment" run for that commit has succeeded. The legacy Pages builds
+      # API is no use here: it reported "errored" for a build whose deployment went through.
+      - name: Wait for GitHub Pages to publish the preview
+        env:
+          GH_TOKEN: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          REPOSITORY: ${{ env.EXTERNAL_REPO }}
+        run: |
+          pushed_sha=$(gh api "repos/$REPOSITORY/branches/gh-pages" --jq '.commit.sha')
+          for attempt in $(seq 1 60); do
+            run=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$pushed_sha" \
+              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment")][0] | [.status, (.conclusion // ""), .html_url] | @tsv' \
+              2>/dev/null || true)
+            IFS=$'\t' read -r run_status run_conclusion run_url <<< "$run"
+            if [[ "$run_status" == "completed" ]]; then
+              if [[ "$run_conclusion" == "success" ]]; then
+                echo "GitHub Pages published $pushed_sha for $REPOSITORY"
+                exit 0
+              fi
+              echo "::error::GitHub Pages run for $REPOSITORY ended with ${run_conclusion:-no conclusion}: $run_url"
+              exit 1
+            fi
+            echo "Waiting for GitHub Pages to publish $pushed_sha (${run_status:-no run yet}), attempt $attempt"
+            sleep 10
+          done
+          echo "::error::GitHub Pages did not publish $pushed_sha for $REPOSITORY within 10 minutes"
+          exit 1
+        shell: bash
 
       - name: Comment deployment URL on PR
         uses: actions/github-script@v7

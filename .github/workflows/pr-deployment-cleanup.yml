@@ -13,61 +13,55 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
+      contents: read
 
     steps:
-      - name: Checkout deployment repository
+      - name: Checkout deployment configuration
         uses: actions/checkout@v4
         with:
-          repository: cismet/carma-pr-deployments
-          ref: gh-pages
-          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
-          fetch-depth: 1
+          sparse-checkout: deployment-config.json
+          sparse-checkout-cone-mode: false
 
-      - name: Remove PR deployment folder
+      # Every PR and app has its own preview repository pr-<number>-<app>. A reopened PR gets
+      # them back with its next deployment. Deleting needs the delete_repo scope on the token.
+      - name: Delete preview repositories of this PR
+        env:
+          GH_TOKEN: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-          
-          echo "==================================="
-          echo "Cleaning up PR #${PR_NUMBER} deployment"
-          echo "==================================="
-          
-          if [ -d "${PR_NUMBER}" ]; then
-            echo "✅ Found deployment folder: ${PR_NUMBER}/"
-            rm -rf "${PR_NUMBER}"
-            echo "🗑️  Removed folder: ${PR_NUMBER}/"
-          else
-            echo "ℹ️  No deployment folder found for PR #${PR_NUMBER}"
-            echo "Nothing to clean up."
+          org=$(jq -r '.["pr-deployment-project"].org' deployment-config.json)
+          prefix="pr-${PR_NUMBER}-"
+
+          repositories=$(gh api --paginate "orgs/$org/repos?per_page=100" --jq ".[].name | select(startswith(\"$prefix\"))")
+          if [[ -z "$repositories" ]]; then
+            echo "No preview repositories for PR #${PR_NUMBER} in $org"
             exit 0
           fi
 
-      - name: Commit and push deletion
-        run: |
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-          
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          
-          if git diff --quiet && git diff --staged --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-          
-          git add -A
-          git commit -m "🧹 Clean up PR #${PR_NUMBER} deployment"
-          git push origin gh-pages
-          
-          echo "==================================="
-          echo "✅ Successfully cleaned up PR #${PR_NUMBER}"
-          echo "==================================="
+          failed=0
+          for name in $repositories; do
+            if gh api --method DELETE "repos/$org/$name" > /dev/null; then
+              echo "🗑️ Deleted $org/$name"
+              echo "- deleted \`$org/$name\`" >> deleted.md
+            else
+              echo "::error::Could not delete $org/$name (the token needs the delete_repo scope)"
+              failed=1
+            fi
+          done
+          exit $failed
+        shell: bash
 
       - name: Summary
+        if: always()
         run: |
           {
             echo "## 🧹 PR Deployment Cleanup"
             echo ""
-            echo "Removed deployment for PR #${{ github.event.pull_request.number }}"
+            if [ -f deleted.md ]; then
+              cat deleted.md
+            else
+              echo "No preview repository deleted for PR #${{ github.event.pull_request.number }}"
+            fi
             echo ""
             echo "📋 [View Pull Request #${{ github.event.pull_request.number }}](${{ github.event.pull_request.html_url }})"
             echo ""

@@ -55,7 +55,7 @@ const AppErrorFallback = ({ error, resetErrorBoundary }) => {
     "&body=" +
     encodeURI(
       `Sehr geehrte Damen und Herren,${br}${br}` +
-        `während der Benutzung der LagIS Desktop App ist der untenstehende Fehler aufgetreten: ` +
+        `während der Benutzung der LagIS App ist der untenstehende Fehler aufgetreten: ` +
         `${br}${br}` +
         `[Tragen Sie hier bitte ein, was Sie gemacht haben oder was Ihnen aufgefallen ist.]${br}` +
         `${br}${br}` +
@@ -103,7 +103,7 @@ const AppErrorFallback = ({ error, resetErrorBoundary }) => {
                 <img alt="" width={180} src={wupperwurm} />
               </h1>
               <h2 className="m-0 mt-2" style={{ color: "#ffffff" }}>
-                LagIS Desktop
+                LagIS
               </h2>
             </Col>
             <Col xs={24} md={12} className="md:text-right">

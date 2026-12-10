@@ -669,6 +669,7 @@ const StandortForm = ({
         mast={mast}
         readOnly={readOnly || fieldsReadOnly}
         isCreation={isCreation}
+        hideNurMastKennziffer={isCreation && extraLeuchten.length > 0}
         featureId={featureId}
         geometrySelector={geometrySelector}
         onFormInstance={setMastForm}

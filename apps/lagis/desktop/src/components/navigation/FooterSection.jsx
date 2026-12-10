@@ -10,7 +10,7 @@ const FooterSection = () => {
     >
       <div className="">
         <span style={{ textDecoration: "#underline" }}>
-          LagIS-Desktop v:{packageJson.version}
+          LagIS v:{packageJson.version}
         </span>
       </div>
       <div className="ml-auto">Powered by cids</div>

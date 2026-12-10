@@ -110,7 +110,7 @@ const router = createHashRouter([
   {
     path: "/alkis-flurstueck",
     element: (
-      <AlkisNav name="LagIS-online" logoPath={urlPrefix + logoSrc}>
+      <AlkisNav name="LagIS" logoPath={urlPrefix + logoSrc}>
         <AlkisLandparcelPage />
       </AlkisNav>
     ),
@@ -118,7 +118,7 @@ const router = createHashRouter([
   {
     path: "/alkis-buchungsblatt",
     element: (
-      <AlkisNav name="LagIS-online" logoPath={urlPrefix + logoSrc}>
+      <AlkisNav name="LagIS" logoPath={urlPrefix + logoSrc}>
         <AlkisBookingSheetPage />
       </AlkisNav>
     ),

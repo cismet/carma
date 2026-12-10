@@ -111,7 +111,7 @@ const Login = () => {
       }}
     >
       <div className="absolute bottom-6 right-6 text-white/80 text-[11px] text-right max-w-[340px]">
-        <b>BelISDesktop {getApplicationVersion(versionData)}</b>:{" "}
+        <b>BelIS {getApplicationVersion(versionData)}</b>:{" "}
         <a href="https://cismet.de/" target="_cismet">
           cismet GmbH
         </a>{" "}
@@ -161,7 +161,7 @@ const Login = () => {
             lineHeight: 1.2,
           }}
         >
-          BelIS-Desktop
+          BelIS
         </h1>
         {!isLiveVersion && (
           <div
