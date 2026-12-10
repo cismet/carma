@@ -5,6 +5,7 @@ import arenaStyles from "./assets/arena/arena-styles.webp";
 import treibgutMesh from "./assets/flow/treibgut-mesh.webp";
 import flug from "./assets/pm/flug.jpg";
 import highlighting from "./assets/pm/highlighting.jpg";
+import nrwMeshWuppertal from "./assets/i3s/nrw-mesh-wuppertal.webp";
 import schatten from "./assets/pm/schatten.jpg";
 import studioArbeitslicht from "./assets/pm/studio-arbeitslicht.webp";
 import studioEinrichten from "./assets/pm/studio-einrichten.webp";
@@ -232,6 +233,33 @@ export const items: ShowcaseItem[] = [
     license: "MIT",
     effortDays: 2.5,
     status: "caged",
+  },
+  {
+    id: "i3s-reader",
+    title: "I3S-Leser für 3D-Meshes",
+    lead: "Karten von carma zeigen 3D-Meshes im ArcGIS-Format I3S, gelesen vom Dienst des Anbieters, als wären es 3D Tiles.",
+    description: [
+      "I3S ist das Format, in dem ArcGIS-Szenendienste 3D-Daten ausliefern, inzwischen ein OGC-Standard. Die Karten von carma zeichnen 3D-Meshes im Format 3D Tiles. Mit diesem Modul lesen sie auch ein 3D-Mesh im Format I3S 1.7 (Integrated Mesh) unmittelbar vom Dienst des Anbieters, ohne Umrechnung und ohne eigene Kopie der Daten. Der erste Dienst, für den es gebaut wurde, ist das landesweite 3D-Mesh von Geobasis NRW.",
+      "Das Modul ist eine Erweiterung für die 3D-Tiles-Darstellung. Fragt die Karte die Adresse des Dienstes an, antwortet es mit einem 3D-Tiles-Baum, den es aus der Knotenstruktur des Dienstes erzeugt. Der Baum ist in Teile zerlegt, die Knotenlisten des Dienstes werden erst geladen, wenn die Kamera in ihre Nähe kommt. Die Detailstufen ergeben sich aus den Schwellwerten, die der Dienst je Knoten mitliefert.",
+      "Für jeden Knoten baut der Browser ein glTF-Modell. Er entpackt die Draco-komprimierte Geometrie und rechnet die Koordinaten aus UTM in das erdzentrierte System um, das 3D Tiles erwartet. Die Skalierung der Koordinaten steht in den Metadaten der Draco-Daten, die der übliche Decoder nicht ausgibt; das Modul liest sie selbst aus. Die Textur des Knotens, JPEG oder PNG, wird unverändert übernommen. Licht und Schatten sind im Luftbild schon enthalten, darum wird das Mesh ohne eigene Beleuchtung gezeichnet.",
+      "Voraussetzung ist ein Dienst in einem UTM-System (ETRS89 oder WGS84) mit Draco-komprimierter Geometrie. Andere I3S-Ebenen wie Gebäude oder Punktwolken liest das Modul nicht. Eigene Abhängigkeiten hat es keine: Den Draco-Decoder und die Netzwerkanfragen stellt die Anwendung.",
+      "carma meldet das Modul als Format „i3s“ an. Ein Vektorstil trägt einen solchen Dienst dann wie jedes andere 3D-Mesh ein. Ohne das Modul wird ein Mesh in diesem Format nicht angezeigt.",
+    ],
+    path: "src/mapping-addons/I3sReader",
+    demo: {
+      kind: "carousel",
+      slides: [
+        {
+          kind: "image",
+          src: nrwMeshWuppertal,
+          caption:
+            "Das 3D-Mesh von Geobasis NRW über Wuppertal im Geoportal, gelesen mit dem I3S-Leser",
+        },
+      ],
+    },
+    license: "MIT",
+    effortDays: 1,
+    status: "developing",
   },
   {
     id: "carma-pm",
