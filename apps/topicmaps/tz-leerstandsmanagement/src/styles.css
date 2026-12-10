@@ -21,18 +21,6 @@ body {
   visibility: visible;
 }
 
-.ls-photo-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ls-photo-grid img {
-  width: 96px;
-  height: 96px;
-  object-fit: cover;
-  border-radius: 6px;
-}
-
 /* ---------- design tokens (Claude Design mockup "Leerstand Screens") ---------- */
 
 /* The mockup is set in Archivo and IBM Plex Mono; the app stays on the system
@@ -418,6 +406,121 @@ textarea.ls-inp {
 }
 .ls-row-v.ls-miss {
   color: var(--ls-red-dark);
+}
+.ls-row-v.ls-empty {
+  color: var(--ls-faint);
+  font-weight: 400;
+}
+
+/* ---------- datasheet (info modal) ---------- */
+
+.ls-info {
+  font-family: var(--ls-font);
+  color: var(--ls-ink);
+}
+.ls-info .modal-body {
+  padding: 20px 20px 24px;
+}
+.ls-info-title {
+  margin: 0;
+  font: 600 20px/1.25 var(--ls-font);
+  letter-spacing: -0.01em;
+  color: var(--ls-ink);
+}
+.ls-info-subtitle {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ls-muted);
+}
+.ls-info-facts {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.ls-info-fact {
+  border-radius: 8px;
+  background: var(--ls-surface);
+  padding: 10px 12px;
+}
+.ls-info-fact-k {
+  font: 600 11px/1.2 var(--ls-font);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ls-muted);
+}
+.ls-info-fact-v {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ls-info-fact-v.ls-empty {
+  color: var(--ls-faint);
+  font-weight: 400;
+}
+.ls-info-fact-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ls-muted);
+}
+.ls-info-sec {
+  margin-top: 22px;
+}
+.ls-info .ls-rows {
+  border-radius: 8px;
+}
+.ls-info .ls-row {
+  padding: 8px 12px;
+}
+.ls-info .ls-row-k {
+  width: 150px;
+}
+.ls-info .ls-row-v {
+  font-size: 14px;
+  overflow-wrap: break-word;
+}
+.ls-info-note {
+  margin-top: 2px;
+  font-weight: 400;
+  color: var(--ls-ink-3);
+}
+.ls-info-photo-group + .ls-info-photo-group {
+  margin-top: 12px;
+}
+.ls-info-photo-title {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ls-info-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.ls-info-photos img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+.ls-info-meta {
+  margin-top: 20px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ls-faint);
+}
+/* phone: label above the value, the full width goes to the text */
+@media (max-width: 480px) {
+  .ls-info .ls-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ls-info .ls-row-k {
+    width: auto;
+    font-size: 12px;
+  }
 }
 
 /* ---------- login overlay ---------- */
