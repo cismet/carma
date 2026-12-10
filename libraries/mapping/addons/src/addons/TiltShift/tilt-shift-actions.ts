@@ -59,8 +59,8 @@ const TILT_SHIFT_KIND = "tiltShift";
 const DEBUG_FLAG = "isDebugMode";
 
 /**
- * The prefix of the `localStorage` key when no entry names one; an app
- * declares its own (`appKey`) on the addon or the button.
+ * The prefix of the `localStorage` key when no entry names one; the geoportal
+ * declares its own (`appKey: "geoportal"`) on the button.
  */
 const DEFAULT_APP_KEY = "carma";
 
