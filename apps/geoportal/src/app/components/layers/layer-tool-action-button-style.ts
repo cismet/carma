@@ -1,10 +1,13 @@
 import type { AnnotationsToolbarClassNames } from "@carma-mapping/annotations/runtime";
-import { cn } from "@carma-commons/utils";
+import {
+  LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES,
+  getLayerToolActionButtonClassName,
+} from "@carma-mapping/components";
 
+// the row's button look lives in the components lib, which draws the same row
+// for hosts without this app's store; the geoportal adds its switched-on look
 export const GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES = {
-  base: "px-1.5 flex items-center justify-center text-sm [&_svg]:text-current",
-  active: "!text-[#1677ff] hover:!text-[#1677ff] !shadow-none",
-  inactive: "text-gray-600 hover:!text-gray-500",
+  ...LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES,
   /**
    * A button whose `switchedOn` is true: blue like the header's mode
    * switches. The ring widens the blue past the icon's edges without
@@ -14,17 +17,8 @@ export const GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES = {
     "rounded bg-[#1677ff] hover:bg-[#4096ff] ring-[3px] ring-[#1677ff] hover:ring-[#4096ff] !text-white hover:!text-white",
 } as const;
 
-export const getGeoportalLayerToolActionButtonClassName = (
-  active: boolean,
-  className?: string
-) =>
-  cn(
-    GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.base,
-    active
-      ? GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.active
-      : GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.inactive,
-    className
-  );
+export const getGeoportalLayerToolActionButtonClassName =
+  getLayerToolActionButtonClassName;
 
 /**
  * Background of a layer-bar button. While no entry holds an info-view

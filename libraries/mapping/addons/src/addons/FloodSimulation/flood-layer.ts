@@ -27,7 +27,11 @@ import {
   type SurfaceTileKey,
 } from "./model-surface";
 import type { QuantizedMeshTile } from "./quantized-mesh";
-import { createRippleSim, RIPPLE_RESOLUTION, type RippleSim } from "./ripple-sim";
+import {
+  createRippleSim,
+  RIPPLE_RESOLUTION,
+  type RippleSim,
+} from "../../lib/caged-addons";
 import { WATER_LOOK_DEFAULT, WATER_SKIES, type WaterLook } from "./water-look";
 import {
   loadTerrainPatch,
@@ -95,7 +99,8 @@ export type FloodLayerOptions = {
   /**
    * Experiment: ripples on the water. The pointer stirs it, a pole put in
    * with `setPole` sends rings out, now and then a drop falls, and the sky is
-   * mirrored in the surface at grazing angles. Default: off.
+   * mirrored in the surface at grazing angles. Default: off. The simulation
+   * is caged; without cage the water lies still.
    */
   ripples?: boolean;
   /** with `ripples`: the pointer moving over the water leaves a wake. Default: off. */
@@ -554,7 +559,7 @@ export const createFloodLayer = (options: FloodLayerOptions): FloodLayerHandle =
   };
 
   /** with `ripples`: the height field, the pointer and the pole that stir it */
-  const sim: RippleSim | null = ripples ? createRippleSim() : null;
+  const sim: RippleSim | null = ripples && createRippleSim ? createRippleSim() : null;
   if (sim) {
     uniforms.uRippleOrigin.value = sim.origin;
     uniforms.uRippleSize.value = sim.sizeMeters;

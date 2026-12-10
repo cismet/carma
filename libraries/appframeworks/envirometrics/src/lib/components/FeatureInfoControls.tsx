@@ -15,6 +15,11 @@ import type {
   EnvirometricsLegendEntry,
 } from "../types";
 import { isDarkColor } from "./Legend";
+import {
+  isTimeSeriesValues,
+  TimeSeriesChart,
+  useTimeSeriesPosition,
+} from "../time-series";
 
 /* eslint-disable jsx-a11y/anchor-is-valid */
 
@@ -30,6 +35,8 @@ type FeatureInfoBoxProps = {
   showModalMenu: (section: string) => void;
   valueUI?: ReactNode;
   width?: string;
+  /** the value the header is coloured by, when it is not the queried scalar */
+  headerValue?: number;
 };
 
 /**
@@ -46,17 +53,19 @@ const FeatureInfoBox = ({
   showModalMenu,
   valueUI,
   width = "205px",
+  headerValue,
 }: FeatureInfoBoxProps) => {
   const value = state.currentFeatureInfoValue;
   const scalar = typeof value === "number" ? value : undefined;
+  const colorValue = headerValue ?? scalar;
   const sameQuery =
     state.valueMode === state.currentFeatureInfoSelectedValueMode &&
     state.displayMode === state.currentFeatureInfoSelectedDisplayMode;
 
   let headerColor = NO_VALUE_COLOR;
-  if (sameQuery && scalar !== undefined && scalar > 0) {
+  if (sameQuery && colorValue !== undefined && colorValue > 0) {
     for (const item of legendObject) {
-      if (scalar > item.lt) headerColor = item.bg;
+      if (colorValue > item.lt) headerColor = item.bg;
     }
   }
   const textColor = isDarkColor(headerColor) ? "white" : "black";
@@ -68,7 +77,14 @@ const FeatureInfoBox = ({
     body = valueUI;
   } else {
     body = (
-      <h2 style={{ marginTop: 0, marginBottom: 0, textAlign: "center", fontSize: "30px" }}>
+      <h2
+        style={{
+          marginTop: 0,
+          marginBottom: 0,
+          textAlign: "center",
+          fontSize: "30px",
+        }}
+      >
         {scalar === FEATURE_INFO_VALUE_LOADING
           ? "..."
           : scalar !== undefined
@@ -101,7 +117,11 @@ const FeatureInfoBox = ({
         }}
       >
         <span>{header}</span>
-        <a style={{ color: textColor, cursor: "pointer" }} onClick={onClose} title="schließen">
+        <a
+          style={{ color: textColor, cursor: "pointer" }}
+          onClick={onClose}
+          title="schließen"
+        >
           <FontAwesomeIcon icon={faTimes} />
         </a>
       </div>
@@ -172,7 +192,8 @@ const buttonTitle = (state: EnvirometricsControlState) => {
  * The feature info part of the info box: the button that starts the query
  * mode, or, while it is on, the box with the queried value.
  *
- * Time series boxes are not ported yet; those modes show the button only.
+ * With the course in time the box draws the queried values as a chart tied to
+ * the time slider.
  */
 export const FeatureInfoControls = ({
   state,
@@ -188,7 +209,7 @@ export const FeatureInfoControls = ({
   customFeatureInfoUIs?: CustomFeatureInfoUIs;
 }) => {
   const maxValues = state.valueMode === starkregenConstants.SHOW_MAXVALUES;
-  if (!state.featureInfoModeActivated || !maxValues) {
+  if (!state.featureInfoModeActivated) {
     return (
       <FeatureInfoModeButton
         onActivate={() => setFeatureInfoModeActivation(true)}
@@ -197,6 +218,13 @@ export const FeatureInfoControls = ({
     );
   }
   const onClose = () => setFeatureInfoModeActivation(false);
+  if (!maxValues) {
+    return (
+      <TimeSeriesFeatureInfoBox
+        {...{ state, config, onClose, showModalMenu, customFeatureInfoUIs }}
+      />
+    );
+  }
   if (state.displayMode === starkregenConstants.SHOW_HEIGHTS) {
     return (
       <FeatureInfoBox
@@ -204,7 +232,8 @@ export const FeatureInfoControls = ({
         noValueText="Klick in die Karte zur Abfrage der simulierten max. Wassertiefe"
         legendObject={config.heightsLegend}
         featureValueProcessor={
-          config.getRoundedDepthValueStringForValue ?? getRoundedDepthValueStringForValue
+          config.getRoundedDepthValueStringForValue ??
+          getRoundedDepthValueStringForValue
         }
         valueUI={customFeatureInfoUIs?.maxDepth?.({ state, config })}
         {...{ state, onClose, showModalMenu }}
@@ -217,7 +246,77 @@ export const FeatureInfoControls = ({
       noValueText="Klick in die Karte zur Abfrage der simulierten max. Fließgeschwindigkeit"
       legendObject={config.velocityLegend ?? []}
       featureValueProcessor={
-        config.getRoundedVelocityValueStringForValue ?? getRoundedVelocityValueStringForValue
+        config.getRoundedVelocityValueStringForValue ??
+        getRoundedVelocityValueStringForValue
+      }
+      {...{ state, onClose, showModalMenu }}
+    />
+  );
+};
+
+/**
+ * The feature info box with the course in time: the queried values of every
+ * step as a chart, the header coloured by the value of the step the slider
+ * stands on.
+ */
+const TimeSeriesFeatureInfoBox = ({
+  state,
+  config,
+  onClose,
+  showModalMenu,
+  customFeatureInfoUIs,
+}: {
+  state: EnvirometricsControlState;
+  config: EnvirometricsConfig;
+  onClose: () => void;
+  showModalMenu: (section: string) => void;
+  customFeatureInfoUIs?: CustomFeatureInfoUIs;
+}) => {
+  const { stepIndex } = useTimeSeriesPosition();
+  const heights = state.displayMode === starkregenConstants.SHOW_HEIGHTS;
+  const value = state.currentFeatureInfoValue;
+  const values = isTimeSeriesValues(value) ? value : undefined;
+  const depthText =
+    config.getRoundedDepthValueStringForValue ??
+    getRoundedDepthValueStringForValue;
+  const velocityText =
+    config.getRoundedVelocityValueStringForValue ??
+    getRoundedVelocityValueStringForValue;
+  const customUI = heights
+    ? customFeatureInfoUIs?.tsDepths?.({ state, config })
+    : customFeatureInfoUIs?.tsVelocities?.({ state, config });
+  return (
+    <FeatureInfoBox
+      header={
+        heights
+          ? "Wassertiefen im zeitlichen Verlauf"
+          : "Fließgeschwindigkeit im zeitlichen Verlauf"
+      }
+      noValueText={
+        heights
+          ? "Klick in die Karte zur Abfrage der Wassertiefen im zeitlichen Verlauf"
+          : "Klick in die Karte zur Abfrage der simulierten Fließgeschwindigkeiten im zeitlichen Verlauf"
+      }
+      legendObject={
+        (heights ? config.heightsLegend : config.velocityLegend) ?? []
+      }
+      featureValueProcessor={heights ? depthText : velocityText}
+      width="250px"
+      headerValue={values?.[stepIndex]?.value}
+      valueUI={
+        customUI ??
+        (values && (
+          <TimeSeriesChart
+            values={values}
+            toChartValue={
+              heights
+                ? (depth) => Math.round(depth * 100)
+                : (velocity) => Math.round(velocity * 100) / 100
+            }
+            toText={heights ? depthText : velocityText}
+            yTitle={heights ? "Tiefe in cm" : "Geschwindigkeit in m/s"}
+          />
+        ))
       }
       {...{ state, onClose, showModalMenu }}
     />
