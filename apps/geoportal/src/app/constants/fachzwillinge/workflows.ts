@@ -621,7 +621,7 @@ const palm4uWindVolumeCard = (
     `Höhe über dem Boden um, von Dunkelblau am Boden über Gelb und Orange ` +
     `bis Rot in ${String(topM)} Metern. ` +
     `Die Karte muss dafür geneigt sein. ` +
-    `Die Simulation deckt nur einen Quadratkilometer rund um das Rathaus ` +
+    `Die Simulation deckt nur 1,2 mal 1,2 Kilometer rund um das Rathaus ` +
     `ab; außerhalb bleibt die Karte leer.`,
   metaDataText:
     `Grundlage ist dieselbe PALM-4U-Simulation wie beim Windfeld in einer ` +
@@ -1174,8 +1174,8 @@ export const workflowsFachzwilling: FachzwillingRoute = {
             "abspielbare Zeitreihe. " +
             "Sichtbarkeit: öffentlich. " +
             "Nutzung: Zeigt, wo es im Tagesverlauf heiß wird und welche " +
-            "Flächen im Schatten bleiben. Die Simulation deckt nur einen " +
-            "Quadratkilometer rund um das Rathaus ab; außerhalb bleibt die " +
+            "Flächen im Schatten bleiben. Die Simulation deckt nur 1,2 mal 1,2 " +
+            "Kilometer rund um das Rathaus ab; außerhalb bleibt die " +
             "Karte leer.",
           metaDataText:
             "Grundlage ist eine PALM-4U-Simulation aus einer Schulung der " +
@@ -1198,7 +1198,7 @@ export const workflowsFachzwilling: FachzwillingRoute = {
             "Sichtbarkeit: öffentlich. " +
             "Nutzung: Dasselbe Simulationsergebnis wie beim PET-Tagesgang, " +
             "bewertet nach der Skala des Deutschen Wetterdienstes. Die " +
-            "Simulation deckt nur einen Quadratkilometer rund um das " +
+            "Simulation deckt nur 1,2 mal 1,2 Kilometer rund um das " +
             "Rathaus ab; außerhalb bleibt die Karte leer.",
           metaDataText:
             "Grundlage ist eine PALM-4U-Simulation aus einer Schulung der " +
@@ -1223,7 +1223,7 @@ export const workflowsFachzwilling: FachzwillingRoute = {
             "Sichtbarkeit: öffentlich. " +
             "Nutzung: Dasselbe Simulationsergebnis wie beim PET-Tagesgang, " +
             "bewertet nach der international abgestimmten UTCI-Skala. Die " +
-            "Simulation deckt nur einen Quadratkilometer rund um das " +
+            "Simulation deckt nur 1,2 mal 1,2 Kilometer rund um das " +
             "Rathaus ab; außerhalb bleibt die Karte leer.",
           metaDataText:
             "Grundlage ist eine PALM-4U-Simulation aus einer Schulung der " +
@@ -1250,7 +1250,7 @@ export const workflowsFachzwilling: FachzwillingRoute = {
             "Nutzung: Zeigt, wo der Wind zwischen den Gebäuden durchzieht " +
             "und wo er abgebremst wird. Die Animation läuft erst ab einem " +
             "größeren Maßstab, weiter herausgezoomt bleibt die Karte ruhig. " +
-            "Die Simulation deckt nur einen Quadratkilometer rund um das " +
+            "Die Simulation deckt nur 1,2 mal 1,2 Kilometer rund um das " +
             "Rathaus ab; außerhalb bleibt die Karte leer.",
           metaDataText:
             "Grundlage ist dieselbe PALM-4U-Simulation wie bei den " +
