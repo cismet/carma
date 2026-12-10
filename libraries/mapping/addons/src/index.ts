@@ -83,6 +83,9 @@ export {
   useIsCagedAvailable,
   useCageDisabled,
   useCreateBlendLayer,
+  useCreateFlowLayer,
+  useCreateRunoffWater,
+  RunoffWaterTuningPanel,
   FLOW_FIELD_OPTION_DEFAULTS,
   FLOW_FIELD_PARAM_DEFAULTS,
   NO_CAGE_FLAG,
@@ -93,7 +96,15 @@ export type {
   CageIndicatorBadgeConfig,
   FlowFieldParams,
   FlowFieldZoomProfileEntry,
+  FlowLayerHandle,
+  FlowLayerOptions,
   FlowVolumeInfo,
+  RippleSim,
+  RunoffWaterEngine,
+  RunoffWaterHandle,
+  RunoffWaterOptions,
+  RunoffWaterParams,
+  RunoffWaterTuningControl,
   UvCorrection,
 } from "./lib/caged-addons";
 export { ADMIN_MODE_FLAG, useIsAdminMode } from "./lib/admin-mode";
@@ -175,6 +186,7 @@ export {
 
 export {
   FlowField,
+  attachToSharedScene,
   FlowFieldTuningPanel,
   FlowFieldTuningInteractionPanel,
   useFlowFieldActions,

@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { faRandom } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FilterBackdrop, useFilterBackground } from "@carma-mapping/components";
 
 import { starkregenConstants, type DisplayMode, type ValueMode } from "../constants";
 
@@ -9,13 +10,29 @@ const LEFT = 54;
 const TOP = 12;
 const RIGHT_GAP = 12 + 38 + 12;
 
-const CELL: CSSProperties = {
-  textAlign: "center",
-  verticalAlign: "middle",
-  background: "#ffffff",
+/**
+ * One translucent box, always there; the map shows through around the text.
+ * An open panel sits inside it, so the box grows downwards while it is open.
+ * Its own stacking context (`isolation`) puts the connector, drawn at z-index
+ * -1, above the glass and below the row and the panel.
+ */
+const BOX: CSSProperties = {
+  position: "relative",
+  isolation: "isolate",
+  padding: "4px 10px",
+  borderRadius: 10,
+  background: "rgba(255, 255, 255, 0.7)",
   color: "black",
-  opacity: 0.9,
+  pointerEvents: "auto",
 };
+
+const TOP_LINE: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  minHeight: 22,
+};
+
+const SIDE: CSSProperties = { flex: "1 1 0", display: "flex" };
 
 const useWindowWidth = () => {
   const [width, setWidth] = useState(() =>
@@ -37,7 +54,7 @@ const getHashSearch = () => {
 };
 
 const ModeLink = ({ route, label }: { route: string; label: string }) => (
-  <div style={{ float: "right", paddingRight: 10 }}>
+  <div>
     <a
       className="renderAsLink"
       style={{ color: "#337ab7" }}
@@ -52,9 +69,16 @@ const ModeLink = ({ route, label }: { route: string; label: string }) => (
 export type ModeSwitcherProps = {
   displayMode: DisplayMode;
   titleString?: string;
-  additionalControls?: ReactNode;
-  additionalControlsShown?: boolean;
+  /** left in the box, e.g. the switch between max. values and time series */
   additionalControlsToggle?: ReactNode;
+  /** replaces the title text in the middle of the box, e.g. a layer row */
+  rowContent?: ReactNode;
+  /**
+   * Shown under the box while given, joined to the element with the id
+   * `layer-<panelAnchorId>` (a `LayerRow`) by the geoportal's white connector.
+   */
+  panel?: ReactNode;
+  panelAnchorId?: string;
   valueMode: ValueMode;
   possibleModes?: DisplayMode[];
 };
@@ -67,9 +91,10 @@ export type ModeSwitcherProps = {
 export const ModeSwitcher = ({
   displayMode,
   titleString = "cismet Starkregenkarte",
-  additionalControls,
-  additionalControlsShown,
   additionalControlsToggle,
+  rowContent,
+  panel,
+  panelAnchorId,
   valueMode,
   possibleModes = [starkregenConstants.SHOW_HEIGHTS, starkregenConstants.SHOW_VELOCITY],
 }: ModeSwitcherProps) => {
@@ -84,42 +109,51 @@ export const ModeSwitcher = ({
     what = maxValues ? "max. Fließgeschwindigkeiten" : "Fließgeschwindigkeiten im zeitlichen Verlauf";
   }
 
+  const { validBg, filterRef, wrapperRef } = useFilterBackground(
+    panel && panelAnchorId ? panelAnchorId : null
+  );
+
   return (
-    <table
+    <div
       style={{
         width: windowWidth - LEFT - RIGHT_GAP + "px",
-        height: "30px",
         position: "absolute",
         left: LEFT,
         top: TOP,
         zIndex: 555,
-        border: 0,
+        pointerEvents: "none",
       }}
     >
-      <tbody>
-        <tr>
-          <td style={CELL}>
-            <div>
-              {additionalControlsToggle && (
-                <div style={{ float: "left", paddingLeft: 10 }}>{additionalControlsToggle}</div>
-              )}
-              <b>{titleString}: </b> {what}
-              {possibleModes.length > 1 &&
-                (heights ? (
-                  <ModeLink route="fliessgeschwindigkeiten" label="Fließgeschwindigkeiten" />
-                ) : (
-                  <ModeLink route="hoehen" label="Wassertiefen" />
-                ))}
-            </div>
-          </td>
-        </tr>
-        {additionalControls && additionalControlsShown && (
-          <tr>
-            <td style={CELL}>{additionalControls}</td>
-          </tr>
+      <div ref={wrapperRef} style={BOX}>
+        {/* opaque and outlined: the geoportal's 80% white vanishes on the glass */}
+        {validBg && <FilterBackdrop bgData={validBg} color="#ffffff" shadow />}
+        <div style={TOP_LINE}>
+          <div style={{ ...SIDE, justifyContent: "flex-start" }}>
+            {additionalControlsToggle}
+          </div>
+          <div style={{ textAlign: "center" }}>
+            {rowContent ?? (
+              <>
+                <b>{titleString}: </b> {what}
+              </>
+            )}
+          </div>
+          <div style={{ ...SIDE, justifyContent: "flex-end" }}>
+            {possibleModes.length > 1 &&
+              (heights ? (
+                <ModeLink route="fliessgeschwindigkeiten" label="Fließgeschwindigkeiten" />
+              ) : (
+                <ModeLink route="hoehen" label="Wassertiefen" />
+              ))}
+          </div>
+        </div>
+        {panel && (
+          <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 6px" }}>
+            <div ref={filterRef}>{panel}</div>
+          </div>
         )}
-      </tbody>
-    </table>
+      </div>
+    </div>
   );
 };
 

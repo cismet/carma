@@ -1,23 +1,16 @@
 import type { AnnotationsToolbarClassNames } from "@carma-mapping/annotations/runtime";
-import { cn } from "@carma-commons/utils";
+import {
+  LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES,
+  getLayerToolActionButtonClassName,
+} from "@carma-mapping/components";
 
-export const GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES = {
-  base: "px-1.5 flex items-center justify-center text-sm [&_svg]:text-current",
-  active: "!text-[#1677ff] hover:!text-[#1677ff] !shadow-none",
-  inactive: "text-gray-600 hover:!text-gray-500",
-} as const;
+// the row's button look lives in the components lib, which draws the same row
+// for hosts without this app's store
+export const GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES =
+  LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES;
 
-export const getGeoportalLayerToolActionButtonClassName = (
-  active: boolean,
-  className?: string
-) =>
-  cn(
-    GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.base,
-    active
-      ? GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.active
-      : GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.inactive,
-    className
-  );
+export const getGeoportalLayerToolActionButtonClassName =
+  getLayerToolActionButtonClassName;
 
 /**
  * Background of a layer-bar button. While no entry holds an info-view

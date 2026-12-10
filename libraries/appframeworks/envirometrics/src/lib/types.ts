@@ -23,13 +23,19 @@ export type EnvirometricsSimulation = {
   velocityLayer?: string;
   velocityStyle?: string;
   directionsLayer?: string;
+  /** the old map always drew the arrows with "starkregen:direction" */
+  directionStyle?: string;
   /** the layer to draw, when it depends on the state (e.g. the HW-Schutz toggle) */
   getLayer?: (state: EnvirometricsControlState) => string;
   /** the layers to query on a click, when they differ from the drawn one */
   getFeatureInfoLayer?: (state: EnvirometricsControlState) => string;
   depthTimeDimensionLayers?: string[];
   velocityTimeDimensionLayers?: string[];
-  timeDimensionLayerX?: string[];
+  /** what the time slider shows per step, e.g. "00h 05m" */
+  depthTimeDimensionLayerDescriptions?: string[];
+  velocityTimeDimensionLayerDescriptions?: string[];
+  /** minutes since the rain began, one per time step */
+  timeDimensionLayerX?: number[];
   animation?: string;
   animationPrefix?: string;
   animationPostfix?: string;
@@ -93,6 +99,12 @@ export type EnvirometricsControlState = {
   customInfoBoxToggleState?: boolean;
   animationEnabled?: boolean;
   additionalLayers?: string[];
+  /** time series: sub-steps between two steps of the crossfade. Default: 20 */
+  timeseriesIntermediateValuesCount?: number;
+  /** time series: milliseconds per sub-step while playing. Default: 20 */
+  timeseriesAninationNumerator?: number;
+  /** time series: the step the slider starts on. Default: 2 */
+  timeseriesInitialIndex?: number;
   [key: string]: unknown;
 };
 
@@ -103,18 +115,33 @@ export type EnvirometricsSetters = {
   setSelectedSimulation: (index: number) => void;
   setDisplayMode: (mode: DisplayMode) => void;
   setValueMode: (mode: ValueMode) => void;
-  setCurrentFeatureInfoValue: (value: EnvirometricsControlState["currentFeatureInfoValue"]) => void;
-  setCurrentFeatureInfoPosition: (position: [number, number] | undefined) => void;
+  setCurrentFeatureInfoValue: (
+    value: EnvirometricsControlState["currentFeatureInfoValue"]
+  ) => void;
+  setCurrentFeatureInfoPosition: (
+    position: [number, number] | undefined
+  ) => void;
   setFeatureInfoModeActivation: (activated: boolean) => void;
   setCurrentFeatureInfoSelectedSimulation: (index: number | undefined) => void;
-  setCurrentFeatureInfoSelectedDisplayMode: (mode: DisplayMode | undefined) => void;
+  setCurrentFeatureInfoSelectedDisplayMode: (
+    mode: DisplayMode | undefined
+  ) => void;
   setCurrentFeatureInfoSelectedValueMode: (mode: ValueMode | undefined) => void;
   setCustomInfoBoxToggleState: (state: boolean | undefined) => void;
   /** asks the model at a point, as a click in feature info mode does */
   executeFeatureInfoRequest: (latlng: { lat: number; lng: number }) => void;
 };
 
+type CustomFeatureInfoUI = (args: {
+  state: EnvirometricsControlState;
+  config: EnvirometricsConfig;
+}) => ReactNode;
+
 export type CustomFeatureInfoUIs = {
-  maxDepth?: (args: { state: EnvirometricsControlState; config: EnvirometricsConfig }) => ReactNode;
+  maxDepth?: CustomFeatureInfoUI;
+  /** the course in time of the depths, in place of the chart */
+  tsDepths?: CustomFeatureInfoUI;
+  /** the course in time of the velocities, in place of the chart */
+  tsVelocities?: CustomFeatureInfoUI;
   [key: string]: unknown;
 };
