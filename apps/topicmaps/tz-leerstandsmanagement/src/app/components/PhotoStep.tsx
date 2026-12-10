@@ -21,6 +21,8 @@ export interface PhotoGroup<K extends string = string> {
   max: number;
 }
 
+const hasCamera = () => window.matchMedia("(any-pointer: coarse)").matches;
+
 interface PhotoStepProps<K extends string> {
   groups: PhotoGroup<K>[];
   photos: Record<K, CapturedPhoto[]>;
@@ -30,8 +32,8 @@ interface PhotoStepProps<K extends string> {
 
 /**
  * Step 1 of the capture wizard: one card per photo group. The camera tile
- * hands over to the camera app of the phone, the second tile to the photo
- * library.
+ * hands over to the camera app of the phone (touch devices only), the other
+ * tile to the photo library or file picker.
  */
 export const PhotoStep = <K extends string>({
   groups,
@@ -43,6 +45,7 @@ export const PhotoStep = <K extends string>({
   const libraryRef = useRef<HTMLInputElement>(null);
   // both inputs are shared, the group is remembered while the picker is open
   const target = useRef<K>();
+  const camera = hasCamera();
 
   const open = (group: K, input: HTMLInputElement | null) => {
     target.current = group;
@@ -98,18 +101,22 @@ export const PhotoStep = <K extends string>({
               ))}
               {count < group.max && (
                 <>
+                  {camera && (
+                    <button
+                      type="button"
+                      className="ls-photo-tile ls-photo-tile-pri"
+                      onClick={() => open(group.name, cameraRef.current)}
+                      aria-label={`Foto aufnehmen: ${group.label}`}
+                    >
+                      <FontAwesomeIcon icon={faCamera} />
+                      <span>Foto</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="ls-photo-tile ls-photo-tile-pri"
-                    onClick={() => open(group.name, cameraRef.current)}
-                    aria-label={`Foto aufnehmen: ${group.label}`}
-                  >
-                    <FontAwesomeIcon icon={faCamera} />
-                    <span>Foto</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="ls-photo-tile"
+                    className={
+                      "ls-photo-tile" + (camera ? "" : " ls-photo-tile-pri")
+                    }
                     onClick={() => open(group.name, libraryRef.current)}
                     aria-label={`Aus der Mediathek wählen: ${group.label}`}
                   >
@@ -123,14 +130,16 @@ export const PhotoStep = <K extends string>({
         );
       })}
 
-      <input
-        ref={cameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        onChange={onFiles}
-      />
+      {camera && (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={onFiles}
+        />
+      )}
       <input
         ref={libraryRef}
         type="file"

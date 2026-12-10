@@ -867,7 +867,7 @@ export const LeerstandForm = ({
               </Label>
               <input
                 id="ls-flaeche"
-                className="ls-inp"
+                className="ls-inp ls-inp-short"
                 inputMode="decimal"
                 placeholder="optional"
                 value={draft.flaeche}
@@ -881,7 +881,7 @@ export const LeerstandForm = ({
           </Label>
           <input
             id="ls-kaltmiete"
-            className="ls-inp"
+            className="ls-inp ls-inp-short"
             inputMode="decimal"
             placeholder="optional"
             value={draft.kaltmiete}
@@ -940,7 +940,7 @@ export const LeerstandForm = ({
           )}
 
           {multiStorey && (
-            <div className="ls-cond" style={{ marginTop: 18 }}>
+            <div className="ls-cond ls-cond-rows" style={{ marginTop: 18 }}>
               <div className="ls-cond-note">
                 Weil die Ladenfläche über mehr als ein Geschoss geht, brauchen
                 wir noch drei Angaben.
