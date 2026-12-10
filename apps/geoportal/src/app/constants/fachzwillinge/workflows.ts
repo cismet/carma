@@ -621,7 +621,7 @@ const palm4uWindVolumeCard = (
     `Höhe über dem Boden um, von Dunkelblau am Boden über Gelb und Orange ` +
     `bis Rot in ${String(topM)} Metern. ` +
     `Die Karte muss dafür geneigt sein. ` +
-    `Die Simulation deckt nur einen Quadratkilometer rund um das Rathaus ` +
+    `Die Simulation deckt nur 1,2 mal 1,2 Kilometer rund um das Rathaus ` +
     `ab; außerhalb bleibt die Karte leer.`,
   metaDataText:
     `Grundlage ist dieselbe PALM-4U-Simulation wie beim Windfeld in einer ` +
