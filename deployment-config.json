@@ -58,6 +58,27 @@
       },
       "projectPath": "./dist/apps/legals"
     },
+    "cage-showcase": {
+      "deployment": {
+        "manual": {
+          "dev": {
+            "pages": {
+              "org": "carma-dev-deployments",
+              "prj": "cage-showcase"
+            }
+          }
+        },
+        "auto": {
+          "dev": {
+            "pages": {
+              "org": "carma-dev-deployments",
+              "prj": "cage-showcase"
+            }
+          }
+        }
+      },
+      "projectPath": "./dist/apps/cage-showcase"
+    },
     "kulturstadtplan": {
       "deployment": {
         "manual": {
