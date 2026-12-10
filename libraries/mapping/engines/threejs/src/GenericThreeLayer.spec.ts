@@ -11,6 +11,7 @@ import {
   buildGenericLayer,
   type RebuildFn,
   recolorGenericLayer,
+  syncGenericLayerFromSource,
   updateGenericLayerDetail,
 } from "./GenericThreeLayer";
 import type { Carma3dConfig, MappedFeature } from "./types";
@@ -327,5 +328,146 @@ describe("updateGenericLayerDetail", () => {
       expect(merged(layer)).toEqual([0]);
       expect(meshNamed(layer, "crown-coarse-CONICAL").userData["sourceIndices"]).toEqual([1]);
     });
+  });
+});
+
+describe("syncGenericLayerFromSource", () => {
+  type View = { west: number; south: number; east: number; north: number };
+
+  // A view of 0.01° by 0.01°; with 20 % padding the crowns cover 0.002° more
+  // on every side.
+  const VIEW: View = { west: 7.2, south: 51.2, east: 7.21, north: 51.21 };
+  const shifted = (lng: number): View => ({
+    ...VIEW,
+    west: VIEW.west + lng,
+    east: VIEW.east + lng,
+  });
+
+  const setUp = (trees: Array<[number, number]>) => {
+    const state = { view: VIEW, trees, tiles: ["16/1/1"] };
+    const map = {
+      style: {
+        tileManagers: {
+          trees: { getRenderableIds: () => state.tiles },
+        },
+      },
+      querySourceFeatures: vi.fn(() =>
+        state.trees.map(([lng, lat]) => ({
+          id: `${lng}/${lat}`,
+          properties: {},
+          geometry: { type: "Point", coordinates: [lng, lat] },
+        }))
+      ),
+      getTerrain: () => null,
+      getBounds: () => ({
+        getWest: () => state.view.west,
+        getSouth: () => state.view.south,
+        getEast: () => state.view.east,
+        getNorth: () => state.view.north,
+      }),
+      triggerRepaint: vi.fn(),
+    } as unknown as MaplibreMap;
+    const rebuildFn = vi.fn<Parameters<RebuildFn>, ReturnType<RebuildFn>>(
+      buildLatheInstances
+    );
+    const layer = buildGenericLayer(
+      { ...config, viewportPadding: 0.2 },
+      rebuildFn,
+      "trees-3d"
+    );
+    layer.scene = new THREE.Scene();
+    layer.map = map;
+    syncGenericLayerFromSource(map, layer);
+    return {
+      state,
+      layer,
+      rebuildFn,
+      reads: () => vi.mocked(map.querySourceFeatures).mock.calls.length,
+      sync: (sourceChanged: boolean) =>
+        syncGenericLayerFromSource(map, layer, 0, sourceChanged),
+    };
+  };
+
+  const positions = (features: MappedFeature[]) =>
+    features.map((f) => [f.lng, f.lat]);
+
+  it("keeps the crowns without reading the tiles while a move stays inside the area they were built for", () => {
+    const { state, reads, rebuildFn, sync } = setUp([[7.205, 51.205]]);
+
+    state.view = shifted(0.001);
+
+    expect(sync(false)).toBeNull();
+    expect(reads()).toBe(1);
+    expect(rebuildFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the tiles again when a tile came back from the tile cache, which fires no event", () => {
+    const { state, layer, reads, sync } = setUp([[7.205, 51.205]]);
+
+    state.view = shifted(0.001);
+    state.tiles = [...state.tiles, "16/2/1"];
+    state.trees = [...state.trees, [7.211, 51.205]];
+    sync(false);
+
+    expect(reads()).toBe(2);
+    expect(layer._features).toHaveLength(2);
+  });
+
+  it("keeps the crowns when a tile only drops out of the view", () => {
+    const { state, reads, sync } = setUp([[7.205, 51.205]]);
+    state.tiles = ["16/1/1", "16/2/1"];
+    sync(true);
+
+    state.view = shifted(0.001);
+    state.tiles = ["16/1/1"];
+    sync(false);
+
+    expect(reads()).toBe(2);
+  });
+
+  it("builds the crowns for the new view once a move leaves that area", () => {
+    const { state, layer, reads, sync } = setUp([
+      [7.205, 51.205],
+      [7.214, 51.205],
+    ]);
+    expect(positions(layer._features)).toEqual([[7.205, 51.205]]);
+
+    state.view = shifted(0.005);
+    sync(false);
+
+    expect(reads()).toBe(2);
+    expect(positions(layer._features)).toEqual([
+      [7.205, 51.205],
+      [7.214, 51.205],
+    ]);
+  });
+
+  it("reads the tiles again after a tile arrived, inside the area too", () => {
+    const { state, layer, reads, sync } = setUp([[7.205, 51.205]]);
+
+    state.trees = [...state.trees, [7.206, 51.205]];
+    sync(true);
+
+    expect(reads()).toBe(2);
+    expect(layer._features).toHaveLength(2);
+  });
+
+  it("builds anew when other trees arrive in the same number", () => {
+    const { state, layer, rebuildFn, sync } = setUp([[7.205, 51.205]]);
+
+    state.trees = [[7.206, 51.206]];
+    sync(true);
+
+    expect(rebuildFn).toHaveBeenCalledTimes(2);
+    expect(positions(layer._features)).toEqual([[7.206, 51.206]]);
+  });
+
+  it("keeps the crowns when an arriving tile brings no tree inside the area", () => {
+    const { state, rebuildFn, sync } = setUp([[7.205, 51.205]]);
+
+    state.trees = [...state.trees, [7.3, 51.205]];
+
+    expect(sync(true)).toBeNull();
+    expect(rebuildFn).toHaveBeenCalledTimes(1);
   });
 });

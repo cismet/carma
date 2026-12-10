@@ -871,13 +871,14 @@ export function ThreeLayerManager({
     };
 
     /** Sync trees: queries source features and rebuilds tree geometry. */
-    const syncTrees = () => {
+    const syncTrees = (sourceChanged: boolean) => {
       if (!layerRef.current || !map.getSource(config.sourceId)) return;
 
       const result = syncGenericLayerFromSource(
         map,
         layerRef.current,
-        radiusMix
+        radiusMix,
+        sourceChanged
       );
       if (result) notifyGenericThreeLayerContentChanged(map);
       if (result && perfRef) {
@@ -888,7 +889,10 @@ export function ThreeLayerManager({
       }
     };
 
-    let extrusionSyncPending = isExtrusion;
+    // Set by arriving tiles, terrain changes and (re)adding the layer: the next
+    // sync has to read the source again. A plain move leaves it clear, so trees
+    // keep their crowns while the view stays inside the area they cover.
+    let sourceSyncPending = true;
     let syncInFlight = false;
     let rerunRequested = false;
     let sourceSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -913,11 +917,13 @@ export function ThreeLayerManager({
         if (!layerRef.current || !map.getSource(config.sourceId)) return;
 
         if (isExtrusion) {
-          if (!extrusionSyncPending) return;
-          extrusionSyncPending = false;
+          if (!sourceSyncPending) return;
+          sourceSyncPending = false;
           syncBuildings();
         } else {
-          syncTrees();
+          const sourceChanged = sourceSyncPending;
+          sourceSyncPending = false;
+          syncTrees(sourceChanged);
         }
       } finally {
         syncInFlight = false;
@@ -926,16 +932,12 @@ export function ThreeLayerManager({
     };
 
     const requestSync = () => {
-      if (isExtrusion) extrusionSyncPending = true;
+      sourceSyncPending = true;
       void trySync();
     };
 
     const scheduleSourceSync = () => {
-      if (!isExtrusion) {
-        void trySync();
-        return;
-      }
-      extrusionSyncPending = true;
+      sourceSyncPending = true;
       if (sourceSyncTimer) clearTimeout(sourceSyncTimer);
       sourceSyncTimer = setTimeout(() => {
         sourceSyncTimer = null;
@@ -943,13 +945,24 @@ export function ThreeLayerManager({
       }, 500);
     };
 
-    map.on(MAPLIBRE_EVENT.MOVE_END, requestSync);
+    // Buildings are built anew after every move; trees only once the view
+    // leaves the area their crowns cover. A move ends before the frame that
+    // brings the tiles of the new view, and tiles coming back from the tile
+    // cache fire no sourcedata, so trees read after that frame.
+    const syncAfterFrame = () => void trySync();
+    const handleMoveEnd = isExtrusion
+      ? requestSync
+      : () => {
+          map.off(MAPLIBRE_EVENT.RENDER, syncAfterFrame);
+          map.once(MAPLIBRE_EVENT.RENDER, syncAfterFrame);
+        };
+    map.on(MAPLIBRE_EVENT.MOVE_END, handleMoveEnd);
 
     // Idle also follows unrelated style/light changes. Use it only to flush
     // source work that was explicitly marked dirty.
     const handleIdle = isExtrusion
       ? () => {
-          if (extrusionSyncPending && !sourceSyncTimer) void trySync();
+          if (sourceSyncPending && !sourceSyncTimer) void trySync();
         }
       : undefined;
     if (handleIdle) map.on(MAPLIBRE_EVENT.IDLE, handleIdle);
@@ -1009,7 +1022,8 @@ export function ThreeLayerManager({
 
     return () => {
       if (sourceSyncTimer) clearTimeout(sourceSyncTimer);
-      map.off(MAPLIBRE_EVENT.MOVE_END, requestSync);
+      map.off(MAPLIBRE_EVENT.MOVE_END, handleMoveEnd);
+      map.off(MAPLIBRE_EVENT.RENDER, syncAfterFrame);
       if (handleIdle) map.off(MAPLIBRE_EVENT.IDLE, handleIdle);
       map.off("sourcedata", handleSourceData);
       map.off(MAPLIBRE_EVENT.TERRAIN, handleTerrain);
