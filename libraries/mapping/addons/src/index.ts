@@ -108,6 +108,7 @@ export {
 export type { AlwaysOnTopConfig } from "./addons/AlwaysOnTop";
 export {
   getLayerLaunchedAddons,
+  keepUnchangedLaunchedEntries,
   withLayerLaunchedAddons,
   type LayerLaunchedAddon,
 } from "./lib/layer-launched-addons";

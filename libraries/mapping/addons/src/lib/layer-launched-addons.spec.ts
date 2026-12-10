@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { FLOW_FIELD_LAYER_ID } from "../addons/FlowField/flowfield-layer-row";
 import { TIME_SLIDER_LAYER_ID } from "../addons/TimeSlider/timeslider-layer-row";
 import { SHADOW_TEXTURE_LAYER_ID } from "../addons/ShadowTexture/shadow-texture-layer";
-import { getLayerLaunchedAddons } from "./layer-launched-addons";
+import {
+  getLayerLaunchedAddons,
+  keepUnchangedLaunchedEntries,
+} from "./layer-launched-addons";
+import type { AddonEntry } from "./registry";
 
 // the registry reaches the annotation addon, whose excalidraw wants a real
 // canvas the moment it loads
@@ -318,5 +322,49 @@ describe("getLayerLaunchedAddons, traffic style", () => {
         ]),
       ])
     ).toEqual([]);
+  });
+});
+
+describe("keepUnchangedLaunchedEntries", () => {
+  const vehicle = (): AddonEntry => ({
+    addon: "vehicleAnimation",
+    config: {
+      trackUrl: "https://tracks.example.test/line.geojson",
+      sectionShares: [0.5, 0.5],
+    },
+  });
+  const series = (): AddonEntry => ({
+    addon: "timeSlider",
+    config: {
+      wmsUrl: "https://wms.example.test/",
+      layers: ["frame-1"],
+    },
+  });
+
+  it("keeps the fleet's entry when a style launches a time slider next to it", () => {
+    const before = keepUnchangedLaunchedEntries([], [vehicle()]);
+    const after = keepUnchangedLaunchedEntries(before, [vehicle(), series()]);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toEqual(series());
+  });
+
+  it("keeps it again when the time slider leaves", () => {
+    const before = keepUnchangedLaunchedEntries([], [vehicle(), series()]);
+    const after = keepUnchangedLaunchedEntries(before, [vehicle()]);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toBe(before[0]);
+  });
+
+  it("hands over the new entry once its config changed", () => {
+    const before = keepUnchangedLaunchedEntries([], [vehicle()]);
+    const changed: AddonEntry = {
+      addon: "vehicleAnimation",
+      config: {
+        trackUrl: "https://tracks.example.test/line.geojson",
+        sectionShares: [0.25, 0.75],
+      },
+    };
+    const after = keepUnchangedLaunchedEntries(before, [changed]);
+    expect(after[0]).toBe(changed);
   });
 });
