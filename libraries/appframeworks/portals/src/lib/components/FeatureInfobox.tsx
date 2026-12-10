@@ -31,7 +31,6 @@ import { PanoramaPreview } from "./PanoramaPreview";
 
 export interface FeatureInfoboxActions {
   zoomToFeature: () => void;
-  /** set when the feature has a datasheet (`modal` in its control object) */
   openSecondaryInfo?: () => void;
 }
 
@@ -42,7 +41,6 @@ interface InfoboxProps {
   collapsible?: boolean;
   Modal?: React.ComponentType<any> | null;
   libreMap?: maplibregl.Map;
-  /** replaces the default action links; returning undefined keeps them */
   getActionLinks?: (
     feature: unknown,
     actions: FeatureInfoboxActions

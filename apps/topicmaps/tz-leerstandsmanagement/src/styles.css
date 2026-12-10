@@ -1226,25 +1226,30 @@ textarea.ls-inp {
   }
 }
 
-/* ---------- info box action buttons ---------- */
+.ls-infobox-title {
+  position: relative;
+  top: 0;
+  left: -3px;
+}
+
+.ls-infobox-action {
+  position: relative;
+  top: 2px;
+}
 
 .ls-infobox-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: #4a5260;
-  vertical-align: middle;
+  vertical-align: top;
   cursor: pointer;
-}
-
-.ls-infobox-action + .ls-infobox-action {
-  margin-left: 2px;
 }
 
 .ls-infobox-action:hover {
@@ -1257,7 +1262,7 @@ textarea.ls-inp {
 }
 
 .ls-infobox-action:focus-visible {
-  box-shadow: 0 0 0 3px #6c9bd2;
+  outline: 3px solid #6c9bd2;
 }
 
 .ls-infobox-action svg {
