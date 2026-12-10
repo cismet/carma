@@ -47,10 +47,12 @@ export default defineConfig({
     },
   },
 
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [ nxViteTsPaths() ],
-  // },
+  worker: {
+    // Module workers need ES output for their dynamically imported chunks,
+    // and the path aliases they import need the tsconfig paths plugin.
+    format: 'es',
+    plugins: () => [nxViteTsPaths()],
+  },
 
   build: {
     outDir: '../../../dist/envirometrics/wuppertal/rainhazardmap',
