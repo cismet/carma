@@ -1,10 +1,19 @@
-import { Modal, Accordion } from "react-bootstrap";
-import { Descriptions } from "antd";
-import { faInfoCircle } from "@fortawesome/free-solid-svg-icons";
+import type { ReactNode } from "react";
+import { Modal } from "react-bootstrap";
+import {
+  faArrowUpRightFromSquare,
+  faInfoCircle,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import Panel from "react-cismap/commons/Panel";
-import type { LeerstandPhoto, LeerstandProperties } from "./helper/leerstandApi";
-import { formatEuro, kaltmieteProQm, kaltmieteProQmRange } from "./helper/leerstandHelper";
+import type {
+  LeerstandPhoto,
+  LeerstandProperties,
+} from "./helper/leerstandApi";
+import {
+  formatEuro,
+  kaltmieteProQm,
+  kaltmieteProQmRange,
+} from "./helper/leerstandHelper";
 
 interface SecondaryInfoModalProps {
   feature?: { properties?: Partial<LeerstandProperties> };
@@ -13,16 +22,14 @@ interface SecondaryInfoModalProps {
   Footer?: React.ComponentType<{ close: () => void; version: string }>;
 }
 
-const euroOrDash = (value?: number) => (value !== undefined ? formatEuro(value) : "–");
-
 const formatDate = (value?: string | null) => {
-  if (!value) return "–";
+  if (!value) return undefined;
   const d = new Date(value);
   return isNaN(d.getTime()) ? value : d.toLocaleDateString("de-DE");
 };
 
 const formatDateTime = (value?: string | null) => {
-  if (!value) return "–";
+  if (!value) return undefined;
   const d = new Date(value);
   return isNaN(d.getTime())
     ? value
@@ -32,8 +39,57 @@ const formatDateTime = (value?: string | null) => {
       })}`;
 };
 
-const dash = (value: string | number | null | undefined) =>
-  value === null || value === undefined || value === "" ? "–" : String(value);
+const present = (value: ReactNode) =>
+  value !== null && value !== undefined && value !== "";
+
+/** the full URL wraps over many lines, the host name is enough to recognise it */
+const linkLabel = (link: string) => {
+  try {
+    return new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return link;
+  }
+};
+
+const Fact = ({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value?: ReactNode;
+  sub?: ReactNode;
+}) => (
+  <div className="ls-info-fact">
+    <div className="ls-info-fact-k">{label}</div>
+    <div className={"ls-info-fact-v" + (present(value) ? "" : " ls-empty")}>
+      {present(value) ? value : "–"}
+    </div>
+    {present(sub) && <div className="ls-info-fact-sub">{sub}</div>}
+  </div>
+);
+
+const Row = ({ label, value }: { label: string; value?: ReactNode }) => (
+  <div className="ls-row">
+    <div className="ls-row-k">{label}</div>
+    <div className={"ls-row-v" + (present(value) ? "" : " ls-empty")}>
+      {present(value) ? value : "–"}
+    </div>
+  </div>
+);
+
+const Section = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) => (
+  <section className="ls-info-sec">
+    <h3 className="ls-lbl">{title}</h3>
+    {children}
+  </section>
+);
 
 /** datasheet of a Leerstand, opened from the info box (see tzb Modal.tsx) */
 const SecondaryInfoModal = ({
@@ -51,6 +107,25 @@ const SecondaryInfoModal = ({
     groups.set(key, [...(groups.get(key) ?? []), foto]);
   }
 
+  const proQm =
+    p.flaechengroesse != null
+      ? kaltmieteProQm(p.kaltmiete, p.flaechengroesse)
+      : undefined;
+  const proQmText =
+    proQm !== undefined
+      ? formatEuro(proQm)
+      : kaltmieteProQmRange(p.kaltmiete, p.flaeche);
+  const multiStorey = (p.geschosse ?? 0) > 1;
+  const erfasst = [p.erfasser, formatDate(p.erfassungsdatum)]
+    .filter(Boolean)
+    .join(" am ");
+  const geaendert = [
+    p.letzte_aenderung_nutzer,
+    formatDateTime(p.letzte_aenderung_zeit),
+  ]
+    .filter(Boolean)
+    .join(" am ");
+
   return (
     <Modal
       style={{ zIndex: 2900000000 }}
@@ -60,6 +135,7 @@ const SecondaryInfoModal = ({
       onHide={close}
       keyboard={false}
       dialogClassName="modal-dialog-scrollable"
+      className="ls-info"
     >
       <Modal.Header
         style={{
@@ -68,105 +144,142 @@ const SecondaryInfoModal = ({
           padding: "12px 20px",
         }}
       >
-        <Modal.Title style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
+        <Modal.Title
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            margin: 0,
+          }}
+        >
           <FontAwesomeIcon icon={faInfoCircle} style={{ fontSize: "18px" }} />
           <span>Leerstand</span>
         </Modal.Title>
       </Modal.Header>
       <Modal.Body id="myMenu" key="leerstand.secondaryInfo">
-        <div style={{ marginBottom: 20 }}>
-          <h2 style={{ marginTop: 0 }}>
-            {p.nutzungsart ? `Leerstand: ${p.nutzungsart}` : `Leerstand ${p.id ?? ""}`}
-          </h2>
-          <div style={{ fontSize: "16px", color: "#666" }}>
-            {[p.adresse, p.zus_adressangabe].filter(Boolean).join(" · ")}
-          </div>
+        <h2 className="ls-info-title">
+          {p.adresse || `Leerstand ${p.id ?? ""}`}
+        </h2>
+        {p.zus_adressangabe && (
+          <div className="ls-info-subtitle">{p.zus_adressangabe}</div>
+        )}
+
+        <div className="ls-info-facts">
+          <Fact
+            label="Fläche"
+            value={
+              p.flaechengroesse != null
+                ? `${p.flaechengroesse} m²`
+                : p.flaeche?.name
+            }
+            sub={p.flaechengroesse != null ? p.flaeche?.name : undefined}
+          />
+          <Fact
+            label="Nettokaltmiete"
+            value={p.kaltmiete != null ? formatEuro(p.kaltmiete) : undefined}
+            sub={proQmText ? `${proQmText} pro m²` : undefined}
+          />
+          <Fact label="Geschosse" value={p.geschosse} />
+          <Fact
+            label="Verfügbar seit/ab"
+            value={formatDate(p.verfuegbar) ?? "unbekannt"}
+          />
         </div>
 
-        <Accordion style={{ marginBottom: 6 }} defaultActiveKey="0">
-          <Panel header="Objektdaten" eventKey="0" bsStyle="success">
-            <Descriptions column={1} layout="horizontal" bordered size="small">
-              <Descriptions.Item label="Fläche">
-                {[p.flaechengroesse != null ? `${p.flaechengroesse} m²` : null, p.flaeche?.name]
-                  .filter(Boolean)
-                  .join(" · ") || "–"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Nettokaltmiete">
-                {p.kaltmiete != null ? formatEuro(p.kaltmiete) : "–"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Nettokaltmiete pro m²">
-                {p.flaechengroesse != null
-                  ? euroOrDash(kaltmieteProQm(p.kaltmiete, p.flaechengroesse))
-                  : kaltmieteProQmRange(p.kaltmiete, p.flaeche) ?? "–"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Geschosse">{dash(p.geschosse)}</Descriptions.Item>
-              {(p.geschosse ?? 0) > 1 && (
-                <Descriptions.Item label="Rolltreppe / Personenaufzug / Lastenaufzug">
-                  {dash(p.rolltreppe)} / {dash(p.personenaufzug)} / {dash(p.lastenaufzug)}
-                </Descriptions.Item>
-              )}
-              <Descriptions.Item label="Vorherige Nutzungsart">
-                {dash(p.nutzungsart)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Vorherige Nutzung">
-                {dash(p.vorherige_nutzung)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Für Gastronomie interessant">
-                {dash(p.gastronomie)}
-                {p.gastronomie_begruendung ? `: ${p.gastronomie_begruendung}` : ""}
-              </Descriptions.Item>
-              <Descriptions.Item label="Ausstattung">{dash(p.ausstattung)}</Descriptions.Item>
-              <Descriptions.Item label="Sonstige Hinweise">
-                {dash(p.sonstige_hinweise)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Quelle">{dash(p.quelle)}</Descriptions.Item>
-              <Descriptions.Item label="Link">
-                {p.link ? (
-                  <a href={p.link} target="_blank" rel="noreferrer">
-                    {p.link}
-                  </a>
-                ) : (
-                  "–"
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Leerstand seit">
-                {p.leerstand_seit ? formatDate(p.leerstand_seit) : "unbekannt"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Verfügbar seit/ab">
-                {p.verfuegbar ? formatDate(p.verfuegbar) : "unbekannt"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Erfasst">
-                {dash(p.erfasser)} am {formatDate(p.erfassungsdatum)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Letzte Änderung">
-                {dash(p.letzte_aenderung_nutzer)} am {formatDateTime(p.letzte_aenderung_zeit)}
-              </Descriptions.Item>
-            </Descriptions>
-          </Panel>
-        </Accordion>
-
-        <Accordion style={{ marginBottom: 6 }} defaultActiveKey="1">
-          <Panel header="Fotos" eventKey="1" bsStyle="info">
-            {fotos.length === 0 ? (
-              <div style={{ padding: "20px", color: "#999", textAlign: "center" }}>
-                Keine Fotos vorhanden
-              </div>
-            ) : (
-              [...groups.entries()].map(([name, groupFotos]) => (
-                <div key={name} style={{ marginTop: 8 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{name}</div>
-                  <div className="ls-photo-grid">
-                    {groupFotos.map((foto) => (
-                      <a key={foto.link} href={foto.link} target="_blank" rel="noreferrer">
-                        <img src={foto.link} alt={foto.beschreibung ?? name} loading="lazy" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              ))
+        <Section title="Objekt">
+          <div className="ls-rows">
+            <Row label="Vorherige Nutzungsart" value={p.nutzungsart} />
+            <Row label="Vorherige Nutzung" value={p.vorherige_nutzung} />
+            {multiStorey && (
+              <>
+                <Row label="Rolltreppe" value={p.rolltreppe} />
+                <Row label="Personenaufzug" value={p.personenaufzug} />
+                <Row label="Lastenaufzug" value={p.lastenaufzug} />
+              </>
             )}
-          </Panel>
-        </Accordion>
+            <Row
+              label="Für Gastronomie interessant"
+              value={
+                p.gastronomie_begruendung ? (
+                  <>
+                    {p.gastronomie}
+                    <div className="ls-info-note">
+                      {p.gastronomie_begruendung}
+                    </div>
+                  </>
+                ) : (
+                  p.gastronomie
+                )
+              }
+            />
+            <Row label="Ausstattung" value={p.ausstattung} />
+            <Row label="Sonstige Hinweise" value={p.sonstige_hinweise} />
+          </div>
+        </Section>
+
+        <Section title="Vermarktung">
+          <div className="ls-rows">
+            <Row
+              label="Leerstand seit"
+              value={formatDate(p.leerstand_seit) ?? "unbekannt"}
+            />
+            <Row label="Quelle" value={p.quelle} />
+            <Row
+              label="Link"
+              value={
+                p.link && (
+                  <a
+                    href={p.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={p.link}
+                  >
+                    {linkLabel(p.link)}{" "}
+                    <FontAwesomeIcon
+                      icon={faArrowUpRightFromSquare}
+                      style={{ fontSize: "0.8em" }}
+                    />
+                  </a>
+                )
+              }
+            />
+          </div>
+        </Section>
+
+        <Section title={fotos.length ? `Fotos (${fotos.length})` : "Fotos"}>
+          {fotos.length === 0 ? (
+            <div className="ls-note ls-note-plain">Keine Fotos vorhanden</div>
+          ) : (
+            [...groups.entries()].map(([name, groupFotos]) => (
+              <div key={name} className="ls-info-photo-group">
+                <div className="ls-info-photo-title">{name}</div>
+                <div className="ls-info-photos">
+                  {groupFotos.map((foto) => (
+                    <a
+                      key={foto.link}
+                      href={foto.link}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <img
+                        src={foto.link}
+                        alt={foto.beschreibung ?? name}
+                        loading="lazy"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </Section>
+
+        {(erfasst || geaendert) && (
+          <div className="ls-info-meta">
+            {erfasst && <div>Erfasst von {erfasst}</div>}
+            {geaendert && <div>Zuletzt geändert von {geaendert}</div>}
+          </div>
+        )}
       </Modal.Body>
       <Modal.Footer>
         {Footer && <Footer close={close} version={versionString} />}
