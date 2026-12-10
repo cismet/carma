@@ -414,11 +414,9 @@ textarea.ls-inp {
 
 /* ---------- datasheet (info modal) ---------- */
 
-.ls-info {
+.ls-info .modal-body {
   font-family: var(--ls-font);
   color: var(--ls-ink);
-}
-.ls-info .modal-body {
   padding: 20px 20px 24px;
 }
 .ls-info-title {
@@ -510,6 +508,10 @@ textarea.ls-inp {
   font-size: 12px;
   line-height: 1.5;
   color: var(--ls-faint);
+}
+/* the shared footer keeps 30px (inline) for the Ok button, which is hidden here */
+.ls-info .modal-footer td {
+  padding-right: 0 !important;
 }
 /* phone: label above the value, the full width goes to the text */
 @media (max-width: 480px) {
