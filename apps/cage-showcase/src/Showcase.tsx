@@ -69,7 +69,6 @@ function GroupHead({ group }: { group: string }) {
   return (
     <div className="group-head" id={groupId(group)}>
       <h2>{group}</h2>
-      <div className="draft">Einleitung zur Gruppe folgt.</div>
     </div>
   );
 }
