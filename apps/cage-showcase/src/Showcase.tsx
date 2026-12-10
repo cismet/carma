@@ -273,6 +273,9 @@ function ClipVideo({ src, label }: { src: string; label: string }) {
 }
 
 function Demo({ item }: { item: ShowcaseItem }) {
+  if (!item.demo) {
+    return null;
+  }
   if (item.demo.kind === "carousel") {
     return <Carousel slides={item.demo.slides} label={item.title} />;
   }
@@ -341,7 +344,7 @@ function LiveDemo({
 
   const placeholder = (
     <div className="demo-slot">
-      <span>{item.demo.kind === "live" ? item.demo.note : ""}</span>
+      <span>{item.demo?.kind === "live" ? item.demo.note : ""}</span>
     </div>
   );
 
@@ -369,8 +372,9 @@ function Effort({ item }: { item: ShowcaseItem }) {
     );
   }
   const total = item.effortDays;
-  /** still in development: the figure is a lower bound */
-  const atLeast = item.status === "developing" ? "> " : "";
+  /** still in development or growing in use: the figure is a lower bound */
+  const atLeast =
+    item.status === "developing" || item.status === "inUse" ? "> " : "";
   const shares = item.funding ?? [];
   const paid = shares.reduce((sum, s) => sum + s.days, 0);
   const funded = item.status === "freed" ? total : Math.min(paid, total);

@@ -1,3 +1,7 @@
+import aiFrage from "./assets/ai/frage.webp";
+import aiWahlEbene from "./assets/ai/wahl-ebene.webp";
+import arenaDiff from "./assets/arena/arena-diff.webp";
+import arenaStyles from "./assets/arena/arena-styles.webp";
 import treibgutMesh from "./assets/flow/treibgut-mesh.webp";
 import flug from "./assets/pm/flug.jpg";
 import highlighting from "./assets/pm/highlighting.jpg";
@@ -22,7 +26,13 @@ import l4Spielplatz from "./assets/plan/l4-spielplatz.webp";
  * shows "folgt". The licence is the one the item gets once it is freed.
  */
 
-export type ItemStatus = "developing" | "caged" | "funding" | "freed";
+export type ItemStatus =
+  | "developing"
+  | "caged"
+  | "funding"
+  | "freed"
+  /** a tool cismet works with, not offered for release */
+  | "inUse";
 
 export type Slide =
   | { kind: "image"; src: string; caption: string }
@@ -50,14 +60,15 @@ export type ShowcaseItem = {
   /** paragraphs under the demo; undefined shows "Beschreibung folgt" */
   description?: string[];
   /** where the code sits in cage, for the facts block */
-  path: string;
-  demo: Demo;
+  path?: string;
+  /** undefined: no demo block */
+  demo?: Demo;
   license: string;
   /** footnote to the licence, shown under the facts with an asterisk */
   licenseNote?: string;
   /**
    * person-days, 8 h each; undefined until the figure is settled. For an item
-   * still `developing` it is a lower bound and shows as "> n".
+   * still `developing` or `inUse` it is a lower bound and shows as "> n".
    */
   effortDays?: number;
   /**
@@ -73,6 +84,7 @@ export const statusLabel: Record<ItemStatus, string> = {
   caged: "im cage",
   funding: "teilfinanziert, noch im cage",
   freed: "freigegeben, Teil von carma",
+  inUse: "bei cismet im Einsatz",
 };
 
 export const items: ShowcaseItem[] = [
@@ -278,5 +290,76 @@ export const items: ShowcaseItem[] = [
       "Eigene Lizenz nach Vorbild der MIT-Lizenz, mit Pflicht zu einer Plakette „carmaPM“ am Modell oder am Projektor.",
     effortDays: 85,
     status: "caged",
+  },
+  {
+    id: "map-arena",
+    group: "Agenten",
+    title: "Map-Arena",
+    lead: "Trainingsumgebung, in der ein Agent einen Vektorkartenstil an ein vorhandenes Vorbild angleicht.",
+    description: [
+      "Zwei Karten stehen nebeneinander auf derselben Kameraposition: links das Vorbild, etwa ein WMS oder ein anderer Kartenstil, rechts der Kandidat. Ein Agent ändert den Vektorstil des Kandidaten so lange, bis beide Darstellungen gleich aussehen. Die Seite misst an festen Kartenausschnitten, wie ähnlich sich die beiden Bilder sind, und jeder Schritt landet in einer Git-Historie. Wer zuschaut, markiert Stellen auf der Karte, die der Agent als Nächstes angeht, und liest dort seine Antworten.",
+    ],
+    demo: {
+      kind: "carousel",
+      slides: [
+        {
+          kind: "image",
+          src: arenaStyles,
+          caption:
+            "Vorbild und Kandidat am Rathaus Barmen, darunter die Messwerte und beide Stile",
+        },
+        {
+          kind: "image",
+          src: arenaDiff,
+          caption: "Dieselbe Stelle mit den Abweichungen vom Vorbild in Rot",
+        },
+      ],
+    },
+    license: "MIT",
+    effortDays: 20,
+    status: "inUse",
+  },
+  {
+    id: "legion",
+    group: "Agenten",
+    title: "Legion",
+    lead: "Lokale Arbeitsumgebung, in der viele Coding-Agenten gleichzeitig an unserer Software arbeiten.",
+    description: [
+      "Jeder Arbeitsbereich ist ein Ordner, jede Sitzung ein Agent mit eigenem Auftrag: Claude Code, Codex oder ein lokales Modell, auf Wunsch in einem eigenen Git-Worktree. Rückfragen, Freigaben und Planentscheidungen erscheinen als Karten; eine wartende Sitzung färbt sich gold und meldet sich mit einem Ton. Offene Punkte am Ende einer Antwort lassen sich mit einem Klick erledigen, auch direkt aus der Übersicht. Ruhende Sitzungen schlafen und laufen beim nächsten Auftrag weiter, und wird der Kontext voll, übergibt Legion an eine frische Sitzung.",
+      "Neben jeder Sitzung liegt eine Seitenleiste mit Dateibaum und Diffs für jeden Arbeitsschritt, Terminals, Hintergrundprozessen wie Entwicklungsservern und Specula, einem eigenen Browser, den die Agenten steuern und den man live mitbedienen kann. Erzeugte Dateien und Links legen die Sitzungen in eine Ablage über dem Eingabefeld.",
+      "Ein Arbeitsbereich kann zum Assistenten werden, mit Posteingang, geplanten Aufgaben und Aufgabenlisten. Legion läuft als Desktop-App auf dem eigenen Rechner und ist nach Kopplung per QR-Code auch vom Smartphone aus erreichbar.",
+    ],
+    license: "MIT",
+    effortDays: 50,
+    status: "inUse",
+  },
+  {
+    id: "carma-ai",
+    group: "Agenten",
+    title: "carmaAI",
+    lead: "Anbindung von KI-Assistenten an unsere Produkte, zuerst an das Geoportal.",
+    description: [
+      "carmaAI stellt einen MCP-Server bereit, über den ein KI-Assistent wie Claude das Geoportal bedient: Karten im Katalog suchen, Adressen und Orte finden, Sachdaten an einer Stelle abfragen, Kartenlinks erzeugen, Zusatzmodule starten sowie Workflows speichern und ausführen. Die Werkzeuge liegen in einer gemeinsamen Bibliothek, so dass weitere Zugänge dazukommen können, etwa ein Assistent direkt in der Anwendung.",
+      "Im Beispiel soll der Assistent die letzte Wahl in Wuppertal nach Stadtbezirken aufbereiten. Er holt die Ergebnisse der Bezirksvertretungswahl 2025 und legt daraus eine eigene Ebene an: stärkste Partei als Flächenfarbe, Stimmenanteile als Kreisdiagramm je Bezirk, dazu eine Tabelle im Chat.",
+    ],
+    demo: {
+      kind: "carousel",
+      slides: [
+        {
+          kind: "image",
+          src: aiFrage,
+          caption: "Die Frage an den Assistenten, neben dem Geoportal",
+        },
+        {
+          kind: "image",
+          src: aiWahlEbene,
+          caption:
+            "Die Antwort: Bezirksvertretungswahl 2025 als eigene Ebene, mit Tabelle im Chat",
+        },
+      ],
+    },
+    license: "MIT",
+    effortDays: 20,
+    status: "developing",
   },
 ];
