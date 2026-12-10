@@ -21,7 +21,7 @@ import { MapStyle3d, type MapStyle3dConfig } from "../addons/MapStyle3d";
 import { AddonManager, type AddonManagerConfig } from "../addons/AddonManager";
 import { Attribution, type AttributionConfig } from "../addons/Attribution";
 import type { AddonOverridesState } from "./addon-overrides";
-import type { AddonMapView } from "./addon-map-views";
+import { ADDON_MAP_VIEW, type AddonMapView } from "./addon-map-views";
 import {
   CameraRestriction,
   type CameraRestrictionConfig,
@@ -159,6 +159,13 @@ import {
   type ZoomToExtentConfig,
 } from "../addons/ZoomToExtent";
 import { CameraOrbit, type CameraOrbitConfig } from "../addons/CameraOrbit";
+import {
+  TiltShift,
+  TiltShiftControl,
+  type TiltShiftConfig,
+  type TiltShiftControlConfig,
+  type TiltShiftState,
+} from "../addons/TiltShift";
 import type { AlwaysOnTopConfig } from "../addons/AlwaysOnTop";
 import type { SwitchOnConfig } from "../addons/SwitchOn";
 import type { ConditionalLayerConfig } from "../addons/ConditionalLayer";
@@ -283,6 +290,14 @@ export type AddonConfigMap = {
   /** turns the MapLibre camera around the middle of the current view */
   cameraOrbit: CameraOrbitConfig;
   /**
+   * Tilt-shift ("miniature") look: blurred bands above and below a sharp
+   * strip, screen space only, 3D view only. On while mounted, so switched
+   * like any addon; tuned only with `?ff=debug`.
+   */
+  tiltShift: TiltShiftConfig;
+  /** the button that switches the `tiltShift` addon on and off */
+  tiltShiftControl: TiltShiftControlConfig;
+  /**
    * Declared on a layer to keep it above the others; the host does the
    * stacking, so there is nothing to mount.
    */
@@ -403,6 +418,12 @@ export type AddonStateMap = {
   shadowDate: ShadowDateState;
   shadowTexture: ShadowTextureState;
   modelCollection: ModelCollectionState;
+  /**
+   * the miniature look: on or off, whether the addon is mounted, the strip and
+   * the blur; see `TiltShift`. Read by the layer-bar row and the ribbon, which
+   * sit in the host's tree rather than in the addon's.
+   */
+  tiltShift: TiltShiftState;
 };
 
 export type AddonStateKey = keyof AddonStateMap;
@@ -582,6 +603,12 @@ export type AddonRegistryEntry<K extends AddonKind = AddonKind> = {
   perTarget?: boolean;
   /** Render this target-bound component inside the host's secondary view. */
   targetPlacement?: AddonTargetPlacement;
+  /**
+   * The views the kind belongs to when its entry names none, which is always
+   * the case for a kind switched on without a declaration (addon manager,
+   * a button, the assistant). An entry's own `mapViews` wins.
+   */
+  mapViews?: readonly AddonMapView[];
   /** state channels this addon writes (headless producers declare these) */
   provides?: readonly AddonStateKey[];
   /**
@@ -720,6 +747,16 @@ export const addonRegistry: {
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
   cameraOrbit: { Component: CameraOrbit },
+  // the look is on while it is mounted, and only the 3D view is tilted
+  tiltShift: {
+    Component: TiltShift,
+    provides: ["tiltShift"],
+    mapViews: [ADDON_MAP_VIEW.THREE_D],
+  },
+  tiltShiftControl: {
+    Component: TiltShiftControl,
+    mapViews: [ADDON_MAP_VIEW.THREE_D],
+  },
   alwaysOnTop: { perTarget: true },
   switchOn: { perTarget: true },
   conditionalLayer: { perTarget: true },

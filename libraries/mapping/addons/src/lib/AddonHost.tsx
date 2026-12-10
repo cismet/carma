@@ -82,7 +82,13 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
   const entries = useMemo(
     () =>
       applyAddonOverrides(resolveAddonEntries(addons), overrides).filter(
-        (entry) => isAddonInMapView(entry, mapView)
+        (entry) =>
+          isAddonInMapView(
+            {
+              mapViews: entry.mapViews ?? addonRegistry[entry.kind].mapViews,
+            },
+            mapView
+          )
       ),
     [addons, overrides, mapView]
   );

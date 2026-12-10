@@ -260,6 +260,26 @@ export {
   type UseFloodLayerRowOptions,
 } from "./addons/FloodSimulation";
 export {
+  TiltShift,
+  TiltShiftControl,
+  TiltShiftPanel,
+  TiltShiftInteractionPanel,
+  useTiltShiftActions,
+  useTiltShiftDebug,
+  useTiltShiftLayerRow,
+  TILT_SHIFT_ICON_COLOR,
+  TILT_SHIFT_LAYER,
+  TILT_SHIFT_LAYER_ID,
+  TILT_SHIFT_LOOK_BOUNDS,
+  TILT_SHIFT_LOOK_DEFAULT,
+  TILT_SHIFT_TOOLS_INTERACTION_ID,
+  type TiltShiftConfig,
+  type TiltShiftControlConfig,
+  type TiltShiftLook,
+  type TiltShiftState,
+  type UseTiltShiftLayerRowOptions,
+} from "./addons/TiltShift";
+export {
   TrafficAnimation,
   TrafficInteractionPanel,
   useTrafficAnimationActions,

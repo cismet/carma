@@ -60,6 +60,8 @@ export const SWITCHABLE_KINDS = [
   "visibleFeatureStatsSource",
   "visibleFeatureStatsPanel",
   "timeSlider",
+  "tiltShift",
+  "tiltShiftControl",
   "cageIndicatorBadge",
 ] as const satisfies readonly BareAddonKind[];
 
@@ -87,6 +89,30 @@ export const isHostMountedKind = (kind: AddonKind): boolean =>
 export const isImplementedKind = (kind: AddonKind): boolean => {
   const entry = addonRegistry[kind];
   return !!entry.trigger || !!entry.Component || !!entry.perTarget;
+};
+
+/**
+ * The overrides after switching one kind on or off. Both lists are written on
+ * every switch: switching a declared kind off suspends it, switching it on
+ * again only has to drop that suspension, and the same in reverse for an
+ * undeclared kind. Keeping both in one update avoids a kind that is suspended
+ * and enabled at once.
+ */
+export const toggleAddonOverride = (
+  previous: AddonOverridesState,
+  kind: AddonKind,
+  on: boolean
+): AddonOverridesState => {
+  const suspended = new Set(previous.suspended);
+  const enabled = new Set(previous.enabled);
+  if (on) {
+    suspended.delete(kind);
+    enabled.add(kind);
+  } else {
+    enabled.delete(kind);
+    suspended.add(kind);
+  }
+  return { suspended: [...suspended], enabled: [...enabled] };
 };
 
 /** the route's entries as the host should mount them, overrides applied */
