@@ -330,11 +330,21 @@ textarea.ls-inp {
   font-weight: 600;
 }
 .ls-cond {
+  position: relative;
   margin-top: 14px;
-  border-left: 3px solid var(--ls-navy);
   background: var(--ls-navy-tint);
   border-radius: 0 12px 12px 0;
-  padding: 14px 16px;
+  padding: 14px 16px 14px 19px;
+}
+.ls-cond::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ls-navy);
 }
 .ls-cond-title {
   font-size: 15px;
@@ -1628,7 +1638,7 @@ textarea.ls-inp {
 .ls-wizc .ls-cond {
   margin-top: 12px;
   border-radius: 0 10px 10px 0;
-  padding: 14px 16px;
+  padding: 14px 16px 14px 19px;
 }
 .ls-wizc .ls-cond-title {
   font-size: 13.5px;
@@ -1653,8 +1663,10 @@ textarea.ls-inp {
 .ls-wizc .ls-cond-month {
   margin-top: 10px;
   padding: 0;
-  border: none;
   background: none;
+}
+.ls-wizc .ls-cond-month::before {
+  display: none;
 }
 .ls-wizc .ls-cond-month .ls-cond-title {
   display: none;
