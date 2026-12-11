@@ -210,22 +210,18 @@ interface Draft {
 const STEPS = [
   {
     title: "Fotos vom Rundgang",
-    short: "Fotos",
     hint: "Außen, links und rechts brauchen je mindestens ein Foto, innen ist freiwillig.",
   },
   {
     title: "Objekt und Fläche",
-    short: "Objekt",
     hint: "Angaben zur Ladenfläche. Der Vorschlag aus ALKIS ist überschreibbar.",
   },
   {
     title: "Verfügbarkeit und Quelle",
-    short: "Verfügbarkeit",
     hint: "Seit wann steht die Fläche leer, wann ist sie frei und woher stammt die Information?",
   },
   {
     title: "Prüfen und speichern",
-    short: "Prüfen",
     hint: "Letzter Blick vor dem Speichern.",
   },
 ];
@@ -901,7 +897,7 @@ export const LeerstandForm = ({
       )}
 
       <Field>
-        <Label htmlFor="ls-kaltmiete">Nettokaltmiete pro Monat</Label>
+        <Label htmlFor="ls-kaltmiete">Nettokaltmiete in € pro Monat</Label>
         <div className="ls-inp-unit ls-inp-short">
           <input
             id="ls-kaltmiete"
@@ -911,7 +907,6 @@ export const LeerstandForm = ({
             value={draft.kaltmiete}
             onChange={(e) => set("kaltmiete", e.target.value)}
           />
-          <span>€</span>
         </div>
         <div className={"ls-help" + (kaltmieteInvalid ? " ls-help-bad" : "")}>
           {kaltmieteInvalid ? (
@@ -925,7 +920,7 @@ export const LeerstandForm = ({
       </Field>
 
       <Field>
-        <Label required>Geschosse der Ladenfläche</Label>
+        <Label required>Anzahl Geschosse (Ladenfläche)</Label>
         <div className="ls-stepper">
           <button
             type="button"
@@ -1235,11 +1230,7 @@ export const LeerstandForm = ({
               onClick={() => goTo(m.step)}
             >
               <span>{m.label}</span>
-              <span>
-                {isDesktop
-                  ? `${STEPS[m.step].short} →`
-                  : `Schritt ${m.step + 1}`}
-              </span>
+              <span>Schritt {m.step + 1}</span>
             </button>
           ))}
         </div>
@@ -1333,7 +1324,7 @@ export const LeerstandForm = ({
       trimmed(adresse) ??
       (draft.adresse === undefined && adresseLoading
         ? "Adresse wird gesucht …"
-        : "ohne Adresse");
+        : "–");
     return (
       <Modal
         show
@@ -1353,12 +1344,7 @@ export const LeerstandForm = ({
             <div className="ls-wizc-title">{title}</div>
             <div className="ls-wizc-sub">
               <FontAwesomeIcon icon={faLocationDot} />
-              <span>
-                {shownAdresse} ·{" "}
-                {editing
-                  ? `erfasst von ${existing.erfasser ?? "?"}`
-                  : `Erfassung durch ${user}`}
-              </span>
+              <span>{shownAdresse}</span>
             </div>
           </div>
           <button
@@ -1408,10 +1394,6 @@ export const LeerstandForm = ({
                 </button>
               );
             })}
-            <div className="ls-wizc-nav-note">
-              Alles auf einer Seite. Pflichtangaben sind markiert, gespeichert
-              wird unten.
-            </div>
           </nav>
 
           <div className="ls-wizc-scroll" ref={bodyRef}>
@@ -1445,13 +1427,13 @@ export const LeerstandForm = ({
             >
               <FontAwesomeIcon icon={faCircleExclamation} />
               {missing.length === 1
-                ? "1 Pflichtangabe fehlt"
-                : `${missing.length} Pflichtangaben fehlen`}{" "}
-              · zur ersten springen
+                ? "Eine Pflichtangabe fehlt noch"
+                : `${missing.length} Pflichtangaben fehlen noch`}
             </button>
           ) : (
             <span className="ls-wizc-status ls-wizc-status-ok">
-              <FontAwesomeIcon icon={faCheck} /> Alle Pflichtangaben vollständig
+              <FontAwesomeIcon icon={faCheck} /> Alle Pflichtangaben sind
+              vollständig.
             </span>
           )}
           <span className="ls-spacer" />
