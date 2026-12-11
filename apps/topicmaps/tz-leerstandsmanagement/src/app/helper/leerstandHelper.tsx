@@ -187,6 +187,13 @@ export const parseLeerstandProperties = (
     }
   }
   if (!Array.isArray(props.fotos)) props.fotos = [];
+  if (typeof props.flaeche === "string") {
+    try {
+      props.flaeche = JSON.parse(props.flaeche);
+    } catch {
+      props.flaeche = null;
+    }
+  }
   return props as unknown as LeerstandProperties;
 };
 
