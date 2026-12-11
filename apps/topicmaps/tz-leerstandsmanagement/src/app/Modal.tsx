@@ -309,7 +309,7 @@ const SecondaryInfoModal = ({
         <KV label="Vorherige Nutzungsart">{p.nutzungsart}</KV>
         <KV label="Vorherige Nutzung">{p.vorherige_nutzung}</KV>
       </Card>
-      <Card icon={faTag} title="Vermarktung">
+      <Card icon={faTag} title="Verfügbarkeit">
         <KV label="Leerstand seit">
           {formatDate(p.leerstand_seit) ?? "unbekannt"}
         </KV>
@@ -326,7 +326,7 @@ const SecondaryInfoModal = ({
           )}
         </KV>
       </Card>
-      <Card icon={faElevator} title="Erschließung">
+      <Card icon={faElevator} title="Aufzüge">
         {multiStorey ? (
           <>
             <KV label="Rolltreppe">
