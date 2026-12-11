@@ -66,6 +66,7 @@ export {
 export { GenericInfoBoxFromFeature } from "./lib/components/GenericInfoBoxFromFeature.tsx";
 export { ContactMailButton } from "./lib/components/ContactMailButton.tsx";
 export { FeatureInfobox } from "./lib/components/FeatureInfobox.tsx";
+export type { FeatureInfoboxActions } from "./lib/components/FeatureInfobox.tsx";
 export { PanoramaLightBox } from "./lib/components/PanoramaLightBox.tsx";
 export { PanoramaViewer } from "./lib/components/PanoramaViewer.tsx";
 export type {

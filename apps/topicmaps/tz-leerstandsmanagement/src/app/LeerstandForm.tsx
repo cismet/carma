@@ -1,15 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DatePicker } from "antd";
 import { Modal } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpFromBracket,
+  faArrowUpRightFromSquare,
+  faCheck,
   faCircleCheck,
+  faCircleExclamation,
+  faLink,
+  faLocationDot,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import dayjs, { type Dayjs } from "dayjs";
 import type { LngLat, Utm } from "./helper/geo";
 import type { BuildingInfo } from "./helper/leerstandHelper";
+import {
+  flaecheIdOfQm,
+  formatEuro,
+  kaltmieteProQm,
+  kaltmieteProQmRange,
+  isLinkReachable,
+  parseLink,
+} from "./helper/leerstandHelper";
 import { fetchLocationInfo, type LocationInfo } from "./helper/locationInfo";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import {
@@ -22,11 +35,18 @@ import {
   type Lookups,
 } from "./helper/lookups";
 import { compressImage, uploadPhoto } from "./helper/photoUpload";
-import { saveLeerstand, type NewLeerstandPhoto } from "./helper/leerstandApi";
-import { describeError, inStep } from "./helper/request";
+import {
+  saveLeerstand,
+  updateLeerstand,
+  type LeerstandInput,
+  type LeerstandPhoto,
+  type LeerstandProperties,
+  type NewLeerstandPhoto,
+} from "./helper/leerstandApi";
+import { describeError, describeErrorParts, inStep } from "./helper/request";
 import { buildErrorReport } from "./helper/errorReport";
 import { CopyReportButton } from "./components/CopyReportButton";
-import { Chips, Label, OptionList } from "./components/formPieces";
+import { Chips, Field, Label, OptionList } from "./components/formPieces";
 import {
   PhotoStep,
   type CapturedPhoto,
@@ -45,6 +65,7 @@ interface LeerstandFormProps {
   user: string;
   point: PlacedPoint;
   lookups: Lookups;
+  existing?: LeerstandProperties;
   onSaved: (id: number) => void;
   onCancel: () => void;
 }
@@ -86,29 +107,88 @@ const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
   },
 ];
 
-/** size class from #4137, derived from the entered area (no separate field) */
-export const sizeClass = (qm?: number | null) => {
-  if (qm === null || qm === undefined || isNaN(qm)) return undefined;
-  if (qm < 100) return "kleiner 100 m²";
-  if (qm < 200) return "100–199 m²";
-  if (qm < 400) return "200–399 m²";
-  if (qm < 800) return "400–799 m²";
-  return "größer 800 m²";
-};
+const SHOW_EXACT_FLAECHE = false;
 
-type VerfuegbarModus = "sofort" | "unbekannt" | "monat";
+type DatumModus = "sofort" | "unbekannt" | "monat";
 
-const VERFUEGBAR_OPTIONS: { value: VerfuegbarModus; label: string }[] = [
+const DATUM_OPTIONS: { value: DatumModus; label: string }[] = [
   { value: "sofort", label: "sofort (heute)" },
   { value: "monat", label: "Monat/Jahr" },
   { value: "unbekannt", label: "unbekannt" },
 ];
 
+const datumFromStored = (stored: string | null) => {
+  const date = stored ? dayjs(stored) : undefined;
+  return date?.isValid()
+    ? { modus: "monat" as const, monat: date }
+    : { modus: "unbekannt" as const, monat: undefined };
+};
+
+const storedDatumOf = (
+  modus: DatumModus,
+  monat: Dayjs | undefined,
+  stored: string | null | undefined
+): string | null => {
+  if (modus === "sofort") return dayjs().format("YYYY-MM-DD");
+  if (modus !== "monat" || !monat) return null;
+  if (stored && monat.isSame(dayjs(stored), "month")) return stored;
+  return monat.startOf("month").format("YYYY-MM-DD");
+};
+
+const datumText = (modus: DatumModus, monat: Dayjs | undefined) =>
+  modus === "sofort"
+    ? "sofort (heute)"
+    : modus === "monat"
+    ? monat?.format("MM/YYYY") ?? "Monat fehlt"
+    : "unbekannt";
+
+const MONTH_FORMATS = ["MM/YYYY", "M/YYYY", "MM.YYYY", "M.YYYY", "MMYYYY"];
+
+const DatumField = ({
+  label,
+  modus,
+  monat,
+  onModus,
+  onMonat,
+  noFuture,
+}: {
+  label: string;
+  modus: DatumModus;
+  monat?: Dayjs;
+  onModus: (modus: DatumModus) => void;
+  onMonat: (monat: Dayjs | undefined) => void;
+  noFuture?: boolean;
+}) => (
+  <>
+    <Label required>{label}</Label>
+    <Chips seg options={DATUM_OPTIONS} value={modus} onChange={onModus} />
+    {modus === "monat" && (
+      <div className="ls-cond ls-cond-month">
+        <div className="ls-cond-title">Monat und Jahr</div>
+        <DatePicker
+          className="ls-month"
+          picker="month"
+          format={MONTH_FORMATS}
+          placeholder="MM/JJJJ"
+          disabledDate={
+            noFuture ? (d) => d.isAfter(dayjs(), "month") : undefined
+          }
+          value={monat}
+          onChange={(value) => onMonat(value ?? undefined)}
+        />
+      </div>
+    )}
+  </>
+);
+
 interface Draft {
   photos: Record<PhotoField, CapturedPhoto[]>;
+  adresse?: string;
   zus_adressangabe: string;
+  flaecheId?: number;
   /** as typed, a decimal comma is fine */
   flaeche: string;
+  kaltmiete: string;
   geschosse?: number;
   rolltreppe?: number;
   personenaufzug?: number;
@@ -121,7 +201,9 @@ interface Draft {
   sonstige_hinweise: string;
   quelle?: string;
   link: string;
-  verfuegbarModus: VerfuegbarModus;
+  leerstandSeitModus: DatumModus;
+  leerstandSeitMonat?: Dayjs;
+  verfuegbarModus: DatumModus;
   verfuegbarMonat?: Dayjs;
 }
 
@@ -136,9 +218,12 @@ const STEPS = [
   },
   {
     title: "Verfügbarkeit und Quelle",
-    hint: "Wann ist die Fläche frei und woher stammt die Information?",
+    hint: "Seit wann steht die Fläche leer, wann ist sie frei und woher stammt die Information?",
   },
-  { title: "Prüfen und speichern", hint: "Letzter Blick vor dem Speichern." },
+  {
+    title: "Prüfen und speichern",
+    hint: "Letzter Blick vor dem Speichern.",
+  },
 ];
 
 const parseFlaeche = (text: string) => {
@@ -146,8 +231,23 @@ const parseFlaeche = (text: string) => {
   return isNaN(value) || value <= 0 ? undefined : value;
 };
 
+const parseEuro = (text: string) => {
+  let s = text.replace(/[\s€]/g, "");
+  if (s === "") return undefined;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  const value = Number(s);
+  return isNaN(value) || value < 0 ? undefined : value;
+};
+
 const trimmed = (text: string) =>
   text.trim() === "" ? undefined : text.trim();
+
+const linkText = (href: string) => {
+  const url = new URL(href);
+  const rest = url.pathname + url.search + url.hash;
+  return url.hostname.replace(/^www\./, "") + (rest === "/" ? "" : rest);
+};
 
 const lookupOptions = (entries: LookupEntry[]) =>
   entries.map((e) => ({ value: e.id, label: e.name }));
@@ -157,46 +257,128 @@ const nameOf = (entries: LookupEntry[], id?: number) =>
 
 let photoCounter = 0;
 
+const emptyDraft = (geschosse?: number): Draft => ({
+  photos: {
+    fotosAussen: [],
+    fotosLinks: [],
+    fotosRechts: [],
+    fotosInnen: [],
+  },
+  adresse: undefined,
+  zus_adressangabe: "",
+  flaeche: "",
+  kaltmiete: "",
+  geschosse,
+  vorherige_nutzung: "",
+  gastronomie_begruendung: "",
+  ausstattung: "",
+  sonstige_hinweise: "",
+  link: "",
+  leerstandSeitModus: "sofort",
+  verfuegbarModus: "sofort",
+});
+
+const storedPhotoId = (photo: LeerstandPhoto) => `ls_foto_${photo.fotoId}`;
+
+const draftFromExisting = (
+  existing: LeerstandProperties,
+  lookups: Lookups
+): Draft => {
+  const draft = emptyDraft(existing.geschosse ?? undefined);
+  for (const group of PHOTO_GROUPS) {
+    draft.photos[group.name] = existing.fotos
+      .filter((f) => f.artKey === group.artKey)
+      .map((f) => ({ id: storedPhotoId(f), url: f.link }));
+  }
+  const leerstandSeit = datumFromStored(existing.leerstand_seit);
+  const verfuegbar = datumFromStored(existing.verfuegbar);
+  return {
+    ...draft,
+    adresse: existing.adresse ?? undefined,
+    zus_adressangabe: existing.zus_adressangabe ?? "",
+    flaecheId:
+      existing.flaeche?.id ??
+      flaecheIdOfQm(lookups.flaeche, existing.flaechengroesse),
+    flaeche:
+      existing.flaechengroesse != null
+        ? String(existing.flaechengroesse).replace(".", ",")
+        : "",
+    kaltmiete:
+      existing.kaltmiete != null
+        ? String(existing.kaltmiete).replace(".", ",")
+        : "",
+    rolltreppe: existing.rolltreppe_id ?? undefined,
+    personenaufzug: existing.personenaufzug_id ?? undefined,
+    lastenaufzug: existing.lastenaufzug_id ?? undefined,
+    vorherige_nutzungsart: existing.nutzungsart_id ?? undefined,
+    vorherige_nutzung: existing.vorherige_nutzung ?? "",
+    gastronomie: existing.gastronomie_id ?? undefined,
+    gastronomie_begruendung: existing.gastronomie_begruendung ?? "",
+    ausstattung: existing.ausstattung ?? "",
+    sonstige_hinweise: existing.sonstige_hinweise ?? "",
+    quelle: existing.quelle ?? undefined,
+    link: existing.link ?? "",
+    leerstandSeitModus: leerstandSeit.modus,
+    leerstandSeitMonat: leerstandSeit.monat,
+    verfuegbarModus: verfuegbar.modus,
+    verfuegbarMonat: verfuegbar.monat,
+  };
+};
+
+const sameDraft = (a: Draft, b: Draft) => {
+  const { photos: pa, verfuegbarMonat: ma, leerstandSeitMonat: la, ...ra } = a;
+  const { photos: pb, verfuegbarMonat: mb, leerstandSeitMonat: lb, ...rb } = b;
+  const photoIds = (photos: Draft["photos"]) =>
+    PHOTO_GROUPS.map((g) => photos[g.name].map((p) => p.id).join(",")).join(
+      "|"
+    );
+  return (
+    photoIds(pa) === photoIds(pb) &&
+    ma?.format("YYYY-MM") === mb?.format("YYYY-MM") &&
+    la?.format("YYYY-MM") === lb?.format("YYYY-MM") &&
+    (Object.keys(ra) as (keyof typeof ra)[]).every((k) => ra[k] === rb[k]) &&
+    Object.keys(ra).length === Object.keys(rb).length
+  );
+};
+
 export const LeerstandForm = ({
   jwt,
   user,
   point,
   lookups,
+  existing,
   onSaved,
   onCancel,
 }: LeerstandFormProps) => {
   const building = point.building;
   const suggestedStoreys = building?.geschosseOberirdisch ?? undefined;
+  const editing = existing !== undefined;
+  const title = editing ? "Leerstand bearbeiten" : "Leerstand erfassen";
 
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>(() => ({
-    photos: {
-      fotosAussen: [],
-      fotosLinks: [],
-      fotosRechts: [],
-      fotosInnen: [],
-    },
-    zus_adressangabe: "",
-    flaeche: "",
-    geschosse: suggestedStoreys,
-    vorherige_nutzung: "",
-    gastronomie_begruendung: "",
-    ausstattung: "",
-    sonstige_hinweise: "",
-    link: "",
-    verfuegbarModus: "sofort",
-  }));
+  const [initialDraft] = useState<Draft>(() =>
+    existing
+      ? draftFromExisting(existing, lookups)
+      : emptyDraft(suggestedStoreys)
+  );
+  const [draft, setDraft] = useState<Draft>(initialDraft);
   const [info, setInfo] = useState<LocationInfo>();
   const [infoLoading, setInfoLoading] = useState(true);
+  const [infoFailed, setInfoFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [saveError, setSaveError] = useState<{
-    message: string;
+    lead: string;
+    reason: string;
     report: string;
   }>();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [linkBlurred, setLinkBlurred] = useState(false);
+  const [linkCheck, setLinkCheck] = useState<{ url: string; ok: boolean }>();
   const bodyRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
+  const sectionRefs = useRef<(HTMLElement | null)[]>([]);
+  const [activeSection, setActiveSection] = useState(0);
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
   const uploaded = useRef(new Map<string, string>());
   const saveAttempts = useRef(0);
@@ -211,17 +393,46 @@ export const LeerstandForm = ({
     draft.gastronomie !== undefined && draft.gastronomie === gastronomieJaId;
   const multiStorey = (draft.geschosse ?? 0) > 1;
   const flaeche = parseFlaeche(draft.flaeche);
+  const kaltmiete = parseEuro(draft.kaltmiete);
+  const kaltmieteInvalid =
+    draft.kaltmiete.trim() !== "" && kaltmiete === undefined;
+  const link = parseLink(draft.link);
+  const linkInvalid = link === undefined;
+  const linkUnreachable = !!link && linkCheck?.url === link && !linkCheck.ok;
+  const linkBad = linkInvalid || linkUnreachable;
+  const showLinkError = (linkInvalid && linkBlurred) || linkUnreachable;
+  const flaecheKlasse = lookups.flaeche.find((k) => k.id === draft.flaecheId);
+  const proQm =
+    flaeche !== undefined ? kaltmieteProQm(kaltmiete, flaeche) : undefined;
+  const proQmText =
+    proQm !== undefined
+      ? formatEuro(proQm)
+      : kaltmieteProQmRange(kaltmiete, flaecheKlasse);
+
+  const setFlaecheId = (id: number) =>
+    setDraft((d) => ({
+      ...d,
+      flaecheId: id,
+      flaeche:
+        flaecheIdOfQm(lookups.flaeche, parseFlaeche(d.flaeche)) === id
+          ? d.flaeche
+          : "",
+    }));
 
   useEffect(() => {
     let cancelled = false;
     setInfoLoading(true);
+    setInfoFailed(false);
     fetchLocationInfo(jwt, point.utm)
       .then((result) => {
         if (!cancelled) setInfo(result);
       })
       .catch((e) => {
         console.warn("[LEERSTAND] location info failed", e);
-        if (!cancelled) setInfo({});
+        if (!cancelled) {
+          setInfo({});
+          setInfoFailed(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setInfoLoading(false);
@@ -232,15 +443,49 @@ export const LeerstandForm = ({
   }, [jwt, point]);
 
   useEffect(() => {
-    bodyRef.current?.scrollTo({ top: 0 });
-  }, [step]);
+    if (!isDesktop) bodyRef.current?.scrollTo({ top: 0 });
+  }, [step, isDesktop]);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!isDesktop || !el) return;
+    const onScroll = () => {
+      const top = el.getBoundingClientRect().top + 80;
+      let current = 0;
+      sectionRefs.current.forEach((s, i) => {
+        if (s && s.getBoundingClientRect().top <= top) current = i;
+      });
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
+        current = STEPS.length - 1;
+      }
+      setActiveSection(current);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [isDesktop]);
+
+  useEffect(() => {
+    if (!link) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void isLinkReachable(link).then((ok) => {
+        if (!cancelled) setLinkCheck({ url: link, ok });
+      });
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [link]);
 
   // thumbnails are object URLs; free them when the dialog goes away
   useEffect(
     () => () => {
       Object.values(draftRef.current.photos)
         .flat()
-        .forEach((photo) => URL.revokeObjectURL(photo.url));
+        .forEach((photo) => {
+          if (photo.file) URL.revokeObjectURL(photo.url);
+        });
     },
     []
   );
@@ -264,7 +509,7 @@ export const LeerstandForm = ({
 
   const removePhoto = (group: PhotoField, id: string) => {
     const photo = draftRef.current.photos[group].find((p) => p.id === id);
-    if (photo) URL.revokeObjectURL(photo.url);
+    if (photo?.file) URL.revokeObjectURL(photo.url);
     uploaded.current.delete(id);
     setDraft((d) => ({
       ...d,
@@ -281,8 +526,10 @@ export const LeerstandForm = ({
       missing.push({ label: `Foto ${group.label} fehlt`, step: 0 });
     }
   }
-  if (flaeche === undefined)
+  if (flaecheKlasse === undefined)
     missing.push({ label: "Größe der Fläche fehlt", step: 1 });
+  if (kaltmieteInvalid)
+    missing.push({ label: "Nettokaltmiete ist keine gültige Zahl", step: 1 });
   if (draft.geschosse === undefined)
     missing.push({ label: "Anzahl Geschosse fehlt", step: 1 });
   if (
@@ -305,10 +552,14 @@ export const LeerstandForm = ({
   if (gastronomieJa && !trimmed(draft.gastronomie_begruendung)) {
     missing.push({ label: "Begründung Gastronomie fehlt", step: 2 });
   }
+  if (draft.leerstandSeitModus === "monat" && !draft.leerstandSeitMonat) {
+    missing.push({ label: "Monat des Leerstandsbeginns fehlt", step: 2 });
+  }
   if (draft.verfuegbarModus === "monat" && !draft.verfuegbarMonat) {
     missing.push({ label: "Monat der Verfügbarkeit fehlt", step: 2 });
   }
   if (!draft.quelle) missing.push({ label: "Quelle fehlt", step: 2 });
+  if (linkBad) missing.push({ label: "Link ist nicht gültig", step: 2 });
 
   const submit = async () => {
     if (missing.length > 0 || saving) return;
@@ -317,43 +568,43 @@ export const LeerstandForm = ({
     saveAttempts.current += 1;
     try {
       const jobs = PHOTO_GROUPS.flatMap((group) =>
-        draft.photos[group.name].map((photo) => ({
-          photo,
-          artId: idOfKey(lookups.fotoArt, group.artKey),
-          label: group.label,
-        }))
+        draft.photos[group.name].flatMap(({ id, file }) =>
+          file
+            ? [
+                {
+                  id,
+                  file,
+                  artId: idOfKey(lookups.fotoArt, group.artKey),
+                  label: group.label,
+                },
+              ]
+            : []
+        )
       );
       const photos: NewLeerstandPhoto[] = [];
       let n = 0;
       for (const job of jobs) {
         n += 1;
         setProgress(`Foto ${n} von ${jobs.length} wird hochgeladen …`);
-        let link = uploaded.current.get(job.photo.id);
+        let link = uploaded.current.get(job.id);
         if (!link) {
-          const blob = await compressImage(job.photo.file);
+          const blob = await compressImage(job.file);
           link = await inStep(
             `beim Hochladen von Foto ${n} von ${jobs.length}`,
             () => uploadPhoto(jwt, blob)
           );
-          uploaded.current.set(job.photo.id, link);
+          uploaded.current.set(job.id, link);
         }
         photos.push({ link, artId: job.artId, beschreibung: job.label });
       }
 
       setProgress("Datensatz wird gespeichert …");
-      let verfuegbar: string | null = null;
-      if (draft.verfuegbarModus === "sofort") {
-        verfuegbar = dayjs().format("YYYY-MM-DD");
-      } else if (draft.verfuegbarModus === "monat" && draft.verfuegbarMonat) {
-        verfuegbar = draft.verfuegbarMonat
-          .startOf("month")
-          .format("YYYY-MM-DD");
-      }
-
-      const id = await saveLeerstand(jwt, user, {
-        utm: point.utm,
+      const input: LeerstandInput = {
+        adresse: trimmed(adresse),
         zus_adressangabe: trimmed(draft.zus_adressangabe),
-        flaechengroesse: flaeche!,
+        flaeche: draft.flaecheId!,
+        flaechengroesse: flaeche,
+        kaltmiete,
         geschosse: draft.geschosse!,
         rolltreppe: multiStorey ? draft.rolltreppe : undefined,
         personenaufzug: multiStorey ? draft.personenaufzug : undefined,
@@ -367,15 +618,46 @@ export const LeerstandForm = ({
         ausstattung: trimmed(draft.ausstattung),
         sonstige_hinweise: trimmed(draft.sonstige_hinweise),
         quelle: draft.quelle!,
-        link: trimmed(draft.link),
-        verfuegbar,
+        link: link || undefined,
+        verfuegbar: storedDatumOf(
+          draft.verfuegbarModus,
+          draft.verfuegbarMonat,
+          existing?.verfuegbar
+        ),
+        leerstand_seit: storedDatumOf(
+          draft.leerstandSeitModus,
+          draft.leerstandSeitMonat,
+          existing?.leerstand_seit
+        ),
         photos,
-      });
-      onSaved(id);
+      };
+      if (existing) {
+        const keptIds = new Set(
+          Object.values(draft.photos)
+            .flat()
+            .map((p) => p.id)
+        );
+        const shownIds = new Set(
+          Object.values(initialDraft.photos)
+            .flat()
+            .map((p) => p.id)
+        );
+        const removed = existing.fotos.filter(
+          (f) =>
+            shownIds.has(storedPhotoId(f)) && !keptIds.has(storedPhotoId(f))
+        );
+        await updateLeerstand(jwt, user, existing, input, removed);
+        onSaved(existing.id);
+      } else {
+        onSaved(await saveLeerstand(jwt, user, { ...input, utm: point.utm }));
+      }
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
-      const message = describeError(e);
-      setSaveError({ message, report: saveErrorReport(e, message) });
+      const parts = describeErrorParts(e);
+      setSaveError({
+        ...parts,
+        report: saveErrorReport(e, describeError(e)),
+      });
     } finally {
       setSaving(false);
       setProgress(undefined);
@@ -384,18 +666,20 @@ export const LeerstandForm = ({
 
   const saveErrorReport = (error: unknown, message: string) => {
     const files = PHOTO_GROUPS.flatMap((g) =>
-      draft.photos[g.name].map((p) => p.file)
+      draft.photos[g.name].flatMap((p) => p.file ?? [])
     );
     const megabytes = files.reduce((sum, f) => sum + f.size, 0) / 1_000_000;
     return buildErrorReport({
-      action: "Leerstand speichern",
+      action: editing
+        ? `Leerstand ${existing.id} ändern`
+        : "Leerstand speichern",
       message,
       error,
       user,
       jwt,
       context: {
         "Save attempt": saveAttempts.current,
-        Photos: `${files.length} (${PHOTO_GROUPS.map(
+        Photos: `${files.length} new (${PHOTO_GROUPS.map(
           (g) => `${g.short} ${draft.photos[g.name].length}`
         ).join(", ")}), ${megabytes.toFixed(1)} MB before compression`,
         "Photos uploaded": `${uploaded.current.size} of ${files.length}`,
@@ -404,24 +688,7 @@ export const LeerstandForm = ({
     });
   };
 
-  const photoTotal = PHOTO_GROUPS.reduce(
-    (sum, g) => sum + draft.photos[g.name].length,
-    0
-  );
-  const dirty =
-    photoTotal > 0 ||
-    draft.flaeche !== "" ||
-    draft.vorherige_nutzungsart !== undefined ||
-    draft.gastronomie !== undefined ||
-    draft.quelle !== undefined ||
-    [
-      draft.zus_adressangabe,
-      draft.vorherige_nutzung,
-      draft.gastronomie_begruendung,
-      draft.ausstattung,
-      draft.sonstige_hinweise,
-      draft.link,
-    ].some((text) => text.trim() !== "");
+  const dirty = !sameDraft(draft, initialDraft);
 
   const cancel = () => {
     if (saving) return;
@@ -440,17 +707,17 @@ export const LeerstandForm = ({
     else setStep(step + 1);
   };
 
-  const addressText = building?.mainAddress
-    ? building.mainAddress +
-      (building.addressCount > 1
-        ? ` (+${building.addressCount - 1} weitere Adressen am Gebäude)`
-        : "")
-    : info?.address
-    ? `${info.address.street} ${info.address.number}` +
-      (info.address.distance > 15
-        ? ` (nächste Adresse, ${Math.round(info.address.distance)} m entfernt)`
-        : " (nächste Adresse)")
-    : "keine Adresse in der Nähe gefunden";
+  const adresseLoading = infoLoading && !building?.mainAddress;
+  const suggestedAdresse =
+    building?.addresses[0] ??
+    building?.mainAddress ??
+    (info?.address
+      ? `${info.address.street} ${info.address.number}`.trim()
+      : undefined);
+  const adresse = draft.adresse ?? suggestedAdresse ?? "";
+  const buildingAddresses = building?.addresses ?? [];
+  const adresseIsSuggestion =
+    suggestedAdresse !== undefined && adresse.trim() === suggestedAdresse;
 
   const buildingText = building
     ? [
@@ -467,13 +734,13 @@ export const LeerstandForm = ({
     : "–";
 
   const FEHLT = "fehlt";
-  const summary: { k: string; v: string; miss?: boolean }[] = [
+  const summary: { k: string; v: ReactNode; miss?: boolean }[] = [
     {
       k: "Adresse",
       v:
-        infoLoading && !building?.mainAddress
-          ? "wird ermittelt …"
-          : addressText,
+        draft.adresse === undefined && adresseLoading
+          ? "wird gesucht …"
+          : trimmed(adresse) ?? "–",
     },
     {
       k: "Stadtbezirk",
@@ -490,10 +757,22 @@ export const LeerstandForm = ({
     {
       k: "Fläche",
       v:
-        flaeche !== undefined
-          ? `${flaeche.toLocaleString("de-DE")} m² (${sizeClass(flaeche)})`
-          : FEHLT,
-      miss: flaeche === undefined,
+        flaecheKlasse === undefined
+          ? FEHLT
+          : flaeche !== undefined
+          ? `${flaeche.toLocaleString("de-DE")} m² (${flaecheKlasse.name})`
+          : flaecheKlasse.name,
+      miss: flaecheKlasse === undefined,
+    },
+    {
+      k: "Nettokaltmiete",
+      v: kaltmieteInvalid
+        ? "ungültig"
+        : kaltmiete !== undefined
+        ? formatEuro(kaltmiete) +
+          (proQmText !== undefined ? ` (${proQmText} pro m²)` : "")
+        : "–",
+      miss: kaltmieteInvalid,
     },
     {
       k: "Geschosse",
@@ -535,18 +814,28 @@ export const LeerstandForm = ({
         (gastronomieJa && !trimmed(draft.gastronomie_begruendung)),
     },
     {
+      k: "Leerstand seit",
+      v: datumText(draft.leerstandSeitModus, draft.leerstandSeitMonat),
+      miss: draft.leerstandSeitModus === "monat" && !draft.leerstandSeitMonat,
+    },
+    {
       k: "Verfügbar",
-      v:
-        draft.verfuegbarModus === "sofort"
-          ? "sofort (heute)"
-          : draft.verfuegbarModus === "monat"
-          ? draft.verfuegbarMonat?.format("MM/YYYY") ?? "Monat fehlt"
-          : "unbekannt",
+      v: datumText(draft.verfuegbarModus, draft.verfuegbarMonat),
       miss: draft.verfuegbarModus === "monat" && !draft.verfuegbarMonat,
     },
     { k: "Quelle", v: draft.quelle ?? FEHLT, miss: !draft.quelle },
   ];
-  if (trimmed(draft.link)) summary.push({ k: "Link", v: draft.link.trim() });
+  if (linkBad) summary.push({ k: "Link", v: "ungültig", miss: true });
+  else if (link) {
+    summary.push({
+      k: "Link",
+      v: (
+        <a href={link} target="_blank" rel="noreferrer">
+          {linkText(link)}
+        </a>
+      ),
+    });
+  }
   if (trimmed(draft.ausstattung))
     summary.push({ k: "Ausstattung", v: draft.ausstattung.trim() });
   if (trimmed(draft.sonstige_hinweise)) {
@@ -557,365 +846,456 @@ export const LeerstandForm = ({
 
   const stepLabel = `Schritt ${step + 1} von ${STEPS.length}`;
 
-  // The pieces of the dialog, shared by both shells below: the full screen
-  // one for phones and the regular modal for the desktop.
-  const stepHead = (
-    <>
-      <div className="ls-wiz-bars">
-        {STEPS.map((s, i) => (
-          <i key={s.title} className={i <= step ? "ls-on" : undefined} />
-        ))}
-      </div>
-      <h2 className="ls-wiz-title">{STEPS[step].title}</h2>
-      <div className="ls-wiz-hint">{STEPS[step].hint}</div>
-    </>
+  const goTo = (index: number) => {
+    if (isDesktop) {
+      sectionRefs.current[index]?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    } else {
+      setStep(index);
+    }
+  };
+
+  const missingIn = (index: number) =>
+    missing.filter((m) => m.step === index).length;
+
+  const photosContent = (
+    <PhotoStep
+      groups={PHOTO_GROUPS}
+      photos={draft.photos}
+      onAdd={addPhotos}
+      onRemove={removePhoto}
+      slots={isDesktop}
+    />
   );
 
-  const stepContent = (
-    <>
-      {step === 0 && (
-        <PhotoStep
-          groups={PHOTO_GROUPS}
-          photos={draft.photos}
-          onAdd={addPhotos}
-          onRemove={removePhoto}
+  const objektContent = (
+    <div className="ls-form">
+      <Field full>
+        <Label required>Größe der Fläche in m²</Label>
+        <Chips
+          grid
+          options={lookupOptions(lookups.flaeche)}
+          value={draft.flaecheId}
+          onChange={setFlaecheId}
         />
-      )}
+      </Field>
 
-      {step === 1 && (
-        <div>
-          <Label required htmlFor="ls-flaeche">
-            Größe der Fläche in m²
-          </Label>
+      {SHOW_EXACT_FLAECHE && (
+        <Field>
+          <Label htmlFor="ls-flaeche">Genaue Größe in m²</Label>
           <input
             id="ls-flaeche"
-            className="ls-inp"
-            style={{ fontSize: 19, fontWeight: 500 }}
+            className="ls-inp ls-inp-short"
             inputMode="decimal"
-            placeholder="notfalls geschätzt"
+            placeholder="optional"
             value={draft.flaeche}
             onChange={(e) => set("flaeche", e.target.value)}
           />
-          <div className="ls-help">
-            Größenklasse: <b>{sizeClass(flaeche) ?? "–"}</b>
-          </div>
-
-          <Label required gap>
-            Anzahl Geschosse (Ladenfläche)
-          </Label>
-          <div className="ls-stepper">
-            <button
-              type="button"
-              className="ls-btn ls-act"
-              aria-label="Ein Geschoss weniger"
-              onClick={() =>
-                set("geschosse", Math.max(1, (draft.geschosse ?? 1) - 1))
-              }
-            >
-              −
-            </button>
-            <input
-              className="ls-stepper-val"
-              inputMode="numeric"
-              aria-label="Anzahl Geschosse"
-              placeholder="–"
-              value={draft.geschosse ?? ""}
-              onChange={(e) => {
-                const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
-                set("geschosse", isNaN(n) || n < 1 ? undefined : n);
-              }}
-              onFocus={(e) => e.target.select()}
-            />
-            <button
-              type="button"
-              className="ls-btn ls-act"
-              aria-label="Ein Geschoss mehr"
-              onClick={() => set("geschosse", (draft.geschosse ?? 0) + 1)}
-            >
-              +
-            </button>
-          </div>
-          {suggestedStoreys != null && (
-            <div className="ls-help">
-              Vorschlag aus ALKIS: {suggestedStoreys} oberirdische{" "}
-              {suggestedStoreys === 1 ? "Geschoss" : "Geschosse"} des Gebäudes.
-            </div>
-          )}
-
-          {multiStorey && (
-            <div className="ls-cond" style={{ marginTop: 18 }}>
-              <div className="ls-cond-note">
-                Weil die Ladenfläche über mehr als ein Geschoss geht, brauchen
-                wir noch drei Angaben.
-              </div>
-              <div className="ls-cond-title">Rolltreppe</div>
-              <Chips
-                options={vorhandenOptions}
-                value={draft.rolltreppe}
-                onChange={(v) => set("rolltreppe", v)}
-              />
-              <div className="ls-cond-title">Personenaufzug</div>
-              <Chips
-                options={vorhandenOptions}
-                value={draft.personenaufzug}
-                onChange={(v) => set("personenaufzug", v)}
-              />
-              <div className="ls-cond-title">Lastenaufzug</div>
-              <Chips
-                options={vorhandenOptions}
-                value={draft.lastenaufzug}
-                onChange={(v) => set("lastenaufzug", v)}
-              />
-            </div>
-          )}
-
-          <Label required gap>
-            Vorherige Nutzungsart
-          </Label>
-          <OptionList
-            options={lookupOptions(lookups.nutzungsart)}
-            value={draft.vorherige_nutzungsart}
-            onChange={(v) => set("vorherige_nutzungsart", v)}
-          />
-
-          <Label gap htmlFor="ls-vornutzung">
-            Vorherige Nutzung (Name/Firma)
-          </Label>
-          <input
-            id="ls-vornutzung"
-            className="ls-inp"
-            placeholder="optional"
-            value={draft.vorherige_nutzung}
-            onChange={(e) => set("vorherige_nutzung", e.target.value)}
-          />
-
-          <Label gap htmlFor="ls-zusatz">
-            Zusätzliche Adressangabe
-          </Label>
-          <input
-            id="ls-zusatz"
-            className="ls-inp"
-            placeholder="z. B. 1. OG im Einkaufszentrum, links"
-            value={draft.zus_adressangabe}
-            onChange={(e) => set("zus_adressangabe", e.target.value)}
-          />
-        </div>
+        </Field>
       )}
 
-      {step === 2 && (
-        <div>
-          <Label required>Für Gastronomie interessant?</Label>
-          <Chips
-            options={lookupOptions(lookups.gastronomie)}
-            value={draft.gastronomie}
-            onChange={(v) => set("gastronomie", v)}
-          />
-          {gastronomieJa && (
-            <div className="ls-cond">
-              <label
-                className="ls-cond-title"
-                htmlFor="ls-begruendung"
-                style={{ display: "block", marginBottom: 8 }}
-              >
-                Begründung{" "}
-                <span className="ls-req" style={{ fontWeight: 500 }}>
-                  Pflicht
-                </span>
-              </label>
-              <textarea
-                id="ls-begruendung"
-                className="ls-inp"
-                rows={3}
-                placeholder="Warum eignet sich die Fläche für Gastronomie?"
-                value={draft.gastronomie_begruendung}
-                onChange={(e) => set("gastronomie_begruendung", e.target.value)}
-              />
-            </div>
-          )}
-
-          <Label required gap>
-            Verfügbar seit/ab
-          </Label>
-          <Chips
-            options={VERFUEGBAR_OPTIONS}
-            value={draft.verfuegbarModus}
-            onChange={(v) => set("verfuegbarModus", v)}
-          />
-          {draft.verfuegbarModus === "monat" && (
-            <div className="ls-cond">
-              <div className="ls-cond-title" style={{ marginBottom: 10 }}>
-                Monat und Jahr
-              </div>
-              <DatePicker
-                className="ls-month"
-                picker="month"
-                format="MM/YYYY"
-                placeholder="Monat wählen"
-                inputReadOnly
-                value={draft.verfuegbarMonat}
-                onChange={(value) => set("verfuegbarMonat", value ?? undefined)}
-              />
-            </div>
-          )}
-
-          <Label required gap>
-            Quelle
-          </Label>
-          <OptionList
-            options={QUELLE_OPTIONS.map((q) => ({ value: q, label: q }))}
-            value={draft.quelle}
-            onChange={(v) => set("quelle", v)}
-          />
-
-          <Label gap htmlFor="ls-link">
-            Link
-          </Label>
+      <Field>
+        <Label htmlFor="ls-kaltmiete">Nettokaltmiete in € pro Monat</Label>
+        <div className="ls-inp-unit ls-inp-short">
           <input
-            id="ls-link"
-            className="ls-inp"
-            type="url"
-            inputMode="url"
-            placeholder="https://…"
-            value={draft.link}
-            onChange={(e) => set("link", e.target.value)}
-          />
-
-          <Label gap htmlFor="ls-ausstattung">
-            Ausstattung
-          </Label>
-          <textarea
-            id="ls-ausstattung"
-            className="ls-inp"
-            rows={3}
+            id="ls-kaltmiete"
+            className={"ls-inp" + (kaltmieteInvalid ? " ls-inp-bad" : "")}
+            inputMode="decimal"
             placeholder="optional"
-            value={draft.ausstattung}
-            onChange={(e) => set("ausstattung", e.target.value)}
-          />
-
-          <Label gap htmlFor="ls-hinweise">
-            Sonstige Hinweise
-          </Label>
-          <textarea
-            id="ls-hinweise"
-            className="ls-inp"
-            rows={3}
-            placeholder="optional"
-            value={draft.sonstige_hinweise}
-            onChange={(e) => set("sonstige_hinweise", e.target.value)}
+            value={draft.kaltmiete}
+            onChange={(e) => set("kaltmiete", e.target.value)}
           />
         </div>
-      )}
-
-      {step === 3 && (
-        <div>
-          {missing.length > 0 ? (
-            <div
-              className="ls-note ls-note-bad"
-              style={{ marginBottom: 16, padding: "14px 16px" }}
-            >
-              <div className="ls-missing-title">
-                {missing.length === 1
-                  ? "Eine Pflichtangabe fehlt noch"
-                  : `${missing.length} Pflichtangaben fehlen noch`}
-              </div>
-              {missing.map((m) => (
-                <button
-                  key={m.label}
-                  type="button"
-                  className="ls-missing-item"
-                  onClick={() => setStep(m.step)}
-                >
-                  <span>{m.label}</span>
-                  <span>Schritt {m.step + 1}</span>
-                </button>
-              ))}
-            </div>
+        <div className={"ls-help" + (kaltmieteInvalid ? " ls-help-bad" : "")}>
+          {kaltmieteInvalid ? (
+            "Keine gültige Zahl"
           ) : (
-            <div
-              className="ls-note ls-note-ok"
-              style={{ marginBottom: 16, padding: "14px 16px" }}
-            >
-              <FontAwesomeIcon icon={faCircleCheck} />
-              Alle Pflichtangaben sind vollständig.
-            </div>
+            <>
+              Pro m²: <b>{proQmText ?? "–"}</b>
+            </>
           )}
-          <div className="ls-rows">
-            {summary.map((row) => (
-              <div key={row.k} className="ls-row">
-                <div className="ls-row-k">{row.k}</div>
-                <div className={"ls-row-v" + (row.miss ? " ls-miss" : "")}>
-                  {row.v}
-                </div>
-              </div>
+        </div>
+      </Field>
+
+      <Field>
+        <Label required>Anzahl Geschosse (Ladenfläche)</Label>
+        <div className="ls-stepper">
+          <button
+            type="button"
+            className="ls-btn ls-act"
+            aria-label="Ein Geschoss weniger"
+            onClick={() =>
+              set("geschosse", Math.max(1, (draft.geschosse ?? 1) - 1))
+            }
+          >
+            −
+          </button>
+          <input
+            className="ls-stepper-val"
+            inputMode="numeric"
+            aria-label="Anzahl Geschosse"
+            placeholder="–"
+            value={draft.geschosse ?? ""}
+            onChange={(e) => {
+              const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
+              set("geschosse", isNaN(n) || n < 1 ? undefined : n);
+            }}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            type="button"
+            className="ls-btn ls-act"
+            aria-label="Ein Geschoss mehr"
+            onClick={() => set("geschosse", (draft.geschosse ?? 0) + 1)}
+          >
+            +
+          </button>
+        </div>
+        {suggestedStoreys != null && (
+          <div className="ls-help">
+            Vorschlag aus ALKIS: {suggestedStoreys} oberirdische{" "}
+            {suggestedStoreys === 1 ? "Geschoss" : "Geschosse"} des Gebäudes.
+          </div>
+        )}
+      </Field>
+
+      {multiStorey && (
+        <Field full>
+          <div className="ls-cond ls-cond-rows">
+            <div className="ls-cond-note">
+              Weil die Ladenfläche über mehr als ein Geschoss geht, brauchen wir
+              noch drei Angaben.
+            </div>
+            <div className="ls-cond-title">Rolltreppe</div>
+            <Chips
+              seg
+              options={vorhandenOptions}
+              value={draft.rolltreppe}
+              onChange={(v) => set("rolltreppe", v)}
+            />
+            <div className="ls-cond-title">Personenaufzug</div>
+            <Chips
+              seg
+              options={vorhandenOptions}
+              value={draft.personenaufzug}
+              onChange={(v) => set("personenaufzug", v)}
+            />
+            <div className="ls-cond-title">Lastenaufzug</div>
+            <Chips
+              seg
+              options={vorhandenOptions}
+              value={draft.lastenaufzug}
+              onChange={(v) => set("lastenaufzug", v)}
+            />
+          </div>
+        </Field>
+      )}
+
+      <Field full>
+        <Label required>Vorherige Nutzungsart</Label>
+        <OptionList
+          options={lookupOptions(lookups.nutzungsart)}
+          value={draft.vorherige_nutzungsart}
+          onChange={(v) => set("vorherige_nutzungsart", v)}
+        />
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-vornutzung">Vorherige Nutzung (Name/Firma)</Label>
+        <input
+          id="ls-vornutzung"
+          className="ls-inp"
+          placeholder="optional"
+          value={draft.vorherige_nutzung}
+          onChange={(e) => set("vorherige_nutzung", e.target.value)}
+        />
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-adresse">Adresse</Label>
+        <input
+          id="ls-adresse"
+          className="ls-inp"
+          placeholder={
+            draft.adresse === undefined && adresseLoading
+              ? "wird gesucht …"
+              : "Straße und Hausnummer"
+          }
+          value={adresse}
+          onChange={(e) => set("adresse", e.target.value)}
+        />
+        <div className="ls-help">
+          {draft.adresse === undefined && adresseLoading ? (
+            "Adresse wird gesucht …"
+          ) : suggestedAdresse === undefined ? (
+            infoFailed ? (
+              "Die Adresse konnte nicht geladen werden. Bitte geben Sie eine von Hand ein."
+            ) : (
+              "Es wurde keine Adresse gefunden. Bitte geben Sie eine von Hand ein."
+            )
+          ) : buildingAddresses.length > 1 ? (
+            "Mehrere Adressen am Standort, bitte auswählen:"
+          ) : adresseIsSuggestion ? (
+            "Aus dem Standort ermittelt"
+          ) : (
+            <>
+              Adresse am Standort: {suggestedAdresse}{" "}
+              <button
+                type="button"
+                className="ls-help-link"
+                onClick={() => set("adresse", undefined)}
+              >
+                übernehmen
+              </button>
+            </>
+          )}
+        </div>
+        {buildingAddresses.length > 1 && (
+          <div className="ls-addr-chips">
+            {buildingAddresses.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className="ls-chip ls-chip-sm"
+                aria-pressed={adresse.trim() === a}
+                onClick={() =>
+                  set("adresse", a === suggestedAdresse ? undefined : a)
+                }
+              >
+                {a}
+              </button>
             ))}
           </div>
-          <div
-            style={{ marginTop: 14, fontSize: 13, color: "var(--ls-faint)" }}
-          >
-            Erfasser und Zeitstempel setzt die App beim Speichern: {user},
-            heute.
-          </div>
-        </div>
-      )}
-    </>
+        )}
+      </Field>
+
+      <Field full>
+        <Label htmlFor="ls-zusatz">Zusätzliche Adressangabe</Label>
+        <input
+          id="ls-zusatz"
+          className="ls-inp"
+          placeholder="z. B. 1. OG im Einkaufszentrum, links"
+          value={draft.zus_adressangabe}
+          onChange={(e) => set("zus_adressangabe", e.target.value)}
+        />
+      </Field>
+    </div>
   );
 
-  const status = (
-    <>
-      {saving && progress && (
-        <div className="ls-wiz-status">
-          <div className="ls-note ls-note-info">
-            <FontAwesomeIcon icon={faArrowUpFromBracket} />
-            {progress}
+  const verfuegbarContent = (
+    <div className="ls-form">
+      <Field full>
+        <Label required>Für Gastronomie interessant?</Label>
+        <Chips
+          seg
+          options={lookupOptions(lookups.gastronomie)}
+          value={draft.gastronomie}
+          onChange={(v) => set("gastronomie", v)}
+        />
+        {gastronomieJa && (
+          <div className="ls-cond">
+            <label
+              className="ls-cond-title ls-cond-label"
+              htmlFor="ls-begruendung"
+            >
+              Begründung <span className="ls-req">Pflicht</span>
+            </label>
+            <textarea
+              id="ls-begruendung"
+              className="ls-inp"
+              rows={3}
+              placeholder="Warum eignet sich die Fläche für Gastronomie?"
+              value={draft.gastronomie_begruendung}
+              onChange={(e) => set("gastronomie_begruendung", e.target.value)}
+            />
           </div>
+        )}
+      </Field>
+
+      <Field>
+        <DatumField
+          label="Leerstand seit"
+          modus={draft.leerstandSeitModus}
+          monat={draft.leerstandSeitMonat}
+          onModus={(v) => set("leerstandSeitModus", v)}
+          onMonat={(v) => set("leerstandSeitMonat", v)}
+          noFuture
+        />
+      </Field>
+
+      <Field>
+        <DatumField
+          label="Verfügbar seit/ab"
+          modus={draft.verfuegbarModus}
+          monat={draft.verfuegbarMonat}
+          onModus={(v) => set("verfuegbarModus", v)}
+          onMonat={(v) => set("verfuegbarMonat", v)}
+        />
+      </Field>
+
+      <Field full>
+        <Label required>Quelle</Label>
+        <OptionList
+          options={QUELLE_OPTIONS.map((q) => ({ value: q, label: q }))}
+          value={draft.quelle}
+          onChange={(v) => set("quelle", v)}
+        />
+      </Field>
+
+      <Field full>
+        <Label htmlFor="ls-link">Link</Label>
+        <div className="ls-inp-wrap">
+          <FontAwesomeIcon icon={faLink} className="ls-inp-lead" />
+          <input
+            id="ls-link"
+            className={"ls-inp" + (showLinkError ? " ls-inp-bad" : "")}
+            type="url"
+            inputMode="url"
+            autoComplete="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="optional"
+            aria-invalid={showLinkError}
+            aria-describedby={showLinkError ? "ls-link-help" : undefined}
+            value={draft.link}
+            onChange={(e) => set("link", e.target.value)}
+            onBlur={() => {
+              setLinkBlurred(true);
+              if (link) set("link", link);
+            }}
+          />
+          {link && !linkUnreachable && (
+            <a
+              className="ls-inp-trail"
+              href={link}
+              target="_blank"
+              rel="noreferrer"
+              title="Link in neuem Tab öffnen"
+            >
+              öffnen
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+            </a>
+          )}
         </div>
-      )}
-      {saveError && !saving && (
-        <div className="ls-wiz-status">
-          <div className="ls-note ls-note-bad" role="alert">
-            {saveError.message} Die Eingaben bleiben erhalten, bitte erneut
-            versuchen.
-            <CopyReportButton report={saveError.report} />
+        {showLinkError && (
+          <div id="ls-link-help" className="ls-help ls-help-bad">
+            Der eingegebene Link ist nicht gültig
           </div>
-        </div>
-      )}
-    </>
+        )}
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-ausstattung">Ausstattung</Label>
+        <textarea
+          id="ls-ausstattung"
+          className="ls-inp"
+          rows={3}
+          placeholder="optional"
+          value={draft.ausstattung}
+          onChange={(e) => set("ausstattung", e.target.value)}
+        />
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-hinweise">Sonstige Hinweise</Label>
+        <textarea
+          id="ls-hinweise"
+          className="ls-inp"
+          rows={3}
+          placeholder="optional"
+          value={draft.sonstige_hinweise}
+          onChange={(e) => set("sonstige_hinweise", e.target.value)}
+        />
+      </Field>
+    </div>
   );
 
-  const footButtons = (
-    <>
-      <button
-        type="button"
-        className="ls-btn ls-sec"
-        onClick={back}
-        disabled={saving}
-      >
-        {step === 0 ? "Abbrechen" : "Zurück"}
-      </button>
-      <button
-        type="button"
-        className="ls-btn ls-pri"
-        onClick={next}
-        disabled={saving || (last && missing.length > 0)}
-      >
-        {!last
-          ? "Weiter"
-          : missing.length > 0
-          ? "Erst Pflichtangaben"
-          : saving
-          ? "Speichert …"
-          : "Speichern"}
-      </button>
-    </>
+  const pruefenContent = (
+    <div>
+      {missing.length > 0 ? (
+        <div className="ls-note ls-note-bad ls-missing">
+          <div className="ls-missing-title">
+            {missing.length === 1
+              ? "Eine Pflichtangabe fehlt noch"
+              : `${missing.length} Pflichtangaben fehlen noch`}
+          </div>
+          {missing.map((m) => (
+            <button
+              key={m.label}
+              type="button"
+              className="ls-missing-item"
+              onClick={() => goTo(m.step)}
+            >
+              <span>{m.label}</span>
+              <span>Schritt {m.step + 1}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="ls-note ls-note-ok ls-missing">
+          <FontAwesomeIcon icon={faCircleCheck} />
+          Alle Pflichtangaben sind vollständig.
+        </div>
+      )}
+      <div className="ls-rows">
+        {summary.map((row) => (
+          <div key={row.k} className="ls-row">
+            <div className="ls-row-k">{row.k}</div>
+            <div className={"ls-row-v" + (row.miss ? " ls-miss" : "")}>
+              {row.v}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="ls-wiz-meta">
+        {editing
+          ? `Erfasst von ${
+              existing.erfasser ?? "?"
+            }. Die letzte Änderung setzt die App beim Speichern: ${user}, heute.`
+          : `Erfasser und Zeitstempel setzt die App beim Speichern: ${user}, heute.`}
+      </div>
+    </div>
+  );
+
+  const contents = [
+    photosContent,
+    objektContent,
+    verfuegbarContent,
+    pruefenContent,
+  ];
+
+  const progressNote = saving && progress && (
+    <div className="ls-note ls-note-info">
+      <FontAwesomeIcon icon={faArrowUpFromBracket} />
+      {progress}
+    </div>
+  );
+
+  const errorNote = saveError && !saving && (
+    <div className="ls-note ls-note-bad" role="alert">
+      <div>
+        {saveError.lead}: <strong>{saveError.reason}.</strong>
+      </div>
+      <div className="ls-note-hint">
+        Die Eingaben bleiben erhalten, bitte erneut versuchen.
+      </div>
+      <CopyReportButton report={saveError.report} />
+    </div>
   );
 
   const confirmSheet = confirmCancel && (
     <div className="ls-wiz-confirm">
       <div className="ls-wiz-confirm-sheet">
-        <div className="ls-wiz-confirm-title">Erfassung verwerfen?</div>
+        <div className="ls-wiz-confirm-title">
+          {editing ? "Änderungen verwerfen?" : "Erfassung verwerfen?"}
+        </div>
         <div className="ls-wiz-confirm-text">
-          Die App speichert nichts zwischen. Fotos und Angaben dieser Erfassung
-          gehen verloren.
+          {editing
+            ? "Die App speichert nichts zwischen. Die Änderungen gehen verloren, der gespeicherte Leerstand bleibt unverändert."
+            : "Die App speichert nichts zwischen. Fotos und Angaben dieser Erfassung gehen verloren."}
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           <button
@@ -932,7 +1312,7 @@ export const LeerstandForm = ({
             style={{ flex: 1 }}
             onClick={() => setConfirmCancel(false)}
           >
-            Weiter erfassen
+            {editing ? "Weiter bearbeiten" : "Weiter erfassen"}
           </button>
         </div>
       </div>
@@ -940,32 +1320,141 @@ export const LeerstandForm = ({
   );
 
   if (isDesktop) {
+    const shownAdresse =
+      trimmed(adresse) ??
+      (draft.adresse === undefined && adresseLoading
+        ? "Adresse wird gesucht …"
+        : "–");
     return (
       <Modal
         show
+        centered
         onHide={cancel}
         backdrop="static"
         keyboard={!saving}
         // the antd month picker opens outside the modal
         enforceFocus={false}
-        size="lg"
-        className="ls-wiz-modal"
-        backdropClassName="ls-wiz-modal-backdrop"
-        dialogClassName="modal-dialog-scrollable"
-        aria-label="Leerstand erfassen"
+        className="ls-wizc"
+        backdropClassName="ls-wizc-backdrop"
+        dialogClassName="ls-wizc-dialog"
+        aria-label={title}
       >
-        <Modal.Header closeButton={!saving}>
-          <Modal.Title>Leerstand erfassen</Modal.Title>
-          <span className="ls-wiz-step ls-wiz-step-modal">{stepLabel}</span>
-        </Modal.Header>
-        <Modal.Body ref={bodyRef}>
-          {stepHead}
-          <div className="ls-wiz-modal-content">{stepContent}</div>
-        </Modal.Body>
-        <Modal.Footer className="ls-wiz-modal-foot">
-          {status}
-          {footButtons}
-        </Modal.Footer>
+        <header className="ls-wizc-hd">
+          <div className="ls-wizc-titles">
+            <div className="ls-wizc-title">{title}</div>
+            <div className="ls-wizc-sub">
+              <FontAwesomeIcon icon={faLocationDot} />
+              <span>{shownAdresse}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="ls-wizc-x"
+            onClick={cancel}
+            disabled={saving}
+            aria-label={
+              editing ? "Bearbeiten abbrechen" : "Erfassung abbrechen"
+            }
+          >
+            <FontAwesomeIcon icon={faXmark} />
+          </button>
+        </header>
+
+        <div className="ls-wizc-wrap">
+          <nav className="ls-wizc-nav" aria-label="Abschnitte">
+            {STEPS.map((s, i) => {
+              const n = missingIn(i);
+              const isLast = i === STEPS.length - 1;
+              const done = isLast ? missing.length === 0 : n === 0;
+              return (
+                <button
+                  key={s.title}
+                  type="button"
+                  className={i === activeSection ? "ls-on" : undefined}
+                  aria-current={i === activeSection ? "step" : undefined}
+                  onClick={() => goTo(i)}
+                >
+                  <span>{s.title}</span>
+                  {done ? (
+                    <FontAwesomeIcon
+                      icon={faCheck}
+                      className="ls-wizc-ok"
+                      aria-label="vollständig"
+                    />
+                  ) : (
+                    n > 0 && (
+                      <span
+                        className="ls-wizc-n"
+                        aria-label={`${n} Pflichtangaben fehlen`}
+                      >
+                        {n}
+                      </span>
+                    )
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="ls-wizc-scroll" ref={bodyRef}>
+            {STEPS.map((s, i) => (
+              <section
+                key={s.title}
+                className="ls-wizc-sec"
+                ref={(el) => (sectionRefs.current[i] = el)}
+              >
+                <h3>{s.title}</h3>
+                <div className="ls-wizc-hint">{s.hint}</div>
+                {contents[i]}
+              </section>
+            ))}
+          </div>
+        </div>
+
+        {errorNote && <div className="ls-wizc-alert">{errorNote}</div>}
+
+        <footer className="ls-wizc-ft">
+          {saving ? (
+            <span className="ls-wizc-status ls-wizc-status-busy">
+              <FontAwesomeIcon icon={faArrowUpFromBracket} />
+              {progress ?? "Speichert …"}
+            </span>
+          ) : missing.length > 0 ? (
+            <button
+              type="button"
+              className="ls-wizc-status ls-wizc-status-bad"
+              onClick={() => goTo(missing[0].step)}
+            >
+              <FontAwesomeIcon icon={faCircleExclamation} />
+              {missing.length === 1
+                ? "Eine Pflichtangabe fehlt noch"
+                : `${missing.length} Pflichtangaben fehlen noch`}
+            </button>
+          ) : (
+            <span className="ls-wizc-status ls-wizc-status-ok">
+              <FontAwesomeIcon icon={faCheck} /> Alle Pflichtangaben sind
+              vollständig.
+            </span>
+          )}
+          <span className="ls-spacer" />
+          <button
+            type="button"
+            className="ls-btn ls-sec"
+            onClick={cancel}
+            disabled={saving}
+          >
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            className="ls-btn ls-pri"
+            onClick={submit}
+            disabled={saving || missing.length > 0}
+          >
+            {saving ? "Speichert …" : "Speichern"}
+          </button>
+        </footer>
+
         {confirmSheet}
       </Modal>
     );
@@ -977,7 +1466,7 @@ export const LeerstandForm = ({
         className="ls-wiz"
         role="dialog"
         aria-modal="true"
-        aria-label="Leerstand erfassen"
+        aria-label={title}
       >
         <div className="ls-wiz-hd">
           <div className="ls-wiz-hd-top">
@@ -986,23 +1475,55 @@ export const LeerstandForm = ({
               className="ls-wiz-x"
               onClick={cancel}
               disabled={saving}
-              aria-label="Erfassung abbrechen"
+              aria-label={
+                editing ? "Bearbeiten abbrechen" : "Erfassung abbrechen"
+              }
             >
               <FontAwesomeIcon icon={faXmark} />
             </button>
             <span className="ls-wiz-step">{stepLabel}</span>
             <span style={{ width: 40 }} />
           </div>
-          {stepHead}
+          <div className="ls-wiz-bars">
+            {STEPS.map((s, i) => (
+              <i key={s.title} className={i <= step ? "ls-on" : undefined} />
+            ))}
+          </div>
+          <h2 className="ls-wiz-title">{STEPS[step].title}</h2>
+          <div className="ls-wiz-hint">{STEPS[step].hint}</div>
         </div>
 
         <div className="ls-wiz-body" ref={bodyRef}>
-          {stepContent}
+          {contents[step]}
         </div>
 
-        {status}
+        {progressNote && <div className="ls-wiz-status">{progressNote}</div>}
+        {errorNote && <div className="ls-wiz-status">{errorNote}</div>}
 
-        <div className="ls-wiz-foot">{footButtons}</div>
+        <div className="ls-wiz-foot">
+          <button
+            type="button"
+            className="ls-btn ls-sec"
+            onClick={back}
+            disabled={saving}
+          >
+            {step === 0 ? "Abbrechen" : "Zurück"}
+          </button>
+          <button
+            type="button"
+            className="ls-btn ls-pri"
+            onClick={next}
+            disabled={saving || (last && missing.length > 0)}
+          >
+            {!last
+              ? "Weiter"
+              : missing.length > 0
+              ? "Erst Pflichtangaben"
+              : saving
+              ? "Speichert …"
+              : "Speichern"}
+          </button>
+        </div>
 
         {confirmSheet}
       </div>

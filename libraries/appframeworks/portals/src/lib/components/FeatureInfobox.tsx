@@ -29,6 +29,11 @@ import { useLocate } from "@carma-mapping/contexts";
 import { PanoramaLightBox } from "./PanoramaLightBox";
 import { PanoramaPreview } from "./PanoramaPreview";
 
+export interface FeatureInfoboxActions {
+  zoomToFeature: () => void;
+  openSecondaryInfo?: () => void;
+}
+
 interface InfoboxProps {
   selectedFeature: any;
   versionData: VersionData;
@@ -36,6 +41,10 @@ interface InfoboxProps {
   collapsible?: boolean;
   Modal?: React.ComponentType<any> | null;
   libreMap?: maplibregl.Map;
+  getActionLinks?: (
+    feature: unknown,
+    actions: FeatureInfoboxActions
+  ) => JSX.Element[] | undefined;
 }
 
 export const FeatureInfobox = ({
@@ -47,6 +56,7 @@ export const FeatureInfobox = ({
     (selectedFeature?.properties?.info || selectedFeature?.properties)?.modal
   ) as React.ComponentType<any> | null,
   libreMap,
+  getActionLinks,
 }: InfoboxProps) => {
   const infoBoxControlObject =
     selectedFeature?.properties?.info || selectedFeature?.properties;
@@ -126,24 +136,31 @@ export const FeatureInfobox = ({
     return null;
   }
 
-  let links: JSX.Element[] = [];
-  if (selectedFeature) {
-    links = getActionLinksForFeature(selectedFeature, {
+  const zoomToFeature = () => {
+    utils.zoomToFeature({
+      selectedFeature,
+      leafletMap: routedMapRef?.leafletMap?.leafletElement,
+      libreMap,
+    });
+  };
+  const openSecondaryInfo = () => {
+    setOpenModal(true);
+  };
+
+  const links =
+    getActionLinks?.(selectedFeature, {
+      zoomToFeature,
+      openSecondaryInfo: infoBoxControlObject?.modal
+        ? openSecondaryInfo
+        : undefined,
+    }) ??
+    getActionLinksForFeature(selectedFeature, {
       displaySecondaryInfoAction: !!infoBoxControlObject?.modal,
-      setVisibleStateOfSecondaryInfo: () => {
-        setOpenModal(true);
-      },
+      setVisibleStateOfSecondaryInfo: openSecondaryInfo,
       displayZoomToFeature: true,
-      zoomToFeature: () => {
-        utils.zoomToFeature({
-          selectedFeature,
-          leafletMap: routedMapRef?.leafletMap?.leafletElement,
-          libreMap,
-        });
-      },
+      zoomToFeature,
       onRouteAction: handleRouteAction,
     });
-  }
 
   const truncateString = (text: string, num: number) => {
     if (text.length > num) {

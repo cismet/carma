@@ -1,5 +1,62 @@
-import type { LeerstandPhoto, LeerstandProperties } from "./leerstandApi";
+import type {
+  FlaechenKlasse,
+  LeerstandPhoto,
+  LeerstandProperties,
+} from "./leerstandApi";
 import type { NearbyAddress } from "./locationInfo";
+
+const EURO = new Intl.NumberFormat("de-DE", {
+  style: "currency",
+  currency: "EUR",
+});
+
+export const formatEuro = (value: number) => EURO.format(value);
+
+export const kaltmieteProQm = (
+  kaltmiete?: number | null,
+  flaeche?: number | null
+) =>
+  kaltmiete != null && flaeche != null && flaeche > 0
+    ? kaltmiete / flaeche
+    : undefined;
+
+type Range = Pick<FlaechenKlasse, "min" | "max">;
+
+const bound = (n: number | null) => (n !== null && n > 0 ? n : undefined);
+
+export const kaltmieteProQmRange = (
+  kaltmiete?: number | null,
+  klasse?: Range | null
+) => {
+  if (kaltmiete == null || !klasse) return undefined;
+  const min = bound(klasse.min);
+  const max = bound(klasse.max);
+  const low = max !== undefined ? kaltmiete / max : undefined;
+  const high = min !== undefined ? kaltmiete / min : undefined;
+  if (low !== undefined && high !== undefined) {
+    return `${formatEuro(low)} – ${formatEuro(high)}`;
+  }
+  if (low !== undefined) return `ab ${formatEuro(low)}`;
+  if (high !== undefined) return `bis ${formatEuro(high)}`;
+  return undefined;
+};
+
+export const flaecheIdOfQm = (
+  klassen: (Range & { id: number })[],
+  qm?: number | null
+) => {
+  if (qm == null || isNaN(qm)) return undefined;
+  const whole = Math.floor(qm);
+  return klassen.find((k) => {
+    const min = bound(k.min);
+    const max = bound(k.max);
+    return (
+      (min !== undefined || max !== undefined) &&
+      (min === undefined || whole >= min) &&
+      (max === undefined || whole <= max)
+    );
+  })?.id;
+};
 
 /** attributes of an ALKIS building as delivered by the vector tiles */
 export interface BuildingInfo {
@@ -13,13 +70,18 @@ export interface BuildingInfo {
   mainAddress: string | null;
   /** number of addresses attached to the building */
   addressCount: number;
+  addresses: string[];
   /** footprint in m² */
   grundflaeche: number | null;
 }
 
 const asNumber = (value: unknown): number | null => {
   if (typeof value === "number" && !isNaN(value)) return value;
-  if (typeof value === "string" && value.trim() !== "" && !isNaN(Number(value))) {
+  if (
+    typeof value === "string" &&
+    value.trim() !== "" &&
+    !isNaN(Number(value))
+  ) {
     return Number(value);
   }
   return null;
@@ -29,6 +91,23 @@ const asText = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
   const text = String(value).trim();
   return text === "" ? null : text;
+};
+
+const parseAddresses = (props: Record<string, unknown>): string[] => {
+  const adressen = asText(props.adressen);
+  if (!adressen) return [];
+  const codes = (asText(props.strschl) ?? "").split(",");
+  const names = (asText(props.strname) ?? "").split(",");
+  const streetOf = new Map(
+    codes.map((code, i) => [code.trim(), names[i]?.trim() || code.trim()])
+  );
+  return adressen.split(",").flatMap((entry) => {
+    const [strschl = "", hausnr = ""] = entry.split("_");
+    if (!strschl || !hausnr) return [];
+    return [
+      `${streetOf.get(strschl.trim()) ?? strschl.trim()} ${hausnr.trim()}`,
+    ];
+  });
 };
 
 export const buildingInfoFromProperties = (
@@ -43,8 +122,49 @@ export const buildingInfoFromProperties = (
     geschosseOberirdisch: asNumber(props.og_geschosse),
     mainAddress: asText(props.main_address),
     addressCount: asNumber(props.anz_adress) ?? (props.main_address ? 1 : 0),
+    addresses: parseAddresses(props),
     grundflaeche: asNumber(props.flaeche),
   };
+};
+
+export const parseLink = (raw: string): string | undefined => {
+  const s = raw.trim();
+  if (s === "") return "";
+  if (/\s/.test(s)) return undefined;
+  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(s) ? s : `https://${s}`;
+  let url: URL;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+  const tld = url.hostname.split(".").slice(1).pop();
+  if (!tld || !/^([a-z]{2,}|xn--[a-z\d-]+)$/i.test(tld)) return undefined;
+  const bare = url.pathname === "/" && !url.search && !url.hash;
+  return bare ? url.href.slice(0, -1) : url.href;
+};
+
+export const isLinkReachable = async (url: string, timeoutMs = 8000) => {
+  const target =
+    window.location.protocol === "https:" && url.startsWith("http:")
+      ? `https:${url.slice(5)}`
+      : url;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    await fetch(target, {
+      method: "HEAD",
+      mode: "no-cors",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 /**
@@ -67,6 +187,13 @@ export const parseLeerstandProperties = (
     }
   }
   if (!Array.isArray(props.fotos)) props.fotos = [];
+  if (typeof props.flaeche === "string") {
+    try {
+      props.flaeche = JSON.parse(props.flaeche);
+    } catch {
+      props.flaeche = null;
+    }
+  }
   return props as unknown as LeerstandProperties;
 };
 
@@ -77,35 +204,47 @@ const formatDate = (value: string | null | undefined) => {
 };
 
 const photoCaption = (photo: LeerstandPhoto) =>
-  [photo.artName, photo.beschreibung].filter(Boolean).join(" · ");
+  [...new Set([photo.artName, photo.beschreibung])].filter(Boolean).join(" · ");
 
 /** info box control object for a stored Leerstand, see tzb createInfoBoxControlObject */
 export const createLeerstandInfoBoxControlObject = (
-  properties: LeerstandProperties
+  properties: LeerstandProperties,
+  onBearbeiten: () => void
 ) => {
   const puretitle = properties.nutzungsart
     ? `Leerstand: ${properties.nutzungsart}`
     : `Leerstand ${properties.id}`;
+  const flaecheName =
+    properties.flaeche?.name?.toLowerCase() === "unbekannt"
+      ? null
+      : properties.flaeche?.name;
   const details = [
-    properties.flaechengroesse != null ? `${properties.flaechengroesse} m²` : null,
+    properties.adresse,
+    flaecheName ??
+      (properties.flaechengroesse != null
+        ? `${properties.flaechengroesse} m²`
+        : null),
     properties.geschosse != null ? `${properties.geschosse} Geschosse` : null,
     properties.zus_adressangabe,
   ].filter(Boolean);
   const fotos = properties.fotos.map((f) => f.link);
+  const link = parseLink(properties.link ?? "");
 
   return {
     headerColor: "#c62828",
     header: "Leerstand",
     puretitle,
-    title: "<html><h3>" + puretitle + "</html>",
-    subtitle: details.join(" · "),
+    title: '<html><h3 class="ls-infobox-title">' + puretitle + "</h3></html>",
+    subtitle: details.join(", "),
     additionalInfo: `erfasst von ${properties.erfasser ?? "?"} am ${formatDate(
       properties.erfassungsdatum
     )}`,
     modal: true,
     foto: fotos[0],
     fotos: fotos.length > 0 ? fotos : undefined,
-    fotoCaptions: fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
+    fotoCaptions:
+      fotos.length > 0 ? properties.fotos.map(photoCaption) : undefined,
+    leerstandActions: { link, onEdit: onBearbeiten },
   };
 };
 
@@ -150,7 +289,8 @@ export type NearestAddress = NearbyAddress | "loading" | "none" | "failed";
 const nearestAddressLine = (nearest: NearestAddress) => {
   if (nearest === "loading") return "Nächste Adresse wird ermittelt …";
   if (nearest === "none") return "Keine Adresse in der Nähe gefunden";
-  if (nearest === "failed") return "Nächste Adresse konnte nicht ermittelt werden";
+  if (nearest === "failed")
+    return "Nächste Adresse konnte nicht ermittelt werden";
   return `Nächste Adresse: ${`${nearest.street} ${nearest.number}`.trim()}, ${Math.round(
     nearest.distance
   )} m entfernt`;

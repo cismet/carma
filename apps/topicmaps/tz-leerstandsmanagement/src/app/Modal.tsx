@@ -1,36 +1,154 @@
-import { Modal, Accordion } from "react-bootstrap";
-import { Descriptions } from "antd";
-import { faInfoCircle } from "@fortawesome/free-solid-svg-icons";
+import { useContext, useState } from "react";
+import type { ReactNode } from "react";
+import { Modal } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import Panel from "react-cismap/commons/Panel";
-import type { LeerstandPhoto, LeerstandProperties } from "./helper/leerstandApi";
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowUpRightFromSquare,
+  faCamera,
+  faCircleCheck,
+  faCircleQuestion,
+  faCircleXmark,
+  faElevator,
+  faPen,
+  faPlus,
+  faStore,
+  faTag,
+  faUtensils,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+import { faFileLines } from "@fortawesome/free-regular-svg-icons";
+import { LightBoxDispatchContext } from "@carma-mapping/lightbox";
+import type {
+  LeerstandPhoto,
+  LeerstandProperties,
+} from "./helper/leerstandApi";
+import type { createLeerstandInfoBoxControlObject } from "./helper/leerstandHelper";
+import {
+  formatEuro,
+  kaltmieteProQm,
+  kaltmieteProQmRange,
+} from "./helper/leerstandHelper";
+import { useIsDesktop } from "./hooks/useIsDesktop";
+
+type DatasheetProperties = Partial<LeerstandProperties> & {
+  info?: Partial<ReturnType<typeof createLeerstandInfoBoxControlObject>>;
+};
 
 interface SecondaryInfoModalProps {
-  feature?: { properties?: Partial<LeerstandProperties> };
+  feature?: { properties?: DatasheetProperties };
   setOpen?: (open: boolean) => void;
   versionString?: string;
-  Footer?: React.ComponentType<{ close: () => void; version: string }>;
+  Footer?: React.ComponentType<{
+    close: () => void;
+    version: string;
+    skipCloseButton?: boolean;
+  }>;
 }
 
-const formatDate = (value?: string | null) => {
-  if (!value) return "–";
+const parseDate = (value?: string | null) => {
+  if (!value) return undefined;
   const d = new Date(value);
-  return isNaN(d.getTime()) ? value : d.toLocaleDateString("de-DE");
+  return isNaN(d.getTime()) ? undefined : d;
 };
+
+const formatDate = (value?: string | null) =>
+  parseDate(value)?.toLocaleDateString("de-DE") ?? (value || undefined);
 
 const formatDateTime = (value?: string | null) => {
-  if (!value) return "–";
-  const d = new Date(value);
-  return isNaN(d.getTime())
-    ? value
-    : `${d.toLocaleDateString("de-DE")} ${d.toLocaleTimeString("de-DE", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}`;
+  const d = parseDate(value);
+  if (!d) return value || undefined;
+  return `${d.toLocaleDateString("de-DE")} ${d.toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
 };
 
-const dash = (value: string | number | null | undefined) =>
-  value === null || value === undefined || value === "" ? "–" : String(value);
+const present = (value: ReactNode) =>
+  value !== null && value !== undefined && value !== "";
+
+const linkLabel = (link: string) => {
+  try {
+    return new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return link;
+  }
+};
+
+const availability = (verfuegbar?: string | null) => {
+  const date = parseDate(verfuegbar);
+  if (!date) return { text: "Verfügbar seit/ab unbekannt", known: false };
+  return { text: `Verfügbar seit/ab ${formatDate(verfuegbar)}`, known: true };
+};
+
+const answerOf = (value?: string | null) => {
+  const v = value?.trim().toLowerCase() ?? "";
+  if (v.startsWith("ja")) return { icon: faCircleCheck, cls: "ls-yes" };
+  if (v.startsWith("nein")) return { icon: faCircleXmark, cls: "ls-no" };
+  return { icon: faCircleQuestion, cls: "ls-unk" };
+};
+
+const NONE = <span className="ls-ds-none">–</span>;
+
+const Pill = ({ value }: { value?: string | null }) => {
+  if (!present(value)) return NONE;
+  const a = answerOf(value);
+  return (
+    <span className={"ls-ds-pill " + a.cls}>
+      <FontAwesomeIcon icon={a.icon} />
+      {value}
+    </span>
+  );
+};
+
+const KV = ({ label, children }: { label: string; children?: ReactNode }) => (
+  <div className="ls-ds-kv">
+    <span>{label}</span>
+    <span>{present(children) ? children : NONE}</span>
+  </div>
+);
+
+const Card = ({
+  icon,
+  title,
+  wide,
+  children,
+}: {
+  icon: IconDefinition;
+  title: string;
+  wide?: boolean;
+  children: ReactNode;
+}) => (
+  <section className={"ls-ds-card" + (wide ? " ls-ds-wide" : "")}>
+    <h3>
+      <FontAwesomeIcon icon={icon} />
+      {title}
+    </h3>
+    {children}
+  </section>
+);
+
+const Fact = ({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value?: ReactNode;
+  sub?: ReactNode;
+}) => (
+  <div className="ls-ds-fact">
+    <div className="ls-ds-fact-k">{label}</div>
+    <div className={"ls-ds-fact-v" + (present(value) ? "" : " ls-empty")}>
+      {present(value) ? value : "–"}
+    </div>
+    {present(sub) && <div className="ls-ds-fact-sub">{sub}</div>}
+  </div>
+);
+
+const photoGroup = (foto: LeerstandPhoto) => foto.artName ?? "Fotos";
+
+type Tab = "overview" | "photos" | "log";
 
 /** datasheet of a Leerstand, opened from the info box (see tzb Modal.tsx) */
 const SecondaryInfoModal = ({
@@ -39,120 +157,379 @@ const SecondaryInfoModal = ({
   versionString = "???",
   Footer,
 }: SecondaryInfoModalProps) => {
+  const isDesktop = useIsDesktop();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [filter, setFilter] = useState<string>();
+  const lightBox = useContext(LightBoxDispatchContext);
   const close = () => setOpen(false);
   const p = feature.properties || {};
+  const onEdit = p.info?.leerstandActions?.onEdit;
   const fotos: LeerstandPhoto[] = Array.isArray(p.fotos) ? p.fotos : [];
-  const groups = new Map<string, LeerstandPhoto[]>();
+  const openPhoto = (index: number) => {
+    if (!lightBox || !p.info?.fotos) return;
+    lightBox.setAll({
+      title: p.info.puretitle ?? "",
+      photourls: p.info.fotos,
+      caption: "",
+      index,
+    });
+  };
+  const groups = new Map<string, number>();
   for (const foto of fotos) {
-    const key = foto.artName ?? "Fotos";
-    groups.set(key, [...(groups.get(key) ?? []), foto]);
+    groups.set(photoGroup(foto), (groups.get(photoGroup(foto)) ?? 0) + 1);
+  }
+  const shown = fotos
+    .map((foto, index) => ({ foto, index }))
+    .filter(({ foto }) => !filter || photoGroup(foto) === filter);
+
+  const proQm =
+    p.flaechengroesse != null
+      ? kaltmieteProQm(p.kaltmiete, p.flaechengroesse)
+      : undefined;
+  const proQmText =
+    proQm !== undefined
+      ? formatEuro(proQm)
+      : kaltmieteProQmRange(p.kaltmiete, p.flaeche);
+  const multiStorey = (p.geschosse ?? 0) > 1;
+  const verfuegbar = availability(p.verfuegbar);
+  const title = p.adresse || `Leerstand ${p.id ?? ""}`;
+
+  const log: { icon: IconDefinition; title: string; text: string }[] = [];
+  const by = (when?: string, who?: string | null) =>
+    [who && `von ${who}`, when && `am ${when}`].filter(Boolean).join(" ");
+  if (p.letzte_aenderung_nutzer || p.letzte_aenderung_zeit) {
+    log.push({
+      icon: faPen,
+      title: "Letzte Änderung",
+      text: by(
+        formatDateTime(p.letzte_aenderung_zeit),
+        p.letzte_aenderung_nutzer
+      ),
+    });
+  }
+  if (p.erfasser || p.erfassungsdatum) {
+    log.push({
+      icon: faPlus,
+      title: "Erfasst",
+      text: by(formatDate(p.erfassungsdatum), p.erfasser),
+    });
+  }
+  if (p.leerstand_seit) {
+    log.push({
+      icon: faStore,
+      title: "Leerstand seit",
+      text: formatDate(p.leerstand_seit) ?? "",
+    });
+  }
+
+  const tabs: { key: Tab; label: string; count?: number }[] = [
+    { key: "overview", label: "Übersicht" },
+    { key: "photos", label: "Fotos", count: fotos.length },
+    { key: "log", label: "Verlauf", count: log.length },
+  ];
+
+  const edit = () => {
+    close();
+    onEdit?.();
+  };
+
+  const closeButton = (
+    <button
+      type="button"
+      className={
+        "ls-ds-x" + (!isDesktop && fotos.length > 0 ? " ls-ds-x-light" : "")
+      }
+      onClick={close}
+      aria-label="Datenblatt schließen"
+    >
+      <FontAwesomeIcon icon={faXmark} />
+    </button>
+  );
+
+  const titles = (
+    <div className="ls-ds-titles">
+      <div className="ls-ds-chips">
+        <span className={"ls-ds-chip" + (verfuegbar.known ? " ls-green" : "")}>
+          {verfuegbar.text}
+        </span>
+      </div>
+      <h2>{title}</h2>
+      {p.zus_adressangabe && (
+        <div className="ls-ds-zusatz">{p.zus_adressangabe}</div>
+      )}
+    </div>
+  );
+
+  const facts = (
+    <div className="ls-ds-facts">
+      <Fact
+        label="Fläche"
+        value={
+          p.flaechengroesse != null
+            ? `${Number(p.flaechengroesse).toLocaleString("de-DE")} m²`
+            : p.flaeche?.name
+        }
+        sub={p.flaechengroesse != null ? p.flaeche?.name : undefined}
+      />
+      <Fact
+        label="Nettokaltmiete"
+        value={p.kaltmiete != null ? formatEuro(p.kaltmiete) : undefined}
+        sub={proQmText ? `${proQmText} pro m²` : undefined}
+      />
+      <Fact label="Geschosse" value={p.geschosse} />
+      <Fact
+        label="Verfügbar seit/ab"
+        value={formatDate(p.verfuegbar) ?? "unbekannt"}
+      />
+    </div>
+  );
+
+  const tabBar = (
+    <div className="ls-ds-tabs" role="tablist">
+      {tabs.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          role="tab"
+          aria-selected={t.key === tab}
+          onClick={() => setTab(t.key)}
+        >
+          {t.label}
+          {t.count !== undefined && (
+            <span className="ls-ds-count">{t.count}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
+  const overview = (
+    <div className="ls-ds-grid">
+      <Card icon={faStore} title="Nutzung">
+        <KV label="Vorherige Nutzungsart">{p.nutzungsart}</KV>
+        <KV label="Vorherige Nutzung">{p.vorherige_nutzung}</KV>
+      </Card>
+      <Card icon={faTag} title="Verfügbarkeit">
+        <KV label="Leerstand seit">
+          {formatDate(p.leerstand_seit) ?? "unbekannt"}
+        </KV>
+        <KV label="Quelle">{p.quelle}</KV>
+        <KV label="Link">
+          {p.link && (
+            <a href={p.link} target="_blank" rel="noreferrer" title={p.link}>
+              {linkLabel(p.link)}{" "}
+              <FontAwesomeIcon
+                icon={faArrowUpRightFromSquare}
+                className="ls-ds-ext"
+              />
+            </a>
+          )}
+        </KV>
+      </Card>
+      <Card icon={faElevator} title="Aufzüge">
+        {multiStorey ? (
+          <>
+            <KV label="Rolltreppe">
+              <Pill value={p.rolltreppe} />
+            </KV>
+            <KV label="Personenaufzug">
+              <Pill value={p.personenaufzug} />
+            </KV>
+            <KV label="Lastenaufzug">
+              <Pill value={p.lastenaufzug} />
+            </KV>
+          </>
+        ) : (
+          <p className="ls-ds-text ls-ds-muted">–</p>
+        )}
+      </Card>
+      <Card icon={faUtensils} title="Gastronomie">
+        <KV label="Für Gastronomie interessant">
+          <Pill value={p.gastronomie} />
+        </KV>
+        {p.gastronomie_begruendung && (
+          <p className="ls-ds-text">{p.gastronomie_begruendung}</p>
+        )}
+      </Card>
+      <Card icon={faFileLines} title="Beschreibung" wide>
+        <div className="ls-ds-desc">
+          <div>
+            <span className="ls-ds-sub">Ausstattung</span>
+            <p>{p.ausstattung || NONE}</p>
+          </div>
+          <div>
+            <span className="ls-ds-sub">Sonstige Hinweise</span>
+            <p>{p.sonstige_hinweise || NONE}</p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+
+  const photos =
+    fotos.length === 0 ? (
+      <div className="ls-ds-empty">Keine Fotos vorhanden</div>
+    ) : (
+      <>
+        {groups.size > 1 && (
+          <div className="ls-ds-filter">
+            <button
+              type="button"
+              aria-pressed={!filter}
+              onClick={() => setFilter(undefined)}
+            >
+              Alle <span>{fotos.length}</span>
+            </button>
+            {[...groups.entries()].map(([name, count]) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={filter === name}
+                onClick={() => setFilter(name)}
+              >
+                {name} <span>{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="ls-ds-photos">
+          {shown.map(({ foto, index }) => (
+            <button
+              key={foto.link}
+              type="button"
+              className="ls-ds-thumb"
+              onClick={() => openPhoto(index)}
+              aria-label={`${photoGroup(foto)}, Foto ${index + 1} vergrößern`}
+            >
+              <img
+                src={foto.link}
+                alt={foto.beschreibung ?? photoGroup(foto)}
+                loading="lazy"
+              />
+              {!filter && (
+                <span className="ls-ds-plabel">{photoGroup(foto)}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </>
+    );
+
+  const history =
+    log.length === 0 ? (
+      <div className="ls-ds-empty">Kein Verlauf vorhanden</div>
+    ) : (
+      <ol className="ls-ds-log">
+        {log.map((e) => (
+          <li key={e.title}>
+            <span className="ls-ds-dot">
+              <FontAwesomeIcon icon={e.icon} />
+            </span>
+            <div>
+              <b>{e.title}</b>
+              <span>{e.text}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    );
+
+  const tabContent =
+    tab === "overview" ? overview : tab === "photos" ? photos : history;
+
+  const legal = Footer && (
+    <div className="ls-ds-legal">
+      <Footer close={close} version={versionString} skipCloseButton />
+    </div>
+  );
+
+  const editButton = onEdit && (
+    <button type="button" className="ls-btn ls-pri ls-ds-edit" onClick={edit}>
+      <FontAwesomeIcon icon={faPen} />
+      Bearbeiten
+    </button>
+  );
+
+  if (!isDesktop) {
+    return (
+      <Modal
+        style={{ zIndex: 2900000000 }}
+        show={true}
+        onHide={close}
+        keyboard={false}
+        enforceFocus={false}
+        className="ls-ds ls-ds-phone"
+        dialogClassName="ls-ds-dialog"
+        aria-label={title}
+      >
+        <div className="ls-ds-scroll">
+          {fotos.length > 0 && (
+            <button
+              type="button"
+              className="ls-ds-hero"
+              onClick={() => openPhoto(0)}
+              aria-label="Fotos ansehen"
+            >
+              <img src={fotos[0].link} alt={photoGroup(fotos[0])} />
+              <span className="ls-ds-hero-n">
+                <FontAwesomeIcon icon={faCamera} /> {fotos.length}{" "}
+                {fotos.length === 1 ? "Foto" : "Fotos"}
+              </span>
+            </button>
+          )}
+          <header
+            className={"ls-ds-head" + (fotos.length ? "" : " ls-ds-head-x")}
+          >
+            {titles}
+          </header>
+          {facts}
+          {tabBar}
+          <div className="ls-ds-body">{tabContent}</div>
+          {legal}
+        </div>
+        {closeButton}
+        {editButton && <footer className="ls-ds-ft">{editButton}</footer>}
+      </Modal>
+    );
   }
 
   return (
     <Modal
       style={{ zIndex: 2900000000 }}
-      height="100%"
-      size="lg"
       show={true}
+      centered
       onHide={close}
       keyboard={false}
-      dialogClassName="modal-dialog-scrollable"
+      enforceFocus={false}
+      className="ls-ds"
+      dialogClassName="ls-ds-dialog"
+      aria-label={title}
     >
-      <Modal.Header
-        style={{
-          backgroundColor: "#fafafa",
-          borderBottom: "1px solid #e0e0e0",
-          padding: "12px 20px",
-        }}
-      >
-        <Modal.Title style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
-          <FontAwesomeIcon icon={faInfoCircle} style={{ fontSize: "18px" }} />
-          <span>Leerstand</span>
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body id="myMenu" key="leerstand.secondaryInfo">
-        <div style={{ marginBottom: 20 }}>
-          <h2 style={{ marginTop: 0 }}>
-            {p.nutzungsart ? `Leerstand: ${p.nutzungsart}` : `Leerstand ${p.id ?? ""}`}
-          </h2>
-          <div style={{ fontSize: "16px", color: "#666" }}>{p.zus_adressangabe}</div>
-        </div>
-
-        <Accordion style={{ marginBottom: 6 }} defaultActiveKey="0">
-          <Panel header="Objektdaten" eventKey="0" bsStyle="success">
-            <Descriptions column={1} layout="horizontal" bordered size="small">
-              <Descriptions.Item label="Fläche">
-                {p.flaechengroesse != null ? `${p.flaechengroesse} m²` : "–"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Geschosse">{dash(p.geschosse)}</Descriptions.Item>
-              {(p.geschosse ?? 0) > 1 && (
-                <Descriptions.Item label="Rolltreppe / Personenaufzug / Lastenaufzug">
-                  {dash(p.rolltreppe)} / {dash(p.personenaufzug)} / {dash(p.lastenaufzug)}
-                </Descriptions.Item>
-              )}
-              <Descriptions.Item label="Vorherige Nutzungsart">
-                {dash(p.nutzungsart)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Vorherige Nutzung">
-                {dash(p.vorherige_nutzung)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Für Gastronomie interessant">
-                {dash(p.gastronomie)}
-                {p.gastronomie_begruendung ? `: ${p.gastronomie_begruendung}` : ""}
-              </Descriptions.Item>
-              <Descriptions.Item label="Ausstattung">{dash(p.ausstattung)}</Descriptions.Item>
-              <Descriptions.Item label="Sonstige Hinweise">
-                {dash(p.sonstige_hinweise)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Quelle">{dash(p.quelle)}</Descriptions.Item>
-              <Descriptions.Item label="Link">
-                {p.link ? (
-                  <a href={p.link} target="_blank" rel="noreferrer">
-                    {p.link}
-                  </a>
-                ) : (
-                  "–"
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Verfügbar seit/ab">
-                {p.verfuegbar ? formatDate(p.verfuegbar) : "unbekannt"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Erfasst">
-                {dash(p.erfasser)} am {formatDate(p.erfassungsdatum)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Letzte Änderung">
-                {dash(p.letzte_aenderung_nutzer)} am {formatDateTime(p.letzte_aenderung_zeit)}
-              </Descriptions.Item>
-            </Descriptions>
-          </Panel>
-        </Accordion>
-
-        <Accordion style={{ marginBottom: 6 }} defaultActiveKey="1">
-          <Panel header="Fotos" eventKey="1" bsStyle="info">
-            {fotos.length === 0 ? (
-              <div style={{ padding: "20px", color: "#999", textAlign: "center" }}>
-                Keine Fotos vorhanden
-              </div>
-            ) : (
-              [...groups.entries()].map(([name, groupFotos]) => (
-                <div key={name} style={{ marginTop: 8 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{name}</div>
-                  <div className="ls-photo-grid">
-                    {groupFotos.map((foto) => (
-                      <a key={foto.link} href={foto.link} target="_blank" rel="noreferrer">
-                        <img src={foto.link} alt={foto.beschreibung ?? name} loading="lazy" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
-          </Panel>
-        </Accordion>
-      </Modal.Body>
-      <Modal.Footer>
-        {Footer && <Footer close={close} version={versionString} />}
-      </Modal.Footer>
+      <header className="ls-ds-head">
+        {fotos.length > 0 && (
+          <button
+            type="button"
+            className="ls-ds-cover"
+            onClick={() => setTab("photos")}
+            aria-label="Fotos anzeigen"
+          >
+            <img src={fotos[0].link} alt={photoGroup(fotos[0])} />
+            <span className="ls-ds-cover-n">
+              <FontAwesomeIcon icon={faCamera} /> {fotos.length}
+            </span>
+          </button>
+        )}
+        {titles}
+        {closeButton}
+      </header>
+      {facts}
+      {tabBar}
+      <div className="ls-ds-body">{tabContent}</div>
+      <footer className="ls-ds-ft">
+        {legal}
+        <span className="ls-spacer" />
+        {editButton}
+      </footer>
     </Modal>
   );
 };

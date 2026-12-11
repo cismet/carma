@@ -5,29 +5,45 @@ import type { ReactNode } from "react";
 export const Label = ({
   children,
   required,
-  gap,
   htmlFor,
 }: {
   children: ReactNode;
   required?: boolean;
-  gap?: boolean;
   htmlFor?: string;
 }) => (
-  <label className={"ls-lbl" + (gap ? " ls-lbl-gap" : "")} htmlFor={htmlFor}>
+  <label className="ls-lbl" htmlFor={htmlFor}>
     {children} {required && <span className="ls-req">Pflicht</span>}
   </label>
+);
+
+export const Field = ({
+  children,
+  full,
+}: {
+  children: ReactNode;
+  full?: boolean;
+}) => (
+  <div className={"ls-field" + (full ? " ls-field-full" : "")}>{children}</div>
 );
 
 export const Chips = <T extends string | number>({
   options,
   value,
   onChange,
+  grid,
+  seg,
 }: {
   options: { value: T; label: string }[];
   value?: T;
   onChange: (value: T) => void;
+  grid?: boolean;
+  seg?: boolean;
 }) => (
-  <div className="ls-chips">
+  <div
+    className={
+      "ls-chips" + (grid ? " ls-chips-grid" : "") + (seg ? " ls-chips-seg" : "")
+    }
+  >
     {options.map((o) => (
       <button
         key={o.value}
