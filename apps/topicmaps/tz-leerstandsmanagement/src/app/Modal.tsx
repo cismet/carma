@@ -71,7 +71,6 @@ const formatDateTime = (value?: string | null) => {
 const present = (value: ReactNode) =>
   value !== null && value !== undefined && value !== "";
 
-/** the full URL wraps over many lines, the host name is enough to recognise it */
 const linkLabel = (link: string) => {
   try {
     return new URL(link).hostname.replace(/^www\./, "");
