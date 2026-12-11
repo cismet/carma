@@ -100,6 +100,13 @@ export const claimStandaloneTerrain = (
   };
 };
 
+const EMPTY_CLAIMS: ReadonlySet<string> = new Set<string>();
+
+/** the ids of the standalone tilesets on the map, as they claimed terrain */
+export const getStandaloneTerrainClaims = (
+  map: MaplibreMap
+): ReadonlySet<string> => standaloneClaims.get(map) ?? EMPTY_CLAIMS;
+
 export const hasStandaloneTerrain = (map: MaplibreMap): boolean =>
   (standaloneClaims.get(map)?.size ?? 0) > 0;
 

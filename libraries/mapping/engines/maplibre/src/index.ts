@@ -494,6 +494,7 @@ export type {
   TilesRuntimeDebugState,
 } from "./lib/runtime/diagnostics/tile-diagnostic-state";
 export {
+  getMapPlaneHeight,
   getTiles3dRuntimeHandles,
   subscribeTiles3dRuntimeHandles,
 } from "./lib/runtime/integrations/tiles3d-runtime-handles";

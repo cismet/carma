@@ -1,70 +1,61 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 
-import { EnviroMetricMapContext } from "@cismet-dev/react-cismap-envirometrics-maps/EnviroMetricMapContextProvider";
-import StyledWMSTileLayer from "react-cismap/StyledWMSTileLayer";
+import {
+  EnviroMetricMapContext,
+  useEnvirometrics3d,
+} from "@carma-appframeworks/envirometrics";
 
-import config from "../config";
 import { HGK_KEYS } from "../config/app.config";
 import {
-  useCesiumFeatureInfoClick,
-  useFeatureInfoMarker3D,
+  useFeatureInfo3d,
   useFeatureInfoQueryHashSync,
-  useForceAerialBackground,
   useRestoreFeatureInfoQuery,
 } from "../hooks/feature-info";
-import { useFloodingSceneStyleSync } from "../hooks/useFloodingSceneStyleSync";
-import NotesDisplay from "./NotesDisplay";
+import { useFloodWater3d } from "../hooks/useFloodWater3d";
+import { useHashFlag } from "../hooks/useHashFlag";
+import { getWebMercatorInWGS84 } from "../utils/geo";
+import { useNotesInteraction } from "./notes-layer";
+import { WaterDebugPanel } from "./WaterDebugPanel";
 
 /**
- * Context-reading child of EnviroMetricMap: wires flooding feature-info hooks and
- * renders the map overlays. Must be a descendant of <EnviroMetricMap>.
+ * Context-reading child of EnvirometricsMap: the feature info query in the
+ * url, the notes' clicks, and the 3D view of the model. In 3D the 2D model
+ * layers are off; the water surface of the chosen scenario shows the model
+ * on every background, and a query puts a staff gauge on the spot.
  */
 export const StateAwareChildren = () => {
-  const { controlState } = useContext<typeof EnviroMetricMapContext>(
-    EnviroMetricMapContext
-  );
-  const isHWS = controlState.customInfoBoxToggleState;
-  const conf = config.config;
+  const { controlState } = useContext(EnviroMetricMapContext);
+  const isHWS = Boolean(controlState.customInfoBoxToggleState);
 
-  // Feature-info query: URL restoration, hash sync, 3D marker, click-to-query.
+  const view3d = useEnvirometrics3d();
+  const map = view3d?.map ?? null;
+  const map3d = view3d?.is3d ? map : null;
+
   useRestoreFeatureInfoQuery();
   useFeatureInfoQueryHashSync();
-  const markerRefs = useFeatureInfoMarker3D();
-  useCesiumFeatureInfoClick(markerRefs);
 
-  // Scene presentation tied to the flooding state.
-  useForceAerialBackground();
-  useFloodingSceneStyleSync(controlState.selectedSimulation, isHWS, HGK_KEYS);
+  useNotesInteraction(map, isHWS && controlState.selectedSimulation !== 2);
 
-  return (
-    <>
-      {isHWS && controlState.selectedSimulation !== 2 && <NotesDisplay />}
-      {!isHWS &&
-        conf.simulations[controlState.selectedSimulation].gefaehrdungsLayer && (
-          <StyledWMSTileLayer
-            key={
-              "rainHazardMap.depthLayer" +
-              conf.simulations[controlState.selectedSimulation]
-                .gefaehrdungsLayer +
-              "." +
-              controlState.selectedBackground
-            }
-            url={conf.modelWMS}
-            layers={
-              conf.simulations[controlState.selectedSimulation]
-                .gefaehrdungsLayer
-            }
-            version="1.1.1"
-            transparent="true"
-            format="image/png"
-            tiled={true}
-            styles={
-              conf.simulations[controlState.selectedSimulation].depthStyle
-            }
-            maxZoom={22}
-            opacity={0.8}
-          />
-        )}
-    </>
-  );
+  // the model's water of the chosen scenario
+  const scenarioKeys = HGK_KEYS[controlState.selectedSimulation as 0 | 1 | 2];
+  const scenarioKey =
+    isHWS && "hws" in scenarioKeys ? scenarioKeys.hws : scenarioKeys?.noHws;
+  // the staff gauge stands where the query is, while the mode is on
+  const position = controlState.currentFeatureInfoPosition as
+    | [number, number]
+    | undefined;
+  const gaugeShown = Boolean(controlState.featureInfoModeActivated);
+  const px = position?.[0];
+  const py = position?.[1];
+  const pole = useMemo((): [number, number] | null => {
+    if (!gaugeShown || px === undefined || py === undefined) return null;
+    const { lat, lon } = getWebMercatorInWGS84([px, py]);
+    return [lon, lat];
+  }, [gaugeShown, px, py]);
+  const water = useFloodWater3d(map3d, scenarioKey, pole);
+  useFeatureInfo3d(map3d);
+
+  // `ff=debug` in the url: a panel to tune how the water looks
+  const waterDebug = useHashFlag("debug");
+  return waterDebug && water ? <WaterDebugPanel water={water} /> : null;
 };
