@@ -718,6 +718,9 @@ export function buildGenericLayer(
             colorArray[off + 1] = hg;
             colorArray[off + 2] = hb;
           }
+          // As a range: other places of the mesh may wait for upload as
+          // ranges, and three then uploads those ranges only.
+          colorAttr.addUpdateRange(start, end - start);
           totalVerts += range.vertexEnd - range.vertexStart;
         }
         colorAttr.needsUpdate = true;
@@ -770,6 +773,7 @@ export function buildGenericLayer(
           const start = range.vertexStart * 3;
           const end = range.vertexEnd * 3;
           colorArray.set(origColors.subarray(start, end), start);
+          colorAttr.addUpdateRange(start, end - start);
         }
         colorAttr.needsUpdate = true;
       }

@@ -16,7 +16,8 @@ import {
 } from "./crownDetail";
 import { buildCoarseTreeShapes } from "./LatheFactory";
 // ─────────────────────────────────────────────────────────────
-//  Merged loft mode: the near crowns -> ONE crown mesh + ONE trunk mesh,
+//  Merged loft mode: the near crowns -> one crown mesh + one trunk mesh
+//  (plus a small pair for crowns that came near since the last packing),
 //  the far ones as coarse round stand-ins, one InstancedMesh pair per type
 // ─────────────────────────────────────────────────────────────
 
@@ -65,10 +66,52 @@ interface CoarseTrees {
   trunk: THREE.InstancedMesh;
 }
 
+/** Vertices and index entries of one merged trunk. */
+const TRUNK_VERTICES = TSEG * 2 + 2;
+const TRUNK_INDICES = TSEG * 12;
+
+/**
+ * Crowns that came near since the near crowns were last packed get a merged
+ * mesh of their own, built anew whenever that set changes. Past this many, or
+ * this share of the packed crowns, every near crown is packed anew.
+ */
+const ADDED_BEFORE_REPACK = 256;
+const ADDED_SHARE_BEFORE_REPACK = 0.05;
+/** Past this share of hidden places, every near crown is packed anew. */
+const HIDDEN_SHARE_BEFORE_REPACK = 0.5;
+
+/**
+ * Near crowns merged with their outline into one crown and one trunk mesh,
+ * every crown in a place of its own. A crown that leaves is hidden in its
+ * place, its triangles collapsed; one that comes back is shown there again.
+ * Only the changed places go to the graphics card.
+ */
+interface MergedCrowns {
+  crownMesh: THREE.Mesh;
+  trunkMesh: THREE.Mesh;
+  /** the crown in each place, as index into `LoftCrowns.trees` */
+  crowns: Int32Array;
+  /** crown index -> place */
+  slotOf: Map<number, number>;
+  /** each place's first crown vertex, and the end after the last place */
+  vertexStarts: Uint32Array;
+  /** each place's first crown index entry, and the end after the last place */
+  indexStarts: Uint32Array;
+  /** 1 where the place's crown is drawn */
+  shown: Uint8Array;
+  /** the triangles of the shown places, crowns and trunks */
+  shownTriangles: number;
+  /** per place, as built; the meshes' userData lists the shown ones */
+  crownFaceRanges: FaceRange[];
+  trunkFaceRanges: FaceRange[];
+  crownVertexRanges: VertexRange[];
+  trunkVertexRanges: VertexRange[];
+}
+
 /**
  * The loft crowns of one scene. The arrays hold every crown in build order;
- * the near ones are merged into `crownMesh`/`trunkMesh` with their outline,
- * the far ones drawn by the coarse meshes of their type, see
+ * the near ones are merged with their outline into `packed` and `added`, the
+ * far ones drawn by the coarse meshes of their type, see
  * `updateLoftCrownDetail`.
  */
 interface LoftCrowns extends CrownSplit {
@@ -89,69 +132,234 @@ interface LoftCrowns extends CrownSplit {
   trunkColors: Float32Array;
   sourceIndices: number[];
   coarse: Map<string, CoarseTrees>;
-  crownMesh: THREE.Mesh | null;
-  trunkMesh: THREE.Mesh | null;
-  /** vertices of the near crowns in `crownMesh`, parallel to `near` */
-  nearVertexRanges: VertexRange[];
+  /** the near crowns as of the last packing, those still near shown */
+  packed: MergedCrowns | null;
+  /** near crowns without a place in `packed`, in near order */
+  added: MergedCrowns | null;
   /** carries the colour record; the merged meshes come and go */
   anchor: THREE.Object3D;
 }
 
 const crownsByScene = new WeakMap<THREE.Object3D, LoftCrowns>();
 
-interface BuildResult {
-  crownGeo: THREE.BufferGeometry;
-  trunkGeo: THREE.BufferGeometry;
-  crownTris: number;
-  trunkTris: number;
-  crownFaceRanges: FaceRange[];
-  trunkFaceRanges: FaceRange[];
-  crownVertexRanges: VertexRange[];
-  trunkVertexRanges: VertexRange[];
+/** Index entries of a merged crown with `nR` ring points. */
+const crownIndexCount = (nR: number, numSlices: number): number =>
+  (numSlices - 1) * nR * 6 + nR * 6;
+
+/**
+ * Writes a merged crown's triangles: sides, tip fan, underside fan. Its
+ * vertices start at `cvBase`: the slices, then the tip, then the underside
+ * centre.
+ */
+const writeCrownIndices = (
+  cI: Uint32Array,
+  start: number,
+  cvBase: number,
+  nR: number,
+  numSlices: number
+) => {
+  let ci = start;
+  for (let s = 0; s < numSlices - 1; s++) {
+    for (let r = 0; r < nR; r++) {
+      const rn = (r + 1) % nR;
+      const a = cvBase + s * nR + r;
+      const b = cvBase + s * nR + rn;
+      const c = cvBase + (s + 1) * nR + r;
+      const d = cvBase + (s + 1) * nR + rn;
+      cI[ci++] = a;
+      cI[ci++] = b;
+      cI[ci++] = c;
+      cI[ci++] = b;
+      cI[ci++] = d;
+      cI[ci++] = c;
+    }
+  }
+  const tipI = cvBase + numSlices * nR;
+  const btmI = tipI + 1;
+  const topBase = cvBase + (numSlices - 1) * nR;
+  for (let r = 0; r < nR; r++) {
+    cI[ci++] = topBase + r;
+    cI[ci++] = topBase + ((r + 1) % nR);
+    cI[ci++] = tipI;
+  }
+  for (let r = 0; r < nR; r++) {
+    cI[ci++] = cvBase + ((r + 1) % nR);
+    cI[ci++] = cvBase + r;
+    cI[ci++] = btmI;
+  }
+};
+
+/**
+ * Writes a merged trunk's triangles: sides, bottom cap, top cap. Its vertices
+ * start at `tvBase`: the bottom ring, the top ring, the bottom and top centre.
+ */
+const writeTrunkIndices = (tI: Uint32Array, start: number, tvBase: number) => {
+  let ti = start;
+  const bci = tvBase + TSEG * 2;
+  const tci = bci + 1;
+  for (let seg = 0; seg < TSEG; seg++) {
+    const sn = (seg + 1) % TSEG;
+    tI[ti++] = tvBase + seg;
+    tI[ti++] = tvBase + sn;
+    tI[ti++] = tvBase + TSEG + seg;
+    tI[ti++] = tvBase + sn;
+    tI[ti++] = tvBase + TSEG + sn;
+    tI[ti++] = tvBase + TSEG + seg;
+  }
+  for (let seg = 0; seg < TSEG; seg++) {
+    tI[ti++] = tvBase + ((seg + 1) % TSEG);
+    tI[ti++] = tvBase + seg;
+    tI[ti++] = bci;
+  }
+  for (let seg = 0; seg < TSEG; seg++) {
+    tI[ti++] = tvBase + TSEG + seg;
+    tI[ti++] = tvBase + TSEG + ((seg + 1) % TSEG);
+    tI[ti++] = tci;
+  }
+};
+
+/** The colours a mesh draws and the ones a highlight restores. */
+const colorArrays = (mesh: THREE.Mesh) => {
+  const attribute = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
+  return {
+    attribute,
+    colors: attribute.array as Float32Array,
+    original: mesh.userData.originalColors as Float32Array,
+  };
+};
+
+/** Paints a place's crown from `crownColors`, the underside darker. */
+const paintCrown = (
+  crowns: LoftCrowns,
+  merged: MergedCrowns,
+  k: number,
+  upload: boolean
+) => {
+  const i = merged.crowns[k];
+  const { attribute, colors, original } = colorArrays(merged.crownMesh);
+  const vertexStart = merged.vertexStarts[k];
+  const vertexEnd = merged.vertexStarts[k + 1];
+  const underside = vertexEnd - 1;
+  const source = crowns.crownColors;
+  for (let v = vertexStart; v < vertexEnd; v++) {
+    const factor = v === underside ? CROWN_UNDERSIDE_SHADE : 1;
+    for (let c = 0; c < 3; c++) {
+      const value = source[i * 3 + c] * factor;
+      colors[v * 3 + c] = value;
+      original[v * 3 + c] = value;
+    }
+  }
+  if (!upload) return;
+  attribute.addUpdateRange(vertexStart * 3, (vertexEnd - vertexStart) * 3);
+  attribute.needsUpdate = true;
+};
+
+/** Paints a place's trunk from `trunkColors`. */
+const paintTrunk = (crowns: LoftCrowns, merged: MergedCrowns, k: number) => {
+  const i = merged.crowns[k];
+  const { attribute, colors, original } = colorArrays(merged.trunkMesh);
+  const vertexStart = k * TRUNK_VERTICES;
+  const vertexEnd = vertexStart + TRUNK_VERTICES;
+  for (let v = vertexStart; v < vertexEnd; v++) {
+    for (let c = 0; c < 3; c++) {
+      const value = crowns.trunkColors[i * 3 + c];
+      colors[v * 3 + c] = value;
+      original[v * 3 + c] = value;
+    }
+  }
+  attribute.addUpdateRange(vertexStart * 3, TRUNK_VERTICES * 3);
+  attribute.needsUpdate = true;
+};
+
+/** Build a Map<sourceIndex, VertexRange[]> for O(1) lookup during highlight. */
+function buildSourceIndexMap(ranges: VertexRange[]): Map<number, VertexRange[]> {
+  const map = new Map<number, VertexRange[]>();
+  for (const r of ranges) {
+    const existing = map.get(r.sourceIndex);
+    if (existing) {
+      existing.push(r);
+    } else {
+      map.set(r.sourceIndex, [r]);
+    }
+  }
+  return map;
 }
 
-/** Merges the near crowns, outline and all, into one crown and one trunk geometry. */
-function buildMergedGeometry(crowns: LoftCrowns): BuildResult {
-  const { near, nearCount, trees, originMerc, mScale, config, numSlices } =
-    crowns;
-
-  // Pass 1: count totals
-  let totalCV = 0;
-  let totalCI = 0;
-  for (let k = 0; k < nearCount; k++) {
-    const nR = trees[near[k]].ring!.length;
-    // Crown: slices x ring verts + tip + bottom center
-    totalCV += nR * numSlices + 2;
-    // Sides + tip fan + bottom fan
-    totalCI += (numSlices - 1) * nR * 6 + nR * 3 + nR * 3;
+/**
+ * Hands the shown places to picking and highlighting, which read the meshes'
+ * userData, and counts their triangles.
+ */
+const listShown = (merged: MergedCrowns) => {
+  const shown = (_: unknown, k: number) => merged.shown[k] === 1;
+  const crownFaces = merged.crownFaceRanges.filter(shown);
+  const trunkFaces = merged.trunkFaceRanges.filter(shown);
+  const crownVertices = merged.crownVertexRanges.filter(shown);
+  const trunkVertices = merged.trunkVertexRanges.filter(shown);
+  const lists: [THREE.Mesh, FaceRange[], VertexRange[]][] = [
+    [merged.crownMesh, crownFaces, crownVertices],
+    [merged.trunkMesh, trunkFaces, trunkVertices],
+  ];
+  merged.shownTriangles = 0;
+  for (const [mesh, faces, vertices] of lists) {
+    mesh.userData.faceRanges = faces;
+    mesh.userData.vertexRanges = vertices;
+    mesh.userData.sourceIndexMap = buildSourceIndexMap(vertices);
+    for (const range of faces) {
+      merged.shownTriangles += range.faceEnd - range.faceStart;
+    }
   }
-  // Trunk: top ring + bottom ring + 2 cap centers; side quads + bottom fan + top fan
-  const totalTV = nearCount * (TSEG * 2 + 2);
-  const totalTI = nearCount * (TSEG * 6 + TSEG * 3 + TSEG * 3);
+};
+
+/**
+ * Merges the given crowns, outline and all, into one crown and one trunk mesh,
+ * a place per crown in the given order, every place shown.
+ */
+function buildMerged(
+  crowns: LoftCrowns,
+  order: ArrayLike<number>,
+  slotCount: number,
+  suffix: string
+): MergedCrowns {
+  const { trees, originMerc, mScale, config, numSlices } = crowns;
+
+  const vertexStarts = new Uint32Array(slotCount + 1);
+  const indexStarts = new Uint32Array(slotCount + 1);
+  for (let k = 0; k < slotCount; k++) {
+    const nR = trees[order[k]].ring!.length;
+    // Crown: slices x ring verts + tip + bottom center
+    vertexStarts[k + 1] = vertexStarts[k] + nR * numSlices + 2;
+    indexStarts[k + 1] = indexStarts[k] + crownIndexCount(nR, numSlices);
+  }
+  const totalCV = vertexStarts[slotCount];
+  const totalTV = slotCount * TRUNK_VERTICES;
 
   const cP = new Float32Array(totalCV * 3);
   const cN = new Float32Array(totalCV * 3);
-  const cC = new Float32Array(totalCV * 3);
-  const cI = new Uint32Array(totalCI);
+  const cI = new Uint32Array(indexStarts[slotCount]);
 
   const tP = new Float32Array(totalTV * 3);
   const tN = new Float32Array(totalTV * 3);
-  const tC = new Float32Array(totalTV * 3);
-  const tI = new Uint32Array(totalTI);
+  const tI = new Uint32Array(slotCount * TRUNK_INDICES);
 
-  let cv = 0;
-  let ci = 0;
-  let tv = 0;
-  let ti = 0;
-
+  const slotCrowns = new Int32Array(slotCount);
+  const slotOf = new Map<number, number>();
   const crownFaceRanges: FaceRange[] = [];
   const trunkFaceRanges: FaceRange[] = [];
   const crownVertexRanges: VertexRange[] = [];
   const trunkVertexRanges: VertexRange[] = [];
 
-  // Pass 2: build geometry
-  for (let k = 0; k < nearCount; k++) {
-    const i = near[k];
+  // What the crowns reach, from their position, outline, profile and height.
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  for (let k = 0; k < slotCount; k++) {
+    const i = order[k];
+    slotCrowns[k] = i;
+    slotOf.set(i, k);
     const tree = trees[i];
     const ring = tree.ring!;
     const nR = ring.length;
@@ -174,22 +382,21 @@ function buildMergedGeometry(crowns: LoftCrowns): BuildResult {
     // Ring coordinates to local meter offsets
     const mlng = degToMLng(tree.lat);
     const rl = new Float64Array(nR * 2);
+    let ringReach = 0;
     for (let r = 0; r < nR; r++) {
       rl[r * 2] = (ring[r][0] - tree.lng) * mlng;
       rl[r * 2 + 1] = -(ring[r][1] - tree.lat) * DEG_TO_M_LAT;
+      ringReach = Math.max(ringReach, Math.hypot(rl[r * 2], rl[r * 2 + 1]));
     }
 
-    const cr = crowns.crownColors[i * 3];
-    const cg = crowns.crownColors[i * 3 + 1];
-    const cb = crowns.crownColors[i * 3 + 2];
-
-    const cvBase = cv;
-    const crownFaceStart = ci / 3;
+    const cv = vertexStarts[k];
+    let widest = 0;
 
     // Crown slices
     for (let s = 0; s < numSlices; s++) {
       const t = s / (numSlices - 1);
       const sc = profileFn(t);
+      widest = Math.max(widest, Math.abs(sc));
       const y = by + trunkH + t * crownH;
 
       for (let r = 0; r < nR; r++) {
@@ -206,10 +413,6 @@ function buildMergedGeometry(crowns: LoftCrowns): BuildResult {
         cN[v3] = dx / len;
         cN[v3 + 1] = 0.3;
         cN[v3 + 2] = dz / len;
-
-        cC[v3] = cr;
-        cC[v3 + 1] = cg;
-        cC[v3 + 2] = cb;
       }
     }
 
@@ -222,67 +425,31 @@ function buildMergedGeometry(crowns: LoftCrowns): BuildResult {
     cN[v3] = 0;
     cN[v3 + 1] = 1;
     cN[v3 + 2] = 0;
-    cC[v3] = cr;
-    cC[v3 + 1] = cg;
-    cC[v3 + 2] = cb;
 
     // Bottom center vertex
-    const btmI = tipI + 1;
-    v3 = btmI * 3;
+    v3 = (tipI + 1) * 3;
     cP[v3] = bx;
     cP[v3 + 1] = by + trunkH;
     cP[v3 + 2] = bz;
     cN[v3] = 0;
     cN[v3 + 1] = -1;
     cN[v3 + 2] = 0;
-    cC[v3] = cr * CROWN_UNDERSIDE_SHADE;
-    cC[v3 + 1] = cg * CROWN_UNDERSIDE_SHADE;
-    cC[v3 + 2] = cb * CROWN_UNDERSIDE_SHADE;
 
-    // Side quads
-    for (let s = 0; s < numSlices - 1; s++) {
-      for (let r = 0; r < nR; r++) {
-        const rn = (r + 1) % nR;
-        const a = cvBase + s * nR + r;
-        const b = cvBase + s * nR + rn;
-        const c = cvBase + (s + 1) * nR + r;
-        const d = cvBase + (s + 1) * nR + rn;
-        cI[ci++] = a;
-        cI[ci++] = b;
-        cI[ci++] = c;
-        cI[ci++] = b;
-        cI[ci++] = d;
-        cI[ci++] = c;
-      }
-    }
-
-    // Tip fan
-    const topBase = cvBase + (numSlices - 1) * nR;
-    for (let r = 0; r < nR; r++) {
-      cI[ci++] = topBase + r;
-      cI[ci++] = topBase + ((r + 1) % nR);
-      cI[ci++] = tipI;
-    }
-
-    // Bottom cap fan
-    for (let r = 0; r < nR; r++) {
-      cI[ci++] = cvBase + ((r + 1) % nR);
-      cI[ci++] = cvBase + r;
-      cI[ci++] = btmI;
-    }
-
-    crownVertexRanges.push({ vertexStart: cvBase, vertexEnd: cv + numSlices * nR + 2, sourceIndex: tree._sourceIndex });
-    cv += numSlices * nR + 2;
-    crownFaceRanges.push({ faceStart: crownFaceStart, faceEnd: ci / 3, sourceIndex: tree._sourceIndex });
+    writeCrownIndices(cI, indexStarts[k], cv, nR, numSlices);
+    crownVertexRanges.push({
+      vertexStart: cv,
+      vertexEnd: vertexStarts[k + 1],
+      sourceIndex: tree._sourceIndex,
+    });
+    crownFaceRanges.push({
+      faceStart: indexStarts[k] / 3,
+      faceEnd: indexStarts[k + 1] / 3,
+      sourceIndex: tree._sourceIndex,
+    });
 
     // Trunk cylinder
     const tR = Math.max(0.08, 0.05 * tree.radiusMax);
-    const tvBase = tv;
-    const trunkFaceStart = ti / 3;
-
-    const tr = crowns.trunkColors[i * 3];
-    const tg = crowns.trunkColors[i * 3 + 1];
-    const tb = crowns.trunkColors[i * 3 + 2];
+    const tv = k * TRUNK_VERTICES;
 
     for (let half = 0; half < 2; half++) {
       const y = half === 0 ? by : by + trunkH;
@@ -298,125 +465,71 @@ function buildMergedGeometry(crowns: LoftCrowns): BuildResult {
         tN[v3] = co;
         tN[v3 + 1] = 0;
         tN[v3 + 2] = si;
-        tC[v3] = tr;
-        tC[v3 + 1] = tg;
-        tC[v3 + 2] = tb;
       }
     }
 
     // Cap centers
-    const bci = tv + TSEG * 2;
-    const tci = bci + 1;
-    v3 = bci * 3;
+    v3 = (tv + TSEG * 2) * 3;
     tP[v3] = bx;
     tP[v3 + 1] = by;
     tP[v3 + 2] = bz;
     tN[v3] = 0;
     tN[v3 + 1] = -1;
     tN[v3 + 2] = 0;
-    tC[v3] = tr;
-    tC[v3 + 1] = tg;
-    tC[v3 + 2] = tb;
-    v3 = tci * 3;
+    v3 += 3;
     tP[v3] = bx;
     tP[v3 + 1] = by + trunkH;
     tP[v3 + 2] = bz;
     tN[v3] = 0;
     tN[v3 + 1] = 1;
     tN[v3 + 2] = 0;
-    tC[v3] = tr;
-    tC[v3 + 1] = tg;
-    tC[v3 + 2] = tb;
 
-    // Side quads
-    for (let seg = 0; seg < TSEG; seg++) {
-      const sn = (seg + 1) % TSEG;
-      tI[ti++] = tvBase + seg;
-      tI[ti++] = tvBase + sn;
-      tI[ti++] = tvBase + TSEG + seg;
-      tI[ti++] = tvBase + sn;
-      tI[ti++] = tvBase + TSEG + sn;
-      tI[ti++] = tvBase + TSEG + seg;
-    }
-    // Bottom cap
-    for (let seg = 0; seg < TSEG; seg++) {
-      tI[ti++] = tvBase + ((seg + 1) % TSEG);
-      tI[ti++] = tvBase + seg;
-      tI[ti++] = bci;
-    }
-    // Top cap
-    for (let seg = 0; seg < TSEG; seg++) {
-      tI[ti++] = tvBase + TSEG + seg;
-      tI[ti++] = tvBase + TSEG + ((seg + 1) % TSEG);
-      tI[ti++] = tci;
-    }
+    writeTrunkIndices(tI, k * TRUNK_INDICES, tv);
+    trunkVertexRanges.push({
+      vertexStart: tv,
+      vertexEnd: tv + TRUNK_VERTICES,
+      sourceIndex: tree._sourceIndex,
+    });
+    trunkFaceRanges.push({
+      faceStart: (k * TRUNK_INDICES) / 3,
+      faceEnd: ((k + 1) * TRUNK_INDICES) / 3,
+      sourceIndex: tree._sourceIndex,
+    });
 
-    trunkVertexRanges.push({ vertexStart: tvBase, vertexEnd: tv + TSEG * 2 + 2, sourceIndex: tree._sourceIndex });
-    tv += TSEG * 2 + 2;
-    trunkFaceRanges.push({ faceStart: trunkFaceStart, faceEnd: ti / 3, sourceIndex: tree._sourceIndex });
+    const reach = Math.max(ringReach * widest, tR * 1.2);
+    minX = Math.min(minX, bx - reach);
+    maxX = Math.max(maxX, bx + reach);
+    minY = Math.min(minY, by);
+    maxY = Math.max(maxY, by + totalH);
+    minZ = Math.min(minZ, bz - reach);
+    maxZ = Math.max(maxZ, bz + reach);
   }
 
-  // Build BufferGeometry objects
-  const crownGeo = new THREE.BufferGeometry();
-  crownGeo.setAttribute("position", new THREE.BufferAttribute(cP, 3));
-  crownGeo.setAttribute("normal", new THREE.BufferAttribute(cN, 3));
-  crownGeo.setAttribute("color", new THREE.BufferAttribute(cC, 3));
-  crownGeo.setIndex(new THREE.BufferAttribute(cI, 1));
+  // Three sorts the meshes by their bounds' centre each frame. Set here, it
+  // spares three a pass over millions of vertices after every build.
+  const bounds = new THREE.Sphere();
+  new THREE.Box3(
+    new THREE.Vector3(minX, minY, minZ),
+    new THREE.Vector3(maxX, maxY, maxZ)
+  ).getBoundingSphere(bounds);
 
-  const trunkGeo = new THREE.BufferGeometry();
-  trunkGeo.setAttribute("position", new THREE.BufferAttribute(tP, 3));
-  trunkGeo.setAttribute("normal", new THREE.BufferAttribute(tN, 3));
-  trunkGeo.setAttribute("color", new THREE.BufferAttribute(tC, 3));
-  trunkGeo.setIndex(new THREE.BufferAttribute(tI, 1));
-
-  return {
-    crownGeo,
-    trunkGeo,
-    crownTris: ci / 3,
-    trunkTris: ti / 3,
-    crownFaceRanges,
-    trunkFaceRanges,
-    crownVertexRanges,
-    trunkVertexRanges,
+  const geometry = (
+    positions: Float32Array,
+    normals: Float32Array,
+    indices: Uint32Array
+  ) => {
+    const result = new THREE.BufferGeometry();
+    result.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    result.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    result.setAttribute(
+      "color",
+      new THREE.BufferAttribute(new Float32Array(positions.length), 3)
+    );
+    result.setIndex(new THREE.BufferAttribute(indices, 1));
+    result.boundingSphere = bounds.clone();
+    return result;
   };
-}
 
-/** Build a Map<sourceIndex, VertexRange[]> for O(1) lookup during highlight. */
-function buildSourceIndexMap(ranges: VertexRange[]): Map<number, VertexRange[]> {
-  const map = new Map<number, VertexRange[]>();
-  for (const r of ranges) {
-    const existing = map.get(r.sourceIndex);
-    if (existing) {
-      existing.push(r);
-    } else {
-      map.set(r.sourceIndex, [r]);
-    }
-  }
-  return map;
-}
-
-const disposeMesh = (mesh: THREE.Mesh) => {
-  mesh.geometry.dispose();
-  if (Array.isArray(mesh.material)) {
-    mesh.material.forEach((mat) => mat.dispose());
-  } else {
-    mesh.material.dispose();
-  }
-};
-
-/** Builds the merged meshes of the near crowns anew, in place of the old ones. */
-const writeNear = (crowns: LoftCrowns) => {
-  for (const old of [crowns.crownMesh, crowns.trunkMesh]) {
-    if (!old) continue;
-    crowns.scene.remove(old);
-    disposeMesh(old);
-  }
-  crowns.crownMesh = null;
-  crowns.trunkMesh = null;
-  crowns.nearVertexRanges = [];
-  if (crowns.nearCount === 0) return;
-
-  const result = buildMergedGeometry(crowns);
   const crownMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
@@ -430,49 +543,191 @@ const writeNear = (crowns: LoftCrowns) => {
     flatShading: true,
   });
 
-  const crownMesh = new THREE.Mesh(result.crownGeo, crownMat);
-  crownMesh.name = "loft-crowns";
-  crownMesh.userData.faceRanges = result.crownFaceRanges;
-  crownMesh.userData.vertexRanges = result.crownVertexRanges;
-  crownMesh.userData.originalColors = (result.crownGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
-  crownMesh.userData.sourceIndexMap = buildSourceIndexMap(result.crownVertexRanges);
+  const crownMesh = new THREE.Mesh(geometry(cP, cN, cI), crownMat);
+  crownMesh.name = `loft-crowns${suffix}`;
+  crownMesh.userData.originalColors = new Float32Array(totalCV * 3);
   crownMesh.frustumCulled = false;
 
-  const trunkMesh = new THREE.Mesh(result.trunkGeo, trunkMat);
-  trunkMesh.name = "loft-trunks";
-  trunkMesh.userData.faceRanges = result.trunkFaceRanges;
-  trunkMesh.userData.vertexRanges = result.trunkVertexRanges;
-  trunkMesh.userData.originalColors = (result.trunkGeo.getAttribute("color") as THREE.BufferAttribute).array.slice();
-  trunkMesh.userData.sourceIndexMap = buildSourceIndexMap(result.trunkVertexRanges);
+  const trunkMesh = new THREE.Mesh(geometry(tP, tN, tI), trunkMat);
+  trunkMesh.name = `loft-trunks${suffix}`;
+  trunkMesh.userData.originalColors = new Float32Array(totalTV * 3);
   trunkMesh.frustumCulled = false;
 
-  crowns.crownMesh = crownMesh;
-  crowns.trunkMesh = trunkMesh;
-  crowns.nearVertexRanges = result.crownVertexRanges;
-  crowns.scene.add(crownMesh, trunkMesh);
+  const merged: MergedCrowns = {
+    crownMesh,
+    trunkMesh,
+    crowns: slotCrowns,
+    slotOf,
+    vertexStarts,
+    indexStarts,
+    shown: new Uint8Array(slotCount).fill(1),
+    shownTriangles: 0,
+    crownFaceRanges,
+    trunkFaceRanges,
+    crownVertexRanges,
+    trunkVertexRanges,
+  };
+  for (let k = 0; k < slotCount; k++) {
+    paintCrown(crowns, merged, k, false);
+    paintTrunk(crowns, merged, k);
+  }
+  // A new geometry goes to the graphics card whole.
+  colorArrays(crownMesh).attribute.clearUpdateRanges();
+  colorArrays(trunkMesh).attribute.clearUpdateRanges();
+  listShown(merged);
+  return merged;
+}
+
+const disposeMesh = (mesh: THREE.Mesh) => {
+  mesh.geometry.dispose();
+  if (Array.isArray(mesh.material)) {
+    mesh.material.forEach((mat) => mat.dispose());
+  } else {
+    mesh.material.dispose();
+  }
 };
 
-/** Paints the near crowns' vertices from `crownColors`, the underside darker. */
-const writeNearColors = (crowns: LoftCrowns) => {
-  const mesh = crowns.crownMesh;
-  if (!mesh) return;
-  const attribute = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
-  const colors = attribute.array as Float32Array;
-  const source = crowns.crownColors;
-  for (let k = 0; k < crowns.nearCount; k++) {
-    const i = crowns.near[k];
-    const { vertexStart, vertexEnd } = crowns.nearVertexRanges[k];
-    const underside = vertexEnd - 1;
-    for (let v = vertexStart; v < vertexEnd; v++) {
-      const factor = v === underside ? CROWN_UNDERSIDE_SHADE : 1;
-      colors[v * 3] = source[i * 3] * factor;
-      colors[v * 3 + 1] = source[i * 3 + 1] * factor;
-      colors[v * 3 + 2] = source[i * 3 + 2] * factor;
-    }
+const removeMerged = (crowns: LoftCrowns, merged: MergedCrowns | null) => {
+  if (!merged) return;
+  for (const mesh of [merged.crownMesh, merged.trunkMesh]) {
+    crowns.scene.remove(mesh);
+    disposeMesh(mesh);
   }
-  // What a highlight restores from; it must show the new colours too.
-  (mesh.userData.originalColors as Float32Array).set(colors);
-  attribute.needsUpdate = true;
+};
+
+/** Hides a place's crown and trunk: every triangle collapses into one vertex. */
+const hideSlot = (merged: MergedCrowns, k: number) => {
+  const crownIndex = merged.crownMesh.geometry.index!;
+  const start = merged.indexStarts[k];
+  const end = merged.indexStarts[k + 1];
+  (crownIndex.array as Uint32Array).fill(merged.vertexStarts[k], start, end);
+  crownIndex.addUpdateRange(start, end - start);
+  crownIndex.needsUpdate = true;
+
+  const trunkIndex = merged.trunkMesh.geometry.index!;
+  const trunkStart = k * TRUNK_INDICES;
+  (trunkIndex.array as Uint32Array).fill(
+    k * TRUNK_VERTICES,
+    trunkStart,
+    trunkStart + TRUNK_INDICES
+  );
+  trunkIndex.addUpdateRange(trunkStart, TRUNK_INDICES);
+  trunkIndex.needsUpdate = true;
+  merged.shown[k] = 0;
+};
+
+/**
+ * Shows a hidden place's crown and trunk again, in the colours they have now:
+ * a highlight dropped by the split may still sit on them.
+ */
+const showSlot = (crowns: LoftCrowns, merged: MergedCrowns, k: number) => {
+  const nR = crowns.trees[merged.crowns[k]].ring!.length;
+  const crownIndex = merged.crownMesh.geometry.index!;
+  const start = merged.indexStarts[k];
+  writeCrownIndices(
+    crownIndex.array as Uint32Array,
+    start,
+    merged.vertexStarts[k],
+    nR,
+    crowns.numSlices
+  );
+  crownIndex.addUpdateRange(start, merged.indexStarts[k + 1] - start);
+  crownIndex.needsUpdate = true;
+
+  const trunkIndex = merged.trunkMesh.geometry.index!;
+  const trunkStart = k * TRUNK_INDICES;
+  writeTrunkIndices(
+    trunkIndex.array as Uint32Array,
+    trunkStart,
+    k * TRUNK_VERTICES
+  );
+  trunkIndex.addUpdateRange(trunkStart, TRUNK_INDICES);
+  trunkIndex.needsUpdate = true;
+
+  paintCrown(crowns, merged, k, true);
+  paintTrunk(crowns, merged, k);
+  merged.shown[k] = 1;
+};
+
+/** Packs every near crown into one mesh pair, in place of the merged ones. */
+const packNear = (crowns: LoftCrowns) => {
+  removeMerged(crowns, crowns.packed);
+  removeMerged(crowns, crowns.added);
+  crowns.added = null;
+  crowns.packed =
+    crowns.nearCount > 0
+      ? buildMerged(crowns, crowns.near, crowns.nearCount, "")
+      : null;
+  if (crowns.packed) {
+    crowns.scene.add(crowns.packed.crownMesh, crowns.packed.trunkMesh);
+  }
+};
+
+/**
+ * Brings the merged meshes up to the near crowns: hides the packed crowns that
+ * left, shows the ones that came back, and draws the near ones without a place
+ * in a mesh pair of their own. Packs every near crown anew once too many
+ * places are hidden or too many crowns have none.
+ */
+const writeNear = (crowns: LoftCrowns) => {
+  const packed = crowns.packed;
+  if (!packed) {
+    packNear(crowns);
+    return;
+  }
+  const added: number[] = [];
+  for (let k = 0; k < crowns.nearCount; k++) {
+    if (!packed.slotOf.has(crowns.near[k])) added.push(crowns.near[k]);
+  }
+  const slots = packed.crowns.length;
+  const hidden = slots - (crowns.nearCount - added.length);
+  if (
+    added.length >
+      Math.max(ADDED_BEFORE_REPACK, slots * ADDED_SHARE_BEFORE_REPACK) ||
+    hidden > slots * HIDDEN_SHARE_BEFORE_REPACK
+  ) {
+    packNear(crowns);
+    return;
+  }
+
+  const isNear = new Uint8Array(crowns.count);
+  for (let k = 0; k < crowns.nearCount; k++) isNear[crowns.near[k]] = 1;
+  let changed = false;
+  for (let k = 0; k < slots; k++) {
+    const near = isNear[packed.crowns[k]];
+    if (near === packed.shown[k]) continue;
+    if (near) showSlot(crowns, packed, k);
+    else hideSlot(packed, k);
+    changed = true;
+  }
+  if (changed) listShown(packed);
+
+  const before = crowns.added?.crowns;
+  const same =
+    before !== undefined
+      ? before.length === added.length && added.every((i, k) => before[k] === i)
+      : added.length === 0;
+  if (same) return;
+  removeMerged(crowns, crowns.added);
+  crowns.added =
+    added.length > 0 ? buildMerged(crowns, added, added.length, "-added") : null;
+  if (crowns.added) {
+    crowns.scene.add(crowns.added.crownMesh, crowns.added.trunkMesh);
+  }
+};
+
+/** Paints the merged crowns from `crownColors`, the undersides darker. */
+const writeNearColors = (crowns: LoftCrowns) => {
+  for (const merged of [crowns.packed, crowns.added]) {
+    if (!merged) continue;
+    for (let k = 0; k < merged.crowns.length; k++) {
+      paintCrown(crowns, merged, k, false);
+    }
+    // As a range, so a place written in the same frame does not narrow it.
+    const { attribute } = colorArrays(merged.crownMesh);
+    attribute.addUpdateRange(0, attribute.array.length);
+    attribute.needsUpdate = true;
+  }
 };
 
 const writeCoarse = (
@@ -538,10 +793,10 @@ const drawnStats = (
 ): Pick<FactoryStats, "triangles" | "drawCalls"> => {
   let triangles = 0;
   let drawCalls = 0;
-  for (const mesh of [crowns.crownMesh, crowns.trunkMesh]) {
-    if (!mesh) continue;
-    drawCalls++;
-    triangles += indexTriangles(mesh.geometry);
+  for (const merged of [crowns.packed, crowns.added]) {
+    if (!merged) continue;
+    drawCalls += 2;
+    triangles += merged.shownTriangles;
   }
   for (const { crown, trunk } of crowns.coarse.values()) {
     for (const mesh of [crown, trunk]) {
@@ -557,7 +812,8 @@ const drawnStats = (
  * Splits the scene's loft crowns by how wide they are on screen: from
  * `FULL_CROWN_MIN_PX` they are merged with their outline, below it drawn as a
  * coarse round crown, below `CROWN_MIN_PX` not at all. A crown behind the
- * camera stays coarse; its shadow can still fall into view.
+ * camera stays coarse; its shadow can still fall into view. A move changes
+ * the merged meshes only where crowns came or left, see `writeNear`.
  *
  * @returns what the crowns draw now, or null when the split did not change
  */
@@ -587,8 +843,8 @@ export function updateLoftCrownDetail(
  * ring fallback.
  *
  * All crowns start as coarse round stand-ins (two draw calls per type);
- * `updateLoftCrownDetail` merges the ones near enough into ONE crown Mesh +
- * ONE trunk Mesh with their outline. Building every outline up front costs
+ * `updateLoftCrownDetail` merges the ones near enough with their outline into
+ * one crown Mesh + one trunk Mesh. Building every outline up front costs
  * about 800 triangles per crown, too much for a city district.
  */
 export function buildLoftMeshes(
@@ -746,9 +1002,8 @@ export function buildLoftMeshes(
     trunkColors,
     sourceIndices: trees.map((tree) => tree._sourceIndex),
     coarse,
-    crownMesh: null,
-    trunkMesh: null,
-    nearVertexRanges: [],
+    packed: null,
+    added: null,
     anchor,
     near: new Int32Array(count),
     nearCount: 0,

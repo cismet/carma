@@ -111,11 +111,32 @@ interface VertexRange {
 }
 
 /** The source features a merged mesh draws, in order; empty when there is none. */
-const drawnMerged = (scene: THREE.Scene, name: string): number[] => {
+const drawnIn = (scene: THREE.Scene, name: string): number[] => {
   const mesh = scene.getObjectByName(name) as THREE.Mesh | undefined;
   if (!mesh) return [];
   return (mesh.userData["faceRanges"] as Range[]).map((r) => r.sourceIndex);
 };
+
+/**
+ * The source features drawn with their outline, packed ones first, then the
+ * ones that came near since the last packing.
+ */
+const drawnMerged = (scene: THREE.Scene, name: string): number[] => [
+  ...drawnIn(scene, name),
+  ...drawnIn(scene, `${name}-added`),
+];
+
+const merged = (scene: THREE.Scene, name = "loft-crowns"): THREE.Mesh =>
+  scene.getObjectByName(name) as THREE.Mesh;
+
+const faceRangeOf = (mesh: THREE.Mesh, sourceIndex: number): Range =>
+  (mesh.userData["faceRanges"] as Range[]).find(
+    (r) => r.sourceIndex === sourceIndex
+  )!;
+
+/** A view looking north from `south` metres south of the origin. */
+const northFrom = (south: number): CrownDetailView =>
+  viewFrom([0, CROWN_MID, south], [0, CROWN_MID, south - 1]);
 
 const coarseColor = (scene: THREE.Scene, index: number): string => {
   const color = new THREE.Color();
@@ -276,6 +297,157 @@ describe("updateLoftCrownDetail", () => {
   it("reports null for a scene without loft crowns", () => {
     expect(updateLoftCrownDetail(new THREE.Scene(), lookingNorth)).toBeNull();
   });
+
+  it("sets the merged meshes' bounds from the trees, around every vertex", () => {
+    const { scene } = build([tree(0, 50, -10), tree(1, 80, 20), tree(2, 120)]);
+
+    updateLoftCrownDetail(scene, lookingNorth);
+
+    for (const name of ["loft-crowns", "loft-trunks"]) {
+      const geometry = merged(scene, name).geometry;
+      const sphere = geometry.boundingSphere;
+      expect(sphere, `${name}: bounds set by the build`).not.toBeNull();
+      const positions = geometry.getAttribute(
+        "position"
+      ) as THREE.BufferAttribute;
+      const vertex = new THREE.Vector3();
+      let outside = 0;
+      for (let v = 0; v < positions.count; v++) {
+        vertex.fromBufferAttribute(positions, v);
+        if (sphere!.distanceToPoint(vertex) > 1e-3) outside++;
+      }
+      expect(outside, `${name}: vertices outside the bounds`).toBe(0);
+      // not so loose that sorting by distance goes wrong
+      const exact = new THREE.Sphere();
+      new THREE.Box3().setFromBufferAttribute(positions).getBoundingSphere(exact);
+      expect(sphere!.radius).toBeLessThan(exact.radius * 2);
+    }
+  });
+});
+
+// A crown 6 m wide is near up to 250 m: one at 260 m comes near after 20 m
+// north, one at 240 m leaves after 20 m south.
+describe("updateLoftCrownDetail on small moves", () => {
+  it("draws a crown that comes near in a mesh of its own and leaves the packed ones as they are", () => {
+    const { scene } = build([tree(0, 100), tree(1, 200), tree(2, 260)]);
+    updateLoftCrownDetail(scene, northFrom(0));
+    const packed = merged(scene);
+    const positions = packed.geometry.getAttribute("position");
+
+    updateLoftCrownDetail(scene, northFrom(-20));
+
+    expect(merged(scene)).toBe(packed);
+    expect(packed.geometry.getAttribute("position")).toBe(positions);
+    expect(drawnIn(scene, "loft-crowns")).toEqual([0, 1]);
+    expect(drawnIn(scene, "loft-crowns-added")).toEqual([2]);
+    expect(drawnIn(scene, "loft-trunks-added")).toEqual([2]);
+    expect(drawnCoarse(scene, "crown-coarse-CONICAL")).toEqual([]);
+  });
+
+  it("hides a crown that leaves in its place and shows it there again when it comes back", () => {
+    const { scene } = build([tree(0, 100), tree(1, 150), tree(2, 240)]);
+    updateLoftCrownDetail(scene, northFrom(0));
+    const packed = merged(scene);
+    const slot = faceRangeOf(packed, 2);
+    const indices = Array.from(packed.geometry.index!.array);
+
+    updateLoftCrownDetail(scene, northFrom(20));
+
+    expect(merged(scene)).toBe(packed);
+    expect(drawnMerged(scene, "loft-crowns")).toEqual([0, 1]);
+    expect(drawnMerged(scene, "loft-trunks")).toEqual([0, 1]);
+    expect(drawnCoarse(scene, "crown-coarse-CONICAL")).toEqual([2]);
+    const hidden = packed.geometry.index!.array.subarray(
+      slot.faceStart * 3,
+      slot.faceEnd * 3
+    );
+    expect(new Set(hidden).size, "every triangle of the slot collapsed").toBe(1);
+    expect(
+      (packed.userData["sourceIndexMap"] as Map<number, unknown>).has(2)
+    ).toBe(false);
+
+    updateLoftCrownDetail(scene, northFrom(0));
+
+    expect(merged(scene)).toBe(packed);
+    expect(drawnMerged(scene, "loft-crowns")).toEqual([0, 1, 2]);
+    expect(faceRangeOf(packed, 2)).toEqual(slot);
+    expect(Array.from(packed.geometry.index!.array)).toEqual(indices);
+    expect(scene.getObjectByName("loft-crowns-added")).toBeUndefined();
+  });
+
+  it("uploads only the triangles of a crown that leaves", () => {
+    const { scene } = build([tree(0, 100), tree(1, 150), tree(2, 240)]);
+    updateLoftCrownDetail(scene, northFrom(0));
+    const index = merged(scene).geometry.index!;
+    const slot = faceRangeOf(merged(scene), 2);
+    expect(index.updateRanges).toEqual([]);
+
+    updateLoftCrownDetail(scene, northFrom(20));
+
+    expect(index.updateRanges).toEqual([
+      { start: slot.faceStart * 3, count: (slot.faceEnd - slot.faceStart) * 3 },
+    ]);
+    expect(
+      (merged(scene).geometry.getAttribute("position") as THREE.BufferAttribute)
+        .updateRanges
+    ).toEqual(
+      []
+    );
+  });
+
+  it("packs every near crown into one mesh again once more than half of the packed ones left", () => {
+    const { scene } = build([
+      tree(0, 100),
+      tree(1, 240),
+      tree(2, 240, 2),
+      tree(3, 240, -2),
+    ]);
+    updateLoftCrownDetail(scene, northFrom(0));
+    const packed = merged(scene);
+
+    updateLoftCrownDetail(scene, northFrom(20));
+
+    expect(merged(scene)).not.toBe(packed);
+    expect(drawnIn(scene, "loft-crowns")).toEqual([0]);
+    expect(scene.getObjectByName("loft-crowns-added")).toBeUndefined();
+  });
+
+  it("packs every near crown into one mesh again once many came near at once", () => {
+    // 300 crowns 320 m from the first view, 220 m from the second
+    const many = Array.from({ length: 300 }, (_, k) => tree(k + 1, 120));
+    const { scene } = build([tree(0, -20), ...many]);
+    updateLoftCrownDetail(scene, northFrom(200));
+    expect(drawnMerged(scene, "loft-crowns")).toEqual([0]);
+
+    updateLoftCrownDetail(scene, northFrom(100));
+
+    expect(drawnIn(scene, "loft-crowns")).toHaveLength(301);
+    expect(scene.getObjectByName("loft-crowns-added")).toBeUndefined();
+    expect(scene.getObjectByName("loft-trunks-added")).toBeUndefined();
+  });
+
+  it("counts only the triangles it draws", () => {
+    const { scene } = build([tree(0, 100), tree(1, 150), tree(2, 240)]);
+    const all = updateLoftCrownDetail(scene, northFrom(0))!;
+    const slot = faceRangeOf(merged(scene), 2);
+    const trunkSlot = faceRangeOf(merged(scene, "loft-trunks"), 2);
+
+    const split = updateLoftCrownDetail(scene, northFrom(20))!;
+
+    const coarse = instanced(scene, "crown-coarse-CONICAL");
+    const coarseTrunk = instanced(scene, "trunk-coarse-CONICAL");
+    const coarseFaces =
+      (coarse.geometry.index?.count ?? coarse.geometry.attributes.position.count) / 3 +
+      (coarseTrunk.geometry.index?.count ??
+        coarseTrunk.geometry.attributes.position.count) /
+        3;
+    expect(split.triangles).toBe(
+      all.triangles -
+        (slot.faceEnd - slot.faceStart) -
+        (trunkSlot.faceEnd - trunkSlot.faceStart) +
+        coarseFaces
+    );
+  });
 });
 
 describe("recolorCrowns after a loft split", () => {
@@ -319,5 +491,61 @@ describe("recolorCrowns after a loft split", () => {
     expect(drawnMerged(scene, "loft-crowns")).toEqual([9]);
     expectColor(mergedColors(scene, 9).side, new THREE.Color("#ffff00"));
     expect(coarseColor(scene, 0)).toBe("#00ff00");
+  });
+
+  it("shows a crown that comes back to its place in the colour it got while away", () => {
+    const { scene } = build([
+      tree(0, 100, 0, "#ff0000"),
+      tree(1, 150, 0, "#ff0000"),
+      tree(9, 240, 0, "#0000ff"),
+    ]);
+    updateLoftCrownDetail(scene, northFrom(0));
+    updateLoftCrownDetail(scene, northFrom(20));
+    recolorCrowns(scene, (index) => next[index] ?? null);
+
+    updateLoftCrownDetail(scene, northFrom(0));
+
+    expect(drawnIn(scene, "loft-crowns")).toEqual([0, 1, 9]);
+    const { side, underside } = mergedColors(scene, 9);
+    expectColor(side, new THREE.Color("#ffff00"));
+    expectColor(
+      underside,
+      new THREE.Color("#ffff00").multiplyScalar(CROWN_UNDERSIDE_SHADE)
+    );
+  });
+
+  it("shows a crown that comes back in its own colour, not one painted on it before it left", () => {
+    const { scene } = build([
+      tree(0, 100, 0, "#ff0000"),
+      tree(1, 150, 0, "#ff0000"),
+      tree(9, 240, 0, "#0000ff"),
+    ]);
+    updateLoftCrownDetail(scene, northFrom(0));
+    // what a highlight leaves behind when the split drops it unrestored
+    for (const name of ["loft-crowns", "loft-trunks"]) {
+      const mesh = merged(scene, name);
+      const range = (mesh.userData["vertexRanges"] as VertexRange[]).find(
+        (r) => r.sourceIndex === 9
+      )!;
+      const colors = mesh.geometry.getAttribute("color").array as Float32Array;
+      colors.fill(1, range.vertexStart * 3, range.vertexEnd * 3);
+    }
+    updateLoftCrownDetail(scene, northFrom(20));
+
+    updateLoftCrownDetail(scene, northFrom(0));
+
+    expectColor(mergedColors(scene, 9).side, new THREE.Color("#0000ff"));
+    const trunks = merged(scene, "loft-trunks");
+    const range = (trunks.userData["vertexRanges"] as VertexRange[]).find(
+      (r) => r.sourceIndex === 9
+    )!;
+    const trunk = new THREE.Color().fromBufferAttribute(
+      trunks.geometry.getAttribute("color") as THREE.BufferAttribute,
+      range.vertexStart
+    );
+    expect(trunk.getHexString()).not.toBe("ffffff");
+    expect(
+      Array.from(merged(scene).userData["originalColors"] as Float32Array)
+    ).toEqual(Array.from(merged(scene).geometry.getAttribute("color").array));
   });
 });

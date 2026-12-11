@@ -270,6 +270,35 @@ describe("updateGenericLayerDetail", () => {
       expect(mergedColor(layer, 0)).toBe("#ff0000");
     });
 
+    it("uploads a merged crown's highlight even when other places of the mesh changed in the same frame", () => {
+      const layer = buildRenderedLayer(buildLoftMeshes);
+      updateGenericLayerDetail(layer);
+      const mesh = layer.scene.getObjectByName("loft-crowns") as THREE.Mesh;
+      const colors = mesh.geometry.getAttribute(
+        "color"
+      ) as THREE.BufferAttribute;
+      const range = (
+        mesh.userData["vertexRanges"] as Array<{
+          vertexStart: number;
+          vertexEnd: number;
+        }>
+      )[0];
+      const crown = {
+        start: range.vertexStart * 3,
+        count: (range.vertexEnd - range.vertexStart) * 3,
+      };
+      // a crown that came back to its place, waiting for the next frame
+      colors.addUpdateRange(crown.start + crown.count, 3);
+
+      layer.highlight(0);
+      expect(colors.updateRanges).toContainEqual(crown);
+
+      colors.clearUpdateRanges();
+      colors.addUpdateRange(crown.start + crown.count, 3);
+      layer.unhighlight();
+      expect(colors.updateRanges).toContainEqual(crown);
+    });
+
     it("picks a far crown drawn coarse", () => {
       const layer = buildRenderedLayer(buildLoftMeshes);
       updateGenericLayerDetail(layer);
