@@ -22,12 +22,14 @@ export const Chips = <T extends string | number>({
   options,
   value,
   onChange,
+  grid,
 }: {
   options: { value: T; label: string }[];
   value?: T;
   onChange: (value: T) => void;
+  grid?: boolean;
 }) => (
-  <div className="ls-chips">
+  <div className={"ls-chips" + (grid ? " ls-chips-grid" : "")}>
     {options.map((o) => (
       <button
         key={o.value}

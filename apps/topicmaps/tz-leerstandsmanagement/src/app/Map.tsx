@@ -47,8 +47,15 @@ import { GraphQLRequestError } from "./helper/graphql";
 import { loadLookups, type Lookups } from "./helper/lookups";
 import {
   loadLeerstaende,
+  loadLeerstand,
   type LeerstandFeatureCollection,
+  type LeerstandProperties,
 } from "./helper/leerstandApi";
+
+interface FormDialog {
+  point: PlacedPoint;
+  existing?: LeerstandProperties;
+}
 
 interface MapProps {
   jwt?: string;
@@ -128,7 +135,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     useState<LeerstandFeatureCollection>();
   const [selectedFeature, setSelectedFeature] = useState<InfoboxFeature>();
   const [libreMap, setLibreMap] = useState<maplibregl.Map | null>(null);
-  const [dialogPoint, setDialogPoint] = useState<PlacedPoint>();
+  const [dialog, setDialog] = useState<FormDialog>();
   // position a capture would take its geometry from, drawn as the tap marker
   const [tapPoint, setTapPoint] = useState<LngLat>();
   const [showBaudenkmale, setShowBaudenkmale] = useState(false);
@@ -232,13 +239,38 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     [showBaudenkmale]
   );
 
+  const openEdit = async (id: number) => {
+    if (!jwt) return;
+    const hide = message.loading("Leerstand wird geladen …", 0);
+    try {
+      const feature = await loadLeerstand(jwt, id);
+      if (!feature) {
+        message.warning(`Leerstand ${id} existiert nicht mehr.`);
+        reload();
+        return;
+      }
+      const lngLat = feature.geometry.coordinates;
+      setDialog({
+        point: { lngLat, utm: lngLatToUtm(lngLat) },
+        existing: feature.properties,
+      });
+    } catch (e) {
+      handleError(e);
+      if (!(e instanceof GraphQLRequestError && e.status === 401)) {
+        message.error(`Leerstand ${id} konnte nicht geladen werden.`);
+      }
+    } finally {
+      hide();
+    }
+  };
+
   /** info box for a tap on open ground; the nearest address arrives later */
   const selectFreePoint = (lngLat: LngLat, currentJwt: string) => {
     const seq = selectionSeq.current;
     const utm = lngLatToUtm(lngLat);
     const show = (nearest: NearestAddress) => {
       const info = createFreePointInfoBoxControlObject(nearest, () => {
-        setDialogPoint({ lngLat, utm });
+        setDialog({ point: { lngLat, utm } });
       });
       setSelectedFeature({
         type: "Feature",
@@ -275,7 +307,9 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     // the merged style namespaces the source id as "<layer name>::<source>"
     if (feature?.source.endsWith(`::${LEERSTAND_SOURCE}`)) {
       const properties = parseLeerstandProperties(feature.properties);
-      const info = createLeerstandInfoBoxControlObject(properties);
+      const info = createLeerstandInfoBoxControlObject(properties, () => {
+        openEdit(properties.id);
+      });
       feature.properties.info = info;
       feature.text = info.puretitle;
       setSelectedFeature(feature);
@@ -291,7 +325,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
         return;
       }
       const info = createBuildingInfoBoxControlObject(building, () => {
-        setDialogPoint({ lngLat, utm: lngLatToUtm(lngLat), building });
+        setDialog({ point: { lngLat, utm: lngLatToUtm(lngLat), building } });
       });
       feature.properties.info = info;
       feature.text = info.puretitle;
@@ -354,7 +388,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
                 collapsible={responsiveState !== "small"}
                 selectedFeature={selectedFeature}
                 versionData={versionData}
-                bigMobileIconsInsteadOfCollapsing={true}
+                bigMobileIconsInsteadOfCollapsing={responsiveState === "small"}
                 Modal={InfoModal}
                 libreMap={libreMap ?? undefined}
               />
@@ -363,19 +397,24 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
         </SandboxedEvalProvider>
       </CarmaMapAPIProvider>
 
-      {jwt && user && dialogPoint && lookups && (
+      {jwt && user && dialog && lookups && (
         <LeerstandForm
           jwt={jwt}
           user={user}
-          point={dialogPoint}
+          point={dialog.point}
+          existing={dialog.existing}
           lookups={lookups}
-          onCancel={() => setDialogPoint(undefined)}
+          onCancel={() => setDialog(undefined)}
           onSaved={(id) => {
-            setDialogPoint(undefined);
+            setDialog(undefined);
             setSelectedFeature(undefined);
             // the reload draws the red point where the tap marker was
             setTapPoint(undefined);
-            message.success(`Leerstand ${id} gespeichert.`);
+            message.success(
+              dialog.existing
+                ? `Änderungen an Leerstand ${id} gespeichert.`
+                : `Leerstand ${id} gespeichert.`
+            );
             reload();
           }}
         />
