@@ -1535,6 +1535,11 @@ textarea.ls-inp {
 .ls-wizc .ls-chips-grid {
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
 }
+.ls-wizc .ls-chips-grid .ls-chip {
+  min-height: 48px;
+  padding: 6px 14px;
+  line-height: 1.25;
+}
 .ls-wizc .ls-chip-sm {
   min-height: 30px;
   padding: 0 12px;
