@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import localforage from "localforage";
 import { ConfigProvider } from "antd";
 import deDE from "antd/locale/de_DE";
@@ -28,6 +29,10 @@ if (typeof (globalThis as { global?: unknown }).global === "undefined") {
 
 // German month names in the month picker
 dayjs.locale("de");
+
+const LIGHTBOX_STYLE = {
+  overlay: { zIndex: 2900000001 },
+} as unknown as CSSProperties;
 
 // antd pieces (month picker, messages, search) in the font stack and navy of the design
 const antdTheme = {
@@ -123,7 +128,7 @@ const App = () => {
         )}
         <TitleControl user={user} onLogout={logout} connectionError={connectionError} />
         <LibreContextProvider>
-          <CarmaLightBox>
+          <CarmaLightBox reactModalStyleOverride={LIGHTBOX_STYLE}>
             <Map
               jwt={auth.jwt}
               user={user}

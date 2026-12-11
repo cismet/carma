@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode, TouchEvent } from "react";
-import { createPortal } from "react-dom";
+import { useContext, useState } from "react";
+import type { ReactNode } from "react";
 import { Modal } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
   faArrowUpRightFromSquare,
   faCamera,
-  faChevronLeft,
-  faChevronRight,
   faCircleCheck,
   faCircleQuestion,
   faCircleXmark,
@@ -21,11 +18,12 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { faFileLines } from "@fortawesome/free-regular-svg-icons";
+import { LightBoxDispatchContext } from "@carma-mapping/lightbox";
 import type {
   LeerstandPhoto,
   LeerstandProperties,
 } from "./helper/leerstandApi";
-import type { LeerstandActions } from "./helper/infoBoxActions";
+import type { createLeerstandInfoBoxControlObject } from "./helper/leerstandHelper";
 import {
   formatEuro,
   kaltmieteProQm,
@@ -34,7 +32,7 @@ import {
 import { useIsDesktop } from "./hooks/useIsDesktop";
 
 type DatasheetProperties = Partial<LeerstandProperties> & {
-  info?: { leerstandActions?: LeerstandActions };
+  info?: Partial<ReturnType<typeof createLeerstandInfoBoxControlObject>>;
 };
 
 interface SecondaryInfoModalProps {
@@ -47,8 +45,6 @@ interface SecondaryInfoModalProps {
     skipCloseButton?: boolean;
   }>;
 }
-
-const LIGHTBOX_Z = 2900000001;
 
 const parseDate = (value?: string | null) => {
   if (!value) return undefined;
@@ -156,96 +152,6 @@ const Fact = ({
 
 const photoGroup = (foto: LeerstandPhoto) => foto.artName ?? "Fotos";
 
-const Lightbox = ({
-  fotos,
-  index,
-  onChange,
-}: {
-  fotos: LeerstandPhoto[];
-  index: number;
-  onChange: (index?: number) => void;
-}) => {
-  const n = fotos.length;
-  const touchX = useRef<number>();
-  const step = (d: number) => onChange((index + d + n) % n);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onChange(undefined);
-      if (n > 1 && e.key === "ArrowLeft") onChange((index - 1 + n) % n);
-      if (n > 1 && e.key === "ArrowRight") onChange((index + 1) % n);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, n, onChange]);
-
-  const onTouchEnd = (e: TouchEvent) => {
-    const start = touchX.current;
-    touchX.current = undefined;
-    if (start === undefined || n < 2) return;
-    const dx = e.changedTouches[0].clientX - start;
-    if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
-  };
-
-  const foto = fotos[index];
-  return createPortal(
-    <div
-      className="ls-lb"
-      style={{ zIndex: LIGHTBOX_Z }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Fotoansicht"
-      onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
-      onTouchEnd={onTouchEnd}
-    >
-      <button
-        type="button"
-        className="ls-lb-bg"
-        onClick={() => onChange(undefined)}
-        aria-label="Schließen"
-      />
-      <figure className="ls-lb-inner">
-        <img src={foto.link} alt={foto.beschreibung ?? photoGroup(foto)} />
-        <figcaption>
-          {photoGroup(foto)} · {index + 1} / {n}
-          <a href={foto.link} target="_blank" rel="noreferrer">
-            Original öffnen <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-          </a>
-        </figcaption>
-      </figure>
-      {n > 1 && (
-        <>
-          <button
-            type="button"
-            className="ls-lb-arrow ls-lb-prev"
-            onClick={() => step(-1)}
-            aria-label="Vorheriges Foto"
-          >
-            <FontAwesomeIcon icon={faChevronLeft} />
-          </button>
-          <button
-            type="button"
-            className="ls-lb-arrow ls-lb-next"
-            onClick={() => step(1)}
-            aria-label="Nächstes Foto"
-          >
-            <FontAwesomeIcon icon={faChevronRight} />
-          </button>
-        </>
-      )}
-      <button
-        type="button"
-        className="ls-lb-x"
-        onClick={() => onChange(undefined)}
-        aria-label="Schließen"
-      >
-        <FontAwesomeIcon icon={faXmark} />
-      </button>
-    </div>,
-    document.body
-  );
-};
-
 type Tab = "overview" | "photos" | "log";
 
 /** datasheet of a Leerstand, opened from the info box (see tzb Modal.tsx) */
@@ -258,11 +164,20 @@ const SecondaryInfoModal = ({
   const isDesktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>("overview");
   const [filter, setFilter] = useState<string>();
-  const [photo, setPhoto] = useState<number>();
+  const lightBox = useContext(LightBoxDispatchContext);
   const close = () => setOpen(false);
   const p = feature.properties || {};
   const onEdit = p.info?.leerstandActions?.onEdit;
   const fotos: LeerstandPhoto[] = Array.isArray(p.fotos) ? p.fotos : [];
+  const openPhoto = (index: number) => {
+    if (!lightBox || !p.info?.fotos) return;
+    lightBox.setAll({
+      title: p.info.puretitle ?? "",
+      photourls: p.info.fotos,
+      caption: "",
+      index,
+    });
+  };
   const groups = new Map<string, number>();
   for (const foto of fotos) {
     groups.set(photoGroup(foto), (groups.get(photoGroup(foto)) ?? 0) + 1);
@@ -494,7 +409,7 @@ const SecondaryInfoModal = ({
               key={foto.link}
               type="button"
               className="ls-ds-thumb"
-              onClick={() => setPhoto(index)}
+              onClick={() => openPhoto(index)}
               aria-label={`${photoGroup(foto)}, Foto ${index + 1} vergrößern`}
             >
               <img
@@ -546,10 +461,6 @@ const SecondaryInfoModal = ({
     </button>
   );
 
-  const lightbox = photo !== undefined && (
-    <Lightbox fotos={fotos} index={photo} onChange={setPhoto} />
-  );
-
   if (!isDesktop) {
     return (
       <Modal
@@ -567,7 +478,7 @@ const SecondaryInfoModal = ({
             <button
               type="button"
               className="ls-ds-hero"
-              onClick={() => setPhoto(0)}
+              onClick={() => openPhoto(0)}
               aria-label="Fotos ansehen"
             >
               <img src={fotos[0].link} alt={photoGroup(fotos[0])} />
@@ -589,7 +500,6 @@ const SecondaryInfoModal = ({
         </div>
         {closeButton}
         {editButton && <footer className="ls-ds-ft">{editButton}</footer>}
-        {lightbox}
       </Modal>
     );
   }
@@ -631,7 +541,6 @@ const SecondaryInfoModal = ({
         <span className="ls-spacer" />
         {editButton}
       </footer>
-      {lightbox}
     </Modal>
   );
 };
