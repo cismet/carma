@@ -214,9 +214,13 @@ export const createLeerstandInfoBoxControlObject = (
   const puretitle = properties.nutzungsart
     ? `Leerstand: ${properties.nutzungsart}`
     : `Leerstand ${properties.id}`;
+  const flaecheName =
+    properties.flaeche?.name?.toLowerCase() === "unbekannt"
+      ? null
+      : properties.flaeche?.name;
   const details = [
     properties.adresse,
-    properties.flaeche?.name ??
+    flaecheName ??
       (properties.flaechengroesse != null
         ? `${properties.flaechengroesse} m²`
         : null),
@@ -231,7 +235,7 @@ export const createLeerstandInfoBoxControlObject = (
     header: "Leerstand",
     puretitle,
     title: '<html><h3 class="ls-infobox-title">' + puretitle + "</h3></html>",
-    subtitle: details.join(" · "),
+    subtitle: details.join(", "),
     additionalInfo: `erfasst von ${properties.erfasser ?? "?"} am ${formatDate(
       properties.erfassungsdatum
     )}`,

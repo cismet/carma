@@ -142,7 +142,6 @@ const datumText = (modus: DatumModus, monat: Dayjs | undefined) =>
     ? monat?.format("MM/YYYY") ?? "Monat fehlt"
     : "unbekannt";
 
-// the first entry is the display format; the rest are only accepted when typed
 const MONTH_FORMATS = ["MM/YYYY", "M/YYYY", "MM.YYYY", "M.YYYY", "MMYYYY"];
 
 const DatumField = ({
