@@ -204,7 +204,7 @@ const formatDate = (value: string | null | undefined) => {
 };
 
 const photoCaption = (photo: LeerstandPhoto) =>
-  [photo.artName, photo.beschreibung].filter(Boolean).join(" · ");
+  [...new Set([photo.artName, photo.beschreibung])].filter(Boolean).join(" · ");
 
 /** info box control object for a stored Leerstand, see tzb createInfoBoxControlObject */
 export const createLeerstandInfoBoxControlObject = (
