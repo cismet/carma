@@ -77,12 +77,8 @@ const linkLabel = (link: string) => {
 
 const availability = (verfuegbar?: string | null) => {
   const date = parseDate(verfuegbar);
-  if (!date) return { text: "Verfügbarkeit unbekannt", known: false };
-  const today = new Date();
-  today.setHours(23, 59, 59, 999);
-  return date > today
-    ? { text: `Verfügbar ab ${formatDate(verfuegbar)}`, known: true }
-    : { text: "Sofort verfügbar", known: true };
+  if (!date) return { text: "Verfügbar seit/ab unbekannt", known: false };
+  return { text: `Verfügbar seit/ab ${formatDate(verfuegbar)}`, known: true };
 };
 
 const answerOf = (value?: string | null) => {
@@ -92,7 +88,7 @@ const answerOf = (value?: string | null) => {
   return { icon: faCircleQuestion, cls: "ls-unk" };
 };
 
-const NONE = <span className="ls-ds-none">nicht angegeben</span>;
+const NONE = <span className="ls-ds-none">–</span>;
 
 const Pill = ({ value }: { value?: string | null }) => {
   if (!present(value)) return NONE;
@@ -204,7 +200,7 @@ const SecondaryInfoModal = ({
 
   const log: { icon: IconDefinition; title: string; text: string }[] = [];
   const by = (when?: string, who?: string | null) =>
-    [when, who && `von ${who}`].filter(Boolean).join(" · ");
+    [who && `von ${who}`, when && `am ${when}`].filter(Boolean).join(" ");
   if (p.letzte_aenderung_nutzer || p.letzte_aenderung_zeit) {
     log.push({
       icon: faPen,
@@ -225,7 +221,7 @@ const SecondaryInfoModal = ({
   if (p.leerstand_seit) {
     log.push({
       icon: faStore,
-      title: "Leerstand begonnen",
+      title: "Leerstand seit",
       text: formatDate(p.leerstand_seit) ?? "",
     });
   }
@@ -260,7 +256,11 @@ const SecondaryInfoModal = ({
         <span className={"ls-ds-chip" + (verfuegbar.known ? " ls-green" : "")}>
           {verfuegbar.text}
         </span>
-        {nutzungsart && <span className="ls-ds-chip">{nutzungsart}</span>}
+        {nutzungsart && (
+          <span className="ls-ds-chip">
+            Vorherige Nutzungsart: {nutzungsart}
+          </span>
+        )}
       </div>
       <h2>{title}</h2>
       {p.zus_adressangabe && (
@@ -319,9 +319,11 @@ const SecondaryInfoModal = ({
         <KV label="Vorherige Nutzung">{p.vorherige_nutzung}</KV>
       </Card>
       <Card icon={faTag} title="Vermarktung">
-        <KV label="Leerstand seit">{formatDate(p.leerstand_seit)}</KV>
+        <KV label="Leerstand seit">
+          {formatDate(p.leerstand_seit) ?? "unbekannt"}
+        </KV>
         <KV label="Quelle">{p.quelle}</KV>
-        <KV label="Inserat">
+        <KV label="Link">
           {p.link && (
             <a href={p.link} target="_blank" rel="noreferrer" title={p.link}>
               {linkLabel(p.link)}{" "}
@@ -336,26 +338,22 @@ const SecondaryInfoModal = ({
       <Card icon={faElevator} title="Erschließung">
         {multiStorey ? (
           <>
+            <KV label="Rolltreppe">
+              <Pill value={p.rolltreppe} />
+            </KV>
             <KV label="Personenaufzug">
               <Pill value={p.personenaufzug} />
             </KV>
             <KV label="Lastenaufzug">
               <Pill value={p.lastenaufzug} />
             </KV>
-            <KV label="Rolltreppe">
-              <Pill value={p.rolltreppe} />
-            </KV>
           </>
         ) : (
-          <p className="ls-ds-text ls-ds-muted">
-            {p.geschosse === 1
-              ? "Nur ein Geschoss, keine Angaben nötig."
-              : "Keine Angaben."}
-          </p>
+          <p className="ls-ds-text ls-ds-muted">–</p>
         )}
       </Card>
       <Card icon={faUtensils} title="Gastronomie">
-        <KV label="Interessant">
+        <KV label="Für Gastronomie interessant">
           <Pill value={p.gastronomie} />
         </KV>
         {p.gastronomie_begruendung && (
