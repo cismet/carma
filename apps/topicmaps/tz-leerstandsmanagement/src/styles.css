@@ -71,9 +71,6 @@ body {
   color: var(--ls-muted);
   margin: 0 0 8px;
 }
-.ls-lbl-gap {
-  margin-top: 24px;
-}
 .ls-req {
   color: var(--ls-red);
 }
@@ -173,6 +170,54 @@ textarea.ls-inp {
   color: var(--ls-navy);
   text-decoration: underline;
   cursor: pointer;
+}
+
+.ls-spacer {
+  flex: 1;
+}
+.ls-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.ls-field {
+  min-width: 0;
+}
+.ls-field > .ls-cond:first-child {
+  margin-top: 0;
+}
+.ls-inp-unit {
+  position: relative;
+}
+.ls-inp-unit .ls-inp {
+  padding-right: 40px;
+}
+.ls-inp-unit span {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ls-muted);
+  pointer-events: none;
+}
+.ls-missing {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+.ls-wiz-meta {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ls-faint);
+}
+.ls-cond-label {
+  display: block;
+  margin-bottom: 8px;
+}
+.ls-cond-label .ls-req {
+  font-weight: 500;
+}
+.ls-cond-month .ls-cond-title {
+  margin-bottom: 10px;
 }
 
 .ls-btn {
@@ -656,258 +701,655 @@ textarea.ls-inp {
   flex-direction: column;
   min-height: 0;
 }
-/* Desktop (see useIsDesktop): the same steps inside a regular react-bootstrap
-   modal. z-index like the full screen shell: above the title pill (1000),
-   below the antd popups (1050), so the month picker opens above the modal. */
-.ls-wiz-modal {
+/* z-index like the full screen shell: above the title pill (1000), below the
+   antd popups (1050), so the month picker opens above the modal. */
+.ls-wizc {
   z-index: 1002;
   font-family: var(--ls-font);
   color: var(--ls-ink);
 }
-.ls-wiz-modal-backdrop {
+.ls-wizc-backdrop {
   z-index: 1001;
 }
-.ls-wiz-modal .modal-header {
+.ls-wizc .ls-wizc-dialog {
+  max-width: min(1040px, calc(100vw - 32px));
+}
+.ls-wizc .modal-content {
+  height: min(780px, calc(100vh - 3.5rem));
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.ls-wizc-hd {
+  display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  padding: 14px 20px 14px 24px;
+  border-bottom: 1px solid var(--ls-line-soft);
 }
-.ls-wiz-step-modal {
-  margin-left: auto;
+.ls-wizc-titles {
+  flex: 1;
+  min-width: 0;
 }
-/* the step label takes the free space, the close button follows it */
-.ls-wiz-modal .modal-header .close,
-.ls-wiz-modal .modal-header .btn-close {
-  margin-left: 0;
+.ls-wizc-title {
+  font: 700 17px/1.3 var(--ls-font);
 }
-.ls-wiz-modal .ls-wiz-bars {
-  margin-top: 0;
+.ls-wizc-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ls-muted);
 }
-.ls-wiz-modal-content {
-  margin-top: 18px;
+.ls-wizc-sub span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ls-wiz-modal-foot {
-  justify-content: flex-end;
+.ls-wizc-x,
+.ls-ds-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ls-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.ls-wizc-x:hover,
+.ls-ds-x:hover {
+  background: var(--ls-surface);
+  color: var(--ls-ink);
+}
+.ls-wizc-x:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ls-wizc-wrap {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.ls-wizc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  width: 230px;
+  padding: 16px 12px;
+  border-right: 1px solid var(--ls-line-soft);
+  background: var(--ls-surface);
+}
+.ls-wizc-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: 500 13.5px/1.35 var(--ls-font);
+  color: var(--ls-ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+.ls-wizc-nav button:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+.ls-wizc-nav button.ls-on {
+  background: #fff;
+  color: var(--ls-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.ls-wizc-ok {
+  flex: none;
+  color: var(--ls-green);
+}
+.ls-wizc-n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--ls-red-soft);
+  color: var(--ls-red);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ls-wizc-nav-note {
+  margin-top: auto;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ls-faint);
+}
+.ls-wizc-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 32px 40px;
+}
+.ls-wizc-sec {
+  padding: 26px 0 30px;
+  border-bottom: 1px solid var(--ls-hair);
+}
+.ls-wizc-sec:last-child {
+  border-bottom: none;
+}
+.ls-wizc-sec h3 {
+  margin: 0;
+  font: 700 17px/1.3 var(--ls-font);
+  color: var(--ls-ink);
+}
+.ls-wizc-hint {
+  margin: 2px 0 18px;
+  font-size: 13px;
+  color: var(--ls-muted);
+}
+.ls-wizc-alert {
+  padding: 12px 24px 0;
+  border-top: 1px solid var(--ls-line-soft);
+}
+.ls-wizc-ft {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  padding: 12px 20px 12px 24px;
+  border-top: 1px solid var(--ls-line-soft);
 }
-.ls-wiz-modal-foot .ls-wiz-status {
-  flex: 1 1 100%;
+.ls-wizc-alert + .ls-wizc-ft {
+  border-top: none;
+}
+.ls-wizc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
   padding: 0;
-  margin: 0;
+  background: none;
+  font: 600 13px/1.3 var(--ls-font);
+  text-align: left;
 }
-.ls-wiz-modal-foot .ls-btn {
+.ls-wizc-status-bad {
+  color: var(--ls-red);
+  cursor: pointer;
+}
+.ls-wizc-status-bad:hover {
+  text-decoration: underline;
+}
+.ls-wizc-status-ok {
+  color: var(--ls-green);
+}
+.ls-wizc-status-busy {
+  color: var(--ls-navy);
+}
+.ls-wizc-ft .ls-btn {
+  height: 40px;
   min-width: 120px;
-  margin: 0;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.ls-wizc-ft .ls-sec {
+  border-width: 1px;
+  color: var(--ls-ink);
+}
+.ls-wizc-ft .ls-sec:hover:not(:disabled) {
+  border-color: var(--ls-ink-3);
 }
 
-/* Desktop density: the base sizes are touch targets. With a mouse the same
-   controls get compact and short answers stop stretching across the modal. */
-.ls-wiz-modal .modal-header {
-  padding: 14px 24px;
+.ls-wizc .ls-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 28px;
+  align-items: start;
 }
-.ls-wiz-modal .modal-title {
-  font: 600 17px/1.3 var(--ls-font);
+.ls-wizc .ls-field-full {
+  grid-column: 1 / -1;
 }
-.ls-wiz-modal .modal-body {
-  padding: 18px 24px 24px;
+.ls-wizc .ls-lbl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font: 600 13px/1.3 var(--ls-font);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ls-ink-2);
 }
-.ls-wiz-modal .modal-footer {
-  padding: 12px 24px;
-}
-.ls-wiz-modal .ls-wiz-step {
-  font-size: 12px;
-}
-.ls-wiz-modal .ls-wiz-bars i {
-  height: 3px;
-}
-.ls-wiz-modal .ls-wiz-title {
-  margin-top: 16px;
-  font-size: 20px;
-}
-.ls-wiz-modal .ls-wiz-hint {
-  font-size: 13px;
-}
-.ls-wiz-modal .ls-lbl {
+.ls-wizc .ls-req {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ls-red-tint);
   font-size: 11px;
-  margin-bottom: 6px;
+  font-weight: 600;
 }
-.ls-wiz-modal .ls-lbl-gap {
-  margin-top: 20px;
-}
-.ls-wiz-modal .ls-inp {
-  height: 38px;
+.ls-wizc .ls-inp {
+  height: 40px;
   border-width: 1px;
   border-radius: 8px;
   padding: 0 12px;
   font-size: 14px;
 }
-.ls-wiz-modal textarea.ls-inp {
+.ls-wizc textarea.ls-inp {
   height: auto;
-  padding: 8px 12px;
+  padding: 9px 12px;
+  font-size: 14px;
+  resize: vertical;
+}
+.ls-wizc .ls-inp-short {
+  max-width: 220px;
+}
+.ls-wizc .ls-inp-unit .ls-inp {
+  padding-right: 32px;
+}
+.ls-wizc .ls-inp-unit span {
+  right: 12px;
   font-size: 14px;
 }
-.ls-wiz-modal .ls-inp-short {
-  max-width: 240px;
-}
-.ls-wiz-modal .ls-inp-wrap .ls-inp {
+.ls-wizc .ls-inp-wrap .ls-inp {
   padding-left: 34px;
 }
-.ls-wiz-modal .ls-inp-wrap:has(.ls-inp-trail) .ls-inp {
+.ls-wizc .ls-inp-wrap:has(.ls-inp-trail) .ls-inp {
   padding-right: 90px;
 }
-.ls-wiz-modal .ls-inp-lead {
+.ls-wizc .ls-inp-lead {
   left: 12px;
   font-size: 13px;
 }
-.ls-wiz-modal .ls-inp-trail {
+.ls-wizc .ls-inp-trail {
   right: 5px;
-  height: 28px;
+  height: 30px;
   padding: 0 10px;
   border-radius: 6px;
   font-size: 13px;
 }
-.ls-wiz-modal .ls-help {
+.ls-wizc .ls-help {
   margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--ls-muted);
+}
+.ls-wizc .ls-help-bad {
+  color: var(--ls-red-dark);
+}
+.ls-wizc .ls-chips {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ls-wizc .ls-chip {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border-width: 1px;
+  border-radius: 999px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ls-ink);
+}
+.ls-wizc .ls-chip:hover:not([aria-pressed="true"]) {
+  border-color: var(--ls-ink-3);
+}
+.ls-wizc .ls-chip[aria-pressed="true"] {
+  color: #fff;
+}
+.ls-wizc .ls-chips-grid {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+.ls-wizc .ls-chip-sm {
+  min-height: 30px;
+  padding: 0 12px;
   font-size: 13px;
 }
-.ls-wiz-modal .ls-btn {
-  height: 38px;
-  border-radius: 8px;
-  font-size: 14px;
+.ls-wizc .ls-chips-seg {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--ls-line);
+  border-radius: 9px;
+  background: var(--ls-surface);
 }
-.ls-wiz-modal .ls-sec,
-.ls-wiz-modal .ls-act {
+.ls-wizc .ls-chips-seg .ls-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--ls-ink-2);
+}
+.ls-wizc .ls-chips-seg .ls-chip:hover:not([aria-pressed="true"]) {
+  color: var(--ls-ink);
+}
+.ls-wizc .ls-chips-seg .ls-chip[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ls-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+.ls-wizc .ls-opts {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ls-wizc .ls-opt {
+  min-height: 36px;
   border-width: 1px;
+  border-radius: 999px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 500;
 }
-.ls-wiz-modal .ls-act {
-  width: 38px;
+.ls-wizc .ls-opt:hover:not([aria-pressed="true"]) {
+  border-color: var(--ls-ink-3);
+}
+.ls-wizc .ls-opt[aria-pressed="true"] {
+  background: var(--ls-navy);
+  border-color: var(--ls-navy);
+  color: #fff;
+  font-weight: 500;
+}
+.ls-wizc .ls-stepper {
+  display: inline-flex;
+  gap: 0;
+  border: 1px solid var(--ls-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ls-wizc .ls-act {
+  width: 40px;
+  height: 38px;
+  border: none;
+  border-radius: 0;
+  background: var(--ls-surface);
   font-size: 18px;
 }
-.ls-wiz-modal .ls-stepper {
-  max-width: 200px;
-  gap: 6px;
+.ls-wizc .ls-act:hover {
+  background: var(--ls-navy-soft);
 }
-.ls-wiz-modal .ls-stepper-val {
+.ls-wizc .ls-stepper-val {
+  flex: none;
+  width: 56px;
   height: 38px;
-  border-width: 1px;
-  border-radius: 8px;
+  border: none;
+  border-left: 1px solid var(--ls-line);
+  border-right: 1px solid var(--ls-line);
+  border-radius: 0;
   font-size: 15px;
 }
-.ls-wiz-modal .ls-month.ant-picker {
-  max-width: 240px;
-  height: 38px;
+.ls-wizc .ls-stepper-val:focus {
+  box-shadow: inset 0 0 0 2px var(--ls-navy);
+}
+.ls-wizc .ls-cond {
+  margin-top: 12px;
+  border-radius: 0 10px 10px 0;
+  padding: 14px 16px;
+}
+.ls-wizc .ls-cond-title {
+  font-size: 13.5px;
+}
+.ls-wizc .ls-cond-note {
+  font-size: 13px;
+}
+/* label and answer on one line */
+.ls-wizc .ls-cond-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+}
+.ls-wizc .ls-cond-rows .ls-cond-note {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+.ls-wizc .ls-cond-rows .ls-cond-title,
+.ls-wizc .ls-cond-rows .ls-chips + .ls-cond-title {
+  margin: 0;
+}
+.ls-wizc .ls-cond-month {
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.ls-wizc .ls-cond-month .ls-cond-title {
+  display: none;
+}
+.ls-wizc .ls-month.ant-picker {
+  width: 200px;
+  height: 40px;
   border-width: 1px;
   border-radius: 8px;
   padding: 0 12px;
 }
-.ls-wiz-modal .ls-month.ant-picker .ant-picker-input > input {
+.ls-wizc .ls-month.ant-picker .ant-picker-input > input {
   font-size: 14px;
 }
-.ls-wiz-modal .ls-chip {
-  min-height: 36px;
-  border-width: 1px;
-  border-radius: 8px;
-  padding: 6px 14px;
-  font-size: 14px;
-}
-.ls-wiz-modal .ls-chips:not(.ls-chips-grid) .ls-chip {
-  flex: 0 1 auto;
-  min-width: 112px;
-}
-.ls-wiz-modal .ls-chips-grid {
-  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
-}
-.ls-wiz-modal .ls-chip-sm {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: 13px;
-}
-.ls-wiz-modal .ls-opts {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-}
-.ls-wiz-modal .ls-opt {
-  min-height: 36px;
-  border-width: 1px;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 14px;
-}
-.ls-wiz-modal .ls-cond {
-  border-radius: 0 8px 8px 0;
+.ls-wizc .ls-note {
+  border-radius: 10px;
   padding: 12px 16px;
+  font-size: 13.5px;
 }
-.ls-wiz-modal .ls-cond-title {
+.ls-wizc .ls-note-bad.ls-missing {
+  padding-bottom: 4px;
+  border: 1px solid var(--ls-red-line);
+  background: var(--ls-red-tint);
+}
+.ls-wizc .ls-note-ok {
+  border: 1px solid var(--ls-green-line);
   font-size: 14px;
 }
-.ls-wiz-modal .ls-cond-note {
-  font-size: 13px;
+.ls-wizc .ls-missing-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
 }
-/* label and answer on one line */
-.ls-wiz-modal .ls-cond-rows {
+.ls-wizc .ls-missing-item {
+  padding: 8px 0;
+  border-top: 1px solid var(--ls-red-line);
+  font-size: 13.5px;
+  color: var(--ls-red-dark);
+}
+.ls-wizc .ls-missing-item span:last-child {
+  font-size: 12px;
+  text-decoration: none;
+}
+.ls-wizc .ls-missing-item:hover span:first-child {
+  text-decoration: underline;
+}
+.ls-wizc .ls-rows {
+  border-radius: 10px;
+}
+.ls-wizc .ls-row {
+  padding: 9px 14px;
+}
+.ls-wizc .ls-row-k {
+  width: 190px;
+  font-size: 13.5px;
+}
+.ls-wizc .ls-row-v {
+  font-size: 13.5px;
+}
+.ls-wizc .ls-wiz-meta {
+  font-size: 12.5px;
+}
+
+.ls-pcards {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ls-pcard {
+  padding: 12px;
+  border: 1px solid var(--ls-line-soft);
+  border-radius: 10px;
+  transition: border-color 0.12s, background-color 0.12s;
+}
+.ls-pcard.ls-drop {
+  border-color: var(--ls-navy);
+  background: var(--ls-navy-tint);
+}
+.ls-pcard-hd {
+  display: flex;
   align-items: center;
-  gap: 8px 16px;
-}
-.ls-wiz-modal .ls-cond-rows .ls-cond-note {
-  grid-column: 1 / -1;
-  margin-bottom: 0;
-}
-.ls-wiz-modal .ls-cond-rows .ls-cond-title {
-  margin: 0;
-}
-.ls-wiz-modal .ls-note {
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 13px;
-}
-.ls-wiz-modal .ls-missing-item {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
   font-size: 14px;
+  font-weight: 600;
 }
-.ls-wiz-modal .ls-rows {
+.ls-pcard .ls-photo-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  border-radius: 999px;
+  padding: 4px 8px;
+}
+.ls-pslots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.ls-pslot {
+  position: relative;
+  aspect-ratio: 1;
+  box-sizing: border-box;
   border-radius: 8px;
 }
-.ls-wiz-modal .ls-row {
-  padding: 8px 12px;
-}
-.ls-wiz-modal .ls-row-k {
-  width: 160px;
-  font-size: 13px;
-}
-.ls-wiz-modal .ls-row-v {
-  font-size: 14px;
-}
-.ls-wiz-modal .ls-photo-group {
+.ls-pslot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   border-radius: 8px;
-  padding: 12px 14px;
 }
-.ls-wiz-modal .ls-photo-group-title {
+.ls-pslot > button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(20, 24, 29, 0.75);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.ls-pslot:hover > button,
+.ls-pslot > button:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ls-pslot > button {
+    opacity: 1;
+  }
+}
+.ls-pslot-add {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px dashed var(--ls-navy-off);
+  background: var(--ls-navy-tint);
+  color: var(--ls-navy);
   font-size: 15px;
+  cursor: pointer;
 }
-.ls-wiz-modal .ls-photo-tile,
-.ls-wiz-modal .ls-thumb {
-  width: 72px;
-  height: 72px;
+.ls-pslot-add:hover {
+  border-color: var(--ls-navy);
+  background: var(--ls-navy-soft);
 }
+.ls-pslot-add:has(span) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.ls-pslot-add span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 10.5px/1 var(--ls-font);
+}
+.ls-pslot-cam {
+  border-style: solid;
+  border-color: var(--ls-navy);
+  background: var(--ls-navy-soft);
+}
+.ls-pslot-req {
+  border-color: var(--ls-red-line);
+  background: var(--ls-red-tint);
+  color: var(--ls-red-dark);
+}
+.ls-pslot-req:hover {
+  border-color: var(--ls-red);
+  background: var(--ls-red-soft);
+}
+.ls-pslot-empty {
+  border: 1.5px dashed var(--ls-hair);
+}
+
 /* the discard question as a centred dialog instead of a bottom sheet */
-.ls-wiz-modal .ls-wiz-confirm {
+.ls-wizc .ls-wiz-confirm {
   align-items: center;
   justify-content: center;
   border-radius: inherit;
 }
-.ls-wiz-modal .ls-wiz-confirm-sheet {
+.ls-wizc .ls-wiz-confirm-sheet {
   width: auto;
   max-width: 440px;
   margin: 0 24px;
   border-radius: 12px;
   padding: 20px;
 }
-.ls-wiz-modal .ls-wiz-confirm-title {
-  font-size: 18px;
-}
-.ls-wiz-modal .ls-wiz-confirm-text {
+.ls-wizc .ls-wiz-confirm-sheet .ls-btn {
+  height: 40px;
+  border-radius: 8px;
   font-size: 14px;
 }
+.ls-wizc .ls-wiz-confirm-title {
+  font-size: 18px;
+}
+.ls-wizc .ls-wiz-confirm-text {
+  font-size: 14px;
+}
+
+@media (max-width: 899px) {
+  .ls-wizc-nav {
+    width: 190px;
+  }
+  .ls-wizc-scroll {
+    padding: 0 24px 32px;
+  }
+  .ls-pcards {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 759px) {
+  .ls-wizc-nav {
+    display: none;
+  }
+  .ls-wizc .ls-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ls-wiz-hd {
   padding: max(16px, env(safe-area-inset-top)) 16px 0;
 }
