@@ -192,10 +192,6 @@ const SecondaryInfoModal = ({
       : kaltmieteProQmRange(p.kaltmiete, p.flaeche);
   const multiStorey = (p.geschosse ?? 0) > 1;
   const verfuegbar = availability(p.verfuegbar);
-  const nutzungsart =
-    p.nutzungsart && p.nutzungsart.toLowerCase() !== "unbekannt"
-      ? p.nutzungsart
-      : undefined;
   const title = p.adresse || `Leerstand ${p.id ?? ""}`;
 
   const log: { icon: IconDefinition; title: string; text: string }[] = [];
@@ -204,7 +200,7 @@ const SecondaryInfoModal = ({
   if (p.letzte_aenderung_nutzer || p.letzte_aenderung_zeit) {
     log.push({
       icon: faPen,
-      title: "Zuletzt geändert",
+      title: "Letzte Änderung",
       text: by(
         formatDateTime(p.letzte_aenderung_zeit),
         p.letzte_aenderung_nutzer
@@ -256,11 +252,6 @@ const SecondaryInfoModal = ({
         <span className={"ls-ds-chip" + (verfuegbar.known ? " ls-green" : "")}>
           {verfuegbar.text}
         </span>
-        {nutzungsart && (
-          <span className="ls-ds-chip">
-            Vorherige Nutzungsart: {nutzungsart}
-          </span>
-        )}
       </div>
       <h2>{title}</h2>
       {p.zus_adressangabe && (
