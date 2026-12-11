@@ -1,4 +1,13 @@
 export { AddonHost } from "./lib/AddonHost";
+export {
+  ADDON_MAP_VIEW,
+  isAddonInMapView,
+  type AddonMapView,
+} from "./lib/addon-map-views";
+export {
+  ADDON_CAMERA_RESTRICTION_PRIORITY,
+  setAddonCameraRestriction,
+} from "./lib/camera-restriction-overrides";
 export { ShadowTextureHeaderControls } from "./addons/ShadowTexture";
 export { useShadowTextureWorkflow } from "./addons/ShadowTexture/use-shadow-texture-workflow";
 export {
@@ -17,6 +26,7 @@ export {
 export { useModelCollectionLayerButton } from "./addons/ModelCollection/use-model-collection-layer-button";
 export type { ModelCollectionLayerBridge } from "./addons/ModelCollection/use-model-collection-layer-button";
 export { TargetAddonHost } from "./lib/TargetAddonHost";
+export { AppHeaderControl, AppHeaderControls } from "./lib/AppHeaderControl";
 export {
   getTargetAddonsWithTrigger,
   hasTargetAddonsWithTrigger,
@@ -80,6 +90,7 @@ export type {
   CageIndicatorBadgeConfig,
   FlowFieldParams,
   FlowFieldZoomProfileEntry,
+  FlowVolumeInfo,
   UvCorrection,
 } from "./lib/caged-addons";
 export { ADMIN_MODE_FLAG, useIsAdminMode } from "./lib/admin-mode";
@@ -97,6 +108,7 @@ export {
 export type { AlwaysOnTopConfig } from "./addons/AlwaysOnTop";
 export {
   getLayerLaunchedAddons,
+  keepUnchangedLaunchedEntries,
   withLayerLaunchedAddons,
   type LayerLaunchedAddon,
 } from "./lib/layer-launched-addons";
@@ -153,6 +165,7 @@ export {
   TIME_SLIDER_PLAY_TOGGLE_ID,
   TIME_SLIDER_TOOLS_INTERACTION_ID,
   TIME_SLIDER_STATE_DEFAULT,
+  type ColorFieldSet,
   type TimeSeriesDefinition,
   type TimeSliderConfig,
   type TimeSliderState,
@@ -169,8 +182,10 @@ export {
   hasFlowFieldSource,
   FLOW_FIELD_LAYER,
   FLOW_FIELD_LAYER_ID,
+  FLOW_FIELD_ICON_COLOR,
   FLOW_FIELD_STATUS_ID,
   FLOW_FIELD_TUNING_INTERACTION_ID,
+  FLOW_FIELD_COLOR_BY_ID,
   FLOW_FIELD_STATE_DEFAULT,
   type FlowFieldBackdrop,
   type FlowFieldConfig,
@@ -245,6 +260,26 @@ export {
   type UseFloodLayerRowOptions,
 } from "./addons/FloodSimulation";
 export {
+  TiltShift,
+  TiltShiftControl,
+  TiltShiftPanel,
+  TiltShiftInteractionPanel,
+  useTiltShiftActions,
+  useTiltShiftDebug,
+  useTiltShiftLayerRow,
+  TILT_SHIFT_ICON_COLOR,
+  TILT_SHIFT_LAYER,
+  TILT_SHIFT_LAYER_ID,
+  TILT_SHIFT_LOOK_BOUNDS,
+  TILT_SHIFT_LOOK_DEFAULT,
+  TILT_SHIFT_TOOLS_INTERACTION_ID,
+  type TiltShiftConfig,
+  type TiltShiftControlConfig,
+  type TiltShiftLook,
+  type TiltShiftState,
+  type UseTiltShiftLayerRowOptions,
+} from "./addons/TiltShift";
+export {
   TrafficAnimation,
   TrafficInteractionPanel,
   useTrafficAnimationActions,
@@ -256,6 +291,38 @@ export {
   type TrafficAnimationState,
   type UseTrafficAnimationLayerRowOptions,
 } from "./addons/TrafficAnimation";
+
+export {
+  ObliqueViewer,
+  ObliquePanel,
+  ObliqueInteractionPanel,
+  useObliqueViewerActions,
+  useObliqueLayerRow,
+  formatImageLabel,
+  resolveBackdropLook,
+  resolveDatasets as resolveObliqueDatasets,
+  obliqueStateStorageKey,
+  WUPPERTAL_OBLIQUE_2024,
+  WUPPERTAL_OBLIQUE_2026,
+  WUPPERTAL_OBLIQUE_DATASETS,
+  BACKDROP_LOOK_BOUNDS as OBLIQUE_BACKDROP_LOOK_BOUNDS,
+  BACKDROP_LOOK_DEFAULT as OBLIQUE_BACKDROP_LOOK_DEFAULT,
+  OBLIQUE_ICON_COLOR,
+  OBLIQUE_LAYER,
+  OBLIQUE_LAYER_ID,
+  OBLIQUE_FLY_TOGGLE_ID,
+  OBLIQUE_TOOLS_INTERACTION_ID,
+  OBLIQUE_STATE_DEFAULT,
+  OBLIQUE_STATE_STORAGE_KEY,
+  type ObliqueBackdropLook,
+  type ObliqueDataset,
+  type ObliqueHeightDatum,
+  type ObliqueCommand,
+  type ObliqueRequest,
+  type ObliqueViewerConfig,
+  type ObliqueViewerState,
+  type UseObliqueLayerRowOptions,
+} from "./addons/ObliqueViewer";
 
 export { useHasAddonStateProducer } from "./lib/addon-channels";
 export {
@@ -388,9 +455,11 @@ export {
 export {
   ShadowSimulation,
   ShadowSimulationHeaderControls,
+  ShadowIntensityHeaderControls,
   type ShadowSimulationConfig,
   type ShadowSimulationState,
 } from "./addons/ShadowSimulation";
+export { SHADOW_TOOLS_INTERACTION_ID } from "./addons/ShadowSimulation/ShadowInteractionPanel";
 export {
   MapRelay,
   RELAY_PARAM,
@@ -457,10 +526,7 @@ export {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "./addons/ZoomToExtent";
-export {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "./addons/CameraOrbit";
+export { CameraOrbit, type CameraOrbitConfig } from "./addons/CameraOrbit";
 export {
   StatsReadout,
   VisibleFeatureStatsPanel,

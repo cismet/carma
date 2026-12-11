@@ -13,6 +13,7 @@
 //    since the hash-routing logic only needs center + zoom.
 
 import { useCallback, useEffect, useRef } from "react";
+import { DEFAULT_HASH_LAUNCH_FLAG_2D_KEY } from "@carma-commons/utils";
 import {
   HASH_CLEAR_STATE_KEY_SET,
   useHashState,
@@ -33,6 +34,17 @@ export type LatLngZoom = { lat: number; lng: number; zoom: number };
 export type MapOrientation = { bearing?: number; pitch?: number };
 
 export type Map2DView = LatLngZoom & MapOrientation;
+
+/**
+ * Event data key for a camera change that is one frame of a continuous
+ * animation (the camera orbit sets the bearing every frame). Its moveend does
+ * not write the address at once; the write waits until the frames stop, so the
+ * address does not change 60 times a second.
+ */
+export const CONTINUOUS_CAMERA_MOVE = "carmaContinuousCameraMove";
+
+export const isContinuousCameraMove = (event: object): boolean =>
+  (event as Record<string, unknown>)[CONTINUOUS_CAMERA_MOVE] === true;
 
 // Same thresholds the 3D writer uses for its near-zero drop (see the shareable
 // view state adapter), so a bearing/pitch counts as "flat" in both engines alike.
@@ -148,6 +160,8 @@ export interface UseMapHashRoutingOptions {
   getLeafletZoom?: () => number;
   labels?: Labels;
   isHashWriteEnabled?: () => boolean;
+  /** The 2D map shows a 3D view of its own: its writes keep the `3d` launch flag. */
+  keepLaunchFlag3d?: () => boolean;
 }
 
 export function useMapHashRouting({
@@ -155,6 +169,7 @@ export function useMapHashRouting({
   getLeafletZoom,
   labels,
   isHashWriteEnabled,
+  keepLaunchFlag3d,
 }: UseMapHashRoutingOptions) {
   useRegisterDefaultMapHashClearStateKeySets();
   const { updateHashState, registerOnPopState, getHashStateValues } =
@@ -267,7 +282,9 @@ export function useMapHashRouting({
       updateHashState(
         buildViewHashParams(view),
         {
-          clearStateKeySetIds: [HASH_CLEAR_STATE_KEY_SET.LAUNCH_MODE],
+          ...(keepLaunchFlag3d?.()
+            ? { clearStateKeys: [DEFAULT_HASH_LAUNCH_FLAG_2D_KEY] }
+            : { clearStateKeySetIds: [HASH_CLEAR_STATE_KEY_SET.LAUNCH_MODE] }),
           label: labels?.topicMapLocation ?? "Map:2D:location",
           replace: false,
         }
@@ -280,6 +297,7 @@ export function useMapHashRouting({
       getHashStateValues,
       labels?.topicMapLocation,
       isHashWriteEnabled,
+      keepLaunchFlag3d,
     ]
   );
 

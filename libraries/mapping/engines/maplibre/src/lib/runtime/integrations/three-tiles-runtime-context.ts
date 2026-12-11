@@ -265,6 +265,7 @@ export interface ThreeTilesRuntimeState {
     uShadowUniformColor: { value: THREE.Color };
     uShadowUniformColorMix: { value: number };
     uShadowTextureSaturation: { value: number };
+    uShadowTextureBrightness: { value: number };
     uShadowTextureColorCorrection: { value: boolean };
     uShadowTextureGamma: { value: THREE.Vector3 };
     uShadowTextureBlackPoint: { value: THREE.Vector3 };

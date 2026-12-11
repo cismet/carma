@@ -11,6 +11,7 @@ import {
 } from "../addons/FlowField/flowfield-layer-row";
 import { hasFlowFieldSource } from "../addons/FlowField/flowfield-actions";
 import { TIME_SLIDER_LAYER_ID } from "../addons/TimeSlider/timeslider-layer-row";
+import { pickColorFieldSet } from "../addons/TimeSlider/color-field-set-pick";
 import { SHADOW_TEXTURE_LAYER_ID } from "../addons/ShadowTexture/shadow-texture-layer";
 
 /** where a flow field launched from a handed-over row keeps its state */
@@ -22,6 +23,9 @@ type LaunchingLayer = {
   visible?: boolean;
   opacity?: number;
   tools?: unknown;
+  /** the layer's dropdowns and what is chosen in them, see `pickColorFieldSet` */
+  dynamicStyling?: unknown;
+  dynamicStylingSelection?: unknown;
 };
 
 type VehicleAnimationEntry = Extract<
@@ -88,7 +92,10 @@ export type LayerLaunchedAddon = {
  * `style-slot.ts`.
  *
  * A time series likewise: a layer whose tools carry a `timeSlider` with its
- * `wmsUrl` and `layers` runs that series, anchored to the layer the same way.
+ * `wmsUrl` and `layers`, or with its `colorFields` for a vector series, runs
+ * that series, anchored to the layer the same way. A vector series with
+ * `colorFieldSets` shows the set the layer's dropdown picks, see
+ * `pickColorFieldSet`.
  *
  * And the shadow texture: a layer whose tools carry a `shadowTexture` with its
  * `assetBaseUrl` switches the shadows on, drawn at the layer's `shadowTexture`
@@ -165,7 +172,18 @@ export const getLayerLaunchedAddons = (
       };
     }
     const seriesTool = tools.find(isTimeSliderEntry);
-    if (seriesTool?.config?.wmsUrl && seriesTool.config.layers?.length) {
+    const hasWmsSeries = Boolean(
+      seriesTool?.config?.wmsUrl && seriesTool.config.layers?.length
+    );
+    const hasVectorSeries =
+      (seriesTool?.config?.colorFields?.length ?? 0) > 0 ||
+      (seriesTool?.config?.colorFieldSets?.length ?? 0) > 0;
+    if (seriesTool && (hasWmsSeries || hasVectorSeries)) {
+      const colorFieldSet = pickColorFieldSet(
+        layer,
+        seriesTool.config?.colorFieldSetControl,
+        seriesTool.config?.colorFieldSets
+      );
       timeSlider = {
         layerId: layer.id,
         visible: layer.visible !== false,
@@ -173,6 +191,7 @@ export const getLayerLaunchedAddons = (
           addon: "timeSlider",
           config: {
             ...seriesTool.config,
+            ...(colorFieldSet === undefined ? {} : { colorFieldSet }),
             startEnabled: true,
             permanent: true,
             anchorLayerId: layer.id,
@@ -234,6 +253,24 @@ export const getLayerLaunchedAddons = (
   return [vehicle, flowField, timeSlider, shadowTexture, traffic].filter(
     (launched): launched is LayerLaunchedAddon => launched !== undefined
   );
+};
+
+/**
+ * `next` with every entry whose content equals one in `previous` replaced by
+ * that earlier object. A host rebuilds all launched entries whenever one of
+ * them changes; an engine whose own entry did not change must get the same
+ * object back, or its config's arrays read as new and it restarts. The
+ * Schwebebahn fleet then rebuilds, which blocks the page for seconds, only
+ * because a dropped style launched a time slider next to it.
+ */
+export const keepUnchangedLaunchedEntries = (
+  previous: readonly AddonEntry[],
+  next: readonly AddonEntry[]
+): AddonEntry[] => {
+  const byContent = new Map(
+    previous.map((entry) => [JSON.stringify(entry), entry] as const)
+  );
+  return next.map((entry) => byContent.get(JSON.stringify(entry)) ?? entry);
 };
 
 /**

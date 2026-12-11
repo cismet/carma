@@ -73,6 +73,7 @@ import {
   DynamicStylingControl,
   getDynamicStylingOptionsConfigs,
   getDynamicStylingSelections,
+  getDynamicStylingTitleSuffix,
   getDynamicStylingFilterDisabledHint,
   getDynamicStylingControlDisabledHint,
 } from "@carma-mapping/components";
@@ -98,6 +99,8 @@ export interface GeoportalLayerButtonProps {
   background?: boolean;
   hide?: boolean;
   actionSlot?: ReactNode;
+  /** Shown in place of the layer icon, e.g. while the layer is incomplete. */
+  iconSlot?: ReactNode;
   closeButton?: {
     icon?: IconDefinition;
     onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
@@ -115,6 +118,7 @@ const GeoportalLayerButton = ({
   background,
   hide = false,
   actionSlot,
+  iconSlot,
   closeButton,
   closeButtonVariant = "default",
   interactionActivationMode = "action",
@@ -227,6 +231,11 @@ const GeoportalLayerButton = ({
     layer.dynamicStyling
   );
   const dynamicStylingSelections = getDynamicStylingSelections(
+    layer.dynamicStylingSelection
+  );
+
+  const titleSuffix = getDynamicStylingTitleSuffix(
+    layer.dynamicStyling,
     layer.dynamicStylingSelection
   );
 
@@ -371,13 +380,15 @@ const GeoportalLayerButton = ({
             />
           </button>
         ) : (
-          <DynamicStylingLayerIcon
-            layer={layer}
-            id={id}
-            fallbackIcon={layer.icon}
-            isBackgroundLayer={background}
-            iconClassName={loading && isCurrentlyVisible() ? "icon" : ""}
-          />
+          iconSlot ?? (
+            <DynamicStylingLayerIcon
+              layer={layer}
+              id={id}
+              fallbackIcon={layer.icon}
+              isBackgroundLayer={background}
+              iconClassName={loading && isCurrentlyVisible() ? "icon" : ""}
+            />
+          )
         )}
 
         {visitorLayerCount > 0 && (
@@ -394,7 +405,9 @@ const GeoportalLayerButton = ({
 
         {!background && (
           <>
-            <span className="text-base ml-1">{title}</span>
+            <span className="text-base ml-1">
+              {titleSuffix ? `${title} ${titleSuffix}` : title}
+            </span>
             {isAlwaysOnTop(layer) && (
               <Tooltip title="Dieser Layer bleibt über den anderen">
                 <FontAwesomeIcon

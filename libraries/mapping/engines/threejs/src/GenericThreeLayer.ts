@@ -6,7 +6,15 @@ import type {
 } from "maplibre-gl";
 import * as THREE from "three";
 
-import { mapFeatures, deduplicateFeatures } from "./featureMapper";
+import { hasRecolorableCrowns, recolorCrowns } from "./factories/crownColors";
+import type { CrownDetailView } from "./factories/crownDetail";
+import { updateLatheCrownDetail } from "./factories/LatheFactory";
+import { updateLoftCrownDetail } from "./factories/LoftFactory";
+import {
+  mapFeatures,
+  deduplicateFeatures,
+  readCrownColor,
+} from "./featureMapper";
 import type {
   Carma3dConfig,
   MappedFeature,
@@ -270,6 +278,17 @@ export interface RaycastDebugResult {
   resolvedSourceIndex?: number;
 }
 
+/**
+ * Another pass that can draw a generic layer's scene in the layer's place,
+ * set by the map engine (the shared three.js scene, so the layer's content is
+ * drawn after a ground that scene brings itself).
+ */
+export interface GenericLayerSceneHost {
+  /** Asked every frame the layer renders; true: the host draws the scene this frame. */
+  takesOver(): boolean;
+  dispose(): void;
+}
+
 export interface GenericCustomLayer extends CustomLayerInterface {
   camera: THREE.Camera;
   scene: THREE.Scene;
@@ -282,9 +301,20 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   _lastFeatureCount: number;
   _lastRadiusMix: number;
   _lastTerrain: boolean;
+  /** colour field the crowns were last built with, see `syncGenericLayerFromSource` */
+  _lastColorField: string | undefined;
+  /** The area the crowns cover: the padded view of the last source read. A
+   *  move that stays inside it keeps them, see `syncGenericLayerFromSource`. */
+  _builtArea: GenericLayerArea | null;
+  /** The source tiles the last read covered; null when unknown. */
+  _readTiles: Set<string> | null;
+  /** How many features the last source read mapped, for the perf data. */
+  _lastSourceCount: number;
   _config: Carma3dConfig;
   _rebuildFn: RebuildFn;
   _hasRendered: boolean;
+  /** A build waits for a camera to split its crowns by distance; the next frame brings one. */
+  _detailPending: boolean;
   /** Raw source features (from querySourceFeatures, deduplicated). Parallel to _features via _sourceIndex. */
   _sourceFeatures: SourceFeatureData[];
   /** Current highlight state (for restoring colors on unhighlight) */
@@ -294,6 +324,8 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   _highlightedFeatureId: string | number | null;
   /** 2D spatial grid for fast tree selection by ray-axis distance */
   _spatialGrid: SpatialGrid;
+  /** Draws the scene in this layer's place while it takes over; released with the layer. */
+  _sceneHost?: GenericLayerSceneHost;
   rebuild(): void;
   /** Debug raycast: test a screen point against the 3D scene. */
   raycast(screenX: number, screenY: number): RaycastDebugResult | null;
@@ -301,6 +333,14 @@ export interface GenericCustomLayer extends CustomLayerInterface {
   highlight(sourceIndex: number): void;
   /** Restore previously highlighted instances to their original colors */
   unhighlight(): void;
+}
+
+/** A lng/lat box, unbounded sides as ±Infinity. */
+export interface GenericLayerArea {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
 }
 
 /** Minimal snapshot of a source feature for selection forwarding. */
@@ -340,9 +380,14 @@ export function buildGenericLayer(
     _lastFeatureCount: 0,
     _lastRadiusMix: -1,
     _lastTerrain: false,
+    _lastColorField: undefined,
+    _builtArea: null,
+    _readTiles: null,
+    _lastSourceCount: 0,
     _config: config,
     _rebuildFn: rebuildFn,
     _hasRendered: false,
+    _detailPending: false,
     _sourceFeatures: [],
     _highlightState: null,
     _highlightedFeatureId: null,
@@ -459,6 +504,10 @@ export function buildGenericLayer(
         .copy(this.camera.projectionMatrix)
         .invert();
       this._hasRendered = true;
+      if (this._detailPending) {
+        this._detailPending = false;
+        updateGenericLayerDetail(this);
+      }
 
       const gl = _gl;
 
@@ -471,6 +520,9 @@ export function buildGenericLayer(
       // projection matrix comes from MapLibre and the default bounding-sphere
       // test incorrectly culls InstancedMesh crowns at steep tilt angles.
       this.scene.traverse((obj) => { obj.frustumCulled = false; });
+
+      // The camera above stays current for picking either way.
+      if (this._sceneHost?.takesOver()) return;
 
       this.renderer.resetState();
       this.renderer.render(this.scene, this.camera);
@@ -666,6 +718,9 @@ export function buildGenericLayer(
             colorArray[off + 1] = hg;
             colorArray[off + 2] = hb;
           }
+          // As a range: other places of the mesh may wait for upload as
+          // ranges, and three then uploads those ranges only.
+          colorAttr.addUpdateRange(start, end - start);
           totalVerts += range.vertexEnd - range.vertexStart;
         }
         colorAttr.needsUpdate = true;
@@ -718,6 +773,7 @@ export function buildGenericLayer(
           const start = range.vertexStart * 3;
           const end = range.vertexEnd * 3;
           colorArray.set(origColors.subarray(start, end), start);
+          colorAttr.addUpdateRange(start, end - start);
         }
         colorAttr.needsUpdate = true;
       }
@@ -731,6 +787,9 @@ export function buildGenericLayer(
     },
 
     onRemove() {
+      // Before the meshes go: the host must not draw them once more.
+      this._sceneHost?.dispose();
+      this._sceneHost = undefined;
       this.scene.traverse((obj) => {
         if ((obj as THREE.Mesh).geometry) {
           (obj as THREE.Mesh).geometry.dispose();
@@ -775,6 +834,8 @@ export function buildOverlayLayer(
       options: CustomRenderMethodInput
     ) {
       if (!mainLayer._originMerc || !mainLayer.renderer) return;
+      // A host draws after the labels' depth anyway; repainting here would draw twice.
+      if (mainLayer._sceneHost?.takesOver()) return;
 
       const originMerc = mainLayer._originMerc;
       const mScale = mainLayer._mScale;
@@ -809,29 +870,224 @@ export function buildOverlayLayer(
 }
 
 // ─────────────────────────────────────────────────────────────
+//  Recolour in place
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Repaints the crowns that stand from the colour field in `layer._config`,
+ * read from the source features they were built from. Nothing is queried or
+ * built: shape, position and rotation stay, and a selected crown stays
+ * highlighted.
+ *
+ * @returns false when the scene holds no crowns that can be repainted; the
+ *   caller then has to rebuild
+ */
+export function recolorGenericLayer(layer: GenericCustomLayer): boolean {
+  if (!layer.scene || !hasRecolorableCrowns(layer.scene)) return false;
+  const colorField = layer._config.fields?.colorField;
+
+  // The highlight keeps the colour it replaced; take it off first, so it
+  // gives back the new colour when it goes.
+  const highlightedId = layer._highlightedFeatureId;
+  layer.unhighlight();
+
+  recolorCrowns(layer.scene, (sourceIndex) =>
+    readCrownColor(layer._sourceFeatures[sourceIndex]?.properties, colorField)
+  );
+  for (const feature of layer._features) {
+    feature.color = readCrownColor(
+      layer._sourceFeatures[feature._sourceIndex]?.properties,
+      colorField
+    );
+  }
+  layer._lastColorField = colorField;
+
+  if (highlightedId != null) {
+    const index = layer._sourceFeatures.findIndex(
+      (feature) => feature.id === highlightedId
+    );
+    if (index >= 0) layer.highlight(index);
+  }
+  layer.map?.triggerRepaint();
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Detail by distance
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Gives far crowns their coarse shape and near ones their full shape again,
+ * for the camera the layer last rendered with, see `updateLatheCrownDetail`
+ * and `updateLoftCrownDetail`. Before the first frame it leaves that to the
+ * frame. A selected crown stays highlighted.
+ *
+ * @returns whether the split changed
+ */
+export function updateGenericLayerDetail(layer: GenericCustomLayer): boolean {
+  if (!layer.map || !layer.scene) return false;
+  if (!layer._hasRendered) {
+    layer._detailPending = true;
+    return false;
+  }
+  const canvas = layer.map.getCanvas();
+  const view: CrownDetailView = {
+    projection: layer.camera.projectionMatrix,
+    width: canvas.clientWidth,
+    height: canvas.clientHeight,
+  };
+  // A scene holds crowns of one kind only.
+  const drawn =
+    updateLatheCrownDetail(layer.scene, view) ??
+    updateLoftCrownDetail(layer.scene, view);
+  if (!drawn) return false;
+  layer._stats = { ...layer._stats, ...drawn };
+
+  // The split rewrote the meshes the highlight was painted into.
+  const highlightedId = layer._highlightedFeatureId;
+  layer._highlightState = null;
+  if (highlightedId != null) {
+    const index = layer._sourceFeatures.findIndex(
+      (feature) => feature.id === highlightedId
+    );
+    if (index >= 0) layer.highlight(index);
+    else layer._highlightedFeatureId = null;
+  }
+  layer.map.triggerRepaint();
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
 //  Source sync helper
 // ─────────────────────────────────────────────────────────────
+
+const EVERYWHERE: GenericLayerArea = {
+  west: -Infinity,
+  south: -Infinity,
+  east: Infinity,
+  north: Infinity,
+};
+
+/** The view widened by `padding` of its size on every side; everywhere without padding. */
+function paddedViewArea(
+  map: MaplibreMap,
+  padding: number | undefined
+): GenericLayerArea {
+  if (padding == null) return EVERYWHERE;
+  const bounds = map.getBounds();
+  const lngPad = (bounds.getEast() - bounds.getWest()) * padding;
+  const latPad = (bounds.getNorth() - bounds.getSouth()) * padding;
+  return {
+    west: bounds.getWest() - lngPad,
+    south: bounds.getSouth() - latPad,
+    east: bounds.getEast() + lngPad,
+    north: bounds.getNorth() + latPad,
+  };
+}
+
+function viewInsideArea(map: MaplibreMap, area: GenericLayerArea): boolean {
+  const view = paddedViewArea(map, 0);
+  return (
+    view.west >= area.west &&
+    view.south >= area.south &&
+    view.east <= area.east &&
+    view.north <= area.north
+  );
+}
+
+/** The tiles `querySourceFeatures` reads for the source; null without a tile manager. */
+function renderableTiles(map: MaplibreMap, sourceId: string): string[] | null {
+  return map.style?.tileManagers?.[sourceId]?.getRenderableIds() ?? null;
+}
+
+/** Whether no tile became readable since the last read. Tiles coming back
+ *  from MapLibre's tile cache do so without a sourcedata event. */
+function noNewTiles(map: MaplibreMap, layer: GenericCustomLayer): boolean {
+  const read = layer._readTiles;
+  const now = renderableTiles(map, layer._config.sourceId);
+  return !!read && !!now && now.every((id) => read.has(id));
+}
+
+/** Whether both lists hold the trees at the same places, in any order. */
+function sameTrees(a: MappedFeature[], b: MappedFeature[]): boolean {
+  if (a.length !== b.length) return false;
+  const places = new Set(b.map((f) => `${f.lng},${f.lat}`));
+  return a.every((f) => places.has(`${f.lng},${f.lat}`));
+}
+
+function genericPerfData(
+  layer: GenericCustomLayer,
+  syncMs: number
+): ThreePerfData {
+  return {
+    mode: "generic",
+    treeCount: layer._stats.treeCount,
+    sourceCount: layer._lastSourceCount,
+    triangles: layer._stats.triangles,
+    drawCalls: layer._stats.drawCalls,
+    syncMs,
+  };
+}
+
+/**
+ * Brings crowns that stay to the current camera (near and far split) and colour
+ * field.
+ *
+ * @returns perf data when something changed, null when nothing did, false when
+ *   the crowns cannot be repainted and have to be built again
+ */
+function refreshKeptCrowns(
+  layer: GenericCustomLayer
+): ThreePerfData | null | false {
+  const t0 = performance.now();
+  const colorChanged = layer._config.fields?.colorField !== layer._lastColorField;
+  if (colorChanged && !recolorGenericLayer(layer)) return false;
+  const detailChanged = updateGenericLayerDetail(layer);
+  if (!colorChanged && !detailChanged) return null;
+  return genericPerfData(layer, performance.now() - t0);
+}
 
 /**
  * Query features from the map source, deduplicate, map fields,
  * and rebuild the 3D layer if the data changed.
+ *
+ * With `sourceChanged` false (a plain map move, no tile arrived since the last
+ * call), the view still inside the area the crowns were built for and no tile
+ * readable that the last read did not cover, it skips reading the source and
+ * only splits the crowns anew into near and far.
  *
  * Returns perf data on rebuild, or null if no rebuild was needed.
  */
 export function syncGenericLayerFromSource(
   map: MaplibreMap,
   layer: GenericCustomLayer,
-  radiusMix = 0
+  radiusMix = 0,
+  sourceChanged = true
 ): ThreePerfData | null {
   const config = layer._config;
+  // Only apply elevation when terrain is active
+  const hasTerrain = map.getTerrain() != null;
+  const sameBuild =
+    radiusMix === layer._lastRadiusMix && hasTerrain === layer._lastTerrain;
+
+  if (
+    !sourceChanged &&
+    sameBuild &&
+    layer._builtArea &&
+    viewInsideArea(map, layer._builtArea) &&
+    noNewTiles(map, layer)
+  ) {
+    const kept = refreshKeptCrowns(layer);
+    if (kept !== false) return kept;
+  }
+
+  const tiles = renderableTiles(map, config.sourceId);
   const features = map.querySourceFeatures(config.sourceId, {
     sourceLayer: config.sourceLayer,
   });
   const unique = deduplicateFeatures(features as never[]);
   const mapped = mapFeatures(unique, config, radiusMix);
 
-  // Only apply elevation when terrain is active
-  const hasTerrain = map.getTerrain() != null;
   if (!hasTerrain) {
     for (const f of mapped) {
       f.elevation = 0;
@@ -840,36 +1096,29 @@ export function syncGenericLayerFromSource(
 
   // Optionally filter to viewport bounds to avoid building geometry
   // for thousands of off-screen features from pre-fetched tiles
-  let visible: MappedFeature[];
-  if (config.viewportPadding != null) {
-    const bounds = map.getBounds();
-    const lngPad = (bounds.getEast() - bounds.getWest()) * config.viewportPadding;
-    const latPad = (bounds.getNorth() - bounds.getSouth()) * config.viewportPadding;
-    const west = bounds.getWest() - lngPad;
-    const east = bounds.getEast() + lngPad;
-    const south = bounds.getSouth() - latPad;
-    const north = bounds.getNorth() + latPad;
+  const area = paddedViewArea(map, config.viewportPadding);
+  const visible = mapped.filter(
+    (f) =>
+      f.lng >= area.west &&
+      f.lng <= area.east &&
+      f.lat >= area.south &&
+      f.lat <= area.north
+  );
+  layer._builtArea = area;
+  layer._readTiles = tiles ? new Set(tiles) : null;
+  layer._lastSourceCount = mapped.length;
 
-    visible = mapped.filter(
-      (f) => f.lng >= west && f.lng <= east && f.lat >= south && f.lat <= north,
-    );
-  } else {
-    visible = mapped;
-  }
-
-  // Skip rebuild if nothing changed
-  if (
-    visible.length === layer._features.length &&
-    visible.length > 0 &&
-    radiusMix === layer._lastRadiusMix &&
-    hasTerrain === layer._lastTerrain
-  ) {
-    return null;
+  // The same trees keep their crowns; a new colour field repaints them, a
+  // moved camera splits them anew into full and coarse crowns.
+  if (visible.length > 0 && sameBuild && sameTrees(visible, layer._features)) {
+    const kept = refreshKeptCrowns(layer);
+    if (kept !== false) return kept;
   }
 
   layer._features = visible;
   layer._lastRadiusMix = radiusMix;
   layer._lastTerrain = hasTerrain;
+  layer._lastColorField = config.fields?.colorField;
 
   // Snapshot source features for selection forwarding (MapLibre may recycle objects)
   layer._sourceFeatures = (unique as Array<{
@@ -888,18 +1137,12 @@ export function syncGenericLayerFromSource(
 
   const t0 = performance.now();
   layer.rebuild();
+  updateGenericLayerDetail(layer);
   const rebuildMs = performance.now() - t0;
 
   map.triggerRepaint();
 
   // [3D-PERF] sync log suppressed (fires on every moveend/idle)
 
-  return {
-    mode: "generic",
-    treeCount: layer._stats.treeCount,
-    sourceCount: mapped.length,
-    triangles: layer._stats.triangles,
-    drawCalls: layer._stats.drawCalls,
-    syncMs: rebuildMs,
-  };
+  return genericPerfData(layer, rebuildMs);
 }

@@ -295,6 +295,7 @@ export function buildThreeTilesRuntime(
     handleWireBytes: (...args) => loading.handleWireBytes(...args),
     syncTileDebugOverlay: (...args) => debug.syncTileDebugOverlay(...args),
     applyCacheBudget: (...args) => loading.applyCacheBudget(...args),
+    joinWindowPool: (...args) => loading.joinWindowPool(...args),
     initialEffectiveErrorTarget: (...args) =>
       loading.initialEffectiveErrorTarget(...args),
     applyEffectiveErrorTarget: (...args) =>
@@ -339,6 +340,7 @@ export function buildThreeTilesRuntime(
       // The tiles group holds the tileset in ECEF; the reorientation plugin,
       // the ground reference and the local-frame mount sit above it.
       getEcefFrame: () => state.tiles?.group ?? null,
+      getOpacity: () => state.opacity,
       providesTerrain: state.options.providesTerrain === true,
       receivesMapStyleTexture:
         state.options.providesTerrain === true &&

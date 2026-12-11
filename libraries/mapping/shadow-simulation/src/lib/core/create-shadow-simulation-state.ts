@@ -21,7 +21,10 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_INTENSITY,
+  DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   DEFAULT_SHADOW_QUALITY,
+  DEFAULT_SHADOW_SUNLIGHT_TINT,
   SHADOW_QUALITY,
   resolveShadowSurfaceColor,
   SHADOW_QUALITY_PROFILES,
@@ -57,6 +60,7 @@ export const createInitialShadowSimulationState = (
     buildingsFullOpacity: true,
     buildingColorMix: DEFAULT_SHADOW_BUILDING_COLOR_MIX,
     meshTextureSaturation: DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+    meshTextureBrightness: DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
     meshTextureColorCorrection: true,
     buildingColor: DEFAULT_SHADOW_BUILDING_COLOR,
     shadowQuality: mobileBaseline
@@ -72,15 +76,17 @@ export const createInitialShadowSimulationState = (
     softSunShadows: !mobileBaseline,
     showMapStyleContent: true,
     showMapStyleLabels: true,
-    showMapStyleElevationLines: false,
-    showMapStyleElevationLabels: false,
+    // the base map's contour lines and elevation numbers show as without shadows
+    showMapStyleElevationLines: true,
+    showMapStyleElevationLabels: true,
     useTransmittanceLut: true,
     useSkyIrradianceLut: true,
+    sunlightTint: DEFAULT_SHADOW_SUNLIGHT_TINT,
     controlStyle: SHADOW_CONTROL_STYLE.QUICK,
     animationMode: SHADOW_ANIMATION_MODE.DAY,
     animationSpeed: 4,
     isAnimating: false,
-    shadowIntensity: 1,
+    shadowIntensity: DEFAULT_SHADOW_INTENSITY,
   };
 };
 

@@ -5,7 +5,7 @@ import {
   resolveTilesCacheBounds,
   resolveTilesCacheCeiling,
   resolveTilesCacheMaximum,
-  nextTilesCacheCeiling,
+  resolveTilesPoolShare,
 } from "./tile-cache-policy";
 import { TILES_LOAD_POLICY } from "./tile-load-config";
 
@@ -54,15 +54,18 @@ describe("resolveTilesCacheCeiling", () => {
     expect(resolveTilesCacheCeiling({ ...desktop, deviceMemoryGiB: 4 })).toBe(
       4 * TILES_CACHE_CEILING_BYTES.perDeviceMemoryGiB
     );
+    expect(resolveTilesCacheCeiling({ ...desktop, deviceMemoryGiB: 7 })).toBe(
+      TILES_CACHE_CEILING_BYTES.windowBudget
+    );
     expect(resolveTilesCacheCeiling({ ...desktop, deviceMemoryGiB: 64 })).toBe(
-      TILES_CACHE_CEILING_BYTES.desktopMaximum
+      TILES_CACHE_CEILING_BYTES.windowBudget
     );
     expect(resolveTilesCacheCeiling(desktop)).toBe(
-      TILES_CACHE_CEILING_BYTES.desktopDefault
+      TILES_CACHE_CEILING_BYTES.windowBudget
     );
   });
 
-  it("accepts explicit budgets up to 24 GiB, retaining the floor and safe defaults", () => {
+  it("accepts explicit budgets up to the window budget, retaining the floor and safe defaults", () => {
     expect(
       resolveTilesCacheCeiling(desktop, {
         cacheBudgetBytes: 256 * MIB,
@@ -74,7 +77,7 @@ describe("resolveTilesCacheCeiling", () => {
         cacheBudgetBytes: 4 * GIB,
         cacheOverflowBytes: 4 * GIB,
       })
-    ).toBe(8 * GIB);
+    ).toBe(TILES_CACHE_CEILING_BYTES.windowBudget);
     expect(
       resolveTilesCacheCeiling(desktop, {
         cacheBudgetBytes: 16 * MIB,
@@ -85,13 +88,10 @@ describe("resolveTilesCacheCeiling", () => {
         cacheBudgetBytes: 256 * MIB,
         cacheOverflowBytes: Number.POSITIVE_INFINITY,
       })
-    ).toBe(TILES_CACHE_CEILING_BYTES.desktopDefault);
-    expect(
-      resolveTilesCacheCeiling(desktop, { cacheBudgetBytes: 24 * GIB })
-    ).toBe(24 * GIB);
+    ).toBe(TILES_CACHE_CEILING_BYTES.windowBudget);
     expect(
       resolveTilesCacheCeiling(desktop, { cacheBudgetBytes: 128 * GIB })
-    ).toBe(24 * GIB);
+    ).toBe(TILES_CACHE_CEILING_BYTES.windowBudget);
   });
 
   it("derives eviction bounds around the physical ceiling", () => {
@@ -112,46 +112,46 @@ describe("resolveTilesCacheCeiling", () => {
   });
 });
 
-describe("controlled resident cache growth", () => {
-  const facts = {
-    current: 6 * GIB,
-    maximum: 24 * GIB,
-    loadedResidentBytes: 5.5 * GIB,
-    workOutstanding: true,
-    healthy: true,
-    now: 10_000,
-    lastGrowthAt: 0,
-  };
-  it("grows only occupied healthy grants with outstanding work after cooldown", () => {
-    expect(nextTilesCacheCeiling(facts)).toBe(Math.floor(7.2 * GIB));
-    for (const change of [
-      { loadedResidentBytes: GIB },
-      { healthy: false },
-      { workOutstanding: false },
-      { now: 9_999 },
-      { maximum: 6 * GIB },
-    ])
-      expect(nextTilesCacheCeiling({ ...facts, ...change })).toBe(6 * GIB);
-    expect(nextTilesCacheCeiling({ ...facts, maximum: 7 * GIB })).toBe(7 * GIB);
+describe("window budget", () => {
+  it("gives a tileset what the others of its window do not hold", () => {
+    const budgetBytes = 3 * GIB;
+    expect(resolveTilesPoolShare({ budgetBytes, othersCachedBytes: 0 })).toBe(
+      budgetBytes
+    );
+    expect(
+      resolveTilesPoolShare({ budgetBytes, othersCachedBytes: 2 * GIB })
+    ).toBe(GIB);
+    // A late tileset next to a full one still gets the floor.
+    expect(
+      resolveTilesPoolShare({ budgetBytes, othersCachedBytes: 4 * GIB })
+    ).toBe(TILES_CACHE_CEILING_BYTES.floor);
   });
+
   it("respects explicit, learned, mobile and reported low-memory hard limits", () => {
-    expect(resolveTilesCacheMaximum(desktop)).toBe(24 * GIB);
+    expect(resolveTilesCacheMaximum(desktop)).toBe(
+      TILES_CACHE_CEILING_BYTES.windowBudget
+    );
+    expect(
+      resolveTilesCacheMaximum(desktop, { cacheBudgetBytes: GIB })
+    ).toBe(GIB);
     expect(
       resolveTilesCacheMaximum(desktop, { cacheBudgetBytes: 7 * GIB })
-    ).toBe(7 * GIB);
-    expect(resolveTilesCacheMaximum(desktop, undefined, 5 * GIB)).toBe(5 * GIB);
+    ).toBe(TILES_CACHE_CEILING_BYTES.windowBudget);
+    expect(resolveTilesCacheMaximum(desktop, undefined, 2 * GIB)).toBe(
+      2 * GIB
+    );
     expect(
       resolveTilesCacheMaximum(
-        { ...desktop, deviceMemoryGiB: 4 },
+        { ...desktop, deviceMemoryGiB: 2 },
         { cacheBudgetBytes: 24 * GIB }
       )
-    ).toBe(3 * GIB);
+    ).toBe(1.5 * GIB);
     expect(
       resolveTilesCacheCeiling(
-        { ...desktop, deviceMemoryGiB: 4 },
+        { ...desktop, deviceMemoryGiB: 2 },
         { cacheBudgetBytes: 24 * GIB }
       )
-    ).toBe(3 * GIB);
+    ).toBe(1.5 * GIB);
     expect(resolveTilesCacheMaximum({ ...desktop, maxTouchPoints: 5 })).toBe(
       TILES_CACHE_CEILING_BYTES.ios
     );

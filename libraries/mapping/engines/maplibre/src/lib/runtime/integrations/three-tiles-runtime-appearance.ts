@@ -62,6 +62,7 @@ export function createThreeTilesAppearance(
       first.uniformColor === second.uniformColor &&
       first.uniformColorMix === second.uniformColorMix &&
       first.textureSaturation === second.textureSaturation &&
+      first.textureBrightness === second.textureBrightness &&
       first.textureColorCorrection === second.textureColorCorrection);
 
   const {

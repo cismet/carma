@@ -21,6 +21,7 @@ import { MapStyle3d, type MapStyle3dConfig } from "../addons/MapStyle3d";
 import { AddonManager, type AddonManagerConfig } from "../addons/AddonManager";
 import { Attribution, type AttributionConfig } from "../addons/Attribution";
 import type { AddonOverridesState } from "./addon-overrides";
+import { ADDON_MAP_VIEW, type AddonMapView } from "./addon-map-views";
 import {
   CameraRestriction,
   type CameraRestrictionConfig,
@@ -149,13 +150,22 @@ import {
   type SpotHighlightsState,
 } from "../addons/SpotHighlights";
 import {
+  ObliqueViewer,
+  type ObliqueViewerConfig,
+  type ObliqueViewerState,
+} from "../addons/ObliqueViewer";
+import {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "../addons/ZoomToExtent";
+import { CameraOrbit, type CameraOrbitConfig } from "../addons/CameraOrbit";
 import {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "../addons/CameraOrbit";
+  TiltShift,
+  TiltShiftControl,
+  type TiltShiftConfig,
+  type TiltShiftControlConfig,
+  type TiltShiftState,
+} from "../addons/TiltShift";
 import type { AlwaysOnTopConfig } from "../addons/AlwaysOnTop";
 import type { SwitchOnConfig } from "../addons/SwitchOn";
 import type { ConditionalLayerConfig } from "../addons/ConditionalLayer";
@@ -270,9 +280,23 @@ export type AddonConfigMap = {
    * by a layer; see `TrafficAnimation`. The traffic values are invented.
    */
   trafficAnimation: TrafficAnimationConfig;
+  /**
+   * The Schrägluftbild viewer on the MapLibre map: the oblique image nearest
+   * the map centre, its footprint, and a preview aligned with the camera.
+   * Open, no cage involved.
+   */
+  obliqueViewer: ObliqueViewerConfig;
   zoomToExtent: ZoomToExtentConfig;
   /** turns the MapLibre camera around the middle of the current view */
   cameraOrbit: CameraOrbitConfig;
+  /**
+   * Tilt-shift ("miniature") look: blurred bands above and below a sharp
+   * strip, screen space only, 3D view only. On while mounted, so switched
+   * like any addon; tuned only with `?ff=debug`.
+   */
+  tiltShift: TiltShiftConfig;
+  /** the button that switches the `tiltShift` addon on and off */
+  tiltShiftControl: TiltShiftControlConfig;
   /**
    * Declared on a layer to keep it above the others; the host does the
    * stacking, so there is nothing to mount.
@@ -369,6 +393,13 @@ export type AddonStateMap = {
    */
   trafficAnimation: TrafficAnimationState;
   /**
+   * the running oblique viewer: whether it is on, the selected image, the
+   * sector the camera looks into, the siblings, the preview; see
+   * `ObliqueViewer`. Read by the layer-bar row and the ribbon, which sit in
+   * the host's tree, and written back by them for the user's choices.
+   */
+  obliqueViewer: ObliqueViewerState;
+  /**
    * image the info box shows instead of the feature photo at the current zoom;
    * see `InfoBoxZoomImage`. Consumed by the host app's info box, not by an addon.
    */
@@ -387,6 +418,12 @@ export type AddonStateMap = {
   shadowDate: ShadowDateState;
   shadowTexture: ShadowTextureState;
   modelCollection: ModelCollectionState;
+  /**
+   * the miniature look: on or off, whether the addon is mounted, the strip and
+   * the blur; see `TiltShift`. Read by the layer-bar row and the ribbon, which
+   * sit in the host's tree rather than in the addon's.
+   */
+  tiltShift: TiltShiftState;
 };
 
 export type AddonStateKey = keyof AddonStateMap;
@@ -401,12 +438,27 @@ export type AddonStateKey = keyof AddonStateMap;
  * as a route's availability. Only the object forms can carry it: an addon that
  * is to be gated is written as `{ addon, availability }` even when it needs no
  * config.
+ *
+ * `mapViews` limits the addon to the flat map or the 3D view (`["3d"]`).
+ * Unlike `availability` it is checked on every render: the host unmounts the
+ * addon when the view leaves the list and mounts it again when the view comes
+ * back. The addon's shared state survives that, it lives in the provider.
  */
 export type AddonWithKind = {
   // `Partial<C> extends C` holds exactly when every field of C is optional
   [K in AddonKind]: Partial<AddonConfigMap[K]> extends AddonConfigMap[K]
-    ? { kind: K; config?: AddonConfigMap[K]; availability?: Availability }
-    : { kind: K; config: AddonConfigMap[K]; availability?: Availability };
+    ? {
+        kind: K;
+        config?: AddonConfigMap[K];
+        availability?: Availability;
+        mapViews?: readonly AddonMapView[];
+      }
+    : {
+        kind: K;
+        config: AddonConfigMap[K];
+        availability?: Availability;
+        mapViews?: readonly AddonMapView[];
+      };
 }[AddonKind];
 
 /**
@@ -417,8 +469,18 @@ export type AddonWithKind = {
  */
 export type AddonWithName = {
   [K in AddonKind]: Partial<AddonConfigMap[K]> extends AddonConfigMap[K]
-    ? { addon: K; config?: AddonConfigMap[K]; availability?: Availability }
-    : { addon: K; config: AddonConfigMap[K]; availability?: Availability };
+    ? {
+        addon: K;
+        config?: AddonConfigMap[K];
+        availability?: Availability;
+        mapViews?: readonly AddonMapView[];
+      }
+    : {
+        addon: K;
+        config: AddonConfigMap[K];
+        availability?: Availability;
+        mapViews?: readonly AddonMapView[];
+      };
 }[AddonKind];
 
 /**
@@ -447,7 +509,11 @@ export type BareAddonKind = {
 export type AddonEntry = BareAddonKind | Addon;
 
 export type ResolvedAddon = {
-  [K in AddonKind]: { kind: K; config?: AddonConfigMap[K] };
+  [K in AddonKind]: {
+    kind: K;
+    config?: AddonConfigMap[K];
+    mapViews?: readonly AddonMapView[];
+  };
 }[AddonKind];
 
 /** whether an object entry names its addon with `addon` rather than `kind` */
@@ -537,6 +603,12 @@ export type AddonRegistryEntry<K extends AddonKind = AddonKind> = {
   perTarget?: boolean;
   /** Render this target-bound component inside the host's secondary view. */
   targetPlacement?: AddonTargetPlacement;
+  /**
+   * The views the kind belongs to when its entry names none, which is always
+   * the case for a kind switched on without a declaration (addon manager,
+   * a button, the assistant). An entry's own `mapViews` wins.
+   */
+  mapViews?: readonly AddonMapView[];
   /** state channels this addon writes (headless producers declare these) */
   provides?: readonly AddonStateKey[];
   /**
@@ -669,8 +741,22 @@ export const addonRegistry: {
     Component: TrafficAnimation,
     provides: ["trafficAnimation"],
   },
+  obliqueViewer: {
+    Component: ObliqueViewer,
+    provides: ["obliqueViewer"],
+  },
   zoomToExtent: { trigger: zoomToExtentTrigger },
-  cameraOrbit: { trigger: cameraOrbitTrigger },
+  cameraOrbit: { Component: CameraOrbit },
+  // the look is on while it is mounted, and only the 3D view is tilted
+  tiltShift: {
+    Component: TiltShift,
+    provides: ["tiltShift"],
+    mapViews: [ADDON_MAP_VIEW.THREE_D],
+  },
+  tiltShiftControl: {
+    Component: TiltShiftControl,
+    mapViews: [ADDON_MAP_VIEW.THREE_D],
+  },
   alwaysOnTop: { perTarget: true },
   switchOn: { perTarget: true },
   conditionalLayer: { perTarget: true },

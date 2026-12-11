@@ -40,6 +40,9 @@
       "@carma-api": ["libraries/carma-api/src/index.ts"],
       "@carma-appframeworks/*": ["libraries/appframeworks/*/src/index.ts"],
       "@carma-commons/*": ["libraries/commons/*/src/index.ts"],
+      "@carma-commons/image-pyramid/decoders": [
+        "libraries/commons/image-pyramid/src/decoders.ts"
+      ],
       "@carma-commons/ui/shadcn": ["libraries/commons/ui/shadcn/src/index.ts"],
       "@carma-commons/cismap/settings-panel": [
         "libraries/commons/cismap/src/lib/DefaultSettingsPanel.jsx"
@@ -48,6 +51,12 @@
       "@carma-geo/*": ["libraries/geo/*/src/index.ts"],
       "@carma-mapping/annotations/builtin-tools/annotation-mode-text": [
         "libraries/mapping/annotations/builtin-tools/src/lib/annotation-mode-text.ts"
+      ],
+      "@carma-appframeworks/portals/cesium": [
+        "libraries/appframeworks/portals/src/cesium.ts"
+      ],
+      "@carma-mapping/engines-interop/view-state/cesium": [
+        "libraries/mapping/engines-interop/view-state/src/cesium.ts"
       ],
       "@carma-mapping/print-core/ui": [
         "libraries/mapping/print-core/src/lib/ui/index.ts"

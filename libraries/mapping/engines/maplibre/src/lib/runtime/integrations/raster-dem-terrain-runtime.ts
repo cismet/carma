@@ -123,7 +123,11 @@ import {
 } from "./shared-three-terrain-registry";
 import type { TerrainStitchInput } from "./terrain-boundary-stitch";
 import { createTerrainHeightMetadataIndex } from "./terrain-height-metadata-index";
-import { prepareEqualLevelTerrainBoundaries } from "./raster-dem-terrain-equal-level-seams";
+import {
+  prepareEqualLevelTerrainBoundaries,
+  prepareEqualLevelTerrainShell,
+  terrainShellByteLength,
+} from "./raster-dem-terrain-equal-level-seams";
 import { createRasterDemTerrainSeamCoordinator } from "./raster-dem-terrain-seam-coordinator";
 import { loadRasterDemTerrainStages } from "./raster-dem-terrain-stage-loading";
 import {
@@ -135,7 +139,10 @@ import {
   advanceTerrainTileFrontier,
   terrainTileContains,
 } from "./terrain-tile-frontier";
-import { runTerrainWorkerTask } from "./terrain-worker-client";
+import {
+  holdTerrainWorkerFloor,
+  runTerrainWorkerTask,
+} from "./terrain-worker-client";
 import type { TerrainWorkerResult } from "./terrain-worker-task";
 
 // The runtime chunk owns preparation orchestration outside the worker graph.
@@ -152,6 +159,8 @@ const MOTION_SETTLE_MS = 250;
 const DEFAULT_SHADOW_LEVEL_OFFSET = 2;
 const DEFAULT_MINIMUM_LEVEL = 8;
 const DEFAULT_MAX_SELECTION_TILES = 192;
+/** Edge refusals shrink the plan no further than this many pieces. */
+const MINIMUM_SELECTION_TILE_BUDGET = 8;
 // Network concurrency is independent of the adaptive CPU worker pool.
 const MAXIMUM_REQUEST_CONCURRENCY = Math.min(
   24,
@@ -208,6 +217,8 @@ export type RasterDemTerrainRuntimeOptions = Readonly<{
   maximumLevel?: number;
   maxSelectionTiles?: number;
   requestConcurrency?: number;
+  /** Terrain workers kept while this runtime lives; the shared pool may grow above it. */
+  minimumWorkerConcurrency?: number;
   maxCacheBytes?: number;
   maxCachedMeshes?: number;
   /** Prepared CPU/GPU cache budget; published and requested coverage stays pinned. */
@@ -246,6 +257,8 @@ export interface RasterDemTerrainRuntime extends SharedThreeSceneRuntime {
     reservedMeshBytes: number;
     memoryDeferred: boolean;
     cacheCeilingBytes: number;
+    /** Pieces a plan may select; edge refusals lower it for the runtime's life. */
+    selectionTileBudget: number;
     baseline: ReturnType<
       ReturnType<typeof createRasterDemTerrainBaseCache>["snapshot"]
     >;
@@ -432,10 +445,26 @@ export const buildRasterDemTerrainRuntime = (
     DEFAULT_MAX_SELECTION_TILES,
     1
   );
+  // A cut whose edges find no room at publication is planned again with a
+  // quarter fewer pieces, down to this floor; the smaller budget stays.
+  const minimumSelectionTileBudget = Math.min(
+    maxSelectionTiles,
+    MINIMUM_SELECTION_TILE_BUDGET
+  );
+  let selectionTileBudget = maxSelectionTiles;
+  // Set by an edge refusal: the next plan drops the refused cut's built
+  // pieces it does not reuse, or they fill the grant again at its edges.
+  let dropUnplannedPieces = false;
   const requestConcurrency = Math.min(
     MAXIMUM_REQUEST_CONCURRENCY,
     clampInteger(options.requestConcurrency, DEFAULT_REQUEST_CONCURRENCY, 1)
   );
+  const releaseWorkerFloor =
+    options.minimumWorkerConcurrency !== undefined
+      ? holdTerrainWorkerFloor(
+          clampInteger(options.minimumWorkerConcurrency, 1, 1)
+        )
+      : undefined;
   const maxCachedMeshes = clampInteger(
     options.maxCachedMeshes,
     DEFAULT_MAX_CACHED_MESHES,
@@ -1068,6 +1097,14 @@ export const buildRasterDemTerrainRuntime = (
   let requiredPreparationKeys: ReadonlySet<string> = new Set();
   let terrainMemoryDeferred = false;
   let deferredResidentBytes = Infinity;
+  // Released memory is a drop below the resident size at the refusal. Set
+  // both together: a frame that sees the deferral before its mark reads the
+  // initial Infinity as a release and re-plans the same refused selection,
+  // which cancels the plan that would have set the mark, without end.
+  const deferTerrainMemory = () => {
+    terrainMemoryDeferred = true;
+    deferredResidentBytes = cachedMeshBytes();
+  };
   let reserveSelectionEntries: readonly TerrainSelectionEntry[] = [];
   let siblingCompletionEntries: readonly TerrainSelectionEntry[] = [];
   const cancelMeshRequest = (key: string, controller: AbortController) => {
@@ -1137,11 +1174,8 @@ export const buildRasterDemTerrainRuntime = (
     const controller = new AbortController();
     const job = { entry, controller, adopted: true };
     meshJobs.set(key, job);
-    const work = loadTerrainEntry(
-      source,
-      entry,
-      AbortSignal.any([controller.signal, conversionAbort.signal])
-    )
+    const signal = AbortSignal.any([controller.signal, conversionAbort.signal]);
+    const work = loadTerrainEntry(source, entry, signal)
       .then((result) => {
         const {
           tile,
@@ -1161,6 +1195,7 @@ export const buildRasterDemTerrainRuntime = (
             cachedEcefGeometry
           );
           trimMeshCache(activeMeshKeys);
+          return prepareEdgeShell(key, signal);
         }
       })
       .catch((error) => {
@@ -1178,6 +1213,47 @@ export const buildRasterDemTerrainRuntime = (
       });
     pendingMeshes.set(key, work);
     return work;
+  };
+
+  // Only pieces with a same-level neighbour, planned or built, are joined.
+  const hasSameLevelNeighbour = (key: string, id: TerrainTileId) => {
+    const tiles = new Set<string>();
+    for (const other of [...requiredPreparationKeys, ...meshes.keys()])
+      if (other !== key) tiles.add(other.slice(other.indexOf(":") + 1));
+    return [-1, 0, 1].some((dx) =>
+      [-1, 0, 1].some(
+        (dy) =>
+          (dx || dy) &&
+          tiles.has(terrainTileKey({ ...id, x: id.x + dx, y: id.y + dy }))
+      )
+    );
+  };
+  // Join preparation per piece while other pieces still load, so publishing
+  // a cut only stitches. Best effort: publication prepares any missing shell,
+  // and a shell that does not fit waits for it instead of deferring memory.
+  const prepareEdgeShell = async (key: string, signal: AbortSignal) => {
+    const record = meshes.get(key);
+    if (
+      !record ||
+      record.equalLevelShell ||
+      !hasSameLevelNeighbour(key, record.id)
+    )
+      return;
+    try {
+      const shell = await prepareEqualLevelTerrainShell(key, record, signal);
+      if (
+        !shell ||
+        disposed ||
+        signal.aborted ||
+        meshes.get(key) !== record ||
+        record.equalLevelShell ||
+        !terrainMemoryAdmission.canInstall("", terrainShellByteLength(shell))
+      )
+        return;
+      record.equalLevelShell = shell;
+    } catch {
+      /* Publication prepares the shell itself. */
+    }
   };
 
   /** Published keys whose display stage was already closed. */
@@ -1879,8 +1955,7 @@ export const buildRasterDemTerrainRuntime = (
   };
   const canRetainTerrainBytes = (bytes: number) => {
     if (terrainMemoryAdmission.canInstall("", Math.max(0, bytes))) return true;
-    terrainMemoryDeferred = true;
-    deferredResidentBytes = cachedMeshBytes();
+    deferTerrainMemory();
     return false;
   };
   const rejectTerrainMemoryFamily = (key: string) => {
@@ -2062,7 +2137,7 @@ export const buildRasterDemTerrainRuntime = (
       shadowLevelOffset,
       minimumLevel,
       maximumLevel,
-      maxSelectionTiles,
+      maxSelectionTiles: selectionTileBudget,
       meshSegments,
     });
     const baseLevel = baseCoverage.snapshot().residentLevel;
@@ -2164,6 +2239,20 @@ export const buildRasterDemTerrainRuntime = (
     );
     reserveSelectionEntries = reserveEntries;
     reconcileMeshRequests(selection);
+    if (dropUnplannedPieces) {
+      dropUnplannedPieces = false;
+      for (const [key, record] of meshes) {
+        if (
+          activeMeshKeys.has(key) ||
+          requiredPreparationKeys.has(key) ||
+          meshJobs.has(key) ||
+          baseCoverage.pinned.has(terrainTileKey(record.id))
+        )
+          continue;
+        disposeMeshRecord(record);
+        meshes.delete(key);
+      }
+    }
     // Cache volumes at selection time, not for every sun-disc sample. Use the
     // same certified height envelope as traversal until native data is known.
     root.updateMatrixWorld(true);
@@ -2285,12 +2374,27 @@ export const buildRasterDemTerrainRuntime = (
         );
       } catch (error) {
         if (!(error instanceof TerrainMemoryDeferredError)) throw error;
+        const smallerBudget = Math.max(
+          minimumSelectionTileBudget,
+          Math.floor(selectionTileBudget * 0.75)
+        );
+        if (smallerBudget < selectionTileBudget) {
+          // Plan again with fewer pieces instead of keeping the coarse base.
+          // Built pieces stay for reuse; this plan stops at once so it cannot
+          // refuse and shrink again before the smaller plan starts.
+          selectionTileBudget = smallerBudget;
+          dropUnplannedPieces = true;
+          selectionGeneration += 1;
+          requestedSignature = "";
+          selectionInputSignature = "";
+          map?.triggerRepaint();
+          return;
+        }
         // Mandatory shared borders must stay atomic with publication. Keep the
         // previous complete surface; retry only after a resource/demand change.
         for (const key of activeKeys)
           if (!activeMeshKeys.has(key)) rejectTerrainMemoryFamily(key);
-        terrainMemoryDeferred = true;
-        deferredResidentBytes = cachedMeshBytes();
+        deferTerrainMemory();
         return;
       }
       if (!current()) return;
@@ -2388,7 +2492,13 @@ export const buildRasterDemTerrainRuntime = (
             if (
               wanted.has(key) ||
               meshes.has(key) ||
-              unavailableTileKeys.has(terrainTileKey(child))
+              unavailableTileKeys.has(terrainTileKey(child)) ||
+              // Finer pieces of this plan already fill the quadrant; once
+              // built, the sibling would replace them with coarser ground.
+              requested.some(
+                ({ id }) =>
+                  id.level > child.level && terrainTileContains(child, id)
+              )
             )
               continue;
             wanted.add(key);
@@ -2509,7 +2619,7 @@ export const buildRasterDemTerrainRuntime = (
     })
       .then(async ({ failures, memoryDeferred }) => {
         if (!current()) return;
-        terrainMemoryDeferred ||= memoryDeferred;
+        if (memoryDeferred) deferTerrainMemory();
         let transientFailure: unknown = null;
         for (const { value, error } of failures) {
           if (isConfirmedTerrainServerError(error)) {
@@ -3290,6 +3400,7 @@ export const buildRasterDemTerrainRuntime = (
       reservedMeshBytes: terrainMemoryAdmission.reservedBytes(),
       memoryDeferred: terrainMemoryDeferred,
       cacheCeilingBytes: maxCachedMeshBytes,
+      selectionTileBudget,
       baseline: baseCoverage.snapshot(),
     }),
     setCacheBudget(bytes?: number) {
@@ -3611,6 +3722,7 @@ export const buildRasterDemTerrainRuntime = (
     dispose() {
       if (disposed) return;
       disposed = true;
+      releaseWorkerFloor?.();
       cancelIdleStitch();
       if (motionSettleTimer !== null) clearTimeout(motionSettleTimer);
       motionSettleTimer = null;

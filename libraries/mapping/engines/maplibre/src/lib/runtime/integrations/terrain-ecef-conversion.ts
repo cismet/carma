@@ -1,9 +1,14 @@
-import { MercatorCoordinate } from "maplibre-gl";
 import { BufferAttribute, Vector3 } from "three";
 import { createGeodeticTerrainTileGeometry } from "@carma-mapping/engines/three/primitives/core";
 import type { TerrainTile } from "../../core/raster-dem-tile";
 import { terrainIndexArraysEqual } from "../../core/terrain-index-equality";
 import { getTerrainEcefConversionContext } from "./terrain-ecef-conversion-context";
+import {
+  altitudeFromMercatorZ,
+  latitudeFromMercatorY,
+  longitudeFromMercatorX,
+  mercatorZFromAltitude,
+} from "./mercator-math";
 
 /** Plain buffers keep the initial projection worker-safe without copying the
  * raster or boundary metadata. Inputs remain owned by the native surface. */
@@ -31,13 +36,10 @@ export const convertTerrainGeometryToEcef = (
   if (!input.nativeBaseHeights) {
     for (let i = 0; i < tile.u.length; i++) {
       nativeBaseHeights[i] =
-        MercatorCoordinate.fromLngLat(
-          [
-            bounds.west + tile.u[i] * (bounds.east - bounds.west),
-            bounds.south + tile.v[i] * (bounds.north - bounds.south),
-          ],
-          tile.heightMeters[i]
-        ).z / scale;
+        mercatorZFromAltitude(
+          tile.heightMeters[i],
+          bounds.south + tile.v[i] * (bounds.north - bounds.south)
+        ) / scale;
     }
   }
   const count = positions.length / 3;
@@ -58,15 +60,14 @@ export const convertTerrainGeometryToEcef = (
         (positions[i * 3 + 1] - nativeBaseHeights[i]) / verticalScale;
     } else {
       // Mixed-level seams append vertices after the immutable source grid.
-      const coordinate = new MercatorCoordinate(
-        mercator.x + positions[i * 3] * scale,
-        mercator.y + positions[i * 3 + 2] * scale,
-        positions[i * 3 + 1] * scale
-      );
-      const lngLat = coordinate.toLngLat();
-      u[i] = (lngLat.lng - bounds.west) / (bounds.east - bounds.west);
-      v[i] = (lngLat.lat - bounds.south) / (bounds.north - bounds.south);
-      heights[i] = coordinate.toAltitude();
+      const x = mercator.x + positions[i * 3] * scale;
+      const y = mercator.y + positions[i * 3 + 2] * scale;
+      u[i] =
+        (longitudeFromMercatorX(x) - bounds.west) / (bounds.east - bounds.west);
+      v[i] =
+        (latitudeFromMercatorY(y) - bounds.south) /
+        (bounds.north - bounds.south);
+      heights[i] = altitudeFromMercatorZ(positions[i * 3 + 1] * scale, y);
     }
   }
   const projected = createGeodeticTerrainTileGeometry(

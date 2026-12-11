@@ -1,9 +1,11 @@
 import {
   faBullseye,
+  faCameraRetro,
   faCircle,
   faClock,
   faGlobe,
   faHouseFloodWater,
+  faImages,
   faLayerGroup,
   faObjectGroup,
   faPencil,
@@ -26,6 +28,8 @@ export const iconMap = {
   vehicleAnimation: faTrain,
   flood: faHouseFloodWater,
   "shadow-simulation": faSun,
+  oblique: faImages,
+  tiltShift: faCameraRetro,
   background: faLayerGroup,
   ortho: faGlobe,
 };

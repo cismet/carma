@@ -4,10 +4,15 @@ import localforage from "localforage";
 import { Button, Collapse, Typography, Divider, Space, Row, Col } from "antd";
 import { isMobile, isTablet, isDesktop } from "react-device-detect";
 import UAParser from "ua-parser-js";
-import { isStaleChunkError } from "@carma-commons/dom/window";
+import {
+  isLostGraphicsError,
+  isStaleChunkError,
+  isWebGLUnavailableError,
+} from "@carma-commons/dom/window";
 import { getApplicationVersion } from "@carma-commons/utils";
 import versionData from "../../version.json";
 import store from "../store";
+import LostGraphicsNotice, { type GraphicsProblem } from "./LostGraphicsNotice";
 
 // Types
 type ErrorWithCause = Error & { cause?: unknown };
@@ -69,13 +74,17 @@ const defaultMail: Required<Pick<AppErrorMailConfig, "to" | "subject">> & {
     `!! Mit Absenden dieser E-Mail erkläre ich mein Einverständnis mit der zweckgebundenen Verarbeitung meiner personenbezogenen Daten gemäß der Information nach Artikel 13 bzw. Art. 14 Datenschutz-Grundverordnung (DS-GVO).${br}${br}`,
 };
 
+// the app's own folder: "/" on the dev server, "/geoportal/" or a PR's folder
+// when deployed; a fixed path only matched one of them
+const ASSET_BASE = import.meta.env.BASE_URL;
+
 const defaultBranding: Required<BrandingOptions> = {
   appName: "Geoportal Wuppertal",
-  logoSrc: "/images/wuppertal-white.svg",
+  logoSrc: `${ASSET_BASE}images/wuppertal-white.svg`,
   logoAlt: "",
   logoWidth: 180,
   headerTextColor: "#ffffff",
-  backgroundImage: "/geoportal/images/error.jpg",
+  backgroundImage: `${ASSET_BASE}images/error.jpg`,
   headerOverlayColor: "rgba(0,0,0,0.4)",
   downloadButtonColor: "orange",
   resetButtonColor: "yellow",
@@ -110,6 +119,15 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
     errorStack?: StackTrace.StackFrame[];
     stringifiedStack?: string;
   }>({});
+  // asked on the first render, while the failed map is still on the page
+  const [graphicsProblem] = useState<GraphicsProblem | null>(() =>
+    isWebGLUnavailableError(error)
+      ? "unavailable"
+      : isLostGraphicsError(error)
+        ? "lost"
+        : null
+  );
+  const [showReport, setShowReport] = useState(false);
 
   const parser = useMemo(() => new UAParser(), []);
   const isMobileUA = parser.getDevice().type === "mobile";
@@ -138,6 +156,16 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
   } as const;
 
   const branding = { ...defaultBranding, ...(extra?.branding ?? {}) };
+
+  if (graphicsProblem && !showReport) {
+    return (
+      <LostGraphicsNotice
+        problem={graphicsProblem}
+        version={version}
+        onShowReport={() => setShowReport(true)}
+      />
+    );
+  }
   const mailCfg: Required<AppErrorMailConfig> = {
     to: extra?.appErrorMail?.to ?? defaultMail.to,
     subject: extra?.appErrorMail?.subject ?? defaultMail.subject,

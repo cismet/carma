@@ -31,6 +31,7 @@ import {
   TILESET_MIN_RESOLUTION_DEFAULT_PX,
 } from "../lib/runtime/integrations/three-tiles-runtime-config";
 import { DEFAULT_MESH_BASE_ERROR_PIXELS } from "../lib/core/mesh-error-policy";
+import { watchTilesetBuildingsShown } from "../lib/style-composition/tileset-ground-shadows";
 import { TILES_LOAD_POLICY } from "../lib/core/tile-load-config";
 import {
   TILES3D_BASEMAP,
@@ -91,6 +92,12 @@ export interface Tiles3dConfig {
    * Outlines always follow `outline`.
    */
   shadowBuildingStyle?: boolean;
+  /**
+   * The tileset's colours are precomputed light and shade. While shadows are
+   * on, its buildings are drawn as plain white lit clay instead, so the real
+   * sun is not added to a baked one. Same tiles, no second tileset needed.
+   */
+  bakedLighting?: boolean;
   /** 0 to 1. */
   opacity?: number;
   /**
@@ -146,6 +153,12 @@ export interface Tiles3dLayerManagerProps {
   config: Tiles3dConfig;
   /** The opacity the layer bar asked of this layer, 0 to 1. */
   layerOpacity?: number;
+  /**
+   * True once the tileset has drawn its buildings in the view and loading
+   * has settled, false when the tileset goes away again. What lets the
+   * style's baked ground shadows wait for the buildings.
+   */
+  onBuildingsShownChange?: (tilesetUrl: string, shown: boolean) => void;
 }
 
 export const resolveTiles3dErrorTarget = (
@@ -229,9 +242,12 @@ function mapIsUsable(map: unknown): boolean {
 export function Tiles3dLayerManager({
   config,
   layerOpacity,
+  onBuildingsShownChange,
 }: Tiles3dLayerManagerProps) {
   const { map } = useLibreContext();
   const runtimeRef = useRef<ThreeTilesRuntime | null>(null);
+  const onBuildingsShownChangeRef = useRef(onBuildingsShownChange);
+  onBuildingsShownChangeRef.current = onBuildingsShownChange;
   // Whether the terrain demand has been answered for this mount, see below.
   const terrainSettledRef = useRef(false);
   // Read while building a layer, which happens outside the effects that follow
@@ -302,6 +318,7 @@ export function Tiles3dLayerManager({
           persistCacheCeiling: true,
           colorCorrection: initialConfig.colorCorrection,
           shadowBuildingStyle: initialConfig.shadowBuildingStyle,
+          bakedLighting: initialConfig.bakedLighting,
           onContentChanged: (changedBounds, changedRoots) =>
             notifySharedThreeSceneContentChanged(map, {
               bounds: changedBounds,
@@ -346,6 +363,20 @@ export function Tiles3dLayerManager({
       const releaseStandaloneTerrain = standalone
         ? claimStandaloneTerrain(map, runtimeId)
         : null;
+      let buildingsShown = false;
+      const stopWatchingBuildings = watchTilesetBuildingsShown({
+        isDrawn: () => runtime.scene.isMainViewReady(),
+        isSettled: () =>
+          !map.isMoving() && runtime.loading.getRequestDemand() === 0,
+        subscribe: (check) => {
+          map.on(MAPLIBRE_EVENT.RENDER, check);
+          return () => map.off(MAPLIBRE_EVENT.RENDER, check);
+        },
+        onShown: () => {
+          buildingsShown = true;
+          onBuildingsShownChangeRef.current?.(config.tilesetUrl, true);
+        },
+      });
       // Without MapLibre terrain the far plane sits one percent of the camera
       // distance below elevation zero, and this tileset's ground is anchored
       // at the DEM height of the layer origin: valleys below that plane were
@@ -372,6 +403,9 @@ export function Tiles3dLayerManager({
       }
       teardown = () => {
         runtimeRef.current = null;
+        stopWatchingBuildings();
+        if (buildingsShown)
+          onBuildingsShownChangeRef.current?.(config.tilesetUrl, false);
         unregisterPickTarget();
         unregisterTiles3dRuntimeHandle(map, runtimeId);
         if (minElevation !== null) {

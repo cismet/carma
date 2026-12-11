@@ -24,7 +24,16 @@ export const FLOW_FIELD_STATUS_ID = "flow-field-status";
  */
 export const FLOW_FIELD_TUNING_INTERACTION_ID = "flow-field-tuning";
 
+/**
+ * The switch between the two colourings of a wind volume, height and speed.
+ * Unlike the panel it is on the row for every visitor, and only on a card
+ * whose volume has a ramp for both.
+ */
+export const FLOW_FIELD_COLOR_BY_ID = "flow-field-color-by";
+
 const ICON_COLOR = { running: "#1677ff", idle: "#8c8c8c" };
+/** the row's icon colour while the animation runs, for hosts that echo it */
+export const FLOW_FIELD_ICON_COLOR = ICON_COLOR.running;
 
 /** pulls the readout away from the title and towards the buttons */
 const READOUT_STYLE: CSSProperties = {
@@ -78,15 +87,38 @@ const statusLabel = ({
   return "läuft";
 };
 
+/** the colour switch's label, in the readout's type but clickable */
+const COLOR_BY_STYLE: CSSProperties = {
+  fontSize: "11px",
+  whiteSpace: "nowrap",
+};
+
 const buildInteractionButtons = (
   label: string,
-  isAdmin: boolean
+  isAdmin: boolean,
+  colorBy: { bySpeed: boolean; toggle: () => void } | null
 ): InteractionButton[] => [
   {
     id: FLOW_FIELD_STATUS_ID,
     icon: <span style={READOUT_STYLE}>{label}</span>,
     tooltip: "Zustand der Fließwege-Animation",
   },
+  ...(colorBy
+    ? [
+        {
+          id: FLOW_FIELD_COLOR_BY_ID,
+          icon: (
+            <span style={COLOR_BY_STYLE}>
+              {colorBy.bySpeed ? "Farbe: Tempo" : "Farbe: Höhe"}
+            </span>
+          ),
+          tooltip: colorBy.bySpeed
+            ? "Die Farbe zeigt die Windgeschwindigkeit. Klicken für die Höhe über dem Boden."
+            : "Die Farbe zeigt die Höhe über dem Boden. Klicken für die Windgeschwindigkeit.",
+          onClick: colorBy.toggle,
+        },
+      ]
+    : []),
   ...(isAdmin
     ? [
         {
@@ -178,12 +210,14 @@ export const useFlowFieldLayerRow = ({
     backdrop,
     fallback,
     preload,
+    volume,
     permanent,
     isHidden,
     setHidden,
     isCaged,
     isActive,
     isLoading,
+    setTuning,
   } = useFlowFieldActions();
   const isAdmin = useIsAdminMode();
 
@@ -201,6 +235,27 @@ export const useFlowFieldLayerRow = ({
     isLoading,
     hasFallback: Boolean(fallback),
   });
+
+  // The colour switch, for a volume that has a ramp for height and for
+  // speed. Without cage there is no volume drawing to colour.
+  const colorBy = useMemo(() => {
+    if (
+      !isCaged ||
+      !volume ||
+      (volume.heightColors?.length ?? 0) < 2 ||
+      (volume.speedColors?.length ?? 0) < 2
+    ) {
+      return null;
+    }
+    const bySpeed = volume.colorBy === "speed";
+    return {
+      bySpeed,
+      toggle: () =>
+        setTuning({
+          volume: { ...volume, colorBy: bySpeed ? "height" : "speed" },
+        }),
+    };
+  }, [isCaged, volume, setTuning]);
 
   // The row's launch config, in the encoding a workflow card uses. Tuning in
   // the panel lands here too, so a scene saved from this stack takes the tuned
@@ -228,6 +283,7 @@ export const useFlowFieldLayerRow = ({
                 backdrop: backdrop ?? undefined,
                 fallback: fallback ?? undefined,
                 preload: preload ?? undefined,
+                volume: volume ?? undefined,
               } satisfies FlowFieldDefinition,
             },
           ]
@@ -249,6 +305,7 @@ export const useFlowFieldLayerRow = ({
       backdrop,
       fallback,
       preload,
+      volume,
     ]
   );
 
@@ -268,10 +325,20 @@ export const useFlowFieldLayerRow = ({
         : isActive && isCaged
         ? ICON_COLOR.running
         : ICON_COLOR.idle,
-      interactionButtons: buildInteractionButtons(label, isAdmin),
+      interactionButtons: buildInteractionButtons(label, isAdmin, colorBy),
       tools,
     }),
-    [title, permanent, isHidden, label, isActive, isCaged, isAdmin, tools]
+    [
+      title,
+      permanent,
+      isHidden,
+      label,
+      isActive,
+      isCaged,
+      isAdmin,
+      colorBy,
+      tools,
+    ]
   );
 
   const layerRef = useRef(layer);

@@ -19,8 +19,8 @@ import { SELECTED_LAYER_INDEX } from "@carma-appframeworks/portals";
 import { cn } from "@carma-commons/utils";
 import {
   resolveSecondaryViewTargetAddon,
-  ShadowSimulationHeaderControls,
-  ShadowTextureHeaderControls,
+  SHADOW_TOOLS_INTERACTION_ID,
+  ShadowIntensityHeaderControls,
   TargetAddonHost,
   useAddonState,
 } from "@carma-mapping/addons";
@@ -65,11 +65,9 @@ import BackgroundCategorySelection from "./BackgroundCategorySelection";
 import BaseLayerInfo from "./BaseLayerInfo";
 import LayerInfo from "./LayerInfo";
 import OpacitySlider from "./OpacitySlider";
+import { useBackground3dOpacity } from "../../hooks/libre/useBackground3dOpacity";
 import VisibilityToggle from "./VisibilityToggle";
-import {
-  getDynamicStylingFilterDisabledHint,
-  useMapFrameworkSwitcherContext,
-} from "@carma-mapping/components";
+import { getDynamicStylingFilterDisabledHint } from "@carma-mapping/components";
 import DynamicStylingLayerIcon from "./DynamicStylingLayerIcon";
 import { hasLayerFilterControl } from "./LayerFilterControl";
 import { InteractionContent } from "./InteractionView";
@@ -133,6 +131,20 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
     ? "gärten"
     : undefined;
   const isBaseLayer = selectedLayerIndex === -1;
+  const background3d = useBackground3dOpacity();
+  const models3d = isBaseLayer ? background3d : undefined;
+  // in 3D the one slider drives a covering mesh, or else scales base map and
+  // models together (their own sliders are in the layer list)
+  const slider3d = !models3d
+    ? undefined
+    : models3d.coversBase
+    ? "models"
+    : "main";
+  const mainOpacity = models3d
+    ? models3d.coversBase
+      ? models3d.opacity
+      : models3d.main
+    : entry.opacity ?? 1;
   const secondaryViewAddon =
     !isBaseLayer && !group
       ? resolveSecondaryViewTargetAddon(layer as Layer)
@@ -147,6 +159,19 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
   // the style, and its slot, which is what hides the shadows then
   const isShadowRow =
     isShadowSimulationLayer || entry.id === SHADOW_TEXTURE_LAYER_ID;
+  // The shadow rows open their sun controls from the chip's readout, in the
+  // attached panel (`ShadowInteractionPanel`), so their info view is laid out
+  // like any layer's: a slot in place of Transparenz and the info text below.
+  const infoViewAddon = isShadowLayer ? undefined : secondaryViewAddon;
+  // Intensität is the shadows' counterpart of Transparenz. The texture row has
+  // no slot, neither knob changes it; a launching style keeps its Transparenz.
+  const opacitySlot: "opacity" | "shadowIntensity" | "none" = infoViewAddon
+    ? "none"
+    : isShadowSimulationLayer
+    ? "shadowIntensity"
+    : entry.id === SHADOW_TEXTURE_LAYER_ID
+    ? "none"
+    : "opacity";
 
   // An addon row draws through its addon, not through the layer stack, so the
   // eye here would toggle a flag nothing reads. Its opacity does travel back
@@ -174,7 +199,8 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
 
   const canFavorite =
     !isBaseLayer &&
-    !secondaryViewAddon &&
+    !infoViewAddon &&
+    !isShadowRow &&
     (entry.type === "layer" || entry.type === "object");
   const isFavorite =
     canFavorite &&
@@ -222,8 +248,6 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
     }
   };
 
-  const { isLeaflet, isCesium } = useMapFrameworkSwitcherContext();
-
   useEffect(() => {
     const handleEscapeKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -267,6 +291,8 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
       let removedOtherLayer = false;
       let returnFunction = false;
       let clickedInteractionButton = false;
+      // the shadow row's date readout opens its settings beside the info view
+      let clickedPanelBesideInfoView = false;
       const layerButtons = document.querySelectorAll('[id^="layer-"]');
       const removeLayerButtons = document.querySelectorAll(
         '[id^="removeLayerButton-"]'
@@ -288,6 +314,9 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
       interactionLayerButtons.forEach((interactionButton) => {
         if (interactionButton.contains(event.target as Node)) {
           clickedInteractionButton = true;
+          clickedPanelBesideInfoView = interactionButton.id.endsWith(
+            `-${SHADOW_TOOLS_INTERACTION_ID}`
+          );
         }
       });
 
@@ -329,6 +358,10 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
         }
       });
 
+      if (clickedPanelBesideInfoView && newLayerIndex === selectedLayerIndex) {
+        return;
+      }
+
       if (removedOtherLayer) {
         if (newLayerIndex === selectedLayerIndex) {
           dispatch(setSelectedLayerIndexNoSelection());
@@ -367,17 +400,28 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
     };
   }, [routedMapRef]);
 
+  // Both flags are stored. An addon's info view used to switch the text off
+  // while expanding, and the next layer then opened expanded but empty; a
+  // stored pair out of step is put back in step when the view opens.
+  const infoFlagsChecked = useRef(false);
+  useEffect(() => {
+    if (infoFlagsChecked.current) return;
+    infoFlagsChecked.current = true;
+    if (showInfo !== showInfoText) {
+      dispatch(setUIShowInfoText(showInfo));
+    }
+  }, [dispatch, showInfo, showInfoText]);
+
   const iconId = `secview-icon-${entry.id}`;
   const toggleInfo = () => {
-    dispatch(setUIShowInfo(!showInfo));
-    if (secondaryViewAddon) {
-      dispatch(setUIShowInfoText(false));
+    const nextShowInfo = !showInfo;
+    dispatch(setUIShowInfo(nextShowInfo));
+    // the text follows the flag, late while the view grows
+    if (infoViewAddon || !nextShowInfo) {
+      dispatch(setUIShowInfoText(nextShowInfo));
       return;
     }
-    setTimeout(
-      () => dispatch(setUIShowInfoText(!showInfoText)),
-      showInfoText || isBaseLayer ? 0 : 80
-    );
+    setTimeout(() => dispatch(setUIShowInfoText(true)), isBaseLayer ? 0 : 80);
   };
 
   return (
@@ -387,15 +431,13 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
           ref={infoRef}
           className={cn(
             "pointer-events-auto",
-            isShadowLayer && "shadow-simulation-secondary-container",
-            isShadowTextureLayer && "shadow-texture-secondary-container",
             "min-w-[280px] sm:max-w-[560px] md:max-w-[720px] lg:w-full w-[100vw] sm:w-3/4 sm:mx-0 shrink-0",
             "h-fit bg-white button-shadow rounded-[10px] flex flex-col relative secondary-view gap-2 py-2 transition-all duration-300",
             showInfo
-              ? secondaryViewAddon
+              ? infoViewAddon
                 ? "max-h-[min(600px,80vh)]"
                 : "sm:max-h-[600px] sm:h-[70vh] h-[80vh]"
-              : isBaseLayer || isShadowLayer
+              : isBaseLayer
               ? "h-fit"
               : "h-fit sm:h-12"
           )}
@@ -410,45 +452,26 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
         >
           <button
             className="text-base rounded-full flex items-center justify-center p-2 hover:text-neutral-600 absolute top-2 left-1"
-            onClick={() =>
-              dispatch(setPreviousSelectedLayerIndex({ isLeaflet }))
-            }
+            onClick={() => dispatch(setPreviousSelectedLayerIndex())}
           >
             <FontAwesomeIcon icon={faChevronLeft} />
           </button>
           <button
             className="text-base rounded-full flex items-center justify-center p-2 hover:text-neutral-600 absolute top-2 right-1"
-            onClick={() => dispatch(setNextSelectedLayerIndex({ isLeaflet }))}
+            onClick={() => dispatch(setNextSelectedLayerIndex())}
           >
             <FontAwesomeIcon icon={faChevronRight} />
           </button>
           <div
             className={cn(
-              "flex items-center w-full shrink-0 gap-2 px-6 sm:px-0",
-              isShadowTextureLayer && "shadow-texture-secondary-header",
-              isShadowLayer ? "min-h-8" : "h-8",
-              isShadowSimulationLayer && "flex-nowrap",
-              secondaryViewAddon ? "sm:gap-3" : "sm:gap-6"
+              "flex items-center w-full shrink-0 gap-2 px-6 sm:px-0 h-8",
+              infoViewAddon ? "sm:gap-3" : "sm:gap-6"
             )}
-            onClick={
-              isShadowTextureLayer
-                ? (event) => {
-                    if (event.target === event.currentTarget) toggleInfo();
-                  }
-                : undefined
-            }
           >
             <div
               className={cn(
-                "min-w-0 flex items-center gap-2",
-                isShadowLayer
-                  ? "shadow-simulation-layer-title"
-                  : "flex-1 sm:flex-none",
-                isShadowLayer
-                  ? ""
-                  : secondaryViewAddon
-                  ? "sm:w-auto sm:shrink-0"
-                  : "sm:w-1/4"
+                "min-w-0 flex items-center gap-2 flex-1 sm:flex-none",
+                infoViewAddon ? "sm:w-auto sm:shrink-0" : "sm:w-1/4"
               )}
             >
               {group ? (
@@ -477,7 +500,12 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
                 {isBaseLayer ? "Hintergrund" : entry.title}
               </label>
             </div>
-            {!secondaryViewAddon && (
+            {opacitySlot === "shadowIntensity" && (
+              <div className="hidden sm:flex w-full items-center">
+                <ShadowIntensityHeaderControls />
+              </div>
+            )}
+            {opacitySlot === "opacity" && (
               <div className="hidden sm:flex w-full items-center gap-2">
                 <label
                   className="mb-0 text-[15px] whitespace-nowrap"
@@ -488,28 +516,16 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
                 <div className="w-2/3 pt-1">
                   <OpacitySlider
                     isBackgroundLayer={isBaseLayer}
-                    opacity={entry.opacity ?? 1}
+                    background3d={slider3d}
+                    opacity={mainOpacity}
                     id={entry.id}
                     isVisible={entry.visible}
                     disabled={
-                      isCesium ||
-                      (IS_MEASUREMENT3D_AVAILABLE &&
-                        is3dAnnotationAdhocLayer(entry))
+                      IS_MEASUREMENT3D_AVAILABLE &&
+                      is3dAnnotationAdhocLayer(entry)
                     }
                   />
                 </div>
-              </div>
-            )}
-            {(isShadowSimulationLayer ||
-              (isShadowTextureLayer && !showInfo)) && (
-              <div className="shadow-simulation-header-slot">
-                {isShadowSimulationLayer ? (
-                  <ShadowSimulationHeaderControls
-                    config={secondaryViewAddon?.config}
-                  />
-                ) : (
-                  <ShadowTextureHeaderControls compact />
-                )}
               </div>
             )}
             {canFilter && (
@@ -534,12 +550,16 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
                 }}
                 title={
                   filterDisabledHint ??
-                  (isInteractionActive ? "Filter ausblenden" : "Filter anzeigen")
+                  (isInteractionActive
+                    ? "Filter ausblenden"
+                    : "Filter anzeigen")
                 }
               >
                 <Badge
                   count={
-                    !filterDisabledHint && filterInfo && !filterInfo.isShowingAll
+                    !filterDisabledHint &&
+                    filterInfo &&
+                    !filterInfo.isShowingAll
                       ? filterInfo.activeCount
                       : 0
                   }
@@ -580,26 +600,24 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
               </button>
             )}
             <VisibilityToggle
-              className={
-                isShadowTextureLayer
-                  ? "shadow-texture-visibility-toggle"
-                  : undefined
-              }
               visible={entry.visible}
-              disabled={isCesium || ownsOwnVisibility}
+              disabled={ownsOwnVisibility}
               labels={DEFAULT_LAYER_VISIBILITY_TOGGLE_LABELS}
               onToggleVisibility={(nextVisible) => {
+                // The row's visibility goes first: a shadow row still visible
+                // when the shadows go off counts as switched off on the map
+                // and is removed (useShadowSimulationLayerButton).
+                dispatch(
+                  isBaseLayer
+                    ? changeBackgroundVisibility(nextVisible)
+                    : changeVisibility({ id: entry.id, visible: nextVisible })
+                );
                 if (isShadowRow && shadowState) {
                   setShadowState({ ...shadowState, enabled: nextVisible });
                 }
                 if (entry.id === MODEL_COLLECTION_LAYER_ID && modelState) {
                   setModelState({ ...modelState, visible: nextVisible });
                 }
-                dispatch(
-                  isBaseLayer
-                    ? changeBackgroundVisibility(nextVisible)
-                    : changeVisibility({ id: entry.id, visible: nextVisible })
-                );
               }}
             />
             <button
@@ -609,11 +627,7 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
               }
               aria-expanded={showInfo}
               onClick={toggleInfo}
-              className={
-                isShadowTextureLayer
-                  ? "flex flex-none self-stretch w-8 min-h-[36px] items-center justify-end rounded px-1 text-base hover:text-neutral-600"
-                  : "relative fa-stack"
-              }
+              className="relative fa-stack"
             >
               {showInfo ? (
                 <FontAwesomeIcon
@@ -629,7 +643,12 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
             </button>
           </div>
 
-          {!secondaryViewAddon && (
+          {opacitySlot === "shadowIntensity" && (
+            <div className="flex sm:hidden items-center w-full px-6 shrink-0">
+              <ShadowIntensityHeaderControls />
+            </div>
+          )}
+          {opacitySlot === "opacity" && (
             <div className="flex sm:hidden items-center w-full gap-2 px-6 shrink-0">
               <label
                 className="mb-0 text-[15px] whitespace-nowrap"
@@ -640,14 +659,14 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
               <div className="flex-1 pt-1">
                 <OpacitySlider
                   isBackgroundLayer={isBaseLayer}
-                  opacity={entry.opacity ?? 1}
+                  background3d={slider3d}
+                  opacity={mainOpacity}
                   id={entry.id}
                   isVisible={entry.visible}
-                  disabled={isCesium}
                 />
               </div>
               <span className="text-sm w-10 text-right whitespace-nowrap">
-                {Math.round((1 - (entry.opacity ?? 1)) * 100)}%
+                {Math.round((1 - mainOpacity) * 100)}%
               </span>
             </div>
           )}
@@ -658,17 +677,9 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
             </div>
           )}
 
-          {showInfo && secondaryViewAddon && !group && (
-            <div
-              className={cn(
-                "w-full px-6 pb-2 overflow-y-auto",
-                isShadowTextureLayer && "shadow-texture-secondary-body"
-              )}
-            >
-              <TargetAddonHost
-                addon={secondaryViewAddon}
-                target={layer as Layer}
-              />
+          {showInfo && infoViewAddon && !group && (
+            <div className="w-full px-6 pb-2 overflow-y-auto">
+              <TargetAddonHost addon={infoViewAddon} target={layer as Layer} />
             </div>
           )}
 
@@ -685,11 +696,11 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
             </div>
           )}
 
-          {showInfoText && !secondaryViewAddon && (
+          {showInfoText && !infoViewAddon && (
             <hr className="h-px my-0 bg-gray-300 border-0 w-full sm:hidden" />
           )}
           {showInfoText &&
-            !secondaryViewAddon &&
+            !infoViewAddon &&
             (isBaseLayer ? (
               <BaseLayerInfo />
             ) : group ? (
@@ -705,6 +716,8 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
                 description={layer.description}
                 legend={legend}
                 links={layer.layerInfo?.links}
+                // the shadow rows are no map service: the browser draws them
+                footerText={isShadowRow ? "Im Browser berechnet" : undefined}
                 zoomLevels={{
                   maxZoom: layer.props?.maxZoom,
                   minZoom: layer.props?.minZoom,

@@ -6,6 +6,7 @@ import {
   DEFAULT_FILTER_DISABLED_HINT,
   getDynamicStylingControlDisabledHint,
   getDynamicStylingFilterDisabledHint,
+  getDynamicStylingTitleSuffix,
 } from "./dynamicStyling.helpers";
 
 const toggle: DynamicStylingOptionsConfig = {
@@ -96,5 +97,40 @@ describe("getDynamicStylingControlDisabledHint", () => {
       getDynamicStylingControlDisabledHint([direction()], {}, direction())
     ).toBeNull();
     expect(getDynamicStylingControlDisabledHint(configs, {}, toggle)).toBeNull();
+  });
+});
+
+describe("getDynamicStylingTitleSuffix", () => {
+  const index = (showSelectionInTitle?: boolean): DynamicStylingOptionsConfig => ({
+    type: "list",
+    label: "Index",
+    default: "ndvi",
+    showSelectionInTitle,
+    options: [
+      { id: "ndvi", title: "NDVI" },
+      { id: "msi", title: "MSI" },
+    ],
+    targets: {},
+  });
+
+  it("names the default option until one is picked", () => {
+    expect(getDynamicStylingTitleSuffix([index(true)], undefined)).toBe("NDVI");
+  });
+
+  it("names the picked option of the flagged config only", () => {
+    expect(
+      getDynamicStylingTitleSuffix([toggle, index(true)], { 1: "msi" })
+    ).toBe("MSI");
+  });
+
+  it("adds nothing for configs without the flag", () => {
+    expect(getDynamicStylingTitleSuffix([toggle, index()], { 1: "msi" })).toBe(
+      ""
+    );
+    expect(getDynamicStylingTitleSuffix(undefined, {})).toBe("");
+  });
+
+  it("adds nothing for a selection that matches no option", () => {
+    expect(getDynamicStylingTitleSuffix([index(true)], { 0: "gone" })).toBe("");
   });
 });
