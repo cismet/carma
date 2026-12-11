@@ -5,8 +5,11 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpFromBracket,
   faArrowUpRightFromSquare,
+  faCheck,
   faCircleCheck,
+  faCircleExclamation,
   faLink,
+  faLocationDot,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -43,7 +46,7 @@ import {
 import { describeError, describeErrorParts, inStep } from "./helper/request";
 import { buildErrorReport } from "./helper/errorReport";
 import { CopyReportButton } from "./components/CopyReportButton";
-import { Chips, Label, OptionList } from "./components/formPieces";
+import { Chips, Field, Label, OptionList } from "./components/formPieces";
 import {
   PhotoStep,
   type CapturedPhoto,
@@ -158,15 +161,11 @@ const DatumField = ({
   noFuture?: boolean;
 }) => (
   <>
-    <Label required gap>
-      {label}
-    </Label>
-    <Chips options={DATUM_OPTIONS} value={modus} onChange={onModus} />
+    <Label required>{label}</Label>
+    <Chips seg options={DATUM_OPTIONS} value={modus} onChange={onModus} />
     {modus === "monat" && (
-      <div className="ls-cond">
-        <div className="ls-cond-title" style={{ marginBottom: 10 }}>
-          Monat und Jahr
-        </div>
+      <div className="ls-cond ls-cond-month">
+        <div className="ls-cond-title">Monat und Jahr</div>
         <DatePicker
           className="ls-month"
           picker="month"
@@ -212,17 +211,24 @@ interface Draft {
 const STEPS = [
   {
     title: "Fotos vom Rundgang",
+    short: "Fotos",
     hint: "Außen, links und rechts brauchen je mindestens ein Foto, innen ist freiwillig.",
   },
   {
     title: "Objekt und Fläche",
+    short: "Objekt",
     hint: "Angaben zur Ladenfläche. Der Vorschlag aus ALKIS ist überschreibbar.",
   },
   {
     title: "Verfügbarkeit und Quelle",
+    short: "Verfügbarkeit",
     hint: "Seit wann steht die Fläche leer, wann ist sie frei und woher stammt die Information?",
   },
-  { title: "Prüfen und speichern", hint: "Letzter Blick vor dem Speichern." },
+  {
+    title: "Prüfen und speichern",
+    short: "Prüfen",
+    hint: "Letzter Blick vor dem Speichern.",
+  },
 ];
 
 const parseFlaeche = (text: string) => {
@@ -376,6 +382,8 @@ export const LeerstandForm = ({
   const [linkCheck, setLinkCheck] = useState<{ url: string; ok: boolean }>();
   const bodyRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
+  const sectionRefs = useRef<(HTMLElement | null)[]>([]);
+  const [activeSection, setActiveSection] = useState(0);
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
   const uploaded = useRef(new Map<string, string>());
   const saveAttempts = useRef(0);
@@ -440,8 +448,26 @@ export const LeerstandForm = ({
   }, [jwt, point]);
 
   useEffect(() => {
-    bodyRef.current?.scrollTo({ top: 0 });
-  }, [step]);
+    if (!isDesktop) bodyRef.current?.scrollTo({ top: 0 });
+  }, [step, isDesktop]);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!isDesktop || !el) return;
+    const onScroll = () => {
+      const top = el.getBoundingClientRect().top + 80;
+      let current = 0;
+      sectionRefs.current.forEach((s, i) => {
+        if (s && s.getBoundingClientRect().top <= top) current = i;
+      });
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
+        current = STEPS.length - 1;
+      }
+      setActiveSection(current);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [isDesktop]);
 
   useEffect(() => {
     if (!link) return;
@@ -825,472 +851,449 @@ export const LeerstandForm = ({
 
   const stepLabel = `Schritt ${step + 1} von ${STEPS.length}`;
 
-  // The pieces of the dialog, shared by both shells below: the full screen
-  // one for phones and the regular modal for the desktop.
-  const stepHead = (
-    <>
-      <div className="ls-wiz-bars">
-        {STEPS.map((s, i) => (
-          <i key={s.title} className={i <= step ? "ls-on" : undefined} />
-        ))}
-      </div>
-      <h2 className="ls-wiz-title">{STEPS[step].title}</h2>
-      <div className="ls-wiz-hint">{STEPS[step].hint}</div>
-    </>
+  const goTo = (index: number) => {
+    if (isDesktop) {
+      sectionRefs.current[index]?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    } else {
+      setStep(index);
+    }
+  };
+
+  const missingIn = (index: number) =>
+    missing.filter((m) => m.step === index).length;
+
+  const photosContent = (
+    <PhotoStep
+      groups={PHOTO_GROUPS}
+      photos={draft.photos}
+      onAdd={addPhotos}
+      onRemove={removePhoto}
+      slots={isDesktop}
+    />
   );
 
-  const stepContent = (
-    <>
-      {step === 0 && (
-        <PhotoStep
-          groups={PHOTO_GROUPS}
-          photos={draft.photos}
-          onAdd={addPhotos}
-          onRemove={removePhoto}
+  const objektContent = (
+    <div className="ls-form">
+      <Field full>
+        <Label required>Größe der Fläche in m²</Label>
+        <Chips
+          grid
+          options={lookupOptions(lookups.flaeche)}
+          value={draft.flaecheId}
+          onChange={setFlaecheId}
         />
+      </Field>
+
+      {SHOW_EXACT_FLAECHE && (
+        <Field>
+          <Label htmlFor="ls-flaeche">Genaue Größe in m²</Label>
+          <input
+            id="ls-flaeche"
+            className="ls-inp ls-inp-short"
+            inputMode="decimal"
+            placeholder="optional"
+            value={draft.flaeche}
+            onChange={(e) => set("flaeche", e.target.value)}
+          />
+        </Field>
       )}
 
-      {step === 1 && (
-        <div>
-          <Label required>Größe der Fläche in m²</Label>
-          <Chips
-            grid
-            options={lookupOptions(lookups.flaeche)}
-            value={draft.flaecheId}
-            onChange={setFlaecheId}
-          />
-
-          {SHOW_EXACT_FLAECHE && (
-            <>
-              <Label gap htmlFor="ls-flaeche">
-                Genaue Größe in m²
-              </Label>
-              <input
-                id="ls-flaeche"
-                className="ls-inp ls-inp-short"
-                inputMode="decimal"
-                placeholder="optional"
-                value={draft.flaeche}
-                onChange={(e) => set("flaeche", e.target.value)}
-              />
-            </>
-          )}
-
-          <Label gap htmlFor="ls-kaltmiete">
-            Nettokaltmiete in € pro Monat
-          </Label>
+      <Field>
+        <Label htmlFor="ls-kaltmiete">Nettokaltmiete pro Monat</Label>
+        <div className="ls-inp-unit ls-inp-short">
           <input
             id="ls-kaltmiete"
-            className="ls-inp ls-inp-short"
+            className={"ls-inp" + (kaltmieteInvalid ? " ls-inp-bad" : "")}
             inputMode="decimal"
             placeholder="optional"
             value={draft.kaltmiete}
             onChange={(e) => set("kaltmiete", e.target.value)}
           />
-          <div className="ls-help">
-            {kaltmieteInvalid ? (
-              "Keine gültige Zahl"
-            ) : (
-              <>
-                Pro m²: <b>{proQmText ?? "–"}</b>
-              </>
-            )}
-          </div>
-
-          <Label required gap>
-            Anzahl Geschosse (Ladenfläche)
-          </Label>
-          <div className="ls-stepper">
-            <button
-              type="button"
-              className="ls-btn ls-act"
-              aria-label="Ein Geschoss weniger"
-              onClick={() =>
-                set("geschosse", Math.max(1, (draft.geschosse ?? 1) - 1))
-              }
-            >
-              −
-            </button>
-            <input
-              className="ls-stepper-val"
-              inputMode="numeric"
-              aria-label="Anzahl Geschosse"
-              placeholder="–"
-              value={draft.geschosse ?? ""}
-              onChange={(e) => {
-                const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
-                set("geschosse", isNaN(n) || n < 1 ? undefined : n);
-              }}
-              onFocus={(e) => e.target.select()}
-            />
-            <button
-              type="button"
-              className="ls-btn ls-act"
-              aria-label="Ein Geschoss mehr"
-              onClick={() => set("geschosse", (draft.geschosse ?? 0) + 1)}
-            >
-              +
-            </button>
-          </div>
-          {suggestedStoreys != null && (
-            <div className="ls-help">
-              Vorschlag aus ALKIS: {suggestedStoreys} oberirdische{" "}
-              {suggestedStoreys === 1 ? "Geschoss" : "Geschosse"} des Gebäudes.
-            </div>
-          )}
-
-          {multiStorey && (
-            <div className="ls-cond ls-cond-rows" style={{ marginTop: 18 }}>
-              <div className="ls-cond-note">
-                Weil die Ladenfläche über mehr als ein Geschoss geht, brauchen
-                wir noch drei Angaben.
-              </div>
-              <div className="ls-cond-title">Rolltreppe</div>
-              <Chips
-                options={vorhandenOptions}
-                value={draft.rolltreppe}
-                onChange={(v) => set("rolltreppe", v)}
-              />
-              <div className="ls-cond-title">Personenaufzug</div>
-              <Chips
-                options={vorhandenOptions}
-                value={draft.personenaufzug}
-                onChange={(v) => set("personenaufzug", v)}
-              />
-              <div className="ls-cond-title">Lastenaufzug</div>
-              <Chips
-                options={vorhandenOptions}
-                value={draft.lastenaufzug}
-                onChange={(v) => set("lastenaufzug", v)}
-              />
-            </div>
-          )}
-
-          <Label required gap>
-            Vorherige Nutzungsart
-          </Label>
-          <OptionList
-            options={lookupOptions(lookups.nutzungsart)}
-            value={draft.vorherige_nutzungsart}
-            onChange={(v) => set("vorherige_nutzungsart", v)}
-          />
-
-          <Label gap htmlFor="ls-vornutzung">
-            Vorherige Nutzung (Name/Firma)
-          </Label>
-          <input
-            id="ls-vornutzung"
-            className="ls-inp"
-            placeholder="optional"
-            value={draft.vorherige_nutzung}
-            onChange={(e) => set("vorherige_nutzung", e.target.value)}
-          />
-
-          <Label gap htmlFor="ls-adresse">
-            Adresse
-          </Label>
-          <input
-            id="ls-adresse"
-            className="ls-inp"
-            placeholder={
-              draft.adresse === undefined && adresseLoading
-                ? "wird gesucht …"
-                : "Straße und Hausnummer"
-            }
-            value={adresse}
-            onChange={(e) => set("adresse", e.target.value)}
-          />
-          <div className="ls-help">
-            {draft.adresse === undefined && adresseLoading ? (
-              "Adresse wird gesucht …"
-            ) : suggestedAdresse === undefined ? (
-              infoFailed ? (
-                "Die Adresse konnte nicht geladen werden. Bitte geben Sie eine von Hand ein."
-              ) : (
-                "Es wurde keine Adresse gefunden. Bitte geben Sie eine von Hand ein."
-              )
-            ) : buildingAddresses.length > 1 ? (
-              "Mehrere Adressen am Standort, bitte auswählen:"
-            ) : adresseIsSuggestion ? (
-              "Aus dem Standort ermittelt"
-            ) : (
-              <>
-                Adresse am Standort: {suggestedAdresse}{" "}
-                <button
-                  type="button"
-                  className="ls-help-link"
-                  onClick={() => set("adresse", undefined)}
-                >
-                  übernehmen
-                </button>
-              </>
-            )}
-          </div>
-          {buildingAddresses.length > 1 && (
-            <div className="ls-addr-chips">
-              {buildingAddresses.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  className="ls-chip ls-chip-sm"
-                  aria-pressed={adresse.trim() === a}
-                  onClick={() =>
-                    set("adresse", a === suggestedAdresse ? undefined : a)
-                  }
-                >
-                  {a}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <Label gap htmlFor="ls-zusatz">
-            Zusätzliche Adressangabe
-          </Label>
-          <input
-            id="ls-zusatz"
-            className="ls-inp"
-            placeholder="z. B. 1. OG im Einkaufszentrum, links"
-            value={draft.zus_adressangabe}
-            onChange={(e) => set("zus_adressangabe", e.target.value)}
-          />
+          <span>€</span>
         </div>
-      )}
-
-      {step === 2 && (
-        <div>
-          <Label required>Für Gastronomie interessant?</Label>
-          <Chips
-            options={lookupOptions(lookups.gastronomie)}
-            value={draft.gastronomie}
-            onChange={(v) => set("gastronomie", v)}
-          />
-          {gastronomieJa && (
-            <div className="ls-cond">
-              <label
-                className="ls-cond-title"
-                htmlFor="ls-begruendung"
-                style={{ display: "block", marginBottom: 8 }}
-              >
-                Begründung{" "}
-                <span className="ls-req" style={{ fontWeight: 500 }}>
-                  Pflicht
-                </span>
-              </label>
-              <textarea
-                id="ls-begruendung"
-                className="ls-inp"
-                rows={3}
-                placeholder="Warum eignet sich die Fläche für Gastronomie?"
-                value={draft.gastronomie_begruendung}
-                onChange={(e) => set("gastronomie_begruendung", e.target.value)}
-              />
-            </div>
-          )}
-
-          <DatumField
-            label="Leerstand seit"
-            modus={draft.leerstandSeitModus}
-            monat={draft.leerstandSeitMonat}
-            onModus={(v) => set("leerstandSeitModus", v)}
-            onMonat={(v) => set("leerstandSeitMonat", v)}
-            noFuture
-          />
-
-          <DatumField
-            label="Verfügbar seit/ab"
-            modus={draft.verfuegbarModus}
-            monat={draft.verfuegbarMonat}
-            onModus={(v) => set("verfuegbarModus", v)}
-            onMonat={(v) => set("verfuegbarMonat", v)}
-          />
-
-          <Label required gap>
-            Quelle
-          </Label>
-          <OptionList
-            options={QUELLE_OPTIONS.map((q) => ({ value: q, label: q }))}
-            value={draft.quelle}
-            onChange={(v) => set("quelle", v)}
-          />
-
-          <Label gap htmlFor="ls-link">
-            Link
-          </Label>
-          <div className="ls-inp-wrap">
-            <FontAwesomeIcon icon={faLink} className="ls-inp-lead" />
-            <input
-              id="ls-link"
-              className={"ls-inp" + (showLinkError ? " ls-inp-bad" : "")}
-              type="url"
-              inputMode="url"
-              autoComplete="url"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="optional"
-              aria-invalid={showLinkError}
-              aria-describedby={showLinkError ? "ls-link-help" : undefined}
-              value={draft.link}
-              onChange={(e) => set("link", e.target.value)}
-              onBlur={() => {
-                setLinkBlurred(true);
-                if (link) set("link", link);
-              }}
-            />
-            {link && !linkUnreachable && (
-              <a
-                className="ls-inp-trail"
-                href={link}
-                target="_blank"
-                rel="noreferrer"
-                title="Link in neuem Tab öffnen"
-              >
-                öffnen
-                <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-              </a>
-            )}
-          </div>
-          {showLinkError && (
-            <div id="ls-link-help" className="ls-help ls-help-bad">
-              Der eingegebene Link ist nicht gültig
-            </div>
-          )}
-
-          <Label gap htmlFor="ls-ausstattung">
-            Ausstattung
-          </Label>
-          <textarea
-            id="ls-ausstattung"
-            className="ls-inp"
-            rows={3}
-            placeholder="optional"
-            value={draft.ausstattung}
-            onChange={(e) => set("ausstattung", e.target.value)}
-          />
-
-          <Label gap htmlFor="ls-hinweise">
-            Sonstige Hinweise
-          </Label>
-          <textarea
-            id="ls-hinweise"
-            className="ls-inp"
-            rows={3}
-            placeholder="optional"
-            value={draft.sonstige_hinweise}
-            onChange={(e) => set("sonstige_hinweise", e.target.value)}
-          />
-        </div>
-      )}
-
-      {step === 3 && (
-        <div>
-          {missing.length > 0 ? (
-            <div
-              className="ls-note ls-note-bad"
-              style={{ marginBottom: 16, padding: "14px 16px" }}
-            >
-              <div className="ls-missing-title">
-                {missing.length === 1
-                  ? "Eine Pflichtangabe fehlt noch"
-                  : `${missing.length} Pflichtangaben fehlen noch`}
-              </div>
-              {missing.map((m) => (
-                <button
-                  key={m.label}
-                  type="button"
-                  className="ls-missing-item"
-                  onClick={() => setStep(m.step)}
-                >
-                  <span>{m.label}</span>
-                  <span>Schritt {m.step + 1}</span>
-                </button>
-              ))}
-            </div>
+        <div className={"ls-help" + (kaltmieteInvalid ? " ls-help-bad" : "")}>
+          {kaltmieteInvalid ? (
+            "Keine gültige Zahl"
           ) : (
-            <div
-              className="ls-note ls-note-ok"
-              style={{ marginBottom: 16, padding: "14px 16px" }}
-            >
-              <FontAwesomeIcon icon={faCircleCheck} />
-              Alle Pflichtangaben sind vollständig.
-            </div>
+            <>
+              Pro m²: <b>{proQmText ?? "–"}</b>
+            </>
           )}
-          <div className="ls-rows">
-            {summary.map((row) => (
-              <div key={row.k} className="ls-row">
-                <div className="ls-row-k">{row.k}</div>
-                <div className={"ls-row-v" + (row.miss ? " ls-miss" : "")}>
-                  {row.v}
-                </div>
-              </div>
+        </div>
+      </Field>
+
+      <Field>
+        <Label required>Geschosse der Ladenfläche</Label>
+        <div className="ls-stepper">
+          <button
+            type="button"
+            className="ls-btn ls-act"
+            aria-label="Ein Geschoss weniger"
+            onClick={() =>
+              set("geschosse", Math.max(1, (draft.geschosse ?? 1) - 1))
+            }
+          >
+            −
+          </button>
+          <input
+            className="ls-stepper-val"
+            inputMode="numeric"
+            aria-label="Anzahl Geschosse"
+            placeholder="–"
+            value={draft.geschosse ?? ""}
+            onChange={(e) => {
+              const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
+              set("geschosse", isNaN(n) || n < 1 ? undefined : n);
+            }}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            type="button"
+            className="ls-btn ls-act"
+            aria-label="Ein Geschoss mehr"
+            onClick={() => set("geschosse", (draft.geschosse ?? 0) + 1)}
+          >
+            +
+          </button>
+        </div>
+        {suggestedStoreys != null && (
+          <div className="ls-help">
+            Vorschlag aus ALKIS: {suggestedStoreys} oberirdische{" "}
+            {suggestedStoreys === 1 ? "Geschoss" : "Geschosse"} des Gebäudes.
+          </div>
+        )}
+      </Field>
+
+      {multiStorey && (
+        <Field full>
+          <div className="ls-cond ls-cond-rows">
+            <div className="ls-cond-note">
+              Weil die Ladenfläche über mehr als ein Geschoss geht, brauchen wir
+              noch drei Angaben.
+            </div>
+            <div className="ls-cond-title">Rolltreppe</div>
+            <Chips
+              seg
+              options={vorhandenOptions}
+              value={draft.rolltreppe}
+              onChange={(v) => set("rolltreppe", v)}
+            />
+            <div className="ls-cond-title">Personenaufzug</div>
+            <Chips
+              seg
+              options={vorhandenOptions}
+              value={draft.personenaufzug}
+              onChange={(v) => set("personenaufzug", v)}
+            />
+            <div className="ls-cond-title">Lastenaufzug</div>
+            <Chips
+              seg
+              options={vorhandenOptions}
+              value={draft.lastenaufzug}
+              onChange={(v) => set("lastenaufzug", v)}
+            />
+          </div>
+        </Field>
+      )}
+
+      <Field full>
+        <Label required>Vorherige Nutzungsart</Label>
+        <OptionList
+          options={lookupOptions(lookups.nutzungsart)}
+          value={draft.vorherige_nutzungsart}
+          onChange={(v) => set("vorherige_nutzungsart", v)}
+        />
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-vornutzung">Vorherige Nutzung (Name/Firma)</Label>
+        <input
+          id="ls-vornutzung"
+          className="ls-inp"
+          placeholder="optional"
+          value={draft.vorherige_nutzung}
+          onChange={(e) => set("vorherige_nutzung", e.target.value)}
+        />
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-adresse">Adresse</Label>
+        <input
+          id="ls-adresse"
+          className="ls-inp"
+          placeholder={
+            draft.adresse === undefined && adresseLoading
+              ? "wird gesucht …"
+              : "Straße und Hausnummer"
+          }
+          value={adresse}
+          onChange={(e) => set("adresse", e.target.value)}
+        />
+        <div className="ls-help">
+          {draft.adresse === undefined && adresseLoading ? (
+            "Adresse wird gesucht …"
+          ) : suggestedAdresse === undefined ? (
+            infoFailed ? (
+              "Die Adresse konnte nicht geladen werden. Bitte geben Sie eine von Hand ein."
+            ) : (
+              "Es wurde keine Adresse gefunden. Bitte geben Sie eine von Hand ein."
+            )
+          ) : buildingAddresses.length > 1 ? (
+            "Mehrere Adressen am Standort, bitte auswählen:"
+          ) : adresseIsSuggestion ? (
+            "Aus dem Standort ermittelt"
+          ) : (
+            <>
+              Adresse am Standort: {suggestedAdresse}{" "}
+              <button
+                type="button"
+                className="ls-help-link"
+                onClick={() => set("adresse", undefined)}
+              >
+                übernehmen
+              </button>
+            </>
+          )}
+        </div>
+        {buildingAddresses.length > 1 && (
+          <div className="ls-addr-chips">
+            {buildingAddresses.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className="ls-chip ls-chip-sm"
+                aria-pressed={adresse.trim() === a}
+                onClick={() =>
+                  set("adresse", a === suggestedAdresse ? undefined : a)
+                }
+              >
+                {a}
+              </button>
             ))}
           </div>
-          <div
-            style={{ marginTop: 14, fontSize: 13, color: "var(--ls-faint)" }}
-          >
-            {editing
-              ? `Erfasst von ${
-                  existing.erfasser ?? "?"
-                }. Die letzte Änderung setzt die App beim Speichern: ${user}, heute.`
-              : `Erfasser und Zeitstempel setzt die App beim Speichern: ${user}, heute.`}
-          </div>
-        </div>
-      )}
-    </>
+        )}
+      </Field>
+
+      <Field full>
+        <Label htmlFor="ls-zusatz">Zusätzliche Adressangabe</Label>
+        <input
+          id="ls-zusatz"
+          className="ls-inp"
+          placeholder="z. B. 1. OG im Einkaufszentrum, links"
+          value={draft.zus_adressangabe}
+          onChange={(e) => set("zus_adressangabe", e.target.value)}
+        />
+      </Field>
+    </div>
   );
 
-  const status = (
-    <>
-      {saving && progress && (
-        <div className="ls-wiz-status">
-          <div className="ls-note ls-note-info">
-            <FontAwesomeIcon icon={faArrowUpFromBracket} />
-            {progress}
+  const verfuegbarContent = (
+    <div className="ls-form">
+      <Field full>
+        <Label required>Für Gastronomie interessant?</Label>
+        <Chips
+          seg
+          options={lookupOptions(lookups.gastronomie)}
+          value={draft.gastronomie}
+          onChange={(v) => set("gastronomie", v)}
+        />
+        {gastronomieJa && (
+          <div className="ls-cond">
+            <label
+              className="ls-cond-title ls-cond-label"
+              htmlFor="ls-begruendung"
+            >
+              Begründung <span className="ls-req">Pflicht</span>
+            </label>
+            <textarea
+              id="ls-begruendung"
+              className="ls-inp"
+              rows={3}
+              placeholder="Warum eignet sich die Fläche für Gastronomie?"
+              value={draft.gastronomie_begruendung}
+              onChange={(e) => set("gastronomie_begruendung", e.target.value)}
+            />
           </div>
+        )}
+      </Field>
+
+      <Field>
+        <DatumField
+          label="Leerstand seit"
+          modus={draft.leerstandSeitModus}
+          monat={draft.leerstandSeitMonat}
+          onModus={(v) => set("leerstandSeitModus", v)}
+          onMonat={(v) => set("leerstandSeitMonat", v)}
+          noFuture
+        />
+      </Field>
+
+      <Field>
+        <DatumField
+          label="Verfügbar seit/ab"
+          modus={draft.verfuegbarModus}
+          monat={draft.verfuegbarMonat}
+          onModus={(v) => set("verfuegbarModus", v)}
+          onMonat={(v) => set("verfuegbarMonat", v)}
+        />
+      </Field>
+
+      <Field full>
+        <Label required>Quelle</Label>
+        <OptionList
+          options={QUELLE_OPTIONS.map((q) => ({ value: q, label: q }))}
+          value={draft.quelle}
+          onChange={(v) => set("quelle", v)}
+        />
+      </Field>
+
+      <Field full>
+        <Label htmlFor="ls-link">Link</Label>
+        <div className="ls-inp-wrap">
+          <FontAwesomeIcon icon={faLink} className="ls-inp-lead" />
+          <input
+            id="ls-link"
+            className={"ls-inp" + (showLinkError ? " ls-inp-bad" : "")}
+            type="url"
+            inputMode="url"
+            autoComplete="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="optional"
+            aria-invalid={showLinkError}
+            aria-describedby={showLinkError ? "ls-link-help" : undefined}
+            value={draft.link}
+            onChange={(e) => set("link", e.target.value)}
+            onBlur={() => {
+              setLinkBlurred(true);
+              if (link) set("link", link);
+            }}
+          />
+          {link && !linkUnreachable && (
+            <a
+              className="ls-inp-trail"
+              href={link}
+              target="_blank"
+              rel="noreferrer"
+              title="Link in neuem Tab öffnen"
+            >
+              öffnen
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+            </a>
+          )}
         </div>
-      )}
-      {saveError && !saving && (
-        <div className="ls-wiz-status">
-          <div className="ls-note ls-note-bad" role="alert">
-            <div>
-              {saveError.lead}: <strong>{saveError.reason}.</strong>
-            </div>
-            <div className="ls-note-hint">
-              Die Eingaben bleiben erhalten, bitte erneut versuchen.
-            </div>
-            <CopyReportButton report={saveError.report} />
+        {showLinkError && (
+          <div id="ls-link-help" className="ls-help ls-help-bad">
+            Der eingegebene Link ist nicht gültig
           </div>
-        </div>
-      )}
-    </>
+        )}
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-ausstattung">Ausstattung</Label>
+        <textarea
+          id="ls-ausstattung"
+          className="ls-inp"
+          rows={3}
+          placeholder="optional"
+          value={draft.ausstattung}
+          onChange={(e) => set("ausstattung", e.target.value)}
+        />
+      </Field>
+
+      <Field>
+        <Label htmlFor="ls-hinweise">Sonstige Hinweise</Label>
+        <textarea
+          id="ls-hinweise"
+          className="ls-inp"
+          rows={3}
+          placeholder="optional"
+          value={draft.sonstige_hinweise}
+          onChange={(e) => set("sonstige_hinweise", e.target.value)}
+        />
+      </Field>
+    </div>
   );
 
-  const footButtons = (
-    <>
-      <button
-        type="button"
-        className="ls-btn ls-sec"
-        onClick={back}
-        disabled={saving}
-      >
-        {step === 0 ? "Abbrechen" : "Zurück"}
-      </button>
-      <button
-        type="button"
-        className="ls-btn ls-pri"
-        onClick={next}
-        disabled={saving || (last && missing.length > 0)}
-      >
-        {!last
-          ? "Weiter"
-          : missing.length > 0
-          ? "Erst Pflichtangaben"
-          : saving
-          ? "Speichert …"
-          : "Speichern"}
-      </button>
-    </>
+  const pruefenContent = (
+    <div>
+      {missing.length > 0 ? (
+        <div className="ls-note ls-note-bad ls-missing">
+          <div className="ls-missing-title">
+            {missing.length === 1
+              ? "Eine Pflichtangabe fehlt noch"
+              : `${missing.length} Pflichtangaben fehlen noch`}
+          </div>
+          {missing.map((m) => (
+            <button
+              key={m.label}
+              type="button"
+              className="ls-missing-item"
+              onClick={() => goTo(m.step)}
+            >
+              <span>{m.label}</span>
+              <span>
+                {isDesktop
+                  ? `${STEPS[m.step].short} →`
+                  : `Schritt ${m.step + 1}`}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="ls-note ls-note-ok ls-missing">
+          <FontAwesomeIcon icon={faCircleCheck} />
+          Alle Pflichtangaben sind vollständig.
+        </div>
+      )}
+      <div className="ls-rows">
+        {summary.map((row) => (
+          <div key={row.k} className="ls-row">
+            <div className="ls-row-k">{row.k}</div>
+            <div className={"ls-row-v" + (row.miss ? " ls-miss" : "")}>
+              {row.v}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="ls-wiz-meta">
+        {editing
+          ? `Erfasst von ${
+              existing.erfasser ?? "?"
+            }. Die letzte Änderung setzt die App beim Speichern: ${user}, heute.`
+          : `Erfasser und Zeitstempel setzt die App beim Speichern: ${user}, heute.`}
+      </div>
+    </div>
+  );
+
+  const contents = [
+    photosContent,
+    objektContent,
+    verfuegbarContent,
+    pruefenContent,
+  ];
+
+  const progressNote = saving && progress && (
+    <div className="ls-note ls-note-info">
+      <FontAwesomeIcon icon={faArrowUpFromBracket} />
+      {progress}
+    </div>
+  );
+
+  const errorNote = saveError && !saving && (
+    <div className="ls-note ls-note-bad" role="alert">
+      <div>
+        {saveError.lead}: <strong>{saveError.reason}.</strong>
+      </div>
+      <div className="ls-note-hint">
+        Die Eingaben bleiben erhalten, bitte erneut versuchen.
+      </div>
+      <CopyReportButton report={saveError.report} />
+    </div>
   );
 
   const confirmSheet = confirmCancel && (
@@ -1327,32 +1330,150 @@ export const LeerstandForm = ({
   );
 
   if (isDesktop) {
+    const shownAdresse =
+      trimmed(adresse) ??
+      (draft.adresse === undefined && adresseLoading
+        ? "Adresse wird gesucht …"
+        : "ohne Adresse");
     return (
       <Modal
         show
+        centered
         onHide={cancel}
         backdrop="static"
         keyboard={!saving}
         // the antd month picker opens outside the modal
         enforceFocus={false}
-        size="lg"
-        className="ls-wiz-modal"
-        backdropClassName="ls-wiz-modal-backdrop"
-        dialogClassName="modal-dialog-scrollable"
+        className="ls-wizc"
+        backdropClassName="ls-wizc-backdrop"
+        dialogClassName="ls-wizc-dialog"
         aria-label={title}
       >
-        <Modal.Header closeButton={!saving}>
-          <Modal.Title>{title}</Modal.Title>
-          <span className="ls-wiz-step ls-wiz-step-modal">{stepLabel}</span>
-        </Modal.Header>
-        <Modal.Body ref={bodyRef}>
-          {stepHead}
-          <div className="ls-wiz-modal-content">{stepContent}</div>
-        </Modal.Body>
-        <Modal.Footer className="ls-wiz-modal-foot">
-          {status}
-          {footButtons}
-        </Modal.Footer>
+        <header className="ls-wizc-hd">
+          <div className="ls-wizc-titles">
+            <div className="ls-wizc-title">{title}</div>
+            <div className="ls-wizc-sub">
+              <FontAwesomeIcon icon={faLocationDot} />
+              <span>
+                {shownAdresse} ·{" "}
+                {editing
+                  ? `erfasst von ${existing.erfasser ?? "?"}`
+                  : `Erfassung durch ${user}`}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="ls-wizc-x"
+            onClick={cancel}
+            disabled={saving}
+            aria-label={
+              editing ? "Bearbeiten abbrechen" : "Erfassung abbrechen"
+            }
+          >
+            <FontAwesomeIcon icon={faXmark} />
+          </button>
+        </header>
+
+        <div className="ls-wizc-wrap">
+          <nav className="ls-wizc-nav" aria-label="Abschnitte">
+            {STEPS.map((s, i) => {
+              const n = missingIn(i);
+              const isLast = i === STEPS.length - 1;
+              const done = isLast ? missing.length === 0 : n === 0;
+              return (
+                <button
+                  key={s.title}
+                  type="button"
+                  className={i === activeSection ? "ls-on" : undefined}
+                  aria-current={i === activeSection ? "step" : undefined}
+                  onClick={() => goTo(i)}
+                >
+                  <span>{s.title}</span>
+                  {done ? (
+                    <FontAwesomeIcon
+                      icon={faCheck}
+                      className="ls-wizc-ok"
+                      aria-label="vollständig"
+                    />
+                  ) : (
+                    n > 0 && (
+                      <span
+                        className="ls-wizc-n"
+                        aria-label={`${n} Pflichtangaben fehlen`}
+                      >
+                        {n}
+                      </span>
+                    )
+                  )}
+                </button>
+              );
+            })}
+            <div className="ls-wizc-nav-note">
+              Alles auf einer Seite. Pflichtangaben sind markiert, gespeichert
+              wird unten.
+            </div>
+          </nav>
+
+          <div className="ls-wizc-scroll" ref={bodyRef}>
+            {STEPS.map((s, i) => (
+              <section
+                key={s.title}
+                className="ls-wizc-sec"
+                ref={(el) => (sectionRefs.current[i] = el)}
+              >
+                <h3>{s.title}</h3>
+                <div className="ls-wizc-hint">{s.hint}</div>
+                {contents[i]}
+              </section>
+            ))}
+          </div>
+        </div>
+
+        {errorNote && <div className="ls-wizc-alert">{errorNote}</div>}
+
+        <footer className="ls-wizc-ft">
+          {saving ? (
+            <span className="ls-wizc-status ls-wizc-status-busy">
+              <FontAwesomeIcon icon={faArrowUpFromBracket} />
+              {progress ?? "Speichert …"}
+            </span>
+          ) : missing.length > 0 ? (
+            <button
+              type="button"
+              className="ls-wizc-status ls-wizc-status-bad"
+              onClick={() => goTo(missing[0].step)}
+            >
+              <FontAwesomeIcon icon={faCircleExclamation} />
+              {missing.length === 1
+                ? "1 Pflichtangabe fehlt"
+                : `${missing.length} Pflichtangaben fehlen`}{" "}
+              · zur ersten springen
+            </button>
+          ) : (
+            <span className="ls-wizc-status ls-wizc-status-ok">
+              <FontAwesomeIcon icon={faCheck} /> Alle Pflichtangaben vollständig
+            </span>
+          )}
+          <span className="ls-spacer" />
+          <button
+            type="button"
+            className="ls-btn ls-sec"
+            onClick={cancel}
+            disabled={saving}
+          >
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            className="ls-btn ls-pri"
+            onClick={submit}
+            disabled={saving || missing.length > 0}
+          >
+            {saving ? "Speichert …" : "Speichern"}
+          </button>
+        </footer>
+
         {confirmSheet}
       </Modal>
     );
@@ -1382,16 +1503,46 @@ export const LeerstandForm = ({
             <span className="ls-wiz-step">{stepLabel}</span>
             <span style={{ width: 40 }} />
           </div>
-          {stepHead}
+          <div className="ls-wiz-bars">
+            {STEPS.map((s, i) => (
+              <i key={s.title} className={i <= step ? "ls-on" : undefined} />
+            ))}
+          </div>
+          <h2 className="ls-wiz-title">{STEPS[step].title}</h2>
+          <div className="ls-wiz-hint">{STEPS[step].hint}</div>
         </div>
 
         <div className="ls-wiz-body" ref={bodyRef}>
-          {stepContent}
+          {contents[step]}
         </div>
 
-        {status}
+        {progressNote && <div className="ls-wiz-status">{progressNote}</div>}
+        {errorNote && <div className="ls-wiz-status">{errorNote}</div>}
 
-        <div className="ls-wiz-foot">{footButtons}</div>
+        <div className="ls-wiz-foot">
+          <button
+            type="button"
+            className="ls-btn ls-sec"
+            onClick={back}
+            disabled={saving}
+          >
+            {step === 0 ? "Abbrechen" : "Zurück"}
+          </button>
+          <button
+            type="button"
+            className="ls-btn ls-pri"
+            onClick={next}
+            disabled={saving || (last && missing.length > 0)}
+          >
+            {!last
+              ? "Weiter"
+              : missing.length > 0
+              ? "Erst Pflichtangaben"
+              : saving
+              ? "Speichert …"
+              : "Speichern"}
+          </button>
+        </div>
 
         {confirmSheet}
       </div>
