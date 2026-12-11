@@ -43,11 +43,6 @@ const countState = (group: PhotoGroup, count: number) =>
     ? "ls-optional"
     : "";
 
-/**
- * Step 1 of the capture wizard: one card per photo group. The camera tile
- * hands over to the camera app of the phone (touch devices only), the other
- * tile to the photo library or file picker.
- */
 export const PhotoStep = <K extends string>({
   groups,
   photos,

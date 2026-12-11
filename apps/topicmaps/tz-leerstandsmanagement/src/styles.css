@@ -21,8 +21,6 @@ body {
   visibility: visible;
 }
 
-/* ---------- design tokens (Claude Design mockup "Leerstand Screens") ---------- */
-
 /* The mockup is set in Archivo and IBM Plex Mono; the app stays on the system
    fonts, so both stacks start at the platform default. */
 :root {
@@ -456,8 +454,6 @@ textarea.ls-inp {
   color: var(--ls-faint);
   font-weight: 400;
 }
-
-/* ---------- datasheet (info modal) ---------- */
 
 .ls-ds {
   font-family: var(--ls-font);
@@ -1114,8 +1110,6 @@ textarea.ls-inp {
   }
 }
 
-/* ---------- login overlay ---------- */
-
 .ls-login {
   position: fixed;
   inset: 0;
@@ -1139,7 +1133,6 @@ textarea.ls-inp {
   flex-direction: column;
   justify-content: flex-end;
 }
-/* phone: linework fills the top of the screen behind the headline */
 .ls-login-art {
   position: absolute;
   top: 0;
@@ -1155,7 +1148,6 @@ textarea.ls-inp {
   position: absolute;
   display: block;
 }
-/* keep headline and card above the linework */
 .ls-login-col > :not(.ls-login-art) {
   position: relative;
 }
@@ -1210,7 +1202,6 @@ textarea.ls-inp {
   color: var(--ls-faint);
   text-align: center;
 }
-/* desktop: one centred column, linework above the headline */
 @media (min-width: 640px) and (min-height: 820px) {
   .ls-login-col {
     min-height: 0;
@@ -1223,12 +1214,9 @@ textarea.ls-inp {
   }
 }
 
-/* ---------- capture wizard ---------- */
-
 .ls-wiz-backdrop {
   position: fixed;
   inset: 0;
-  /* above the title pill (1000), below antd popups (1050) and messages */
   z-index: 1001;
   background: rgba(20, 24, 29, 0.45);
   display: flex;
@@ -1245,8 +1233,6 @@ textarea.ls-inp {
   flex-direction: column;
   min-height: 0;
 }
-/* z-index like the full screen shell: above the title pill (1000), below the
-   antd popups (1050), so the month picker opens above the modal. */
 .ls-wizc {
   z-index: 1002;
   font-family: var(--ls-font);
@@ -1645,7 +1631,6 @@ textarea.ls-inp {
 .ls-wizc .ls-cond-note {
   font-size: 13px;
 }
-/* label and answer on one line */
 .ls-wizc .ls-cond-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1849,7 +1834,6 @@ textarea.ls-inp {
   border: 1.5px dashed var(--ls-hair);
 }
 
-/* the discard question as a centred dialog instead of a bottom sheet */
 .ls-wizc .ls-wiz-confirm {
   align-items: center;
   justify-content: center;
