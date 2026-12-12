@@ -16,6 +16,13 @@ import type { DroppedImage } from "./droppedImage";
 const EARTH_RADIUS_M = 6371008.8;
 /** rays that have not met the ground by then stop there */
 const MAX_RANGE_M = 5000;
+/**
+ * Below that, the range follows the camera's height above the ground: a
+ * photo from the street has rays near the horizon that would otherwise run
+ * out to the full range and draw a fan across the town
+ */
+const RANGE_PER_HEIGHT = 40;
+const MIN_RANGE_M = 150;
 /** points per photo edge */
 const POINTS_PER_EDGE = 8;
 const BISECTIONS = 10;
@@ -84,6 +91,13 @@ export const computeDroppedFootprint = (
   ];
 
   let lastGround = map.queryTerrainElevation([pose.longitude, pose.latitude]);
+  const range =
+    lastGround === null || lastGround === undefined
+      ? MAX_RANGE_M
+      : Math.min(
+          MAX_RANGE_M,
+          Math.max(MIN_RANGE_M, RANGE_PER_HEIGHT * (altitude - lastGround))
+        );
   const groundAt = (lngLat: [number, number]): number | null => {
     const ground = map.queryTerrainElevation(lngLat);
     if (ground !== null && ground !== undefined) lastGround = ground;
@@ -110,14 +124,18 @@ export const computeDroppedFootprint = (
       return ground === null ? null : z > ground;
     };
 
+    // A ray that does not meet the ground ends at the range measured along
+    // the ground, not along the ray: the rays above the horizon then all end
+    // on one arc, and an edge of the photo does not run out and back
+    const rangeAlongRay = range / Math.max(1e-6, Math.hypot(ray[0], ray[1]));
     if (ray[2] > -MIN_DOWNWARD) {
-      const [lng, lat] = pointAt(MAX_RANGE_M);
+      const [lng, lat] = pointAt(rangeAlongRay);
       ring.push([lng, lat]);
       continue;
     }
     let near = 0;
     let far: number | null = null;
-    for (let t = MIN_STEP_M; t <= MAX_RANGE_M; ) {
+    for (let t = MIN_STEP_M; t <= range; ) {
       const isAbove = above(t);
       if (isAbove === null) return null;
       if (!isAbove) {
@@ -128,7 +146,7 @@ export const computeDroppedFootprint = (
       t += Math.max(MIN_STEP_M, t * STEP_FRACTION);
     }
     if (far === null) {
-      const [lng, lat] = pointAt(MAX_RANGE_M);
+      const [lng, lat] = pointAt(rangeAlongRay);
       ring.push([lng, lat]);
       continue;
     }
