@@ -19,6 +19,8 @@ import type {
 import type { ThreeTilesRuntimeCoverageStatus } from "./three-tiles-runtime-coverage";
 import type { TilesRuntimeDebugState } from "../diagnostics/tile-diagnostic-state";
 import type { TileDrawStatus } from "./three-tiles-draw-observer";
+import type { TilesetSourceFormat } from "./tileset-source-formats";
+import type { TilesetCutout } from "./three-tiles-runtime-cutout";
 
 export type RuntimePriorityQueue = PriorityQueue & {
   items: Tile[];
@@ -206,6 +208,8 @@ export interface ThreeTilesRuntime {
     /** Restyle loaded outlines and the ones parsed from now on. */
     setOutlineStyle: (style: OutlineStyleOptions) => void;
     setProjector: (projector: ImageProjector | null) => void;
+    /** Draw and pick only one side of a polygon; null draws everything. */
+    setCutout: (cutout: TilesetCutout | null | undefined) => void;
   };
   readonly debug: {
     /** Read-only, live diagnostic view. Never serialize its Three.js objects to workers. */
@@ -320,6 +324,17 @@ export interface ThreeTilesRuntimeOptions {
   /** Opt-in local ECEF reprojection during native parse, including tile bounds.
    * Not global support; source geometry must fall inside the LUT domain. */
   mercatorProjection?: MeshMercatorLut;
+  /**
+   * What the tileset URL serves. Anything but 3D Tiles goes through the reader
+   * registered for the format (`tileset-source-formats.ts`), which also turns
+   * off the hierarchy cache and the persisted base, both of which fetch the
+   * URL as tileset JSON themselves.
+   */
+  sourceFormat?: TilesetSourceFormat;
+  /** Metres a format reader adds to every height. */
+  sourceHeightOffset?: number;
+  /** Draw and pick only one side of a polygon, see `TilesetCutout`. */
+  cutout?: TilesetCutout;
   /** Optional worker-backed static hierarchy cache; false uses native JSON loading. */
   hierarchyCache?: boolean;
   /** Restore a complete, source/build-versioned base from local render records. */

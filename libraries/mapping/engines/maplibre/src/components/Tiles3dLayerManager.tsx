@@ -41,6 +41,11 @@ import type {
   ThreeTilesRuntime,
   TilesetEntryHint,
 } from "../lib/runtime/integrations/three-tiles-runtime-types";
+import type { TilesetCutout } from "../lib/runtime/integrations/three-tiles-runtime-cutout";
+import {
+  isTilesetSourceFormatReadable,
+  type TilesetSourceFormat,
+} from "../lib/runtime/integrations/tileset-source-formats";
 
 /**
  * Far-plane floor for a standalone tileset whose ground could not be read from
@@ -62,8 +67,25 @@ const STANDALONE_MIN_ELEVATION_FALLBACK_METERS = -500;
 export interface Tiles3dConfig {
   renderMode: "tiles3d";
   colorCorrection?: TextureColorCorrection;
-  /** The tileset.json. */
+  /** The tileset.json, or the source a `format` reader understands. */
   tilesetUrl: string;
+  /**
+   * What `tilesetUrl` serves. Left out, 3D Tiles. `i3s` is an ArcGIS scene
+   * layer (`…/SceneServer/layers/<n>`), read by the caged I3S reader; without
+   * cage such a layer is not mounted.
+   */
+  format?: TilesetSourceFormat;
+  /**
+   * Metres added to every height by a `format` reader, to even out two data
+   * sets whose height references differ. Ignored for 3D Tiles.
+   */
+  heightOffset?: number;
+  /**
+   * Draw and pick only one side of a polygon, so two overlapping meshes meet
+   * along it (one keeps the inside, the other the outside). Changes apply
+   * without rebuilding the tileset.
+   */
+  cutout?: TilesetCutout;
   /** Idle refinement target in pixels; lower asks for more detail. */
   errorTarget?: number;
   /** Mesh quality in CSS pixels; explicit targets override profile defaults. */
@@ -269,6 +291,13 @@ export function Tiles3dLayerManager({
   // drop the tile cache.
   useEffect(() => {
     if (!map || !config.tilesetUrl || !mapIsUsable(map)) return;
+    if (!isTilesetSourceFormatReadable(config.format)) {
+      console.warn("[tiles3d] no reader for tileset format, not mounted", {
+        tilesetUrl: config.tilesetUrl,
+        format: config.format,
+      });
+      return;
+    }
 
     const initialConfig = configRef.current;
     console.debug("[tiles3d-debug] manager mount", {
@@ -313,6 +342,9 @@ export function Tiles3dLayerManager({
           diagnostics: initialConfig.diagnostics,
           entry: initialConfig.entry,
           hierarchyCache: initialConfig.hierarchyCache,
+          sourceFormat: config.format,
+          sourceHeightOffset: initialConfig.heightOffset,
+          cutout: initialConfig.cutout,
           persistBaseTiles:
             initialConfig.persistBaseTiles ?? initialConfig.providesTerrain,
           persistCacheCeiling: true,
@@ -462,7 +494,14 @@ export function Tiles3dLayerManager({
       teardown?.();
       lease.release();
     };
-  }, [map, config.tilesetUrl, config.providesTerrain, resolved.basemap]);
+  }, [
+    map,
+    config.tilesetUrl,
+    config.format,
+    config.heightOffset,
+    config.providesTerrain,
+    resolved.basemap,
+  ]);
 
   // Terrain is only ever switched on here, never off again: the way back
   // belongs to the terrain control, and so does the setting it persists.
@@ -531,6 +570,17 @@ export function Tiles3dLayerManager({
   useEffect(() => {
     runtimeRef.current?.appearance.setOutlineVisible(config.outline ?? true);
   }, [config.outline]);
+
+  const cutoutUrl = config.cutout?.url;
+  const cutoutKeep = config.cutout?.keep;
+  const cutoutOverlap = config.cutout?.overlap;
+  useEffect(() => {
+    runtimeRef.current?.appearance.setCutout(
+      cutoutUrl && cutoutKeep
+        ? { url: cutoutUrl, keep: cutoutKeep, overlap: cutoutOverlap }
+        : null
+    );
+  }, [cutoutUrl, cutoutKeep, cutoutOverlap]);
 
   useEffect(() => {
     runtimeRef.current?.appearance.setOutlineStyle({

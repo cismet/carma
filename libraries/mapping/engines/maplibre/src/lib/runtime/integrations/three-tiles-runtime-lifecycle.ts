@@ -43,6 +43,7 @@ export function createThreeTilesLifecycle(
     | "lastProgressAt"
     | "tiles"
     | "bytesPredictor"
+    | "cutoutTiles"
     | "ceilingBytes"
     | "loadedResidentBytes"
     | "payloadAwareConcurrency"

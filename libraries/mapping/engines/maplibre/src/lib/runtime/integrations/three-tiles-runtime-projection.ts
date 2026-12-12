@@ -1,6 +1,10 @@
 import * as THREE from "three";
 
 import { MESH_SURFACE_ALBEDO_GLSL } from "../../core/mesh-surface-shader";
+import {
+  CUTOUT_FRAGMENT_GLSL,
+  CUTOUT_FRAGMENT_PARS_GLSL,
+} from "./three-tiles-runtime-cutout";
 import type {
   ThreeTilesRuntimeServices,
   ThreeTilesRuntimeState,
@@ -12,6 +16,7 @@ export function createThreeTilesProjection(
     ThreeTilesRuntimeState,
     | "projectorUniforms"
     | "shadowAppearanceUniforms"
+    | "cutoutUniforms"
     | "activeProjector"
     | "placementMatrix"
     | "orientationGroup"
@@ -28,7 +33,8 @@ export function createThreeTilesProjection(
         Object.assign(
           shader.uniforms,
           runtimeState.projectorUniforms,
-          runtimeState.shadowAppearanceUniforms
+          runtimeState.shadowAppearanceUniforms,
+          runtimeState.cutoutUniforms
         );
         shader.vertexShader = shader.vertexShader
           .replace(
@@ -57,7 +63,12 @@ uniform float uShadowTextureBrightness;
 uniform bool uShadowTextureColorCorrection;
 uniform vec3 uShadowTextureGamma;
 uniform vec3 uShadowTextureBlackPoint;
-uniform vec3 uShadowTextureWhitePoint;`
+uniform vec3 uShadowTextureWhitePoint;
+${CUTOUT_FRAGMENT_PARS_GLSL}`
+          )
+          .replace(
+            "#include <clipping_planes_fragment>",
+            `#include <clipping_planes_fragment>\n${CUTOUT_FRAGMENT_GLSL}`
           )
           .replace(
             "#include <color_fragment>",

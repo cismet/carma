@@ -3,6 +3,10 @@ import { createElement, type FunctionComponent } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { useFeatureFlags } from "@carma-providers/feature-flag";
+import {
+  registerTilesetSourceFormat,
+  type TilesetSourcePluginFactory,
+} from "@carma-mapping/engines/maplibre";
 import type { Positions } from "@carma-mapping/map-controls-layout";
 
 /**
@@ -428,6 +432,11 @@ type CagedMappingAddons = {
   CageIndicatorBadge?: FunctionComponent<{ config?: CageIndicatorBadgeConfig }>;
   createBlendLayer?: (options: BlendLayerOptions) => BlendLayerHandle;
   createFlowLayer?: (options: FlowLayerOptions) => FlowLayerHandle;
+  /**
+   * Reader for I3S scene layers (cage `I3sReader/i3s-tiles-plugin.ts`), matched
+   * structurally against the engine's plugin factory.
+   */
+  createI3sTilesPlugin?: TilesetSourcePluginFactory;
 };
 
 // Exact path rather than a wildcard: this is a single known entry point, and an
@@ -501,6 +510,16 @@ export const createFlowLayer = caged.createFlowLayer;
 /** `createFlowLayer`, or undefined while the no-cage flag is on. */
 export const useCreateFlowLayer = (): typeof createFlowLayer =>
   useCageDisabled() ? undefined : createFlowLayer;
+
+/**
+ * Styles may declare a tileset with `format: "i3s"` (an ArcGIS scene layer,
+ * e.g. the statewide NRW 3D mesh). The engine reads it only through a
+ * registered reader, and the reader is caged: without cage such a tileset is
+ * simply not mounted. Registered at module load, so the no-cage flag (a hook)
+ * does not reach it; the flag leaves the NRW mesh on.
+ */
+if (caged.createI3sTilesPlugin)
+  registerTilesetSourceFormat("i3s", caged.createI3sTilesPlugin);
 
 /** Whether the caged implementations were compiled into this build. */
 export const isCagedAvailable = Boolean(cagedIndicatorBadge);
