@@ -144,7 +144,7 @@ const TopNavbar = () => {
           Entwicklungsversion
         </span>
       )}
-      <span className="font-semibold mr-8">BelISDesktop</span>
+      <span className="font-semibold mr-8">BelIS</span>
       <div className="flex items-center gap-4">
         <NavLink
           to="/"

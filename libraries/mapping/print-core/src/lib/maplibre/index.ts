@@ -20,6 +20,8 @@ export type {
   StyleLayerLike,
 } from "./inlineVectorPrint";
 
+export { withPrintAreaLoaded } from "./loadPrintArea";
+
 export {
   PREVIEW_SOURCE_ID,
   PREVIEW_FILL_LAYER_ID,

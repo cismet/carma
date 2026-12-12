@@ -195,13 +195,22 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
 ];
 
 /**
- * The plain geoportal's own addons, which no Fachzwilling gets: following a
- * show with `?relay=<CODE>` (pm-show's link "Geoportal folgt der Show"). Both
- * idle without a code. The page takes the presenter's layers for the
- * `geoportal` target and writes its view and selection as the `geoportal`
- * writer, which the outlet reads.
+ * The plain geoportal's own addons, which no Fachzwilling gets: the miniature
+ * look behind `ff=tiltShift`, and following a show with `?relay=<CODE>`
+ * (pm-show's link "Geoportal folgt der Show"). The relay pair idles without
+ * a code. The page takes the presenter's layers for the `geoportal` target
+ * and writes its view and selection as the `geoportal` writer, which the
+ * outlet reads.
  */
 const PLAIN_GEOPORTAL_ADDONS: AddonEntry[] = [
+  // the miniature look, on in the 3D view (registry `mapViews`) whenever the
+  // url carries `ff=tiltShift`; no button. `ff=debug` adds the layer row
+  // with the sliders.
+  {
+    addon: "tiltShift",
+    config: { appKey: "geoportal" },
+    availability: { featureFlag: "featureFlagTiltShift" },
+  },
   {
     addon: "mapRelay",
     config: { relayBaseUrl: RELAY_BASE_URL, writeAs: "geoportal" },

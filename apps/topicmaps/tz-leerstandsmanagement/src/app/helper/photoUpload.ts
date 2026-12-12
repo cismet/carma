@@ -1,4 +1,5 @@
 import { APP_CONFIG } from "../../config/appConfig";
+import { HttpError, inStep, readBody, replyOf, request } from "./request";
 
 interface FilesTarget {
   url: string;
@@ -13,12 +14,13 @@ async function loadFilesTarget(jwt: string): Promise<FilesTarget> {
   const base = APP_CONFIG.restService.endsWith("/")
     ? APP_CONFIG.restService
     : APP_CONFIG.restService + "/";
-  const response = await fetch(
+  const response = await request(
     `${base}configattributes/${APP_CONFIG.filesConfigAttribute}`,
     { headers: { Authorization: "Bearer " + jwt } }
   );
   if (!response.ok) {
-    throw new Error(`Upload-Ziel nicht verfügbar (HTTP ${response.status})`);
+    const body = await readBody(response);
+    throw new HttpError(response.status, undefined, replyOf(response, body));
   }
   const json = await response.json();
   const raw = json[APP_CONFIG.filesConfigAttribute];
@@ -71,19 +73,26 @@ const randomSuffix = () => Math.random().toString(36).slice(2, 8);
 
 /** Uploads one photo via WebDAV PUT and returns its public URL. */
 export async function uploadPhoto(jwt: string, blob: Blob): Promise<string> {
-  const target = await loadFilesTarget(jwt);
+  const target = await inStep("beim Laden des Upload-Ziels", () =>
+    loadFilesTarget(jwt)
+  );
   const name = `${Date.now()}-${randomSuffix()}.jpg`;
   const url = `${target.url.replace(/\/$/, "")}/${APP_CONFIG.photoFolder}/${name}`;
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: {
-      Authorization: "Basic " + btoa(`${target.user}:${target.password}`),
-      "Content-Type": "image/jpeg",
+  const response = await request(
+    url,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: "Basic " + btoa(`${target.user}:${target.password}`),
+        "Content-Type": "image/jpeg",
+      },
+      body: blob,
     },
-    body: blob,
-  });
+    APP_CONFIG.uploadTimeoutMs
+  );
   if (!response.ok) {
-    throw new Error(`Foto-Upload fehlgeschlagen (HTTP ${response.status})`);
+    const body = await readBody(response);
+    throw new HttpError(response.status, undefined, replyOf(response, body));
   }
   return url;
 }

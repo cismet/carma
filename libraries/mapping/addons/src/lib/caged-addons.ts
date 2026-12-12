@@ -9,6 +9,8 @@ import {
 } from "@carma-mapping/engines/maplibre";
 import type { Positions } from "@carma-mapping/map-controls-layout";
 
+import type { TiltShiftLook } from "../addons/TiltShift/tilt-shift-look";
+
 /**
  * Bridge to the addons implemented in the closed-source cage repo.
  *
@@ -428,6 +430,16 @@ export type FlowLayerHandle = {
   destroy: () => void;
 };
 
+/**
+ * Props of the caged miniature overlay. `TiltShiftLook` is carma's own type
+ * (`addons/TiltShift/tilt-shift-look.ts`), matched structurally against cage's
+ * `TiltShift/tilt-shift-bands.ts`.
+ */
+export type TiltShiftOverlayProps = {
+  map: MapLibreMap;
+  look: TiltShiftLook;
+};
+
 type CagedMappingAddons = {
   CageIndicatorBadge?: FunctionComponent<{ config?: CageIndicatorBadgeConfig }>;
   createBlendLayer?: (options: BlendLayerOptions) => BlendLayerHandle;
@@ -437,6 +449,7 @@ type CagedMappingAddons = {
    * structurally against the engine's plugin factory.
    */
   createI3sTilesPlugin?: TilesetSourcePluginFactory;
+  TiltShiftOverlay?: FunctionComponent<TiltShiftOverlayProps>;
 };
 
 // Exact path rather than a wildcard: this is a single known entry point, and an
@@ -520,6 +533,19 @@ export const useCreateFlowLayer = (): typeof createFlowLayer =>
  */
 if (caged.createI3sTilesPlugin)
   registerTilesetSourceFormat("i3s", caged.createI3sTilesPlugin);
+
+/**
+ * The blurred bands of the miniature look. Undefined without cage, and also
+ * with a cage from before 0.0.16; the `tiltShift` addon then draws nothing,
+ * and its button and debug row stay away.
+ *
+ * Prefer `useTiltShiftOverlay` in a component.
+ */
+export const TiltShiftOverlay = caged.TiltShiftOverlay;
+
+/** `TiltShiftOverlay`, or undefined while the no-cage flag is on. */
+export const useTiltShiftOverlay = (): typeof TiltShiftOverlay =>
+  useCageDisabled() ? undefined : TiltShiftOverlay;
 
 /** Whether the caged implementations were compiled into this build. */
 export const isCagedAvailable = Boolean(cagedIndicatorBadge);

@@ -237,7 +237,10 @@ import {
   replaceMeasurements,
   selectMeasurement,
 } from "../../store/slices/measurements";
-import { MapLibrePrintPreview } from "@carma-mapping/print-core/maplibre";
+import {
+  MapLibrePrintPreview,
+  withPrintAreaLoaded,
+} from "@carma-mapping/print-core/maplibre";
 import {
   getPrintActive,
   getOrientation as getPrintOrientation,
@@ -692,6 +695,10 @@ const BelisMapLibWrapper = ({
   const selectedAAData = useSelector(getSelectedAAData);
   const activeAATab = useSelector(getActiveAATab);
   const selectedAPId = useSelector(getSelectedAPId);
+  // Read by the AP source effects, which drop all feature-state when they
+  // recreate the source (e.g. after saving a status) and must restore it.
+  const selectedAPIdRef = useRef(selectedAPId);
+  selectedAPIdRef.current = selectedAPId;
   const apOpenedFrom = useSelector(getApOpenedFrom);
   const aaLoading = useSelector(getAALoading);
   const aaGraphqlLoading = useSelector(getGraphqlLoading);
@@ -754,41 +761,47 @@ const BelisMapLibWrapper = ({
   // Print: build the layer stack fresh at print time so it reflects the live map
   // (visible features + current selection/highlight). The Fachobjekte go out as
   // ONE inline-geojson style with the features embedded (see printLayers.ts).
+  // The features are read from the loaded tiles, so the whole print area is
+  // loaded first: when the rectangle reaches past the screen the map glides
+  // onto it and stays there (wupp#4310). Brand-new features come from the loaded
+  // FeatureCollection, not from the map's internally clipped geojson tiles.
   const resolvePrintLayers = useCallback(
-    (m: maplibregl.Map, bbox: [number, number, number, number]) => {
-      const inlineFachobjekteLayer = buildBelisInlineFachobjekteLayer({
-        map: m,
-        namespacedSource,
-        brandnewSource,
-        enabledCategoryFilters,
-        enabledLeitungstypen,
-        leitungstypen: (keyTablesData.leitungstyp || []) as {
-          id: number;
-          bezeichnung?: string;
-        }[],
-        regularEnabled: regularLayerEnabled,
-        brandnewEnabled: brandnewLayerEnabled,
-        highlightingActive,
-        bbox,
-      });
-      return buildBelisPrintLayers({
-        activeBackgroundLayer,
-        backgroundLayerOpacities: printBackgroundOpacities,
-        activeAdditionalLayers,
-        additionalLayerOpacities,
-        enabledCategoryFilters,
-        enabledLeitungstypen,
-        leitungstypen: (keyTablesData.leitungstyp || []) as {
-          id: number;
-          bezeichnung?: string;
-        }[],
-        regularEnabled: regularLayerEnabled,
-        brandnewEnabled: brandnewLayerEnabled,
-        inlineFachobjekteLayer,
-        map: m,
-        bbox,
-      });
-    },
+    (m: maplibregl.Map, bbox: [number, number, number, number]) =>
+      withPrintAreaLoaded(m, bbox, () => {
+        const inlineFachobjekteLayer = buildBelisInlineFachobjekteLayer({
+          map: m,
+          namespacedSource,
+          brandnewSource,
+          enabledCategoryFilters,
+          enabledLeitungstypen,
+          leitungstypen: (keyTablesData.leitungstyp || []) as {
+            id: number;
+            bezeichnung?: string;
+          }[],
+          regularEnabled: regularLayerEnabled,
+          brandnewEnabled: brandnewLayerEnabled,
+          highlightingActive,
+          bbox,
+          brandnewFeatures: brandnewFcRef.current.features,
+        });
+        return buildBelisPrintLayers({
+          activeBackgroundLayer,
+          backgroundLayerOpacities: printBackgroundOpacities,
+          activeAdditionalLayers,
+          additionalLayerOpacities,
+          enabledCategoryFilters,
+          enabledLeitungstypen,
+          leitungstypen: (keyTablesData.leitungstyp || []) as {
+            id: number;
+            bezeichnung?: string;
+          }[],
+          regularEnabled: regularLayerEnabled,
+          brandnewEnabled: brandnewLayerEnabled,
+          inlineFachobjekteLayer,
+          map: m,
+          bbox,
+        });
+      }),
     [
       namespacedSource,
       brandnewSource,
@@ -3757,6 +3770,13 @@ const BelisMapLibWrapper = ({
       addedLayerIds.push(apLayerId);
     }
 
+    if (selectedAPIdRef.current != null) {
+      map.setFeatureState(
+        { source: AP_SOURCE, id: selectedAPIdRef.current },
+        { selected: true }
+      );
+    }
+
     return removeLayers;
   }, [
     map,
@@ -4203,6 +4223,13 @@ const BelisMapLibWrapper = ({
 
       miniMap.addLayer(apLayer as maplibregl.LayerSpecification);
       addedLayerIds.push(apLayerId);
+    }
+
+    if (selectedAPIdRef.current != null) {
+      miniMap.setFeatureState(
+        { source: AP_SOURCE, id: selectedAPIdRef.current },
+        { selected: true }
+      );
     }
 
     // Fit mini map to all AP features

@@ -62,6 +62,12 @@ export const featureFlagConfig: FeatureFlagConfig = {
     default: false,
     alias: "touchscreen",
   },
+  // the miniature (tilt-shift) look in the plain geoportal's 3D view;
+  // without it the look is not there at all, there is no button for it
+  featureFlagTiltShift: {
+    default: false,
+    alias: "tiltShift",
+  },
 };
 
 type FeatureFlagConfigEntry = FeatureFlagConfig[string];

@@ -1,0 +1,28 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+
+export default defineConfig({
+  root: __dirname,
+  cacheDir: "../../node_modules/.vite/apps/cage-showcase",
+  server: {
+    port: 4790,
+    host: "localhost",
+    fs: {
+      allow: ["../.."],
+    },
+  },
+  preview: {
+    port: 4791,
+    host: "localhost",
+  },
+  plugins: [react(), nxViteTsPaths()],
+  build: {
+    outDir: "../../dist/apps/cage-showcase",
+    emptyOutDir: true,
+    reportCompressedSize: true,
+    // the live demos bundle cage code; no source maps, so none of it ships
+    // in readable form
+    sourcemap: false,
+  },
+});

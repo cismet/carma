@@ -312,7 +312,13 @@ const statsIntersectBbox = (s: GeomStats, bbox: Bbox): boolean =>
  * querySourceFeatures returns tile-clipped features, duplicated once per tile
  * across the whole loaded viewport — so we (a) clip to the print bbox and (b)
  * de-duplicate by id, keeping the copy with the most vertices. Without this the
- * request body overflows the print server (HTTP 413).
+ * request body overflows the print server (HTTP 413). The belis tiles are built
+ * with --no-clipping, so every copy of a Leitung is whole. Only loaded tiles are
+ * seen: the caller has to load the whole print area first (withPrintAreaLoaded).
+ *
+ * Brand-new features are taken from `brandnewFeatures` (the FeatureCollection
+ * the app loaded) when given: the map cuts a geojson source into tiles itself,
+ * so querying it would return clipped pieces of long Leitungen (wupp#4310).
  *
  * Returns null when there is nothing to print.
  *
@@ -342,6 +348,12 @@ export const buildBelisInlineFachobjekteLayer = (params: {
   highlightingActive: boolean;
   /** Print rectangle bbox (WGS84); when set, only features inside are printed. */
   bbox?: Bbox;
+  /**
+   * The brand-new FeatureCollection's features as loaded by the app (stable
+   * ids stamped). When given they replace querySourceFeatures on the brand-new
+   * source, whose results are cut at the map's internal tile borders.
+   */
+  brandnewFeatures?: GeoJSON.Feature[];
 }): PrintInputLayer | null => {
   const {
     map,
@@ -354,6 +366,7 @@ export const buildBelisInlineFachobjekteLayer = (params: {
     brandnewEnabled,
     highlightingActive,
     bbox,
+    brandnewFeatures,
   } = params;
 
   // key `${sourceLayer}:${id}` -> best (richest-geometry) copy seen so far.
@@ -400,10 +413,10 @@ export const buildBelisInlineFachobjekteLayer = (params: {
   const addFeature = (
     source: string,
     sourceLayer: string,
-    f: GeoJSONFeature
+    f: Pick<GeoJSON.Feature, "id" | "geometry" | "properties">
   ): void => {
     if (!f.geometry) return;
-    if (!leitungstypVisible(sourceLayer, f.properties)) return;
+    if (!leitungstypVisible(sourceLayer, f.properties ?? undefined)) return;
     const stats = geometryStats(f.geometry);
     if (bbox && !statsIntersectBbox(stats, bbox)) return;
 
@@ -464,11 +477,15 @@ export const buildBelisInlineFachobjekteLayer = (params: {
 
   // Brand-new (geojson) source: one flat source; category = properties._sourceLayer.
   if (brandnewEnabled && map.getSource(brandnewSource)) {
-    let feats: GeoJSONFeature[] = [];
-    try {
-      feats = map.querySourceFeatures(brandnewSource);
-    } catch {
-      feats = [];
+    let feats: Pick<GeoJSON.Feature, "id" | "geometry" | "properties">[] = [];
+    if (brandnewFeatures) {
+      feats = brandnewFeatures;
+    } else {
+      try {
+        feats = map.querySourceFeatures(brandnewSource);
+      } catch {
+        feats = [];
+      }
     }
     for (const f of feats) {
       // GeoJSON sources have no native source-layer; the brand-new pipeline

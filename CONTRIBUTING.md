@@ -79,7 +79,7 @@ Split large changesets into commits that each leave the repository buildable. Do
 
 ## Pull requests
 
-Open the pull request against `dev`. Describe what changed and how to check it. Keep AI attribution out of the description.
+Open the pull request against `dev`. Describe what changed and how to check it. Say what you checked and what you saw; a green build alone is not a check. UI changes get before/after screenshots, and a short video when motion or timing matters. Keep AI attribution out of the description.
 
 CI builds every project affected by your change with the production configuration. A pull request that does not build will not be merged.
 
@@ -91,7 +91,7 @@ deploy: ["geoportal", "belis-desktop"]
 ```
 ````
 
-The project names must match entries in `deployment-config.json`. The deploy parser currently fails when other markdown sits above the code block, so a pull request that requests a deployment should carry the directive and nothing else in its body.
+The project names must match entries in `deployment-config.json`. The deploy parser currently fails when other markdown sits above the code block, so a pull request that requests a deployment should carry the directive and nothing else in its body. Put the description and the evidence in a comment instead.
 
 Adding `skip-deploy` to a commit message body suppresses the deployment for that commit.
 
@@ -115,6 +115,6 @@ Die Architekturgrenzen im ESLint-Plugin unter `scripts/eslint/carma.eslint.plugi
 
 Commit-Nachrichten werden auf Englisch geschrieben, auch wenn Issue und Umfeld deutsch sind. Große Änderungen werden in Commits aufgeteilt, die einzeln baubar bleiben. Hinweise auf KI-Mitautorschaft gehören weder in Commits noch in Pull Requests.
 
-Pull Requests gehen gegen `dev`. Soll CI eine Vorschau ausliefern, kommt eine `deploy`-Anweisung in einem Codeblock in die Beschreibung, und zwar als einziger Inhalt, weil der Parser sonst scheitert. Die Projektnamen müssen zu `deployment-config.json` passen. `skip-deploy` im Commit-Text unterdrückt das Deployment.
+Pull Requests gehen gegen `dev`. In die Beschreibung gehört, was geprüft wurde und was dabei zu sehen war; ein grüner Build allein ist keine Prüfung. Änderungen an der Oberfläche bekommen Vorher-nachher-Screenshots und, wenn Bewegung oder Timing eine Rolle spielen, ein kurzes Video. Soll CI eine Vorschau ausliefern, kommt eine `deploy`-Anweisung in einem Codeblock in die Beschreibung, und zwar als einziger Inhalt, weil der Parser sonst scheitert. Beschreibung und Nachweise stehen dann in einem Kommentar. Die Projektnamen müssen zu `deployment-config.json` passen. `skip-deploy` im Commit-Text unterdrückt das Deployment.
 
 carma steht unter der MIT-Lizenz. Mit einem Beitrag stimmst du zu, dass er unter derselben Lizenz veröffentlicht wird.

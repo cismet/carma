@@ -39,6 +39,10 @@ import {
   SHADOW_TOOLS_INTERACTION_ID,
 } from "../addons/ShadowSimulation/ShadowInteractionPanel";
 import {
+  TiltShiftInteractionPanel,
+  TILT_SHIFT_TOOLS_INTERACTION_ID,
+} from "../addons/TiltShift";
+import {
   ObliqueInteractionPanel,
   OBLIQUE_TOOLS_INTERACTION_ID,
 } from "../addons/ObliqueViewer";
@@ -65,4 +69,5 @@ export const ADDON_INTERACTION_COMPONENTS: Record<
   // opened from the date and time readout on a shadow row
   [SHADOW_TOOLS_INTERACTION_ID]: ShadowInteractionPanel,
   [OBLIQUE_TOOLS_INTERACTION_ID]: ObliqueInteractionPanel,
+  [TILT_SHIFT_TOOLS_INTERACTION_ID]: TiltShiftInteractionPanel,
 };

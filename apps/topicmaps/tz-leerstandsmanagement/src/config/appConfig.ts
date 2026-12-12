@@ -41,6 +41,13 @@ export const APP_CONFIG = {
   /** side length in metres of the square used to look up nearby addresses */
   addressSearchWindowMeters: 60,
 
+  /**
+   * Below the gateway's own timeout (nginx default: 60 s), so the app sees the
+   * timeout itself instead of a reply the browser hides.
+   */
+  requestTimeoutMs: 45_000,
+  uploadTimeoutMs: 120_000,
+
   jwtStorageKey: "@tz.leerstandsmanagement.auth.jwt",
   userStorageKey: "@tz.leerstandsmanagement.auth.user",
 };

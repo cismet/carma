@@ -69,13 +69,15 @@ export interface MapLibrePrintPreviewProps {
    * style). When provided its result is used instead of `layers`, so the print
    * always reflects the map state at the moment the user prints. Return the
    * static `layers` yourself for anything that isn't dynamic. Return null to
-   * cancel the print, e.g. after telling the user why it cannot run.
+   * cancel the print, e.g. after telling the user why it cannot run. May be
+   * async (e.g. to load the whole print area first, see withPrintAreaLoaded);
+   * the preview shows the loading state while it runs.
    */
   resolveLayers?: (
     map: MapLibreMap,
     /** Print rectangle bbox [west, south, east, north] in WGS84. */
     bbox: [number, number, number, number]
-  ) => PrintInputLayer[] | null;
+  ) => PrintInputLayer[] | null | Promise<PrintInputLayer[] | null>;
 
   /**
    * Change this value to (re)seed the rectangle at the current map center —
@@ -153,15 +155,30 @@ export const MapLibrePrintPreview = ({
 
   const startPrint = useCallback(async () => {
     const bounds = boundsRef.current;
-    if (!map || !bounds) return;
+    if (!map || !bounds || loadingRef.current) return;
     const bbox: [number, number, number, number] = [
       bounds.minLng,
       bounds.minLat,
       bounds.maxLng,
       bounds.maxLat,
     ];
-    const inputLayers = resolveLayers ? resolveLayers(map, bbox) : layers ?? [];
-    if (!inputLayers) return;
+    let inputLayers: PrintInputLayer[] | null = layers ?? [];
+    if (resolveLayers) {
+      onLoadingChange?.(true);
+      try {
+        inputLayers = await resolveLayers(map, bbox);
+      } catch (e) {
+        onLoadingChange?.(false);
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        showPrintErrorToast(errorMessage);
+        onError?.(errorMessage);
+        return;
+      }
+      if (!inputLayers) {
+        onLoadingChange?.(false);
+        return;
+      }
+    }
     onPrintStart?.();
     const center = getRectCenter3857(bounds);
     onLoadingChange?.(true);
@@ -200,7 +217,7 @@ export const MapLibrePrintPreview = ({
     onLoadingChange,
     onError,
   ]);
-  printRef.current = startPrint;
+  printRef.current = () => void startPrint();
 
   // --- Map-level listeners: bound once per active session ---
   useEffect(() => {

@@ -49,9 +49,7 @@ const LoginPage = () => {
           <div className="w-full flex h-full items-center justify-center bg-rain relative bg-cover">
             <div className="h-screen absolute w-full backdrop-blur" />
             <div className="flex flex-col gap-8 items-center bg-white/30 z-20 p-10 h-fit lg:w-1/3 w-2/3 rounded-3xl">
-              <h1 className="text-white/80 font-semibold text-6xl">
-                LagIS Desktop
-              </h1>
+              <h1 className="text-white/80 font-semibold text-6xl">LagIS</h1>
               {contextHolder}
               <div className="flex flex-col gap-6 w-full">
                 <h3
@@ -96,7 +94,7 @@ const LoginPage = () => {
             </div>
             <div className="absolute bottom-6 right-6 text-white/80 font-semibold flex flex-col gap-2 items-end  text-right">
               <span>
-                LagIS Desktop {version}
+                LagIS {version}
                 <br></br>
                 powered by{" "}
                 <a href="https://cismet.de/" target="_cismet">

@@ -1,0 +1,91 @@
+name: Dev Deployment Overview
+
+run-name: 📋 Update the dev deployment overview
+
+# Rewrites the overview of each dev deployment organization (apps, playgrounds) in its repository <org>/.github:
+# profile/README.md (the table on https://github.com/<org>) and deployments.json, which the
+# dashboard at https://<org>.github.io/ reads. Live deploys run through the same Deployment
+# workflow, so the live column follows them as well.
+on:
+  workflow_run:
+    workflows: ["Deployment"]
+    types: [completed]
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+# One writer at a time; a newer pending run replaces an older pending one.
+concurrency:
+  group: dev-deployment-overview
+  cancel-in-progress: false
+
+jobs:
+  overview:
+    name: 📋 ${{ matrix.org }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        org: [carma-dev-deployments, carma-dev-playground-deployments]
+
+    env:
+      DEV_ORG: ${{ matrix.org }}
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout generator and deployment configuration
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/scripts/github_api.py
+            .github/scripts/dev_deployment_overview.py
+            deployment-config.json
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout the profile repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DEV_ORG }}/.github
+          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          path: profile-repository
+
+      - name: Generate README and deployments.json
+        env:
+          GH_TOKEN: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/dev_deployment_overview.py profile-repository
+
+      - name: Commit and push when the overview changed
+        id: push
+        working-directory: profile-repository
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Overview unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/README.md deployments.json
+          git commit -m "Update the dev deployment overview"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## 📋 Dev Deployment Overview: ${{ env.DEV_ORG }}"
+            echo ""
+            if [ "${{ steps.push.outputs.changed }}" = "true" ]; then
+              echo "Updated https://github.com/${{ env.DEV_ORG }}"
+            else
+              echo "No change"
+            fi
+            echo ""
+            echo "Dashboard: https://${{ env.DEV_ORG }}.github.io/"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -462,6 +462,12 @@ jobs:
         run: |
           ${{ env.ADDITIONAL_ENVS }} npx nx run ${{ matrix.project }}:build --configuration=production --base="${{ env.BASE_URL }}" --output-style=stream-without-prefixes
         shell: bash
+      - name: Ensure dev deployment repository exists
+        if: env.TARGET == 'auto.dev' && startsWith(env.EXTERNAL_REPO, 'carma-dev-deployments/')
+        uses: ./.github/actions/ensure-deployment-repository
+        with:
+          repository: ${{ env.EXTERNAL_REPO }}
+          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
       - name: Deploy using GH Pages action
         if: env.EXTERNAL_REPO != 'null' && env.EXTERNAL_REPO != '' && env.EXTERNAL_REPO != 'null/null'
         uses: peaceiris/actions-gh-pages@v3
@@ -811,6 +817,12 @@ jobs:
         run: |
           ${{ env.ADDITIONAL_ENVS }} npx nx run ${{ github.event.inputs['project-name'] || github.event.client_payload['project-name'] }}:build --configuration=production --base="${{ env.BASE_URL }}" --skip-nx-cache
         shell: bash
+      - name: Ensure dev deployment repository exists
+        if: env.TARGET == 'dev' && startsWith(env.EXTERNAL_REPO, 'carma-dev-deployments/')
+        uses: ./.github/actions/ensure-deployment-repository
+        with:
+          repository: ${{ env.EXTERNAL_REPO }}
+          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
       - name: Deploy
         if: env.EXTERNAL_REPO != 'null' && env.EXTERNAL_REPO != '' && env.EXTERNAL_REPO != 'null/null'
         uses: peaceiris/actions-gh-pages@v3
@@ -1137,6 +1149,13 @@ jobs:
         run: |
           ${{ env.ADDITIONAL_ENVS }} npx nx run ${{ matrix.project }}:build --configuration=production --base="${{ env.BASE_URL }}"
         shell: bash
+
+      - name: Ensure dev deployment repository exists
+        if: env.TARGET == 'dev' && startsWith(env.EXTERNAL_REPO, 'carma-dev-deployments/')
+        uses: ./.github/actions/ensure-deployment-repository
+        with:
+          repository: ${{ env.EXTERNAL_REPO }}
+          token: ${{ secrets.CISMET_CI_DEPLOY_PAT }}
 
       - name: Deploy
         if: env.EXTERNAL_REPO != 'null' && env.EXTERNAL_REPO != '' && env.EXTERNAL_REPO != 'null/null'

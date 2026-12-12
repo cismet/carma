@@ -1,13 +1,22 @@
-import { fetchGraphQL } from "@carma-commons/utils";
 import { APP_CONFIG } from "../../config/appConfig";
+import {
+  HttpError,
+  readBody,
+  replyOf,
+  request,
+  type ReplyDetails,
+} from "./request";
 
-export class GraphQLRequestError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
+export class GraphQLRequestError extends HttpError {
+  constructor(status: number, serverMessage?: string, reply?: ReplyDetails) {
+    super(status, serverMessage, reply);
     this.name = "GraphQLRequestError";
-    this.status = status;
   }
+}
+
+interface GraphQLBody<T> {
+  data?: T;
+  errors?: { message: string }[];
 }
 
 /**
@@ -24,21 +33,45 @@ export async function gql<T>(
   query: string,
   variables: Record<string, unknown> = {}
 ): Promise<T> {
-  const result = await fetchGraphQL<T>(
-    query,
-    variables,
-    jwt,
-    APP_CONFIG.restService,
-    APP_CONFIG.domain
-  );
-  if (!result.ok) {
+  const response = await request(APP_CONFIG.endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + (jwt || "unset.jwt.token"),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+
+  const text = (await readBody(response)) ?? "";
+  // error pages of the gateway and the server are HTML: keep their status
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
     throw new GraphQLRequestError(
-      result.errors?.[0]?.message ?? `HTTP ${result.status}`,
-      result.status
+      response.status,
+      response.ok ? "Unerwartete Antwort des Servers" : undefined,
+      replyOf(response, text)
     );
   }
-  if (result.errors && result.errors.length > 0) {
-    throw new GraphQLRequestError(result.errors[0].message, result.status);
+  if (Array.isArray(body)) {
+    if (!response.ok) {
+      throw new GraphQLRequestError(
+        response.status,
+        undefined,
+        replyOf(response, text)
+      );
+    }
+    return body as T;
+  }
+  const result = body as GraphQLBody<T>;
+  const serverMessage = result.errors?.[0]?.message;
+  if (!response.ok || serverMessage) {
+    throw new GraphQLRequestError(
+      response.status,
+      serverMessage,
+      replyOf(response, text)
+    );
   }
   return result.data as T;
 }
