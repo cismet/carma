@@ -7,6 +7,7 @@ import { createThreeTilesLifecycle } from "./three-tiles-runtime-lifecycle";
 import { createThreeTilesLoading } from "./three-tiles-runtime-loading";
 import { createThreeTilesPicking } from "./three-tiles-runtime-picking";
 import { createThreeTilesProjection } from "./three-tiles-runtime-projection";
+import { createThreeTilesCutout } from "./three-tiles-runtime-cutout";
 import {
   collectTilesetFloorRoots,
   createThreeTilesRuntimeCoverageDiagnostics,
@@ -43,6 +44,15 @@ export function buildThreeTilesRuntime(
     originLngLat,
     options
   );
+  const cutout = createThreeTilesCutout({
+    uniforms: state.cutoutUniforms,
+    getEcefFrame: () => state.tiles?.group ?? null,
+    requestRepaint: () => state.map?.triggerRepaint(),
+  });
+  cutout.setCutout(options.cutout);
+  state.cutoutTiles.isBoxCutAway = cutout.isBoxCutAway;
+  state.cutoutTiles.getRevision = cutout.getRevision;
+  state.cutoutTiles.isActive = cutout.isActive;
   const coverageDiagnostics = createThreeTilesRuntimeCoverageDiagnostics();
   let coverageSampledAt = Number.NEGATIVE_INFINITY;
   let floorCacheFrame = Number.NaN;
@@ -210,7 +220,9 @@ export function buildThreeTilesRuntime(
     getTileDiagnosticSteps: (...args) => debug.getTileDiagnosticSteps(...args),
   });
   const projection = createThreeTilesProjection(state);
-  const picking = createThreeTilesPicking(state);
+  const picking = createThreeTilesPicking(state, {
+    isCutAway: cutout.isCutAway,
+  });
   const surfaces = createThreeTilesSurfaces(state);
   const shadows = createThreeTilesShadows(state, {
     isTileInMainView: (...args) => spatial.isTileInMainView(...args),
@@ -305,7 +317,10 @@ export function buildThreeTilesRuntime(
     handleContextRestored: (...args) => loading.handleContextRestored(...args),
     handleVisibilityChange: (...args) =>
       loading.handleVisibilityChange(...args),
-    syncProjector: (...args) => projection.syncProjector(...args),
+    syncProjector: (...args) => {
+      projection.syncProjector(...args);
+      cutout.sync();
+    },
     prepareViewFrustums: (...args) => spatial.prepareViewFrustums(...args),
     getTileScreenError: (...args) => spatial.getTileScreenError(...args),
     getTileRingIndex: (...args) => spatial.getTileRingIndex(...args),
@@ -399,6 +414,7 @@ export function buildThreeTilesRuntime(
     appearance: {
       setVisible: lifecycle.setVisible,
       setProjector: projection.setProjector,
+      setCutout: cutout.setCutout,
       setWhiteShading: appearance.setWhiteShading,
       setClayMaterial: appearance.setClayMaterial,
       setClayColor: appearance.setClayColor,

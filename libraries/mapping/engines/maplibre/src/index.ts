@@ -19,6 +19,15 @@ export {
 
 // Components
 export { LibreMap } from "./components/LibreMap";
+export {
+  registerTilesetSourceFormat,
+  isTilesetSourceFormatReadable,
+  type TilesetSourceFormat,
+  type TilesetSourcePlugin,
+  type TilesetSourcePluginContext,
+  type TilesetSourcePluginFactory,
+} from "./lib/runtime/integrations/tileset-source-formats";
+export type { TilesetCutout } from "./lib/runtime/integrations/three-tiles-runtime-cutout";
 export type {
   LibreMapProps,
   GeoJsonData,

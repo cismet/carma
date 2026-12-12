@@ -53,6 +53,56 @@ export function installThreeTilesTraversalHooks(
   const requestTileContents = runtimeState.tiles.requestTileContents.bind(
     runtimeState.tiles
   );
+  // Decision: a tile wholly on the cut side of the tileset's cutout counts
+  // as a tile without content. The renderer then takes it as ready, so its
+  // parent refines into the kept siblings instead of waiting for a payload
+  // that is never fetched, and no path (view, floor, reserve, prefetch,
+  // shadow demand) downloads it. The flags come back when the cutout changes.
+  type ContentFlags = Pick<
+    Tile["internal"],
+    "hasContent" | "hasRenderableContent" | "hasUnrenderableContent"
+  >;
+  const emptiedTiles = new Map<Tile, ContentFlags>();
+  let emptiedRevision = runtimeState.cutoutTiles.getRevision();
+  const restoreEmptiedTiles = () => {
+    const revision = runtimeState.cutoutTiles.getRevision();
+    if (revision === emptiedRevision) return;
+    emptiedRevision = revision;
+    for (const [tile, flags] of emptiedTiles) Object.assign(tile.internal, flags);
+    emptiedTiles.clear();
+  };
+  const isTileCutAway = (tile: Tile): boolean => {
+    restoreEmptiedTiles();
+    if (emptiedTiles.has(tile)) return true;
+    if (!runtimeState.cutoutTiles.isActive()) return false;
+    const isBoxCutAway = runtimeState.cutoutTiles.isBoxCutAway;
+    const bounds = (tile as RuntimeTile).engineData?.boundingVolume;
+    if (!isBoxCutAway || !bounds?.getAABB || !tile.internal) return false;
+    readOrientedTileBounds(
+      bounds,
+      runtimeState.tileBoundingBox,
+      runtimeState.tileBoundsTransform
+    );
+    if (
+      !isBoxCutAway(
+        tile,
+        runtimeState.tileBoundingBox,
+        runtimeState.tileBoundsTransform
+      )
+    )
+      return false;
+    const { hasContent, hasRenderableContent, hasUnrenderableContent } =
+      tile.internal;
+    emptiedTiles.set(tile, {
+      hasContent,
+      hasRenderableContent,
+      hasUnrenderableContent,
+    });
+    tile.internal.hasContent = false;
+    tile.internal.hasRenderableContent = false;
+    tile.internal.hasUnrenderableContent = false;
+    return true;
+  };
   runtimeState.tiles.requestTileContents = (tile) => {
     const downloadable = hasDownloadableContent(tile);
     if (
@@ -75,6 +125,10 @@ export function installThreeTilesTraversalHooks(
     // Routing containers have children, but no payload. Recheck here as well
     // as admission: native queued work and direct prefetch share this boundary.
     if (!downloadable) return;
+    // Every path that wants content (view, floor, reserve, prefetch, shadow
+    // demand) ends here, so this is where a tile on the cut side of the
+    // tileset's cutout is refused for good.
+    if (isTileCutAway(tile)) return;
     return requestTileContents(tile);
   };
   const calculateBytesUsed = runtimeState.tiles.calculateBytesUsed.bind(
@@ -205,6 +259,13 @@ export function installThreeTilesTraversalHooks(
     if (runtimeState.tileBoundsVisible) dependencies.recordTileIteration(tile);
     calculateTileViewErrorWithPlugin(tile, target);
     const runtimeTile = tile as RuntimeTile;
+    // A tile wholly on the cut side of the tileset's cutout is never drawn,
+    // nor are its children: out of view, no demand, no reserve, no pin.
+    if (isTileCutAway(tile)) {
+      target.inView = false;
+      target.error = 0;
+      return;
+    }
     const cameraDemand = dependencies.getTileCameraDemand(
       runtimeTile,
       runtimeState.options.providesTerrain === true

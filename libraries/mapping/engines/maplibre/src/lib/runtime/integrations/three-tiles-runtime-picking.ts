@@ -51,7 +51,11 @@ export function createThreeTilesPicking(
   runtimeState: Pick<
     ThreeTilesRuntimeState,
     "tiles" | "map" | "runtimeVisible" | "orientationGroup"
-  >
+  >,
+  dependencies: {
+    /** a point on the side of the cutout that is not drawn */
+    isCutAway: (scenePoint: THREE.Vector3) => boolean;
+  } = { isCutAway: () => false }
 ) {
   let camera: THREE.PerspectiveCamera | null = null;
   const raycaster = new THREE.Raycaster();
@@ -371,6 +375,8 @@ export function createThreeTilesPicking(
       const object = hit.object;
       if (!isPickable(object) || !isShown(object, runtimeState.orientationGroup))
         continue;
+      // not drawn there, so the ray goes on to what is
+      if (dependencies.isCutAway(hit.point)) continue;
       // The first surface the ray meets is what the user clicked on. A mesh
       // without features ends the search there rather than letting the ray
       // pick a building behind it.

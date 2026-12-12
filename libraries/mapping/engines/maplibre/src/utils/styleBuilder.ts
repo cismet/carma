@@ -33,6 +33,7 @@ import {
   styleProvidesTerrain,
   withTerrainProviderMetadata,
 } from "./terrainProviderMetadata";
+import { resolveStyleCutouts } from "./resolveStyleCutouts";
 import {
   prefixImageExpression,
   prefixSpriteImages,
@@ -709,7 +710,10 @@ export const vectorStylesToMapLibreStyle = async ({
               const transformed = layer.userStyleTransform
                 ? layer.userStyleTransform(fetched) ?? fetched
                 : fetched;
-              return { type: "vector" as const, data: transformed };
+              return {
+                type: "vector" as const,
+                data: resolveStyleCutouts(transformed, layer.style),
+              };
             }
             // Deep-clone the inline spec so the per-render prefixing below
             // doesn't mutate the caller's object (which would compound IDs
@@ -720,7 +724,7 @@ export const vectorStylesToMapLibreStyle = async ({
               : cloned;
             return {
               type: "vector" as const,
-              data: transformed,
+              data: resolveStyleCutouts(transformed, undefined),
             };
           } else if (layer.type === "geojson") {
             const result = await extractGeoJson(layer.data!);
