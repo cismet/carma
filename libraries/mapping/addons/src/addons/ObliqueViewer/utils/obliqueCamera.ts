@@ -235,6 +235,8 @@ export const leaveObliqueView = (
   const free = !restriction?.restricted;
   if (free) restoreCenterOnGround(map);
   map.easeTo({
+    // a dropped photo's preview may have rolled the camera
+    roll: 0,
     ...(free
       ? {
           pitch: Math.min(

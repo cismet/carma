@@ -42,6 +42,16 @@ const CAMERA_TOLERANCE_M = 0.5;
 const ANGLE_TOLERANCE_DEG = 0.05;
 const MAX_CORRECTIONS = 3;
 
+/**
+ * MapLibre's roll for a pose's roll. A positive pose roll has the image's
+ * right side down, and the preview turns such an image clockwise over a
+ * level map; a rolled camera has to turn the scene counter-clockwise by as
+ * much instead, which by MapLibre's matrices (`rotateZ(-roll)` after the
+ * y flip, the same as the bearing) is a positive roll. Set against the
+ * dropped 437048 photo; flip it if the photo and the map turn apart.
+ */
+export const CAMERA_ROLL_SIGN = 1;
+
 /** the pose of a record, computed on first use and kept on the record */
 export const poseOf = (
   record: ObliqueImageRecord,
@@ -100,11 +110,31 @@ const cameraErrorM = (
   );
 };
 
+/** whether the camera stands at the pose and looks its way, roll aside */
+const isAtPose = (
+  map: MaplibreMap,
+  pose: ObliquePose,
+  altitude: number
+): boolean =>
+  cameraErrorM(map, pose, altitude) < CAMERA_TOLERANCE_M &&
+  angleDifferenceDeg(map.getBearing(), pose.bearingDeg) < ANGLE_TOLERANCE_DEG &&
+  Math.abs(map.getPitch() - pose.pitchDeg) < ANGLE_TOLERANCE_DEG;
+
+const NO_FLIGHT: CameraFlight = {
+  done: Promise.resolve(),
+  cancel: () => undefined,
+};
+
 /**
  * Fly the camera to a pose. `dynamicDuration` derives the duration from the
  * distance, capped at the animation's own; a sibling hop is short, a flight
  * across town is not. `fovDeg` is the field of view to land at, eased along
- * with the flight; without it the current one is kept.
+ * with the flight; without it the current one is kept. `roll` turns the
+ * camera by the pose's roll, so the photo can be shown square to the
+ * window; without it the camera lands level.
+ *
+ * A camera already at the pose jumps instead: an ease to where it stands
+ * fires no `moveend`, and the wait for it would hold the preview back.
  */
 export const flyToPose = (
   map: MaplibreMap,
@@ -114,20 +144,22 @@ export const flyToPose = (
   {
     dynamicDuration = true,
     fovDeg,
-  }: { dynamicDuration?: boolean; fovDeg?: number } = {}
+    roll = false,
+  }: { dynamicDuration?: boolean; fovDeg?: number; roll?: boolean } = {}
 ): CameraFlight => {
-  // The roll has to be passed even though the map stays unrolled: MapLibre
-  // 5.18 hands it back as given, `undefined` included, and `jumpTo` and
-  // `easeTo` turn that into a NaN roll. The camera's matrices then cannot be
+  // The roll has to be passed even when the map stays level: MapLibre 5.18
+  // hands it back as given, `undefined` included, and `jumpTo` and `easeTo`
+  // turn that into a NaN roll. The camera's matrices then cannot be
   // inverted, the move throws, and the requested camera state it leaves
   // behind fails every move after it.
+  const rollDeg = roll ? CAMERA_ROLL_SIGN * pose.rollDeg : 0;
   const cameraOptions = () =>
     map.calculateCameraOptionsFromCameraLngLatAltRotation(
       [pose.longitude, pose.latitude],
       altitude,
       pose.bearingDeg,
       pose.pitchDeg,
-      0
+      rollDeg
     );
 
   const maxDuration = animation?.duration ?? 2000;
@@ -144,6 +176,11 @@ export const flyToPose = (
   // target is solved at the fov the flight lands at
   const startFov = map.getVerticalFieldOfView();
   const endFov = fovDeg ?? startFov;
+  if (isAtPose(map, pose, altitude)) {
+    setFov(map, endFov);
+    map.jumpTo(cameraOptions(), { obliqueFov: true });
+    return NO_FLIGHT;
+  }
   const changesFov = Math.abs(endFov - startFov) > 1e-3;
   let target = cameraOptions();
   if (changesFov) {
@@ -164,12 +201,8 @@ export const flyToPose = (
     // an ease the user interrupted, or one the terrain moved under, lands
     // off the pose; a jump from where the camera is now settles it
     for (let attempt = 0; attempt < MAX_CORRECTIONS; attempt++) {
-      const positionOk = cameraErrorM(map, pose, altitude) < CAMERA_TOLERANCE_M;
-      const anglesOk =
-        angleDifferenceDeg(map.getBearing(), pose.bearingDeg) <
-          ANGLE_TOLERANCE_DEG &&
-        Math.abs(map.getPitch() - pose.pitchDeg) < ANGLE_TOLERANCE_DEG;
-      if (positionOk && anglesOk) break;
+      const rollOk = Math.abs(map.getRoll() - rollDeg) < ANGLE_TOLERANCE_DEG;
+      if (rollOk && isAtPose(map, pose, altitude)) break;
       map.jumpTo(cameraOptions(), { obliqueFov: true });
     }
   });
