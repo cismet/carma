@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faImages, faPlane } from "@fortawesome/free-solid-svg-icons";
-import { Button, Tooltip } from "antd";
+import { Button, message, Tooltip } from "antd";
 import type { MapMouseEvent } from "maplibre-gl";
+import type { Position } from "geojson";
 
+import { Easing } from "@carma-commons/math";
 import { getProj4Converter } from "@carma-geo/proj";
 import {
   Control,
@@ -11,6 +13,7 @@ import {
 } from "@carma-mapping/map-controls-layout";
 
 import { AppHeaderControl } from "../../lib/AppHeaderControl";
+import { stageHostOf } from "../comparing/stage/stage-host";
 import type { AddonComponentProps } from "../../lib/registry";
 import {
   DEFAULT_CONTROL_ORDER,
@@ -19,6 +22,7 @@ import {
   type ObliqueViewerConfig,
 } from "./config";
 import { useActiveDirection } from "./hooks/useActiveDirection";
+import { useAdhocFootprintLayers } from "./hooks/useAdhocFootprintLayers";
 import { useFootprintLayer } from "./hooks/useFootprintLayer";
 import { useFovWheelZoom } from "./hooks/useFovWheelZoom";
 import { useImageFileAvailable } from "./hooks/useImageFileAvailable";
@@ -34,8 +38,17 @@ import { strings } from "./strings.de";
 import type {
   CardinalDirection,
   NearestObliqueImageRecord,
+  ObliqueDataset,
   ObliqueImageRecord,
 } from "./types";
+import {
+  DroppedImageError,
+  dragHasFiles,
+  jpegOfDrop,
+  loadDroppedImage,
+  type DroppedImage,
+} from "./utils/droppedImage";
+import { computeDroppedFootprint } from "./utils/droppedFootprint";
 import {
   flyToPose,
   poseOf,
@@ -90,6 +103,38 @@ const SIBLING_MOVE_DEBOUNCE_MS = 200;
  */
 const EMPTY_CONFIG: ObliqueViewerConfig = {};
 
+/**
+ * The series the dropped photos make up: no flight behind it, only the
+ * photos dropped since the page loaded, with their footprints in yellow
+ */
+const ADHOC_SERIES_ID = "adhoc";
+
+/** how long the camera takes to come level after a dropped photo */
+const LEVEL_ROLL_MS = 300;
+
+/** a dropped photo kept for the ad hoc series, with its ground ring once known */
+type AdhocEntry = { image: DroppedImage; ring: Position[] | null };
+
+/** the camera key a dropped photo goes by in the preview's fitting */
+const DROPPED_CAMERA_ID = "dropped";
+
+/**
+ * The flight as the preview fitting sees a dropped photo: its own lens,
+ * size and principal point under the one camera key.
+ */
+const datasetForDropped = (
+  dataset: ObliqueDataset,
+  image: DroppedImage
+): ObliqueDataset => ({
+  ...dataset,
+  previewScaleFactor: image.scaleFactor,
+  cameras: undefined,
+  sensorSizes: {
+    [DROPPED_CAMERA_ID]: { widthPx: image.widthPx, heightPx: image.heightPx },
+  },
+  interiorOrientationOffsets: { [DROPPED_CAMERA_ID]: image.offsets },
+});
+
 /** a record as the selection, the way the nearest search reports one */
 const recordAsSelection = (
   record: ObliqueImageRecord
@@ -134,21 +179,66 @@ export const ObliqueViewer = ({
     request,
     toggle,
     publish,
+    setSeries,
     clearRequest,
   } = useObliqueViewerActions();
 
+  // the ad hoc series keeps the flight that ran before it for the camera
+  // and the look; its images are the dropped photos
+  const isAdhoc = seriesId === ADHOC_SERIES_ID;
+  const isAdhocRef = useRef(isAdhoc);
+  isAdhocRef.current = isAdhoc;
+  const realSeriesIdRef = useRef<string | null>(isAdhoc ? null : seriesId);
+  if (!isAdhoc) realSeriesIdRef.current = seriesId;
+  const realSeriesId = isAdhoc ? realSeriesIdRef.current : seriesId;
+
   // the flight the user chose in the ribbon, the first one by default
   const dataset = useMemo(
-    () => datasets.find(({ id }) => id === seriesId) ?? datasets[0],
-    [datasets, seriesId]
+    () => datasets.find(({ id }) => id === realSeriesId) ?? datasets[0],
+    [datasets, realSeriesId]
   );
+
+  /** the photos dropped since the page loaded, newest last */
+  const [adhocEntries, setAdhocEntries] = useState<AdhocEntry[]>([]);
+  const adhocEntriesRef = useRef(adhocEntries);
+  adhocEntriesRef.current = adhocEntries;
+  /** a photo dropped again under the same name replaces the earlier one */
+  const addAdhocImage = useCallback((image: DroppedImage) => {
+    setAdhocEntries((entries) => {
+      const previous = entries.find((entry) => entry.image.id === image.id);
+      if (previous) URL.revokeObjectURL(previous.image.src);
+      return [
+        ...entries.filter((entry) => entry !== previous),
+        { image, ring: null },
+      ];
+    });
+  }, []);
+  useEffect(
+    () => () =>
+      adhocEntriesRef.current.forEach(({ image }) =>
+        URL.revokeObjectURL(image.src)
+      ),
+    []
+  );
+  const hasAdhoc = adhocEntries.length > 0;
   const converter = useMemo(
     () => getProj4Converter(dataset.crs, "EPSG:4326"),
     [dataset.crs]
   );
   const seriesOptions = useMemo(
-    () => datasets.map(({ id, label, title }) => ({ id, label, title })),
-    [datasets]
+    () => [
+      ...datasets.map(({ id, label, title }) => ({ id, label, title })),
+      ...(hasAdhoc
+        ? [
+            {
+              id: ADHOC_SERIES_ID,
+              label: strings.adhocSeriesLabel,
+              title: strings.adhocSeriesTitle,
+            },
+          ]
+        : []),
+    ],
+    [datasets, hasAdhoc]
   );
   const jpegPreviews = dataset.jpegPreviews !== false;
   useEffect(() => {
@@ -196,12 +286,27 @@ export const ObliqueViewer = ({
   const selectedImageId = selectedImage?.record.id ?? null;
   /** the preview image is hidden while a flight to the next one runs */
   const [dimImage, setDimImage] = useState(false);
+  /**
+   * A photo dropped onto the map, shown instead of the selected image while
+   * the preview is up; `pendingDrop` waits for the viewer to be on
+   */
+  const [droppedImage, setDroppedImage] = useState<DroppedImage | null>(null);
+  const [pendingDrop, setPendingDrop] = useState<DroppedImage | null>(null);
+  const droppedImageRef = useRef(droppedImage);
+  droppedImageRef.current = droppedImage;
+  /** the ad hoc photo the ribbon's plane flies into */
+  const lastAdhocSrcRef = useRef<string | null>(null);
+  const droppedDataset = useMemo(
+    () => (droppedImage ? datasetForDropped(dataset, droppedImage) : null),
+    [dataset, droppedImage]
+  );
   /** the last sibling step's direction, to prefetch one further on arrival */
   const lastMoveDirRef = useRef<CardinalDirection | null>(null);
 
   useEffect(() => {
     if (running) return;
     setSelectedImage(null);
+    setDroppedImage(null);
     setDimImage(false);
     setBusy(false);
   }, [running, setBusy]);
@@ -212,7 +317,7 @@ export const ObliqueViewer = ({
     dataset,
     data,
     converter,
-    locked: previewVisible || isBusy,
+    locked: previewVisible || isBusy || isAdhoc,
     selectedImageId,
     onSelect: setSelectedImage,
   });
@@ -304,8 +409,10 @@ export const ObliqueViewer = ({
   usePreviewRefit({
     map: libreMap,
     enabled: browsing && previewVisible && !isBusy,
-    dataset,
-    cameraId: selectedImage?.record.cameraId ?? null,
+    dataset: droppedDataset ?? dataset,
+    cameraId: droppedImage
+      ? DROPPED_CAMERA_ID
+      : selectedImage?.record.cameraId ?? null,
   });
 
   /** fly the camera to an image's pose; settles when it has landed */
@@ -376,12 +483,268 @@ export const ObliqueViewer = ({
     refreshSearch({ immediate: true });
   }, [libreMap, refreshSearch]);
 
+  /**
+   * The dropped photo's ground ring, once per photo: after its preview has
+   * closed and the map has come to rest, so the terrain around is loaded
+   * and the lookups do not hold up the preview
+   */
+  const updateAdhocFootprint = useCallback(
+    (image: DroppedImage) => {
+      if (!libreMap) return;
+      const known = adhocEntriesRef.current.find(
+        (entry) => entry.image.src === image.src
+      );
+      if (!known || known.ring) return;
+      const map = libreMap;
+      map.once("idle", () => {
+        const started = performance.now();
+        const ring = computeDroppedFootprint(
+          map,
+          image,
+          image.z + heightOffset
+        );
+        console.debug(
+          "[OBLIQUE DROP] footprint",
+          image.id,
+          `${Math.round(performance.now() - started)} ms`,
+          ring ? `${ring.length} points` : "no terrain"
+        );
+        if (!ring) return;
+        setAdhocEntries((entries) =>
+          entries.map((entry) =>
+            entry.image.src === image.src ? { ...entry, ring } : entry
+          )
+        );
+      });
+      map.triggerRepaint();
+    },
+    [libreMap, heightOffset]
+  );
+
+  /**
+   * Back to browsing from a dropped photo: the camera stays at the photo's
+   * pose and field of view, so the map is what the photo covered; only the
+   * roll comes back to level
+   */
+  const leaveDroppedPose = useCallback(() => {
+    previewReturnFovRef.current = null;
+    if (!libreMap) return;
+    restoreCenterOnGround(libreMap);
+    if (Math.abs(libreMap.getRoll()) > 1e-3) {
+      libreMap.easeTo({
+        roll: 0,
+        duration: LEVEL_ROLL_MS,
+        easing: Easing.QUADRATIC_IN_OUT,
+        essential: true,
+      });
+    }
+    refreshSearch({ immediate: true });
+  }, [libreMap, refreshSearch]);
+
+  const droppedBoxRef = useRef<HTMLDivElement>(null);
+  const closingDroppedRef = useRef(false);
+
   const closePreview = useCallback(() => {
     if (!previewVisibleRef.current) return;
-    publish({ previewVisible: false });
-    setDimImage(false);
-    leavePreviewPose();
-  }, [publish, leavePreviewPose]);
+    const dropped = droppedImageRef.current;
+    if (!dropped) {
+      publish({ previewVisible: false });
+      setDimImage(false);
+      setDroppedImage(null);
+      leavePreviewPose();
+      return;
+    }
+    // The dropped photo goes at once: hidden in this frame, and everything
+    // else (the React teardown, the camera, the map's render after it) two
+    // frames later, once the frame without the photo is on screen
+    if (closingDroppedRef.current) return;
+    closingDroppedRef.current = true;
+    const box = droppedBoxRef.current;
+    if (box) box.style.visibility = "hidden";
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        closingDroppedRef.current = false;
+        if (!previewVisibleRef.current || droppedImageRef.current !== dropped) {
+          if (box) box.style.visibility = "";
+          return;
+        }
+        publish({ previewVisible: false });
+        setDimImage(false);
+        setDroppedImage(null);
+        leaveDroppedPose();
+        updateAdhocFootprint(dropped);
+      })
+    );
+  }, [publish, leavePreviewPose, leaveDroppedPose, updateAdhocFootprint]);
+
+  /**
+   * Fly into a dropped photo and show it over the map, as the preview of a
+   * flight's image. A preview already up stays up, dark during the flight.
+   */
+  const showDroppedImage = useCallback(
+    async (image: DroppedImage) => {
+      if (!libreMap || busyRef.current) return;
+      const withPreview = previewVisibleRef.current;
+      if (!withPreview) {
+        previewReturnFovRef.current = libreMap.getVerticalFieldOfView();
+      }
+      setSelectedImage(null);
+      setDroppedImage(image);
+      lastAdhocSrcRef.current = image.src;
+      setDimImage(withPreview);
+      const fovDeg =
+        fitPreviewFov(
+          libreMap,
+          datasetForDropped(dataset, image),
+          DROPPED_CAMERA_ID
+        ) ?? undefined;
+      setBusy(true);
+      try {
+        // the pose's height is DHHN2016, the frame the terrain is in
+        await flyToPose(
+          libreMap,
+          image.pose,
+          image.z + heightOffset,
+          dataset.animations.flyToExteriorOrientation,
+          { dynamicDuration: true, fovDeg, roll: true }
+        ).done;
+      } catch (flightError) {
+        console.error(
+          "[OBLIQUE DROP] the flight to the photo failed",
+          flightError
+        );
+      } finally {
+        setBusy(false);
+      }
+      setDimImage(false);
+      publish({ previewVisible: true });
+    },
+    [libreMap, dataset, heightOffset, setBusy, publish]
+  );
+
+  // a photo with its camera pose in the metadata, dropped anywhere on the
+  // map or the preview; the viewer switches on for it if it is off
+  const isOnRef = useRef(isOn);
+  isOnRef.current = isOn;
+  useEffect(() => {
+    if (!libreMap) return undefined;
+    const target = stageHostOf(libreMap);
+    const onDragOver = (e: DragEvent) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      const file = jpegOfDrop(e);
+      if (!file) {
+        void message.warning(strings.dropOnlyJpeg);
+        return;
+      }
+      loadDroppedImage(file, converter)
+        .then((image) => {
+          console.debug("[OBLIQUE DROP]", image.id, image.source, image.pose);
+          addAdhocImage(image);
+          setPendingDrop(image);
+          setSeries(ADHOC_SERIES_ID);
+          if (!isOnRef.current) toggle();
+        })
+        .catch((dropError: unknown) => {
+          console.warn("[OBLIQUE DROP] no pose in the photo", dropError);
+          void message.error(
+            dropError instanceof DroppedImageError
+              ? `${strings.dropNoPose}: ${dropError.message}`
+              : strings.dropNoPose
+          );
+        });
+    };
+    target.addEventListener("dragover", onDragOver);
+    target.addEventListener("drop", onDrop);
+    return () => {
+      target.removeEventListener("dragover", onDragOver);
+      target.removeEventListener("drop", onDrop);
+    };
+  }, [libreMap, converter, toggle, addAdhocImage, setSeries]);
+
+  // the dropped photo is flown into once the viewer has the camera
+  useEffect(() => {
+    if (!pendingDrop || !browsing || isBusy) return;
+    setPendingDrop(null);
+    void showDroppedImage(pendingDrop);
+  }, [pendingDrop, browsing, isBusy, showDroppedImage]);
+
+  // a step to one of the flight's images ends the dropped photo
+  useEffect(() => {
+    if (selectedImage) setDroppedImage(null);
+  }, [selectedImage]);
+
+  // into the ad hoc series: no flight image is selected, a flight's preview
+  // closes; out of it: the dropped photo's preview closes
+  useEffect(() => {
+    if (isAdhoc) {
+      setSelectedImage(null);
+      if (previewVisibleRef.current && !droppedImageRef.current) {
+        closePreview();
+      }
+    } else if (previewVisibleRef.current && droppedImageRef.current) {
+      closePreview();
+    }
+    // only the switch itself counts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdhoc]);
+
+  // after a reload the ad hoc series is empty: back to the flight before it
+  useEffect(() => {
+    if (isAdhoc && !hasAdhoc && !pendingDrop) {
+      setSeries(realSeriesIdRef.current ?? datasets[0].id);
+    }
+  }, [isAdhoc, hasAdhoc, pendingDrop, setSeries, datasets]);
+
+  // the dropped photos' footprints, in yellow, while the ad hoc series runs
+  const adhocFootprints = useMemo(
+    () =>
+      adhocEntries.flatMap(({ image, ring }) =>
+        ring ? [{ key: image.src, ring }] : []
+      ),
+    [adhocEntries]
+  );
+  useAdhocFootprintLayers({
+    map: libreMap,
+    enabled: running && isAdhoc,
+    footprints: adhocFootprints,
+    locked: previewVisible || isBusy,
+    fadeOut: dataset.animations.outlineFadeOut,
+  });
+
+  /** the ad hoc photo to open: the last one shown, else the newest */
+  const openAdhocPreview = useCallback(() => {
+    const entries = adhocEntriesRef.current;
+    const entry =
+      entries.find(({ image }) => image.src === lastAdhocSrcRef.current) ??
+      entries[entries.length - 1];
+    if (entry) void showDroppedImage(entry.image);
+  }, [showDroppedImage]);
+
+  // a double-click into a yellow footprint flies into its photo
+  useEffect(() => {
+    if (!libreMap || !browsing || !isAdhoc) return undefined;
+    const onDblClick = (e: MapMouseEvent) => {
+      if (previewVisibleRef.current || busyRef.current) return;
+      const hit = [...adhocEntriesRef.current]
+        .reverse()
+        .find(
+          ({ ring }) => ring && isPointInRing(e.lngLat.lng, e.lngLat.lat, ring)
+        );
+      if (!hit) return;
+      e.preventDefault();
+      void showDroppedImage(hit.image);
+    };
+    libreMap.on("dblclick", onDblClick);
+    return () => {
+      libreMap.off("dblclick", onDblClick);
+    };
+  }, [libreMap, browsing, isAdhoc, showDroppedImage]);
 
   const openPreview = useCallback(async () => {
     const record = selectedImageRef.current?.record;
@@ -554,6 +917,7 @@ export const ObliqueViewer = ({
       setDimImage(false);
     }
     setSelectedImage(null);
+    setDroppedImage(null);
     // `data` and the map's fov are read for the moment of the switch only
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataset, publish]);
@@ -657,6 +1021,8 @@ export const ObliqueViewer = ({
     async (direction: CardinalDirection) => {
       if (!libreMap || busyRef.current) return;
       if (previewVisibleRef.current) {
+        // a dropped photo has no neighbours to turn to
+        if (droppedImageRef.current) return;
         const nearest = refreshSearch({
           direction,
           immediate: true,
@@ -722,6 +1088,8 @@ export const ObliqueViewer = ({
       case "flyToImage":
         if (previewVisibleRef.current) {
           closePreview();
+        } else if (isAdhocRef.current) {
+          openAdhocPreview();
         } else {
           void openPreview();
         }
@@ -741,6 +1109,7 @@ export const ObliqueViewer = ({
     requestSibling,
     closePreview,
     openPreview,
+    openAdhocPreview,
   ]);
 
   const selectedRecord = selectedImage?.record ?? null;
@@ -755,7 +1124,31 @@ export const ObliqueViewer = ({
 
   return (
     <>
-      {running && previewVisible && selectedRecord && (
+      {running && previewVisible && droppedImage && (
+        <ObliqueOverlay map={libreMap} boxRef={droppedBoxRef}>
+          <ObliqueImagePreview
+            key={droppedImage.src}
+            map={libreMap}
+            previewPath=""
+            jpegPreviews={false}
+            imageSrc={droppedImage.src}
+            scaleFactor={droppedImage.scaleFactor}
+            imageId={droppedImage.id}
+            qualityLevel={previewQualityLevel}
+            dimImage={dimImage}
+            // the camera rolls with the photo, so it sits square
+            rollDeg={0}
+            interiorOrientationOffsets={droppedImage.offsets}
+            style={dataset.imagePreviewStyle}
+            backdropLook={backdropLook}
+            downloadUrl={null}
+            downloadAvailable={false}
+            onClose={closePreview}
+            opacityControl
+          />
+        </ObliqueOverlay>
+      )}
+      {running && previewVisible && !droppedImage && selectedRecord && (
         <ObliqueOverlay map={libreMap}>
           <ObliqueImagePreview
             key={selectedRecord.id}

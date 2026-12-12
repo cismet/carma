@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
@@ -17,9 +17,15 @@ const OVERLAY_Z_INDEX = 500;
 
 export const ObliqueOverlay = ({
   map,
+  boxRef,
   children,
 }: {
   map: MaplibreMap;
+  /**
+   * The box around the preview, for hiding it in the same frame, ahead of
+   * the React work that takes it down
+   */
+  boxRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }) => {
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -41,7 +47,10 @@ export const ObliqueOverlay = ({
 
   if (!host) return null;
   return createPortal(
-    <div style={{ position: "absolute", inset: 0, pointerEvents: "auto" }}>
+    <div
+      ref={boxRef}
+      style={{ position: "absolute", inset: 0, pointerEvents: "auto" }}
+    >
       {children}
     </div>,
     host

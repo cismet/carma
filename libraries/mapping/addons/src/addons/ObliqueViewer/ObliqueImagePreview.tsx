@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FC } from "react";
 import type { Map as MaplibreMap } from "maplibre-gl";
+import { Slider } from "antd";
 
 import { PREVIEW_QUALITY, type PreviewQualityLevel } from "./constants";
 import { usePreviewSizeSync } from "./hooks/usePreviewSizeSync";
@@ -16,6 +17,7 @@ import { ImageActions } from "./ObliqueImagePreview.Actions";
 import { Backdrop } from "./ObliqueImagePreview.Backdrop";
 import { PreviewImage } from "./ObliqueImagePreview.PreviewImage";
 import { PyramidImage } from "./ObliqueImagePreview.PyramidImage";
+import { strings } from "./strings.de";
 
 /**
  * Which way the image turns for a positive roll. Set against a building
@@ -43,6 +45,11 @@ type ObliqueImagePreviewProps = {
   /** tan of the half field of view along the sensor's long edge */
   scaleFactor?: number;
   imageId: string;
+  /**
+   * The photo itself, e.g. a dropped file's object url; it replaces the
+   * flight's preview levels and pyramid
+   */
+  imageSrc?: string;
   qualityLevel: PreviewQualityLevel;
   /** a flight to the next image is running: the image is hidden until it lands */
   dimImage: boolean;
@@ -56,6 +63,11 @@ type ObliqueImagePreviewProps = {
   /** whether the server has that file; null while asking */
   downloadAvailable: boolean | null;
   onClose?: () => void;
+  /**
+   * A slider on the photo for its opacity, to hold it against the map
+   * underneath; below full opacity the backdrop leaves the map untinted
+   */
+  opacityControl?: boolean;
 };
 
 /**
@@ -76,6 +88,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   camera,
   scaleFactor,
   imageId,
+  imageSrc,
   qualityLevel,
   dimImage,
   rollDeg,
@@ -85,6 +98,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   downloadUrl,
   downloadAvailable,
   onClose,
+  opacityControl = false,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
@@ -98,6 +112,10 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
   const [shouldFadeIn, setShouldFadeIn] = useState(false);
   const [contrast, setContrast] = useState(backdropLook.contrast);
   const [saturation, setSaturation] = useState(backdropLook.saturation);
+
+  const [photoOpacity, setPhotoOpacity] = useState(1);
+  const opacity = opacityControl ? photoOpacity : undefined;
+  const seeThrough = opacity !== undefined && opacity < 1;
 
   const [pyramidFailed, setPyramidFailed] = useState(false);
   // the photo's full pixel size, from the pyramid once it is open, else
@@ -116,28 +134,29 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
         : null,
     [pyramidNative, imageId, camera]
   );
-  const usePyramid = !!avifPyramidPath && !pyramidFailed;
+  const usePyramid = !imageSrc && !!avifPyramidPath && !pyramidFailed;
   // the JPEG did not come (not written yet, or its server is down): the
   // pyramid goes on without waiting for it
   const [jpegFailed, setJpegFailed] = useState(false);
-  const jpegCarries = jpegPreviews && !jpegFailed;
+  const jpegCarries = (jpegPreviews || !!imageSrc) && !jpegFailed;
 
   // with a pyramid the JPEG is only the first thumbnail under it; without
   // one, or once it failed, the JPEG level carries the preview again
   const finalPreviewUrl = useMemo(
     () =>
-      jpegPreviews
+      imageSrc ??
+      (jpegPreviews
         ? getPreviewImageUrl(
             previewPath,
             usePyramid ? PREVIEW_QUALITY.LEVEL_6 : qualityLevel,
             imageId
           )
-        : null,
-    [jpegPreviews, previewPath, usePyramid, qualityLevel, imageId]
+        : null),
+    [imageSrc, jpegPreviews, previewPath, usePyramid, qualityLevel, imageId]
   );
   const progressiveSrc = useProgressivePreviewSource({
     finalPreviewUrl,
-    previewPath: jpegPreviews ? previewPath : undefined,
+    previewPath: jpegPreviews && !imageSrc ? previewPath : undefined,
     imageId,
   });
 
@@ -210,7 +229,9 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
       nativeSize,
     },
   });
-  const translate = `translate(${(xOffset - 0.5) * 100}%, ${(yOffset - 0.5) * 100}%)`;
+  const translate = `translate(${(xOffset - 0.5) * 100}%, ${
+    (yOffset - 0.5) * 100
+  }%)`;
 
   return (
     <div
@@ -219,10 +240,10 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
       data-test-id="oblique-image-preview"
     >
       <Backdrop
-        color={style?.backdropColor}
-        contrast={contrast}
-        brightness={backdropLook.brightness}
-        saturation={saturation}
+        color={seeThrough ? "transparent" : style?.backdropColor}
+        contrast={seeThrough ? 100 : contrast}
+        brightness={seeThrough ? 100 : backdropLook.brightness}
+        saturation={seeThrough ? 100 : saturation}
         interactive
         onClick={guardClick(onClose)}
         elementRef={backdropRef}
@@ -237,6 +258,7 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
           boxShadowStyle={style?.boxShadow}
           translate={translate}
           rollDeg={PREVIEW_ROLL_SIGN * rollDeg}
+          opacity={opacity}
         />
       )}
       {(loadedSrc || !jpegCarries) && usePyramid && avifPyramidPath && (
@@ -264,6 +286,21 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
         yOffset={yOffset}
         shown={!dimImage && (loadedSrc !== null || !jpegCarries)}
         onClose={onClose}
+        bottomCenter={
+          opacityControl ? (
+            <div className="pointer-events-auto flex h-8 w-64 items-center gap-3 rounded-lg bg-white/90 px-3 text-sm text-gray-700 shadow-md backdrop-blur-sm">
+              <span className="whitespace-nowrap">{strings.photoOpacity}</span>
+              <Slider
+                className="!m-0 flex-1"
+                min={0}
+                max={100}
+                value={Math.round(photoOpacity * 100)}
+                onChange={(value: number) => setPhotoOpacity(value / 100)}
+                tooltip={{ formatter: (value) => `${value ?? 0} %` }}
+              />
+            </div>
+          ) : undefined
+        }
       />
     </div>
   );
