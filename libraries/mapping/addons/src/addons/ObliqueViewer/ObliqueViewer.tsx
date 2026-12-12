@@ -738,7 +738,9 @@ export const ObliqueViewer = ({
         );
       if (!hit) return;
       e.preventDefault();
-      void showDroppedImage(hit.image);
+      // MapLibre stops any running ease once its handlers are through with
+      // the event; the flight starts in the next frame or it ends at once
+      requestAnimationFrame(() => void showDroppedImage(hit.image));
     };
     libreMap.on("dblclick", onDblClick);
     return () => {
@@ -775,7 +777,8 @@ export const ObliqueViewer = ({
         ?.geometry.coordinates[0];
       if (!ring || !isPointInRing(e.lngLat.lng, e.lngLat.lat, ring)) return;
       e.preventDefault();
-      void openPreview();
+      // started in the next frame, see the ad hoc double-click above
+      requestAnimationFrame(() => void openPreview());
     };
     libreMap.on("dblclick", onDblClick);
     return () => {
