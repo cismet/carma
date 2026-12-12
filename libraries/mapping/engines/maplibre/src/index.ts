@@ -438,6 +438,10 @@ export {
   getMapLibreLayerOpacityProperties,
   isMapStyleContourLineLayer,
   MAPLIBRE_TERRAIN_MESH_BASE_OPACITY,
+  MESH_LINE_METADATA_KEY,
+  MESH_WALL_HEIGHT_METADATA_KEY,
+  MESH_WALL_WIDTH_METADATA_KEY,
+  type MeshLineMode,
   suppressMapLibreRegularStyleLayers,
 } from "./lib/runtime/integrations/map-style-layer-suppression";
 
