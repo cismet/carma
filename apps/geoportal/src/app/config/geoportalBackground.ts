@@ -118,6 +118,29 @@ export type BackgroundConfigOverride = {
 const LOD2_3D_HELL_STYLE =
   "https://tiles.cismet.de/lod2_3d_hell/lod2-3d-hell.style.json";
 const MESH_2024_STYLE = "https://tiles.cismet.de/mesh2024/style.json";
+/**
+ * The statewide NRW mesh, streamed live from the Geobasis NRW I3S service by
+ * the caged reader (source: tiling pipeline `_in/nrw_mesh3d`).
+ */
+const NRW_MESH_3D_STYLE = "https://tiles.cismet.de/nrw_mesh3d/style.json";
+
+/**
+ * The NRW mesh without the area the 2024 mesh covers: the style declares the
+ * 2024 footprint as a GeoJSON source and cuts its tileset outside of it, 8 m
+ * overlap included (`carmaConf["3d"].cutout`, source: tiling pipeline
+ * `_in/nrw_mesh3d/umland.style.json`).
+ */
+const NRW_MESH_3D_UMLAND_STYLE =
+  "https://tiles.cismet.de/nrw_mesh3d/umland.style.json";
+/**
+ * The city boundary as a wall on the terrain in 3D (`carma:meshLine: "wall"`
+ * on its line layer, source: tiling pipeline `_in/stadtgebiet_3d`).
+ */
+const STADTGRENZE_WAND_STYLE =
+  "https://tiles.cismet.de/stadtgebiet_3d/style.json";
+
+/** what holds for every 3D mesh, ahead of each mesh's own notes */
+const MESH_EIGNUNG_ALLGEMEIN = `Ein 3D-Mesh wird automatisiert aus Senkrecht- und Schrägluftbildern erzeugt, die bei derselben Befliegung erstellt wurden. Dabei wird aus den Bilddaten ein digitales Oberflächenmodell in Form eines Dreiecksnetzes berechnet, auf das die Bilder projiziert werden. Solche Modelle können Fehler und Lücken enthalten, vor allem dort, wo verschiedene Ebenen übereinander liegen, wie zum Beispiel bei den Schwebebahnhöfen. Ein 3D-Mesh strebt eine fotorealistische Darstellung der Situation an. Es eignet sich daher immer dann, wenn Anschaulichkeit, einfache Orientierung und schnelles Wiedererkennen der Örtlichkeit benötigt werden.`;
 
 /** the app-wide base maps of the plain geoportal */
 export const geoportalLayerMap: LayerMap = {
@@ -250,17 +273,35 @@ export const geoportalBackgroundConfig: BackgroundConfig = {
     {
       id: MapStyleKeys.AERIAL,
       title: "Luftbild",
-      title3d: "3D-Mesh 03/2024",
+      title3d: "3D-Mesh",
       description3d: {
         inhalt: `3D-Mesh, berechnet auf der Grundlage von Senkrecht- und Schrägluftbildern aus Bildflügen der Firma Aerowest GmbH/Dortmund vom 14.03. und 17.03.2024, hergestellt durch Aerowest GmbH/Dortmund, Bodenauflösung des Ausgangsbildmaterials 3 cm.`,
-        eignung: `Ein 3D-Mesh wird automatisiert aus Senkrecht- und Schrägluftbildern erzeugt, die bei derselben Befliegung erstellt wurden. Dabei wird aus den Bilddaten ein digitales Oberflächenmodell in Form eines Dreiecksnetzes berechnet, auf das die Bilder projiziert werden. Solche Modelle können Fehler und Lücken enthalten, vor allem dort, wo verschiedene Ebenen übereinander liegen, wie zum Beispiel bei den Schwebebahnhöfen. Ein 3D-Mesh strebt eine fotorealistische Darstellung der Situation an. Es eignet sich daher immer dann, wenn Anschaulichkeit, einfache Orientierung und schnelles Wiedererkennen der Örtlichkeit benötigt werden. Das 3D-Mesh 03/2024 basiert auf einer von der Stadt Wuppertal beauftragten Befliegung vor dem Einsetzen der Belaubung (Winterbefliegung). Die Straßenbereiche sind daher vollständig sichtbar, während die Grünbereiche nicht gut zu interpretieren sind. Aktualität: Wuppertal lässt in einem Turnus von 2 Jahren Bildflüge durchführen. Die dargestellte Situation, z. B. bezüglich des Gebäudebestandes, kann daher bis zu 2,5 Jahre alt sein.`,
+        eignung: `${MESH_EIGNUNG_ALLGEMEIN} Das 3D-Mesh 03/2024 basiert auf einer von der Stadt Wuppertal beauftragten Befliegung vor dem Einsetzen der Belaubung (Winterbefliegung). Die Straßenbereiche sind daher vollständig sichtbar, während die Grünbereiche nicht gut zu interpretieren sind. Aktualität: Wuppertal lässt in einem Turnus von 2 Jahren Bildflüge durchführen. Die dargestellte Situation, z. B. bezüglich des Gebäudebestandes, kann daher bis zu 2,5 Jahre alt sein.`,
       },
       libre3d: [
         {
-          // no base map: the mesh is the ground, a vector map below it only
-          // leaked its street names onto the mesh through the shadow drape
-          styles: [MESH_2024_STYLE],
+          // the whole 2024 mesh, the NRW mesh only where the 2024 mesh has no
+          // data. No base map: the mesh is the ground, a vector map below it
+          // only leaked its street names onto the mesh through the shadow drape
+          title: "Wuppertal 03/24*",
+          styles: [
+            MESH_2024_STYLE,
+            NRW_MESH_3D_UMLAND_STYLE,
+            STADTGRENZE_WAND_STYLE,
+          ],
           coversBase: true,
+        },
+        {
+          // flight dates from Geobasis MeshAktuell.geojson: Wuppertal blocks
+          // LE1447T12 (20.06.2025), LE1447T34 (02.07.2025) and, at the east
+          // edge, HA1446T23 (08.03.2025); statewide 2022–2025, mostly 2024/25
+          title: "NRW 24/25",
+          styles: [NRW_MESH_3D_STYLE],
+          coversBase: true,
+          description3d: {
+            inhalt: `3D-Mesh NRW von Geobasis NRW, berechnet aus Luftbildern der landesweiten Bildflüge und direkt aus dem I3S-Dienst des Landes geladen. Wuppertal wurde größtenteils am 20.06.2025 beflogen, der Süden um Cronenberg und Müngsten am 02.07.2025 und der Osten um Beyenburg am 08.03.2025. Im übrigen Land stammen die Bildflüge überwiegend aus den Jahren 2024 und 2025. © Geobasis NRW, Datenlizenz Deutschland – Zero – Version 2.0.`,
+            eignung: `${MESH_EIGNUNG_ALLGEMEIN} Das 3D-Mesh NRW deckt das ganze Land ab und zeigt damit auch das Umland von Wuppertal. Die Wuppertaler Bildflüge fanden größtenteils im Sommer statt, die Bäume tragen also Laub: Grünflächen sind gut zu erkennen, Straßen und Wege unter Baumkronen dagegen teilweise verdeckt. Im Osten um Beyenburg wurde im März beflogen, dort sind die Bäume noch kahl.`,
+          },
         },
       ],
       entries: ["luftbild", "luftbild25"],
