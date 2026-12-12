@@ -131,16 +131,19 @@ export const isMapStyleContourLineLayer = (layer: RuntimeStyleLayer): boolean =>
 export const MESH_LINE_METADATA_KEY = "carma:meshLine";
 /** Layer metadata key: the height of a `wall` in metres above the terrain. */
 export const MESH_WALL_HEIGHT_METADATA_KEY = "carma:wallHeight";
+/** Layer metadata key: the thickness of a `wall` in metres. */
+export const MESH_WALL_THICKNESS_METADATA_KEY = "carma:wallThickness";
 /**
- * Layer metadata key: the least width of a `wall` on screen in CSS pixels.
- * Seen from above or from far away the wall would shrink to a hairline.
+ * Layer metadata key: the least thickness of a `wall` on screen in CSS
+ * pixels. From far away a wall a few metres thick would shrink to a hairline.
  */
 export const MESH_WALL_WIDTH_METADATA_KEY = "carma:wallWidth";
 
 /**
- * `wall`: the line stands on the terrain as a translucent band, solid in its
- * lower half and fading above, hidden by what stands in front of it. The flat line stays hidden on
- * the mesh like every other line; in 2D it draws as usual.
+ * `wall`: the line stands on the terrain as a thick glass wall, translucent
+ * sides and a solid top in the line colour, hidden by what stands in front
+ * of it. The flat line stays hidden on the mesh like every other line; in 2D
+ * it draws as usual.
  */
 export type MeshLineMode = "wall";
 
