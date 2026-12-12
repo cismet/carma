@@ -6,6 +6,7 @@ import type { SharedThreeSceneRuntime } from "../../core/shared-three-scene-type
 import {
   getMapStyleMeshLineMode,
   MESH_WALL_HEIGHT_METADATA_KEY,
+  MESH_WALL_THICKNESS_METADATA_KEY,
   MESH_WALL_WIDTH_METADATA_KEY,
 } from "./map-style-layer-suppression";
 import { getSharedThreeSceneLayer } from "./shared-three-scene-registry";
@@ -15,13 +16,16 @@ import { getSharedThreeSceneLayer } from "./shared-three-scene-registry";
  *
  * A line draped onto the terrain vanishes under a mesh that brings its own
  * ground, trees and roofs; one drawn over the whole scene floats across
- * everything. A wall stands on the terrain instead: a translucent band from
- * just below the ground to `carma:wallHeight` metres (default 30), solid
- * up to half its height and fading above, depth-tested, so a house or a wood in front of it hides its foot
- * and its upper part still shows above them. Seen from above or from far
- * away a wall has no width, so the shader spreads foot and top apart across
- * the line on screen until the wall covers at least `carma:wallWidth` CSS
- * pixels (default 20); from the side that only makes it a little taller.
+ * everything. A wall stands on the terrain instead: a thick glass wall from
+ * just below the ground to `carma:wallHeight` metres (default 30),
+ * `carma:wallThickness` metres thick (default 5), with translucent sides
+ * that fade upwards and a solid top in the line colour. It is depth-tested,
+ * so a house or a wood in front of it hides its foot and its upper part
+ * still shows above them. From far away a few metres shrink to a hairline,
+ * so the shader widens the wall until it is at least `carma:wallWidth` CSS
+ * pixels thick on screen (default 4). The widening depends on the distance
+ * only, not on the angle, so a wall seen face-on does not reach out towards
+ * the camera.
  *
  * The line comes from the layer's GeoJSON source (a `data` url or inline
  * GeoJSON; vector tiles would only give clipped pieces), with the colour and
@@ -39,7 +43,8 @@ const SEGMENT_METERS = 20;
 /** how far the wall's foot reaches below the terrain, against small gaps */
 const FOOT_DEPTH_METERS = 3;
 const DEFAULT_WALL_HEIGHT_METERS = 30;
-const DEFAULT_WALL_WIDTH_PIXELS = 20;
+const DEFAULT_WALL_THICKNESS_METERS = 5;
+const DEFAULT_WALL_WIDTH_PIXELS = 4;
 /** terrain heights that moved less than this leave the walls as they are */
 const HEIGHT_TOLERANCE_METERS = 0.25;
 
@@ -56,7 +61,9 @@ type WallSpec = {
   color: string;
   opacity: number;
   height: number;
-  /** least width on screen, CSS pixels */
+  /** thickness in metres */
+  thickness: number;
+  /** least thickness on screen, CSS pixels */
   width: number;
 };
 
@@ -123,63 +130,62 @@ const densify = (line: Line): Line => {
 };
 
 const WALL_VERTEX = /* glsl */ `
+/** horizontal unit vector from the line to this side of the wall */
+attribute vec3 aSide;
+/** 0 at the buried foot, 1 at the top */
 attribute float aRise;
-/** the other end of this post: the top for a foot vertex, the foot for a top */
-attribute vec3 aOther;
-/** the same end of the neighbouring post */
-attribute vec3 aNeighbor;
-/** 1 when the neighbour is the next post, -1 when it is the previous one */
-attribute float aNeighborSign;
-/** drawing buffer size in device pixels */
-uniform vec2 uViewport;
-/** least wall width on screen in device pixels */
+/** 1 for the top surface, 0 for the sides */
+attribute float aTop;
+/** half the thickness in metres */
+uniform float uHalfThickness;
+/** drawing buffer width in device pixels */
+uniform float uViewportWidth;
+/** least thickness on screen in device pixels */
 uniform float uWidth;
 varying float vRise;
-
-vec4 toClip(vec3 p) {
-  return projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}
+varying float vTop;
 
 void main() {
   vRise = aRise;
-  vec4 clip = toClip(position);
-  vec4 other = toClip(aOther);
-  vec4 neighbor = toClip(aNeighbor);
-  if (uWidth > 0.0 && clip.w > 0.0 && other.w > 0.0 && neighbor.w > 0.0) {
-    vec2 half_ = uViewport * 0.5;
-    vec2 here = clip.xy / clip.w * half_;
-    vec2 along = (neighbor.xy / neighbor.w * half_ - here) * aNeighborSign;
-    if (dot(along, along) > 1e-8) {
-      along = normalize(along);
-      vec2 across = vec2(-along.y, along.x);
-      // foot to top on screen; across points the same way, so the top moves
-      // up and the foot down instead of the wall twisting
-      vec2 rise = (other.xy / other.w * half_ - here) * (aRise > 0.5 ? -1.0 : 1.0);
-      if (dot(across, rise) < 0.0) across = -across;
-      float side = aRise > 0.5 ? 0.5 : -0.5;
-      clip.xy += across * side * uWidth / half_ * clip.w;
-    }
+  vTop = aTop;
+  float halfThickness = uHalfThickness;
+  vec4 center = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  if (uWidth > 0.0 && center.w > 0.0) {
+    // metres per device pixel at this depth, the same in every direction,
+    // so the widening follows the distance and never the viewing angle
+    float metersPerPixel = 2.0 * center.w / (projectionMatrix[0][0] * uViewportWidth);
+    halfThickness = max(halfThickness, 0.5 * uWidth * metersPerPixel);
   }
-  gl_Position = clip;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + aSide * halfThickness, 1.0);
 }`;
 
 const WALL_FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
+/** where the ground is on the side, as a share of foot to top */
+uniform float uGround;
 varying float vRise;
+varying float vTop;
 void main() {
-  // full strength up to half the height, so the band reads from far away
-  // and above a wood or a roof; fades linearly to nothing at the top
-  float fade = 1.0 - clamp((vRise - 0.5) * 2.0, 0.0, 1.0);
-  gl_FragColor = vec4(uColor, uOpacity * fade);
+  if (vTop > 0.5) {
+    gl_FragColor = vec4(uColor, min(1.0, uOpacity * 1.2));
+    return;
+  }
+  // glass sides: strongest at the ground, lighter and clearer upwards
+  float up = clamp((vRise - uGround) / (1.0 - uGround), 0.0, 1.0);
+  gl_FragColor = vec4(mix(uColor, vec3(1.0), up * 0.2), uOpacity * mix(0.72, 0.26, up));
 }`;
 
-const createWallMaterial = (color: string, opacity: number) =>
+const createWallMaterial = (spec: WallSpec) =>
   new THREE.ShaderMaterial({
     uniforms: {
-      uColor: { value: new THREE.Color(color) },
-      uOpacity: { value: opacity },
-      uViewport: { value: new THREE.Vector2(1, 1) },
+      uColor: { value: new THREE.Color(spec.color) },
+      uOpacity: { value: spec.opacity },
+      uGround: {
+        value: FOOT_DEPTH_METERS / (FOOT_DEPTH_METERS + spec.height),
+      },
+      uHalfThickness: { value: spec.thickness / 2 },
+      uViewportWidth: { value: 1 },
       uWidth: { value: 0 },
     },
     vertexShader: WALL_VERTEX,
@@ -227,10 +233,7 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
       const pixelRatio = map.getPixelRatio();
       for (const wall of walls.values()) {
         const uniforms = wall.mesh.material.uniforms;
-        (uniforms.uViewport.value as THREE.Vector2).set(
-          canvas.width,
-          canvas.height
-        );
+        uniforms.uViewportWidth.value = canvas.width;
         uniforms.uWidth.value = wall.spec.width * pixelRatio;
       }
       renderer.render(root, frame.renderCamera);
@@ -241,13 +244,17 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
     },
   };
 
-  /** the wall's triangles in the runtime frame: x east, y up, z south */
+  /**
+   * The wall's triangles in the runtime frame (x east, y up, z south): per
+   * post a foot and a top on the line, pushed to either side by the shader
+   * along `aSide`. Each pair of posts gives two sides and the top surface;
+   * a line that is not closed also gets a cap at both ends.
+   */
   const buildGeometry = (wall: Wall): THREE.BufferGeometry => {
     const positions: number[] = [];
-    const others: number[] = [];
-    const neighbors: number[] = [];
-    const neighborSigns: number[] = [];
+    const sides: number[] = [];
     const rises: number[] = [];
+    const tops: number[] = [];
     const indices: number[] = [];
     const toFrame = (lng: number, lat: number, altitude: number) => {
       const point = MercatorCoordinate.fromLngLat({ lng, lat }, altitude);
@@ -257,10 +264,21 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
         (point.y - origin!.y) / meterScale,
       ];
     };
+    const vertex = (
+      position: number[],
+      side: number[],
+      rise: number,
+      top: number
+    ) => {
+      positions.push(...position);
+      sides.push(...side);
+      rises.push(rise);
+      tops.push(top);
+      return positions.length / 3 - 1;
+    };
     wall.lines.forEach((line, lineIndex) => {
       if (line.length < 2) return;
       const heights = wall.heights[lineIndex] ?? [];
-      // the fade starts at the ground, not at the buried foot
       const posts = line.map(([lng, lat], index) => {
         const ground = heights[index] ?? 0;
         return {
@@ -268,32 +286,50 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
           top: toFrame(lng, lat, ground + wall.spec.height),
         };
       });
-      const first = positions.length / 3;
-      posts.forEach((post, index) => {
-        const last = index === posts.length - 1;
-        const neighbor = posts[last ? index - 1 : index + 1];
-        const sign = last ? -1 : 1;
-        positions.push(...post.foot, ...post.top);
-        others.push(...post.top, ...post.foot);
-        neighbors.push(...neighbor.foot, ...neighbor.top);
-        neighborSigns.push(sign, sign);
-        rises.push(0, 1);
-        if (index > 0) {
-          const a = first + (index - 1) * 2;
-          const b = a + 2;
-          indices.push(a, b, a + 1, a + 1, b, b + 1);
-        }
+      const [firstLng, firstLat] = line[0];
+      const [lastLng, lastLat] = line[line.length - 1];
+      const closed = firstLng === lastLng && firstLat === lastLat;
+      // per post: left foot, left top, right foot, right top, left and
+      // right top again for the top surface (own vertices, own shading)
+      const rings = posts.map((post, index) => {
+        let previous = posts[Math.max(0, index - 1)];
+        let next = posts[Math.min(posts.length - 1, index + 1)];
+        if (closed && index === 0) previous = posts[posts.length - 2];
+        if (closed && index === posts.length - 1) next = posts[1];
+        const dx = next.foot[0] - previous.foot[0];
+        const dz = next.foot[2] - previous.foot[2];
+        const length = Math.hypot(dx, dz) || 1;
+        const left = [-dz / length, 0, dx / length];
+        const right = [dz / length, 0, -dx / length];
+        return [
+          vertex(post.foot, left, 0, 0),
+          vertex(post.top, left, 1, 0),
+          vertex(post.foot, right, 0, 0),
+          vertex(post.top, right, 1, 0),
+          vertex(post.top, left, 1, 1),
+          vertex(post.top, right, 1, 1),
+        ];
       });
+      const quad = (a: number, b: number, c: number, d: number) =>
+        indices.push(a, b, c, c, b, d);
+      for (let index = 1; index < rings.length; index++) {
+        const p = rings[index - 1];
+        const q = rings[index];
+        quad(p[0], q[0], p[1], q[1]); // left side
+        quad(p[2], q[2], p[3], q[3]); // right side
+        quad(p[4], q[4], p[5], q[5]); // top
+      }
+      if (!closed) {
+        for (const ring of [rings[0], rings[rings.length - 1]]) {
+          quad(ring[0], ring[2], ring[1], ring[3]);
+        }
+      }
     });
     return new THREE.BufferGeometry()
       .setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
-      .setAttribute("aOther", new THREE.Float32BufferAttribute(others, 3))
-      .setAttribute("aNeighbor", new THREE.Float32BufferAttribute(neighbors, 3))
-      .setAttribute(
-        "aNeighborSign",
-        new THREE.Float32BufferAttribute(neighborSigns, 1)
-      )
+      .setAttribute("aSide", new THREE.Float32BufferAttribute(sides, 3))
       .setAttribute("aRise", new THREE.Float32BufferAttribute(rises, 1))
+      .setAttribute("aTop", new THREE.Float32BufferAttribute(tops, 1))
       .setIndex(indices);
   };
 
@@ -356,7 +392,7 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
     }
     const mesh = new THREE.Mesh(
       new THREE.BufferGeometry(),
-      createWallMaterial(spec.color, spec.opacity)
+      createWallMaterial(spec)
     );
     mesh.frustumCulled = false;
     const fixed = lines.every((line) =>
@@ -432,6 +468,10 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
           metadata?.[MESH_WALL_HEIGHT_METADATA_KEY],
           DEFAULT_WALL_HEIGHT_METERS
         ),
+        thickness: paintNumber(
+          metadata?.[MESH_WALL_THICKNESS_METADATA_KEY],
+          DEFAULT_WALL_THICKNESS_METERS
+        ),
         width: paintNumber(
           metadata?.[MESH_WALL_WIDTH_METADATA_KEY],
           DEFAULT_WALL_WIDTH_PIXELS
@@ -446,6 +486,7 @@ export function startMeshLineWalls(map: MaplibreMap): MeshLineWalls {
     a.color === b.color &&
     a.opacity === b.opacity &&
     a.height === b.height &&
+    a.thickness === b.thickness &&
     a.width === b.width;
 
   const sync = () => {
