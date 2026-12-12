@@ -126,6 +126,7 @@ import {
 } from "../lib/style-composition/tileset-ground-shadows";
 import { PointCloudLayerManager } from "./PointCloudLayerManager";
 import { PointCloudElevatedSymbolsManager } from "./PointCloudElevatedSymbolsManager";
+import { MeshLineWallManager } from "./MeshLineWallManager";
 import {
   POINTCLOUD_RENDER_MODE,
   readPointCloudLayerConfig,
@@ -3023,6 +3024,8 @@ export const LibreMap = ({
         />
       )}
       <SharedThreeTilesLayerManager layers={threeTilesLayers} />
+      {/* Line layers standing as walls in the 3D view, see MeshLineWallManager */}
+      <MeshLineWallManager />
     </>
   );
 };

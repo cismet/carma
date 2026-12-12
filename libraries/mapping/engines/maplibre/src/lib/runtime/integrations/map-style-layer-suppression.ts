@@ -127,6 +127,29 @@ const ELEVATION_HINT =
 export const isMapStyleContourLineLayer = (layer: RuntimeStyleLayer): boolean =>
   layer.type === "line" && ELEVATION_HINT.test(getLayerHintSignature(layer));
 
+/** Layer metadata key: how a line layer shows on a textured mesh. */
+export const MESH_LINE_METADATA_KEY = "carma:meshLine";
+/** Layer metadata key: the height of a `wall` in metres above the terrain. */
+export const MESH_WALL_HEIGHT_METADATA_KEY = "carma:wallHeight";
+/**
+ * Layer metadata key: the least width of a `wall` on screen in CSS pixels.
+ * Seen from above or from far away the wall would shrink to a hairline.
+ */
+export const MESH_WALL_WIDTH_METADATA_KEY = "carma:wallWidth";
+
+/**
+ * `wall`: the line stands on the terrain as a translucent band, solid in its
+ * lower half and fading above, hidden by what stands in front of it. The flat line stays hidden on
+ * the mesh like every other line; in 2D it draws as usual.
+ */
+export type MeshLineMode = "wall";
+
+/** The mesh mode a style asked for this layer; undefined: hidden on the mesh. */
+export const getMapStyleMeshLineMode = (
+  layer: RuntimeStyleLayer
+): MeshLineMode | undefined =>
+  layer.metadata?.[MESH_LINE_METADATA_KEY] === "wall" ? "wall" : undefined;
+
 /** Contour and spot-height labels: sun colored without a halo on the mesh. */
 export const isMapStyleElevationLabelLayer = (
   layer: RuntimeStyleLayer
