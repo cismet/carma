@@ -7,6 +7,7 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 
 import { carma } from "@carma-api";
 import {
+  ensureTemporal,
   isAvailable,
   type Availability,
   type AvailabilityContext,
@@ -719,14 +720,18 @@ export const addonRegistry: {
   },
   shadowSimulation: {
     Component: lazyAddon(() =>
-      import("../addons/ShadowSimulation").then((m) => m.ShadowSimulation)
+      ensureTemporal()
+        .then(() => import("../addons/ShadowSimulation"))
+        .then((m) => m.ShadowSimulation)
     ),
     targetPlacement: ADDON_TARGET_PLACEMENT.SECONDARY_VIEW,
     provides: ["shadowSimulation", "shadowDate"],
   },
   shadowTexture: {
     Component: lazyAddon(() =>
-      import("../addons/ShadowTexture").then((m) => m.ShadowTexture)
+      ensureTemporal()
+        .then(() => import("../addons/ShadowTexture"))
+        .then((m) => m.ShadowTexture)
     ),
     targetPlacement: ADDON_TARGET_PLACEMENT.SECONDARY_VIEW,
     provides: [
