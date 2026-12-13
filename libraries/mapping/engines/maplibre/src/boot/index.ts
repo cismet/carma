@@ -15,14 +15,18 @@
  *   it started with. The next start reads it, so the boot map shows the
  *   background the user chose, not only the built-in default.
  *
- * This module may import nothing but `maplibre-gl`: the entry loads it before
- * the app and every import here is on the path to the first map.
+ * This module may import nothing but `maplibre-gl` and the tileset runtime
+ * loaders (which hold only dynamic imports): the entry loads it before the app
+ * and every static import here is on the path to the first map.
  */
 import maplibregl from "maplibre-gl";
-import type {
-  SourceSpecification,
-  StyleSpecification,
-} from "maplibre-gl";
+import type { SourceSpecification, StyleSpecification } from "maplibre-gl";
+
+/**
+ * Starts loading the tileset runtimes during boot, for an entry that knows the
+ * map opens in 3D; the app's layer managers then find them loaded.
+ */
+export { preloadTilesRuntimes } from "../lib/runtime/integrations/tiles-runtime-loaders";
 
 /** camera in MapLibre's convention (512px tiles) */
 export interface BootMapView {
@@ -47,7 +51,10 @@ export interface StartBootMapOptions {
   /** app-scoped localStorage key; the route is appended */
   hintKey: string;
   /** used when no hint is stored for the route yet (first visit) */
-  fallback?: { routes: string[]; hint: BootMapHint & { defaultView: BootMapView } };
+  fallback?: {
+    routes: string[];
+    hint: BootMapHint & { defaultView: BootMapView };
+  };
   /** routes that never get a boot map, e.g. a projector output */
   skipRoutes?: string[];
   /** the first frame with tiles is on screen */
@@ -109,7 +116,12 @@ const isHttpUrl = (url: unknown) =>
 
 /** a hint is only usable if the boot map can fetch everything without the app's protocols */
 const isBootable = (style: StyleSpecification): boolean => {
-  if (style.sprite !== undefined && typeof style.sprite === "string" && !isHttpUrl(style.sprite)) return false;
+  if (
+    style.sprite !== undefined &&
+    typeof style.sprite === "string" &&
+    !isHttpUrl(style.sprite)
+  )
+    return false;
   if (style.glyphs !== undefined && !isHttpUrl(style.glyphs)) return false;
   return Object.values(style.sources).every((source: SourceSpecification) => {
     if ("tiles" in source && source.tiles) return source.tiles.every(isHttpUrl);
