@@ -1,0 +1,355 @@
+/**
+ * The boot map: a bare MapLibre map with only the background, shown while the
+ * app's own bundle still loads, so the user sees a map within a few hundred
+ * milliseconds instead of after the whole app has started.
+ *
+ * - The app's entry calls `startBootMap` before it imports the app. The map
+ *   sits in a fixed element at the start of `<body>`, so the app's DOM paints
+ *   over it; the app map's canvas stays transparent where it has not drawn
+ *   yet, so the boot map shows through until the app map has its own tiles.
+ * - `LibreMap` calls `handOverBootMap` with its map. Once that map has loaded
+ *   the same background sources, the boot map is removed. The tile urls are
+ *   the same, so the app map takes them from the http cache.
+ * - `LibreMap` writes a hint per route (`writeBootMapHint`): the background
+ *   style it built and, for pages opened without a view in the url, the view
+ *   it started with. The next start reads it, so the boot map shows the
+ *   background the user chose, not only the built-in default.
+ *
+ * This module may import nothing but `maplibre-gl`: the entry loads it before
+ * the app and every import here is on the path to the first map.
+ */
+import maplibregl from "maplibre-gl";
+import type {
+  SourceSpecification,
+  StyleSpecification,
+} from "maplibre-gl";
+
+/** camera in MapLibre's convention (512px tiles) */
+export interface BootMapView {
+  center: [number, number];
+  zoom: number;
+  bearing?: number;
+  pitch?: number;
+}
+
+export interface BootMapHint {
+  style: StyleSpecification;
+  canvasColor?: string;
+  /** the view the app started with when the url carried none */
+  defaultView?: BootMapView;
+}
+
+interface StoredHint extends BootMapHint {
+  v: number;
+}
+
+export interface StartBootMapOptions {
+  /** app-scoped localStorage key; the route is appended */
+  hintKey: string;
+  /** used when no hint is stored for the route yet (first visit) */
+  fallback?: { routes: string[]; hint: BootMapHint & { defaultView: BootMapView } };
+  /** routes that never get a boot map, e.g. a projector output */
+  skipRoutes?: string[];
+  /** the first frame with tiles is on screen */
+  onFirstTile?: () => void;
+  /** remove the boot map after this long even without a hand-over */
+  maxLifetimeMs?: number;
+}
+
+const HINT_VERSION = 1;
+const MAX_HINT_CHARS = 250_000;
+const BOOT_CONTAINER_ID = "carma-boot-map";
+
+interface BootState {
+  map: maplibregl.Map;
+  container: HTMLElement;
+  sourceTiles: Map<string, string>;
+  timeout: number;
+  released: boolean;
+  /** undoes what the hand-over set up on the app map */
+  onRelease?: () => void;
+}
+
+let boot: BootState | null = null;
+const pendingHints = new Map<string, Partial<StoredHint>>();
+/** whether the page was opened without a view in the url, see `writeBootMapHint` */
+let startedWithoutHashView: boolean | undefined;
+
+/** the route of a hash router url: `#/gesundheit?lat=..` is `/gesundheit` */
+export const bootMapRoute = (hash = window.location.hash): string =>
+  hash.replace(/^#/, "").split("?")[0] || "/";
+
+const storageKey = (hintKey: string, route: string) => `${hintKey}:${route}`;
+
+const hashParams = (): URLSearchParams =>
+  new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+
+/** the view in the url, with the same aliases and zoom convention as LibreMap */
+const readHashView = (): BootMapView | null => {
+  const params = hashParams();
+  const lat = parseFloat(params.get("lat") ?? "");
+  const lng = parseFloat(params.get("lng") ?? "");
+  const zoom = parseFloat(params.get("zoom") ?? "");
+  if (![lat, lng, zoom].every(Number.isFinite)) return null;
+  const angle = (alias: string, name: string) => {
+    const value = parseFloat(params.get(alias) ?? params.get(name) ?? "");
+    return Number.isFinite(value) ? value : 0;
+  };
+  return {
+    center: [lng, lat],
+    // the url keeps the 256px tile zoom of the leaflet days
+    zoom: zoom - 1,
+    bearing: angle("b", "bearing"),
+    pitch: angle("p", "pitch"),
+  };
+};
+
+const isHttpUrl = (url: unknown) =>
+  typeof url === "string" && /^https?:\/\//.test(url);
+
+/** a hint is only usable if the boot map can fetch everything without the app's protocols */
+const isBootable = (style: StyleSpecification): boolean => {
+  if (style.sprite !== undefined && typeof style.sprite === "string" && !isHttpUrl(style.sprite)) return false;
+  if (style.glyphs !== undefined && !isHttpUrl(style.glyphs)) return false;
+  return Object.values(style.sources).every((source: SourceSpecification) => {
+    if ("tiles" in source && source.tiles) return source.tiles.every(isHttpUrl);
+    if ("url" in source && source.url) return isHttpUrl(source.url);
+    return source.type === "geojson" ? false : true;
+  });
+};
+
+const readHint = (hintKey: string, route: string): StoredHint | null => {
+  try {
+    const raw = window.localStorage.getItem(storageKey(hintKey, route));
+    if (!raw) return null;
+    const hint = JSON.parse(raw) as StoredHint;
+    return hint.v === HINT_VERSION && hint.style ? hint : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Store what the boot map of the current route should show next time. The
+ * default view is only kept from a start without a view in the url: that is
+ * the view a plain link opens, and a shared link's view must not replace it.
+ */
+export const writeBootMapHint = (
+  hintKey: string,
+  hint: Partial<BootMapHint>
+): void => {
+  try {
+    const route = bootMapRoute();
+    const key = storageKey(hintKey, route);
+    const previous = pendingHints.get(key) ?? readHint(hintKey, route);
+    const { defaultView, ...rest } = hint;
+    const next: Partial<StoredHint> = {
+      ...previous,
+      ...rest,
+      v: HINT_VERSION,
+      ...(defaultView && startedWithoutHashView ? { defaultView } : {}),
+    };
+    if (!next.style) {
+      // the view arrives before the style when the map is created first
+      pendingHints.set(key, next);
+      return;
+    }
+    pendingHints.delete(key);
+    if (!isBootable(next.style)) {
+      window.localStorage.removeItem(key);
+      return;
+    }
+    const raw = JSON.stringify(next);
+    if (raw.length > MAX_HINT_CHARS) {
+      window.localStorage.removeItem(key);
+      return;
+    }
+    window.localStorage.setItem(key, raw);
+  } catch {
+    // storage full or blocked: the next start simply has no boot map
+  }
+};
+
+/**
+ * The part of a composed style that makes up the base map: the source-less
+ * layers (a background color) and the layers drawn from the sources that the
+ * bottom layer of the stack owns. Returns undefined when the bottom layer owns
+ * no source.
+ */
+export const extractBaseMapStyle = (
+  style: StyleSpecification,
+  baseSourceIds: string[]
+): StyleSpecification | undefined => {
+  const ids = new Set(baseSourceIds.filter((id) => id in style.sources));
+  if (ids.size === 0) return undefined;
+  const sources: StyleSpecification["sources"] = {};
+  for (const id of ids) sources[id] = style.sources[id];
+  const layers = style.layers.filter((layer) =>
+    "source" in layer ? ids.has(layer.source) : layer.type === "background"
+  );
+  // sprite and glyphs are requests the boot map only needs for symbols
+  const symbols = layers.some((layer) => layer.type === "symbol");
+  return {
+    version: 8,
+    ...(symbols && style.glyphs ? { glyphs: style.glyphs } : {}),
+    ...(symbols && style.sprite ? { sprite: style.sprite } : {}),
+    sources,
+    layers,
+  };
+};
+
+const tilesOf = (source: SourceSpecification): string | undefined => {
+  if ("tiles" in source && source.tiles?.length) return source.tiles.join("|");
+  if ("url" in source && source.url) return source.url;
+  return undefined;
+};
+
+export const releaseBootMap = (): void => {
+  if (!boot || boot.released) return;
+  boot.released = true;
+  window.clearTimeout(boot.timeout);
+  const { map, container, onRelease } = boot;
+  boot = null;
+  onRelease?.();
+  performance.mark("carma:boot-map:released");
+  // a frame later, so the app map's frame that covers it is on screen first
+  requestAnimationFrame(() => {
+    map.remove();
+    container.remove();
+  });
+};
+
+/**
+ * Show the boot map for the current route. Returns false when there is
+ * nothing to show (route skipped, no hint and no fallback, no WebGL).
+ */
+export const startBootMap = (options: StartBootMapOptions): boolean => {
+  const hashView = readHashView();
+  startedWithoutHashView = hashView === null;
+  const route = bootMapRoute();
+  if (boot || options.skipRoutes?.includes(route)) return false;
+
+  const fallback = options.fallback?.routes.includes(route)
+    ? options.fallback.hint
+    : undefined;
+  const hint = readHint(options.hintKey, route) ?? fallback;
+  if (!hint || !isBootable(hint.style)) return false;
+  const view = hashView ?? hint.defaultView ?? fallback?.defaultView;
+  if (!view) return false;
+
+  const container = document.createElement("div");
+  container.id = BOOT_CONTAINER_ID;
+  container.setAttribute("aria-hidden", "true");
+  Object.assign(container.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "0",
+    pointerEvents: "none",
+    backgroundColor: hint.canvasColor ?? "",
+  });
+  document.body.prepend(container);
+
+  let map: maplibregl.Map;
+  try {
+    map = new maplibregl.Map({
+      container,
+      style: hint.style,
+      center: view.center,
+      zoom: view.zoom,
+      bearing: view.bearing ?? 0,
+      pitch: view.pitch ?? 0,
+      interactive: false,
+      attributionControl: false,
+    });
+  } catch (error) {
+    console.debug("[BOOT MAP] not shown:", error);
+    container.remove();
+    return false;
+  }
+
+  performance.mark("carma:boot-map:constructed");
+  const onData = (e: maplibregl.MapDataEvent) => {
+    if (e.dataType !== "source" || !("tile" in e) || !e.tile) return;
+    map.off("data", onData);
+    map.once("render", () => {
+      performance.mark("carma:boot-map:first-tile");
+      options.onFirstTile?.();
+    });
+  };
+  map.on("data", onData);
+  // a missing tile or style resource is the app map's business to report
+  map.on("error", () => undefined);
+
+  const sourceTiles = new Map<string, string>();
+  for (const [id, source] of Object.entries(hint.style.sources)) {
+    const tiles = tilesOf(source);
+    if (tiles) sourceTiles.set(id, tiles);
+  }
+
+  boot = {
+    map,
+    container,
+    sourceTiles,
+    released: false,
+    timeout: window.setTimeout(releaseBootMap, options.maxLifetimeMs ?? 20000),
+  };
+  return true;
+};
+
+/** the boot map is still on screen */
+export const isBootMapActive = (): boolean => boot !== null;
+
+/** MapLibre's default `raster-fade-duration`, plus a frame */
+const RASTER_FADE_MS = 350;
+
+/**
+ * Let `appMap` take over from the boot map. Its canvas stays hidden until
+ * then, since the app's first frames show the bare background color before
+ * the tiles come in. It takes over once it has loaded every base map source
+ * the two share and the tiles have faded in; at its first idle when they
+ * share none (another base map was chosen meanwhile); and at once when the
+ * user moves the map, since the boot map would show the old view underneath.
+ */
+export const handOverBootMap = (appMap: maplibregl.Map): void => {
+  if (!boot) return;
+  const { sourceTiles } = boot;
+  const canvas = appMap.getCanvas();
+  canvas.style.visibility = "hidden";
+  let fadeTimer: number | undefined;
+
+  const sharedLoaded = () => {
+    let shared = 0;
+    for (const [id, tiles] of sourceTiles) {
+      const source = appMap.getSource(id);
+      if (!source) continue;
+      const serialized = source.serialize() as SourceSpecification | undefined;
+      if (!serialized || tilesOf(serialized) !== tiles) continue;
+      shared++;
+      if (!appMap.isSourceLoaded(id)) return false;
+    }
+    return shared > 0;
+  };
+
+  boot.onRelease = () => {
+    appMap.off("render", onRender);
+    appMap.off("idle", releaseBootMap);
+    appMap.off("movestart", onMoveStart);
+    appMap.off("remove", releaseBootMap);
+    window.clearTimeout(fadeTimer);
+    canvas.style.visibility = "";
+  };
+  const onRender = () => {
+    if (!boot) return;
+    if (fadeTimer === undefined && appMap.isStyleLoaded() && sharedLoaded()) {
+      performance.mark("carma:boot-map:handover-start");
+      fadeTimer = window.setTimeout(releaseBootMap, RASTER_FADE_MS);
+    }
+  };
+  const onMoveStart = (e: { originalEvent?: unknown }) => {
+    if (e.originalEvent) releaseBootMap();
+  };
+  appMap.on("render", onRender);
+  appMap.on("idle", releaseBootMap);
+  appMap.on("movestart", onMoveStart);
+  appMap.on("remove", releaseBootMap);
+};
