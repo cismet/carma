@@ -24,41 +24,17 @@ const SKIP_ROUTES = [
 
 /**
  * The boot map of a first visit to the plain geoportal, before the map has
- * stored a hint of its own: the default base map ("amtlich", spw2_light over
- * the map background color) at the default view. Taken from the hint the map
- * writes for `/` with a fresh storage. If the defaults change and this is not
- * updated, a first visit shows the old base map for a moment and the app map
- * replaces it; from the second visit on the stored hint is used.
+ * stored a hint of its own: the light variant of the default base map (the
+ * vector Stadtplan without its ALKIS sources, built by the tiling pipeline
+ * next to `stadtplan/style.json`, which names it as its `bootStyle`) at the
+ * default view. The app map draws the full Stadtplan over it. If the default
+ * base map changes and this is not updated, a first visit shows the old one
+ * for a moment; from the second visit on the stored hint is used.
  */
 const FIRST_VISIT_BOOT_MAP: NonNullable<StartBootMapOptions["fallback"]> = {
   routes: ["/"],
   hint: {
-    style: {
-      version: 8,
-      sources: {
-        "source-amtlich": {
-          type: "raster",
-          tiles: [
-            "https://geodaten.metropoleruhr.de/spw2?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=spw2_light&STYLE=default&FORMAT=image/png&TILEMATRIXSET=webmercator_hq&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
-          ],
-          tileSize: 256,
-          maxzoom: 22,
-        },
-      },
-      layers: [
-        {
-          id: "__carma-background",
-          type: "background",
-          paint: { "background-color": "#d8dde3" },
-        },
-        {
-          id: "amtlich",
-          type: "raster",
-          source: "source-amtlich",
-          paint: { "raster-opacity": 0.9 },
-        },
-      ],
-    },
+    style: "https://tiles.cismet.de/stadtplan/boot.style.json",
     defaultView: { center: [7.20028, 51.27174], zoom: 12 },
   },
 };
