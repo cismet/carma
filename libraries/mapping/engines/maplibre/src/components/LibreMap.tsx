@@ -2117,13 +2117,15 @@ export const LibreMap = ({
 
           // what the boot map of the next page load shows: the bottom layer
           // of the stack, see `boot/index.ts`
+          // (or the light variant its style names for that, by url)
           if (bootMapHintKeyRef.current) {
             const baseCarmaLayerId = effectiveLayers[0]?.carmaLayerId;
-            const baseMapStyle = extractBaseMapStyle(
-              style,
-              layerSources.find((r) => r.carmaLayerId === baseCarmaLayerId)
-                ?.sourceIds ?? []
+            const baseSources = layerSources.find(
+              (r) => r.carmaLayerId === baseCarmaLayerId
             );
+            const baseMapStyle =
+              baseSources?.bootStyle ??
+              extractBaseMapStyle(style, baseSources?.sourceIds ?? []);
             if (baseMapStyle) {
               writeBootMapHint(bootMapHintKeyRef.current, {
                 style: baseMapStyle,

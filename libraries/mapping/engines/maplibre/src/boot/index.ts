@@ -14,6 +14,10 @@
  *   style it built and, for pages opened without a view in the url, the view
  *   it started with. The next start reads it, so the boot map shows the
  *   background the user chose, not only the built-in default.
+ * - A heavy vector style can name a light variant for the boot map
+ *   (`metadata.carmaConf.bootStyle`); the hint then holds that style's url.
+ *   The boot map shows it until the app map has drawn the full style (its
+ *   first idle), then the app map fades in over it.
  *
  * This module may import nothing but `maplibre-gl` and the tileset runtime
  * loaders (which hold only dynamic imports): the entry loads it before the app
@@ -37,7 +41,8 @@ export interface BootMapView {
 }
 
 export interface BootMapHint {
-  style: StyleSpecification;
+  /** the background style, or the url of a light variant of it */
+  style: StyleSpecification | string;
   canvasColor?: string;
   /** the view the app started with when the url carried none */
   defaultView?: BootMapView;
@@ -70,7 +75,13 @@ const BOOT_CONTAINER_ID = "carma-boot-map";
 interface BootState {
   map: maplibregl.Map;
   container: HTMLElement;
-  sourceTiles: Map<string, string>;
+  /** `tilesOf` each source of the boot map's style, once it has loaded */
+  sourceTiles: Set<string>;
+  /**
+   * the boot map shows a light variant of the app's style (given by url):
+   * the app map has more to draw than the sources the two share
+   */
+  light: boolean;
   timeout: number;
   released: boolean;
   /** undoes what the hand-over set up on the app map */
@@ -115,7 +126,8 @@ const isHttpUrl = (url: unknown) =>
   typeof url === "string" && /^https?:\/\//.test(url);
 
 /** a hint is only usable if the boot map can fetch everything without the app's protocols */
-const isBootable = (style: StyleSpecification): boolean => {
+const isBootable = (style: StyleSpecification | string): boolean => {
+  if (typeof style === "string") return isHttpUrl(style);
   if (
     style.sprite !== undefined &&
     typeof style.sprite === "string" &&
@@ -210,6 +222,7 @@ export const extractBaseMapStyle = (
   };
 };
 
+/** what identifies a source across the two maps: the app map renames sources */
 const tilesOf = (source: SourceSpecification): string | undefined => {
   if ("tiles" in source && source.tiles?.length) return source.tiles.join("|");
   if ("url" in source && source.url) return source.url;
@@ -266,15 +279,17 @@ export const releaseBootMap = (): void => {
   if (!boot || boot.released) return;
   boot.released = true;
   window.clearTimeout(boot.timeout);
-  const { map, container, onRelease } = boot;
+  const { map, container, onRelease, light } = boot;
   boot = null;
   onRelease?.();
   performance.mark("carma:boot-map:released");
-  // a frame later, so the app map's frame that covers it is on screen first
-  requestAnimationFrame(() => {
+  const remove = () => {
     map.remove();
     container.remove();
-  });
+  };
+  // once the app map's frame that covers it is on screen (or has faded in)
+  if (light) window.setTimeout(remove, LIGHT_FADE_MS + 50);
+  else requestAnimationFrame(remove);
 };
 
 /**
@@ -311,7 +326,10 @@ export const startBootMap = (options: StartBootMapOptions): boolean => {
   try {
     map = new maplibregl.Map({
       container,
-      style: withoutRasterFade(hint.style),
+      style:
+        typeof hint.style === "string"
+          ? hint.style
+          : withoutRasterFade(hint.style),
       center: view.center,
       zoom: view.zoom,
       bearing: view.bearing ?? 0,
@@ -342,16 +360,20 @@ export const startBootMap = (options: StartBootMapOptions): boolean => {
     settle();
   });
 
-  const sourceTiles = new Map<string, string>();
-  for (const [id, source] of Object.entries(hint.style.sources)) {
-    const tiles = tilesOf(source);
-    if (tiles) sourceTiles.set(id, tiles);
-  }
+  // read from the loaded style, which also covers a style given by url
+  const sourceTiles = new Set<string>();
+  map.once("style.load", () => {
+    for (const source of Object.values(map.getStyle().sources)) {
+      const tiles = tilesOf(source);
+      if (tiles) sourceTiles.add(tiles);
+    }
+  });
 
   boot = {
     map,
     container,
     sourceTiles,
+    light: typeof hint.style === "string",
     released: false,
     timeout: window.setTimeout(releaseBootMap, options.maxLifetimeMs ?? 20000),
   };
@@ -363,14 +385,18 @@ export const isBootMapActive = (): boolean => boot !== null;
 
 /** MapLibre's default `raster-fade-duration`, plus a frame */
 const RASTER_FADE_MS = 350;
+/** the app map fading in over a light boot map */
+const LIGHT_FADE_MS = 400;
 
 /**
  * Let `appMap` take over from the boot map. Its canvas stays hidden until
  * then, since the app's first frames show the bare background color before
  * the tiles come in. It takes over once it has loaded every base map source
  * the two share and the tiles have faded in; at its first idle when they
- * share none (another base map was chosen meanwhile); and at once when the
- * user moves the map, since the boot map would show the old view underneath.
+ * share none (another base map was chosen meanwhile) or when the boot map
+ * shows a light variant of the app's style, fading in over it; and at once
+ * when the user moves the map, since the boot map would show the old view
+ * underneath.
  */
 export const handOverBootMap = (appMap: maplibregl.Map): void => {
   if (!boot) return;
@@ -379,26 +405,45 @@ export const handOverBootMap = (appMap: maplibregl.Map): void => {
   canvas.style.visibility = "hidden";
   let fadeTimer: number | undefined;
 
+  // matched by tile url: the app map namespaces the source ids of a style
+  // (`stadtplan_vector::smarttiles_de`), the boot map keeps them as they are.
+  // `getStyle` serializes the whole style, so not on every frame.
+  let sharedIds: string[] | undefined;
+  const onStyleData = () => (sharedIds = undefined);
   const sharedLoaded = () => {
-    let shared = 0;
-    for (const [id, tiles] of sourceTiles) {
-      const source = appMap.getSource(id);
-      if (!source) continue;
-      const serialized = source.serialize() as SourceSpecification | undefined;
-      if (!serialized || tilesOf(serialized) !== tiles) continue;
-      shared++;
-      if (!appMap.isSourceLoaded(id)) return false;
-    }
-    return shared > 0;
+    // a boot style given by url may still be loading
+    if (sourceTiles.size === 0) return false;
+    sharedIds ??= Object.entries(appMap.getStyle().sources)
+      .filter(([, source]) => sourceTiles.has(tilesOf(source) ?? ""))
+      .map(([id]) => id);
+    return (
+      sharedIds.length > 0 && sharedIds.every((id) => appMap.isSourceLoaded(id))
+    );
   };
 
+  const { light } = boot;
   boot.onRelease = () => {
     appMap.off("render", onRender);
+    appMap.off("styledata", onStyleData);
     appMap.off("idle", releaseBootMap);
     appMap.off("movestart", onMoveStart);
     appMap.off("remove", releaseBootMap);
     window.clearTimeout(fadeTimer);
+    if (!light) {
+      canvas.style.visibility = "";
+      return;
+    }
+    // the full style differs from the light one: fade instead of a jump
+    canvas.style.opacity = "0";
     canvas.style.visibility = "";
+    requestAnimationFrame(() => {
+      canvas.style.transition = `opacity ${LIGHT_FADE_MS}ms ease-out`;
+      canvas.style.opacity = "1";
+      window.setTimeout(() => {
+        canvas.style.transition = "";
+        canvas.style.opacity = "";
+      }, LIGHT_FADE_MS + 50);
+    });
   };
   const onRender = () => {
     if (!boot) return;
@@ -410,7 +455,12 @@ export const handOverBootMap = (appMap: maplibregl.Map): void => {
   const onMoveStart = (e: { originalEvent?: unknown }) => {
     if (e.originalEvent) releaseBootMap();
   };
-  appMap.on("render", onRender);
+  // a light boot map stays until the app map has drawn everything: right
+  // after the shared sources it would still lack what the light style leaves out
+  if (!light) {
+    appMap.on("render", onRender);
+    appMap.on("styledata", onStyleData);
+  }
   appMap.on("idle", releaseBootMap);
   appMap.on("movestart", onMoveStart);
   appMap.on("remove", releaseBootMap);
