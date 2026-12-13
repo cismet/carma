@@ -8,12 +8,18 @@
  * Nothing else belongs here: every static import of this module is loaded
  * before the first map can show.
  */
-import { startBootMap } from "@carma-mapping/engines/maplibre/boot";
+import {
+  startBootMap,
+  whenBootMapSettled,
+} from "@carma-mapping/engines/maplibre/boot";
 
 import { bootMapOptions } from "./boot/boot-map-config";
 
-// requested first, so the app's chunks are on the wire while the boot map
-// sets itself up
-void import("./app-main");
+/**
+ * Starting the app blocks the main thread for several hundred milliseconds,
+ * so it waits until the boot map has drawn its view, at most this long.
+ */
+const APP_START_MAX_WAIT_MS = 1500;
 
 startBootMap(bootMapOptions);
+void whenBootMapSettled(APP_START_MAX_WAIT_MS).then(() => import("./app-main"));

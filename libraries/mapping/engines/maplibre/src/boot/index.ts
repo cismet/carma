@@ -204,7 +204,53 @@ const tilesOf = (source: SourceSpecification): string | undefined => {
   return undefined;
 };
 
+/**
+ * The boot map shows its tiles at once: a fade is drawn frame by frame, and
+ * the app's start that follows blocks those frames, which would leave the
+ * tiles half transparent until the app has started.
+ */
+const withoutRasterFade = (style: StyleSpecification): StyleSpecification => ({
+  ...style,
+  layers: style.layers.map((layer) =>
+    layer.type === "raster"
+      ? { ...layer, paint: { ...layer.paint, "raster-fade-duration": 0 } }
+      : layer
+  ),
+});
+
+let settled = false;
+const settleListeners: (() => void)[] = [];
+const settle = () => {
+  if (settled) return;
+  settled = true;
+  for (const listener of settleListeners.splice(0)) listener();
+};
+
+/**
+ * Resolves once the boot map has drawn every tile of its view (its first
+ * idle), after `maxWaitMs` at the latest, and at once when there is no boot
+ * map. The entry starts the app only then: evaluating the app's bundle blocks
+ * the main thread for several hundred milliseconds, and tiles that arrive
+ * meanwhile cannot be drawn.
+ */
+export const whenBootMapSettled = (maxWaitMs: number): Promise<void> =>
+  new Promise((resolve) => {
+    if (settled || !boot) {
+      resolve();
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      performance.mark("carma:boot-map:settle-timeout");
+      settle();
+    }, maxWaitMs);
+    settleListeners.push(() => {
+      window.clearTimeout(timeout);
+      resolve();
+    });
+  });
+
 export const releaseBootMap = (): void => {
+  settle();
   if (!boot || boot.released) return;
   boot.released = true;
   window.clearTimeout(boot.timeout);
@@ -253,7 +299,7 @@ export const startBootMap = (options: StartBootMapOptions): boolean => {
   try {
     map = new maplibregl.Map({
       container,
-      style: hint.style,
+      style: withoutRasterFade(hint.style),
       center: view.center,
       zoom: view.zoom,
       bearing: view.bearing ?? 0,
@@ -279,6 +325,10 @@ export const startBootMap = (options: StartBootMapOptions): boolean => {
   map.on("data", onData);
   // a missing tile or style resource is the app map's business to report
   map.on("error", () => undefined);
+  map.once("idle", () => {
+    performance.mark("carma:boot-map:first-idle");
+    settle();
+  });
 
   const sourceTiles = new Map<string, string>();
   for (const [id, source] of Object.entries(hint.style.sources)) {
