@@ -67,6 +67,9 @@
       "@carma-mapping/print-core/maplibre": [
         "libraries/mapping/print-core/src/lib/maplibre/index.ts"
       ],
+      "@carma-mapping/engines/maplibre/boot": [
+        "libraries/mapping/engines/maplibre/src/boot/index.ts"
+      ],
       "@carma-mapping/addons/attribution": [
         "libraries/mapping/addons/src/addons/Attribution/index.tsx"
       ],
