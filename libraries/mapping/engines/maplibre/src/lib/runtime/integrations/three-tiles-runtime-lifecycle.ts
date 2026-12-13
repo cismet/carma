@@ -93,6 +93,7 @@ export function createThreeTilesLifecycle(
     | "queuedThisTraversal"
     | "requestedErrorTarget"
     | "dracoLoader"
+    | "ktx2Lease"
     | "outlineColor"
     | "outlineOpacity"
     | "originLngLat"

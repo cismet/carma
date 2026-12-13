@@ -27,6 +27,11 @@ export {
   type TilesetSourcePluginContext,
   type TilesetSourcePluginFactory,
 } from "./lib/runtime/integrations/tileset-source-formats";
+export {
+  registerTilesetKtx2Loader,
+  type TilesetKtx2Lease,
+  type TilesetKtx2LoaderSource,
+} from "./lib/runtime/integrations/tileset-ktx2-textures";
 export type { TilesetCutout } from "./lib/runtime/integrations/three-tiles-runtime-cutout";
 export type {
   LibreMapProps,

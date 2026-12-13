@@ -37,6 +37,7 @@ import type {
 } from "./three-tiles-runtime-types";
 import { TilesViewFrustum } from "./three-tiles-runtime-vendor";
 import type { TilesCameraSet } from "./tiles-camera-set";
+import type { TilesetKtx2Lease } from "./tileset-ktx2-textures";
 import type { readTileDeviceProfile } from "./tile-device-profile";
 import type { createTileCameraDemand } from "../../core/tile-camera-demand";
 
@@ -53,6 +54,8 @@ export interface ThreeTilesRuntimeState {
   map: MaplibreMap | null;
   tiles: RuntimeTilesRenderer | null;
   dracoLoader: DRACOLoader | null;
+  /** Lease on the host's KTX2 transcoder, held while the renderer exists. */
+  ktx2Lease: TilesetKtx2Lease | null;
   tileDebugOverlay: ReturnType<typeof createThreeTilesDebugOverlay> | null;
   cameraSet: TilesCameraSet | null;
   tileCameraDemand: ReturnType<typeof createTileCameraDemand>;

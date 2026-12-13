@@ -122,6 +122,8 @@ export function disposeThreeTilesAttachment(
   runtimeState.extentFloorAuditPending = false;
   runtimeState.dracoLoader?.dispose();
   runtimeState.dracoLoader = null;
+  runtimeState.ktx2Lease?.release();
+  runtimeState.ktx2Lease = null;
   runtimeState.orientationGroup.clear();
   publishShadowCasterLoading(runtimeState, 1, false);
   runtimeState.map = null;

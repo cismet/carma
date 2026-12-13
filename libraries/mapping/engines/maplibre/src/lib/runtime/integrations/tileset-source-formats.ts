@@ -26,6 +26,12 @@ export type TilesetSourcePluginContext = {
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
   /** Metres added to every height, from the style. */
   heightOffset?: number;
+  /**
+   * The runtime's glTF loader reads KTX2 textures (`KHR_texture_basisu`). A
+   * reader whose source offers them next to JPEG or PNG should prefer them:
+   * they stay compressed on the GPU.
+   */
+  ktx2Textures: boolean;
 };
 
 /** Structurally a 3d-tiles-renderer plugin; registered before all others. */

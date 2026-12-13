@@ -4,7 +4,9 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { useFeatureFlags } from "@carma-providers/feature-flag";
 import {
+  registerTilesetKtx2Loader,
   registerTilesetSourceFormat,
+  type TilesetKtx2LoaderSource,
   type TilesetSourcePluginFactory,
 } from "@carma-mapping/engines/maplibre";
 import type { Positions } from "@carma-mapping/map-controls-layout";
@@ -437,6 +439,12 @@ type CagedMappingAddons = {
    * structurally against the engine's plugin factory.
    */
   createI3sTilesPlugin?: TilesetSourcePluginFactory;
+  /**
+   * Shared KTX2 / Basis transcoder for tile textures (cage
+   * `Ktx2Textures/ktx2-texture-loader.ts`), matched structurally against the
+   * engine's loader source.
+   */
+  acquireKtx2TextureLoader?: TilesetKtx2LoaderSource;
 };
 
 // Exact path rather than a wildcard: this is a single known entry point, and an
@@ -520,6 +528,14 @@ export const useCreateFlowLayer = (): typeof createFlowLayer =>
  */
 if (caged.createI3sTilesPlugin)
   registerTilesetSourceFormat("i3s", caged.createI3sTilesPlugin);
+
+/**
+ * Tilesets with KTX2 textures (glTF `KHR_texture_basisu`, also the I3S `ktx2`
+ * texture format) need a Basis transcoder, and that is caged as well: without
+ * cage, or with a cage from before KTX2 support, such tiles do not load and
+ * the I3S reader keeps to JPEG. Registered at module load like the reader.
+ */
+registerTilesetKtx2Loader(caged.acquireKtx2TextureLoader);
 
 /** Whether the caged implementations were compiled into this build. */
 export const isCagedAvailable = Boolean(cagedIndicatorBadge);

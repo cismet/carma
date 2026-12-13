@@ -15,6 +15,10 @@ import { degToRadNumeric } from "@carma-units";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
 import { Gltf1UpgradePlugin } from "./gltf1-upgrade-plugin";
 import { createThreeTilesDracoLoader } from "./three-tiles-draco-loader";
+import {
+  acquireTilesetKtx2Loader,
+  readCanvasGlContext,
+} from "./tileset-ktx2-textures";
 import { subscribeSharedThreeTerrainLoading } from "./shared-three-terrain-registry";
 import { isExtentFloorTile } from "../../core/mesh-error-policy";
 import type { MeshBaseCachePlugin } from "./mesh-base-cache-plugin";
@@ -59,6 +63,7 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
   | "committedMeshReceiverFrontier"
   | "disposed"
   | "dracoLoader"
+  | "ktx2Lease"
   | "effectiveErrorTarget"
   | "kickstartTimer"
   | "litTextureMaterialStates"
@@ -308,6 +313,13 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.dracoLoader.setDecoderPath(
       "https://www.gstatic.com/draco/versioned/decoders/1.5.6/"
     );
+    // KTX2 / Basis textures (glTF KHR_texture_basisu) are transcoded on the
+    // loader the host registered. Without one such tiles fail like any other
+    // unreadable payload.
+    runtimeState.ktx2Lease ??= acquireTilesetKtx2Loader(() =>
+      readCanvasGlContext(mapInstance.getCanvas())
+    );
+    const ktxLoader = runtimeState.ktx2Lease?.loader ?? null;
     if (sourceReader) {
       const dracoLoader = runtimeState.dracoLoader;
       runtimeState.tiles.registerPlugin(
@@ -335,12 +347,17 @@ export function createThreeTilesRuntimeAttachment(
             }),
           fetch: (url, init) => sourceFetch.fetchData(url, init ?? {}),
           heightOffset: runtimeState.options.sourceHeightOffset,
+          ktx2Textures: ktxLoader !== null,
         })
       );
     }
     runtimeState.tiles.registerPlugin(
       new GLTFExtensionsPlugin({
         dracoLoader: runtimeState.dracoLoader,
+        ktxLoader,
+        // Both loaders are released by the runtime's disposal; the KTX2
+        // loader is shared and must outlive this renderer.
+        autoDispose: false,
         plugins: [
           deferredMaterials.createGltfPlugin,
           (parser: unknown) =>

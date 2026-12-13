@@ -346,6 +346,7 @@ export function createThreeTilesRuntimeState(
     map,
     tiles,
     dracoLoader,
+    ktx2Lease: null,
     tileDebugOverlay,
     cameraSet,
     tileCameraDemand: createTileCameraDemand([]),
