@@ -9,10 +9,12 @@
  * before the first map can show.
  */
 import {
+  preloadTilesRuntimes,
   startBootMap,
   whenBootMapSettled,
 } from "@carma-mapping/engines/maplibre/boot";
 
+import { isThreeDStartHash } from "./boot/boot-3d-start";
 import { bootMapOptions } from "./boot/boot-map-config";
 
 /**
@@ -22,4 +24,7 @@ import { bootMapOptions } from "./boot/boot-map-config";
 const APP_START_MAX_WAIT_MS = 1500;
 
 startBootMap(bootMapOptions);
+// A 3D start draws tilesets; their runtimes are not part of the app bundle
+// and download alongside it instead of after it.
+if (isThreeDStartHash()) preloadTilesRuntimes();
 void whenBootMapSettled(APP_START_MAX_WAIT_MS).then(() => import("./app-main"));
