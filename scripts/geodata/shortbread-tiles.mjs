@@ -30,7 +30,7 @@ export const lonLatToPixel = ([lon, lat], zoom, extent) => {
  * `streets` layer is read, and of it `kind`, `link` (a ramp or slip road),
  * `oneway` (driven only along the line) and `oneway_reverse` (only against it).
  */
-export const OSM_TILES = "https://test-maphosting-sb.cismet.de/tiles/{z}/{x}/{y}.pbf";
+export const OSM_TILES = "https://germany.map-hosting.de/tiles/{z}/{x}/{y}.pbf";
 /** the tiles' highest zoom, where the lines are least simplified */
 export const OSM_ZOOM = 14;
 
