@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type {
   FlaechenKlasse,
   LeerstandPhoto,
@@ -58,6 +59,9 @@ export const flaecheIdOfQm = (
   })?.id;
 };
 
+export const present = (value: ReactNode) =>
+  value !== null && value !== undefined && value !== "";
+
 /** attributes of an ALKIS building as delivered by the vector tiles */
 export interface BuildingInfo {
   /** ALKIS object id, e.g. DENW29AL1000GXa6 */
@@ -73,6 +77,15 @@ export interface BuildingInfo {
   addresses: string[];
   /** footprint in m² */
   grundflaeche: number | null;
+  geschosseUnterirdisch: number | null;
+  gemarkungsnummer: number | null;
+  oeffentlich: boolean;
+  baudenkmal: {
+    nummer: string | null;
+    eintragung: string | null;
+    /** id on the Denkmalliste online */
+    vid: string | null;
+  } | null;
 }
 
 const asNumber = (value: unknown): number | null => {
@@ -124,6 +137,18 @@ export const buildingInfoFromProperties = (
     addressCount: asNumber(props.anz_adress) ?? (props.main_address ? 1 : 0),
     addresses: parseAddresses(props),
     grundflaeche: asNumber(props.flaeche),
+    geschosseUnterirdisch: asNumber(props.ug_geschosse),
+    gemarkungsnummer: asNumber(props.gemarkungsnummer),
+    oeffentlich: asText(props.oeffentl) === "1",
+    baudenkmal:
+      props.baudenkmal === true || props.baudenkmal === "true"
+        ? {
+            nummer:
+              asText(props.baudenkmalnummer) ?? asText(props.baudenkmal_nr),
+            eintragung: asText(props.baudenkmal_eintragung),
+            vid: asText(props.baudenkmal_vid),
+          }
+        : null,
   };
 };
 
@@ -252,7 +277,7 @@ export const createLeerstandInfoBoxControlObject = (
  * info box control object for a tapped ALKIS building. Same layout as the
  * ALKIS info box of the geoportal: header = Gebäudetyp, title = Adresse,
  * body = Funktion and Grundfläche. `modal: true` adds the info button that
- * opens the ALKIS datasheet (collab AlkisSIM); the plus link opens the
+ * opens the building datasheet (BuildingModal); the plus link opens the
  * capture dialog.
  */
 export const createBuildingInfoBoxControlObject = (
