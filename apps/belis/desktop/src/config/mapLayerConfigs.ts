@@ -184,7 +184,7 @@ export const additionalLayerConfigs: Record<string, LayerEntry> = {
     internal: true,
     layer: {
       type: "wms",
-      url: "https://s102w684.stadt.wuppertal-intra.de:6443/arcgis/services/PRODUKTION/AGS_THEMATISCHE_KARTEN/MapServer/WMSServer",
+      url: "https://s102w884.stadt.wuppertal-intra.de:6443/arcgis/services/PRODUKTION/AGS_THEMATISCHE_KARTEN/MapServer/WMSServer",
       layers: "3",
       version: "1.1.1",
       tileSize: 256,
