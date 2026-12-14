@@ -484,10 +484,12 @@ export const ObliqueViewer = ({
   }, [libreMap, refreshSearch]);
 
   /**
-   * The dropped photo's ground ring, once per photo: after its preview has
-   * closed and the map has come to rest, so the terrain around is loaded
-   * and the lookups do not hold up the preview
+   * The dropped photo's ground ring, once per photo: worked out at the first
+   * rest of the map once the camera has landed on the pose, while the
+   * preview is still up, so the terrain around is loaded and the ring is
+   * there when the preview closes
    */
+  const footprintPendingRef = useRef(new Set<string>());
   const updateAdhocFootprint = useCallback(
     (image: DroppedImage) => {
       if (!libreMap) return;
@@ -495,8 +497,11 @@ export const ObliqueViewer = ({
         (entry) => entry.image.src === image.src
       );
       if (!known || known.ring) return;
+      if (footprintPendingRef.current.has(image.src)) return;
+      footprintPendingRef.current.add(image.src);
       const map = libreMap;
       map.once("idle", () => {
+        footprintPendingRef.current.delete(image.src);
         const started = performance.now();
         const ring = computeDroppedFootprint(
           map,
@@ -618,8 +623,9 @@ export const ObliqueViewer = ({
       }
       setDimImage(false);
       publish({ previewVisible: true });
+      updateAdhocFootprint(image);
     },
-    [libreMap, dataset, heightOffset, setBusy, publish]
+    [libreMap, dataset, heightOffset, setBusy, publish, updateAdhocFootprint]
   );
 
   // a photo with its camera pose in the metadata, dropped anywhere on the
