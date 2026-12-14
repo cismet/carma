@@ -130,7 +130,7 @@ export const projectionMappingFachzwilling: FachzwillingRoute = {
     namedLayers: {
       stadtplan_ohne_schrift: {
         type: "vector",
-        style: "https://tiles.cismet.de/stadtplan/ohne_schrift.style.json",
+        style: "https://tiles.cismet.de/stadtplanX/ohne_schrift.style.json",
       },
     },
     categories: [
