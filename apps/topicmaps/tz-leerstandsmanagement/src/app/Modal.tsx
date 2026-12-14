@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import type { ReactNode } from "react";
-import { Modal } from "react-bootstrap";
+import { Accordion, Modal } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -10,18 +10,15 @@ import {
   faCircleCheck,
   faCircleQuestion,
   faCircleXmark,
-  faElevator,
   faEuroSign,
   faLayerGroup,
   faPen,
   faPlus,
   faRulerCombined,
   faStore,
-  faTag,
-  faUtensils,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { faFileLines } from "@fortawesome/free-regular-svg-icons";
+import Panel from "react-cismap/commons/Panel";
 import { LightBoxDispatchContext } from "@carma-mapping/lightbox";
 import type {
   LeerstandPhoto,
@@ -112,24 +109,21 @@ const KV = ({ label, children }: { label: string; children?: ReactNode }) => (
   </div>
 );
 
-const Card = ({
-  icon,
-  title,
-  wide,
+/** react-cismap Panel in its own Accordion, as the other cismet datasheets use it */
+const Section = ({
+  header,
+  bsStyle,
   children,
 }: {
-  icon: IconDefinition;
-  title: string;
-  wide?: boolean;
+  header: string;
+  bsStyle: "info" | "success" | "warning";
   children: ReactNode;
 }) => (
-  <section className={"ls-ds-card" + (wide ? " ls-ds-wide" : "")}>
-    <h3>
-      <FontAwesomeIcon icon={icon} />
-      {title}
-    </h3>
-    {children}
-  </section>
+  <Accordion className="ls-ds-section" defaultActiveKey="0">
+    <Panel header={header} eventKey="0" bsStyle={bsStyle}>
+      {children}
+    </Panel>
+  </Accordion>
 );
 
 const Fact = ({
@@ -328,12 +322,12 @@ const SecondaryInfoModal = ({
   );
 
   const overview = (
-    <div className="ls-ds-grid">
-      <Card icon={faStore} title="Nutzung">
+    <div className="ls-ds-sections">
+      <Section header="Nutzung" bsStyle="info">
         <KV label="Vorherige Nutzungsart">{p.nutzungsart}</KV>
         <KV label="Vorherige Nutzung">{p.vorherige_nutzung}</KV>
-      </Card>
-      <Card icon={faTag} title="Verfügbarkeit">
+      </Section>
+      <Section header="Verfügbarkeit" bsStyle="success">
         <KV label="Leerstand seit">
           {formatDate(p.leerstand_seit) ?? "unbekannt"}
         </KV>
@@ -349,8 +343,8 @@ const SecondaryInfoModal = ({
             </a>
           )}
         </KV>
-      </Card>
-      <Card icon={faElevator} title="Aufzüge">
+      </Section>
+      <Section header="Aufzüge" bsStyle="warning">
         {multiStorey ? (
           <>
             <KV label="Rolltreppe">
@@ -366,16 +360,16 @@ const SecondaryInfoModal = ({
         ) : (
           <p className="ls-ds-text ls-ds-muted">–</p>
         )}
-      </Card>
-      <Card icon={faUtensils} title="Gastronomie">
+      </Section>
+      <Section header="Gastronomie" bsStyle="info">
         <KV label="Für Gastronomie interessant">
           <Pill value={p.gastronomie} />
         </KV>
         {p.gastronomie_begruendung && (
           <p className="ls-ds-text">{p.gastronomie_begruendung}</p>
         )}
-      </Card>
-      <Card icon={faFileLines} title="Beschreibung" wide>
+      </Section>
+      <Section header="Beschreibung" bsStyle="success">
         <div className="ls-ds-desc">
           <div>
             <span className="ls-ds-sub">Ausstattung</span>
@@ -386,7 +380,7 @@ const SecondaryInfoModal = ({
             <p>{p.sonstige_hinweise || NONE}</p>
           </div>
         </div>
-      </Card>
+      </Section>
     </div>
   );
 
