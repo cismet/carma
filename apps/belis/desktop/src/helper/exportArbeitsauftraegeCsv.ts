@@ -4,6 +4,8 @@ import { AKTIONEN_CONFIG } from "../components/ui/featuresForm/aktionModal";
 import type { AktionDefinition } from "../components/ui/featuresForm/aktionModal";
 
 const STRASSE = `tkey_strassenschluessel { pk strasse }`;
+const MASTTYP = `tkey_masttyp { masttyp }`;
+const RS = `rundsteuerempfaengerObject { rs_typ }`;
 
 const EXPORT_QUERY = `
 query ArbeitsauftraegeExport($ids: [Int!]!) {
@@ -23,10 +25,13 @@ query ArbeitsauftraegeExport($ids: [Int!]!) {
         tdta_leuchten {
           leuchtennummer
           ${STRASSE}
-          fk_standort: tdta_standort_mast { lfd_nummer ${STRASSE} }
+          ${RS}
+          tkey_leuchtentyp { leuchtentyp }
+          leuchtmittelObject { hersteller lichtfarbe }
+          fk_standort: tdta_standort_mast { lfd_nummer ${STRASSE} ${MASTTYP} }
         }
-        tdta_standort_mast { lfd_nummer ${STRASSE} }
-        schaltstelle { ${STRASSE} }
+        tdta_standort_mast { lfd_nummer ${STRASSE} ${MASTTYP} }
+        schaltstelle { ${STRASSE} ${RS} }
         mauerlasche { ${STRASSE} }
         leitung { id }
         abzweigdose { id }
@@ -41,6 +46,10 @@ export const AA_EXPORT_HEADER = [
   "Straße",
   "Leuchtennummer",
   "Mastnummer",
+  "Leuchtentyp",
+  "Leuchtmittel",
+  "Masttyp",
+  "Rundsteuerempf.",
   "Bezeichnung (aus Auftrag)",
   "Datum des Arbeitsauftrags",
   "Monteur",
@@ -49,7 +58,14 @@ export const AA_EXPORT_HEADER = [
   "Bemerkung",
 ];
 
-export const AA_OPTIONAL_COLUMNS = new Set(["Leuchtennummer", "Mastnummer"]);
+export const AA_OPTIONAL_COLUMNS = new Set([
+  "Leuchtennummer",
+  "Mastnummer",
+  "Leuchtentyp",
+  "Leuchtmittel",
+  "Masttyp",
+  "Rundsteuerempf.",
+]);
 
 const formatDate = (value: unknown): string => {
   if (typeof value !== "string") return "";
@@ -129,6 +145,16 @@ const protokollToRow = (
     strasse?.strasse,
     leuchte?.leuchtennummer,
     mast?.lfd_nummer,
+    leuchte?.tkey_leuchtentyp?.leuchtentyp,
+    // Same format as the Fachobjekt export (flattenGqlRecord).
+    [
+      leuchte?.leuchtmittelObject?.hersteller,
+      leuchte?.leuchtmittelObject?.lichtfarbe,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    mast?.tkey_masttyp?.masttyp,
+    (leuchte ?? ap.schaltstelle)?.rundsteuerempfaengerObject?.rs_typ,
     ap.veranlassung?.bezeichnung,
     formatDate(aa.angelegt_am),
     ap.monteur,

@@ -188,7 +188,16 @@ export const CSV_FIELD_GROUPS: Record<CsvExportLayer, CsvFieldGroupConfig[]> = {
     {
       key: "fachobjekt",
       label: "Fachobjekt",
-      fields: ["Straßenschlüssel", "Straße", "Leuchtennummer", "Mastnummer"],
+      fields: [
+        "Straßenschlüssel",
+        "Straße",
+        "Leuchtennummer",
+        "Mastnummer",
+        "Leuchtentyp",
+        "Leuchtmittel",
+        "Masttyp",
+        "Rundsteuerempf.",
+      ],
     },
     {
       key: "auftrag",
@@ -256,6 +265,10 @@ export const AA_FIELD_TYPES: Record<string, FieldType> = {
   Straße: "fk",
   Leuchtennummer: "text",
   Mastnummer: "number",
+  Leuchtentyp: "fk",
+  Leuchtmittel: "fk",
+  Masttyp: "fk",
+  "Rundsteuerempf.": "fk",
   "Bezeichnung (aus Auftrag)": "fk",
   "Datum des Arbeitsauftrags": "date",
   Monteur: "text",
