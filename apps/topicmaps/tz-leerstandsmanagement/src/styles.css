@@ -937,17 +937,8 @@ textarea.ls-inp {
   color: var(--ls-muted);
 }
 .ls-ds-bld .ls-ds-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 18px;
-}
-/* tighter tiles, so values like "Hauptgebäude" fit on one line */
-.ls-ds-bld .ls-ds-fact {
-  gap: 8px;
-  padding: 12px 10px;
-}
-.ls-ds-bld .ls-ds-fact-v {
-  font-size: 16px;
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 .ls-ds-bld .ls-ds-body {
   height: auto;
@@ -1155,14 +1146,17 @@ textarea.ls-inp {
   padding: 10px 16px max(12px, env(safe-area-inset-bottom));
   box-shadow: 0 -4px 16px rgba(20, 24, 29, 0.06);
 }
-/* icon above the text, so values like "Hauptgebäude" fit on one line */
-.ls-ds-phone.ls-ds-bld .ls-ds-fact {
+.ls-ds-phone.ls-ds-bld .ls-ds-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* icon above the text, so values like "11.900,4 m²" fit next to each other */
+.ls-ds-phone.ls-ds-bld .ls-ds-fact:not(:last-child) {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
 }
-.ls-ds-phone.ls-ds-bld .ls-ds-fact-v {
-  font-size: 16px;
+.ls-ds-phone.ls-ds-bld .ls-ds-fact:last-child {
+  grid-column: span 2;
 }
 .ls-ds-phone.ls-ds-bld .ls-ds-body {
   min-height: 0;
