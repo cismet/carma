@@ -1,6 +1,5 @@
 import { useContext, useState } from "react";
-import type { ReactNode } from "react";
-import { Accordion, Modal } from "react-bootstrap";
+import { Modal } from "react-bootstrap";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -18,7 +17,6 @@ import {
   faStore,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import Panel from "react-cismap/commons/Panel";
 import { LightBoxDispatchContext } from "@carma-mapping/lightbox";
 import type {
   LeerstandPhoto,
@@ -29,8 +27,10 @@ import {
   formatEuro,
   kaltmieteProQm,
   kaltmieteProQmRange,
+  present,
 } from "./helper/leerstandHelper";
 import { useIsDesktop } from "./hooks/useIsDesktop";
+import { Fact, KV, NONE, Section } from "./components/datasheetParts";
 
 type DatasheetProperties = Partial<LeerstandProperties> & {
   info?: Partial<ReturnType<typeof createLeerstandInfoBoxControlObject>>;
@@ -65,9 +65,6 @@ const formatDateTime = (value?: string | null) => {
   })}`;
 };
 
-const present = (value: ReactNode) =>
-  value !== null && value !== undefined && value !== "";
-
 const linkLabel = (link: string) => {
   try {
     return new URL(link).hostname.replace(/^www\./, "");
@@ -89,8 +86,6 @@ const answerOf = (value?: string | null) => {
   return { icon: faCircleQuestion, cls: "ls-unk" };
 };
 
-const NONE = <span className="ls-ds-none">–</span>;
-
 const Pill = ({ value }: { value?: string | null }) => {
   if (!present(value)) return NONE;
   const a = answerOf(value);
@@ -101,57 +96,6 @@ const Pill = ({ value }: { value?: string | null }) => {
     </span>
   );
 };
-
-const KV = ({ label, children }: { label: string; children?: ReactNode }) => (
-  <div className="ls-ds-kv">
-    <span>{label}</span>
-    <span>{present(children) ? children : NONE}</span>
-  </div>
-);
-
-/** react-cismap Panel in its own Accordion, as the other cismet datasheets use it */
-const Section = ({
-  header,
-  bsStyle,
-  children,
-}: {
-  header: string;
-  bsStyle: "info" | "success" | "warning";
-  children: ReactNode;
-}) => (
-  <Accordion className="ls-ds-section" defaultActiveKey="0">
-    <Panel header={header} eventKey="0" bsStyle={bsStyle}>
-      {children}
-    </Panel>
-  </Accordion>
-);
-
-const Fact = ({
-  icon,
-  tone,
-  label,
-  value,
-  sub,
-}: {
-  icon: IconDefinition;
-  tone: "blue" | "yellow" | "navy" | "green";
-  label: string;
-  value?: ReactNode;
-  sub?: ReactNode;
-}) => (
-  <div className={"ls-ds-fact ls-ds-" + tone}>
-    <span className="ls-ds-badge">
-      <FontAwesomeIcon icon={icon} fixedWidth />
-    </span>
-    <div className="ls-ds-fact-text">
-      <div className="ls-ds-fact-k">{label}</div>
-      <div className={"ls-ds-fact-v" + (present(value) ? "" : " ls-empty")}>
-        {present(value) ? value : "–"}
-      </div>
-      {present(sub) && <div className="ls-ds-fact-sub">{sub}</div>}
-    </div>
-  </div>
-);
 
 const photoGroup = (foto: LeerstandPhoto) => foto.artName ?? "Fotos";
 

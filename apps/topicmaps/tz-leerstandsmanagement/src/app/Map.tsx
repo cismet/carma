@@ -21,11 +21,11 @@ import {
   LibFuzzySearch,
 } from "@carma-mapping/fuzzy-search";
 import { SandboxedEvalProvider } from "@carma-commons/sandbox-eval";
-import { additionalInfoFactory } from "@carma-collab/wuppertal/geoportal";
 import versionData from "../version.json";
 import { APP_CONFIG } from "../config/appConfig";
 import { Menu } from "./Menu";
 import SecondaryInfoModal from "./Modal";
+import BuildingModal, { BAUDENKMALE_LAYER_ID } from "./BuildingModal";
 import { LeerstandForm, type PlacedPoint } from "./LeerstandForm";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
@@ -65,18 +65,15 @@ interface MapProps {
   onConnectionError: (hasError: boolean) => void;
 }
 
-/** ALKIS datasheet of the geoportal (collab AlkisSIM) */
-const AlkisModal = additionalInfoFactory("alkisSIM");
-
 /**
- * Datasheet by what was tapped: the ALKIS datasheet for a building, the
+ * Datasheet by what was tapped: the building datasheet for a building, the
  * Leerstand datasheet for a stored point. LibreMap stamps the source layer
  * of a hit into properties.carmaInfo.
  */
 const InfoModal = (props: any) => {
   const sourceLayer = props.feature?.properties?.carmaInfo?.sourceLayer;
-  if (sourceLayer === "building" && AlkisModal) {
-    return <AlkisModal {...props} />;
+  if (sourceLayer === "building") {
+    return <BuildingModal {...props} />;
   }
   return <SecondaryInfoModal {...props} />;
 };
@@ -85,9 +82,6 @@ const InfoModal = (props: any) => {
 const LEERSTAND_LAYER_NAME = "leerstand";
 
 const GLYPHS_URL = "https://tiles.cismet.de/fonts/{fontstack}/{range}.pbf";
-
-/** id the ALKIS datasheet asks for with addLayerById ("Kartenebene laden") */
-const BAUDENKMALE_LAYER_ID = "wuppPlanung:baudenkmale";
 
 /** source layer of the Baudenkmäler points in their vector tiles */
 const BAUDENKMALE_SOURCE_LAYER = "baudenkmale";
@@ -219,8 +213,8 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     return layers;
   }, [jwt, style, showBaudenkmale]);
 
-  // The ALKIS datasheet loads its layer through addLayerById and asks whether
-  // it is on the map through a Redux-shaped store (state.mapping.layers).
+  // The building datasheet loads its layer through addLayerById and asks
+  // whether it is on the map through a Redux-shaped store (state.mapping.layers).
   // This app has no Redux; the store only mirrors the Baudenkmäler flag.
   const addLayerById = useCallback(async (id: string) => {
     if (id === BAUDENKMALE_LAYER_ID) {

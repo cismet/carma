@@ -913,6 +913,128 @@ textarea.ls-inp {
   margin: 0 !important;
 }
 
+/* building datasheet: no tabs, body grows with its panels */
+.ls-ds-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 90px;
+  border-radius: 10px;
+  background: var(--ls-navy-tint);
+  color: var(--ls-navy);
+  font-size: 38px;
+}
+.ls-ds-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ls-muted);
+}
+.ls-ds-fact-small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ls-muted);
+}
+.ls-ds-bld .ls-ds-facts {
+  margin-bottom: 18px;
+}
+/* tighter tiles, so values like "Hauptgebäude" fit on one line */
+.ls-ds-bld .ls-ds-fact {
+  gap: 8px;
+  padding: 12px 10px;
+}
+.ls-ds-bld .ls-ds-fact-v {
+  font-size: 16px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.ls-ds-bld .ls-ds-body {
+  height: auto;
+  max-height: calc(100vh - 360px);
+}
+.ls-ds-bld .ls-ds-kv > span:last-child {
+  text-align: right;
+}
+.ls-ds-denkmal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.ls-ds-denkmal img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.ls-ds-denkmal p {
+  margin: 0;
+}
+.ls-ds-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ls-hair);
+  font-size: 14px;
+}
+.ls-ds-links a,
+.ls-ds-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ls-navy);
+  cursor: pointer;
+}
+.ls-ds-link:hover {
+  text-decoration: underline;
+}
+
+/* footer spread over the full width */
+.ls-wf {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--ls-line-soft);
+  background: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ls-muted);
+}
+.ls-wf img {
+  display: block;
+  height: 36px;
+}
+.ls-wf a {
+  color: var(--ls-navy);
+}
+.ls-wf b {
+  font-weight: 600;
+  color: var(--ls-ink-2);
+}
+.ls-wf-app {
+  flex: 1;
+  min-width: 0;
+}
+.ls-wf-version {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ls-navy-tint);
+  font-size: 11px;
+}
+.ls-wf-legal {
+  flex-shrink: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--ls-line-soft);
+  text-align: right;
+}
+.ls-wf-sep {
+  margin: 0 6px;
+}
+
 .ls-ds-phone .ls-ds-dialog {
   width: 100%;
   max-width: none;
@@ -1032,6 +1154,30 @@ textarea.ls-inp {
 .ls-ds-phone .ls-ds-ft {
   padding: 10px 16px max(12px, env(safe-area-inset-bottom));
   box-shadow: 0 -4px 16px rgba(20, 24, 29, 0.06);
+}
+/* icon above the text, so values like "Hauptgebäude" fit on one line */
+.ls-ds-phone.ls-ds-bld .ls-ds-fact {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ls-ds-phone.ls-ds-bld .ls-ds-fact-v {
+  font-size: 16px;
+}
+.ls-ds-phone.ls-ds-bld .ls-ds-body {
+  min-height: 0;
+  max-height: none;
+}
+.ls-ds-phone .ls-wf {
+  flex-wrap: wrap;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--ls-surface);
+}
+.ls-ds-phone .ls-wf-legal {
+  flex-basis: 100%;
+  padding-left: 0;
+  border-left: none;
+  text-align: left;
 }
 .ls-ds-phone .ls-ds-edit {
   flex: 1;
