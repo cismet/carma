@@ -5,13 +5,17 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
   faArrowUpRightFromSquare,
+  faCalendarCheck,
   faCamera,
   faCircleCheck,
   faCircleQuestion,
   faCircleXmark,
   faElevator,
+  faEuroSign,
+  faLayerGroup,
   faPen,
   faPlus,
+  faRulerCombined,
   faStore,
   faTag,
   faUtensils,
@@ -129,20 +133,29 @@ const Card = ({
 );
 
 const Fact = ({
+  icon,
+  tone,
   label,
   value,
   sub,
 }: {
+  icon: IconDefinition;
+  tone: "blue" | "yellow" | "navy" | "green";
   label: string;
   value?: ReactNode;
   sub?: ReactNode;
 }) => (
-  <div className="ls-ds-fact">
-    <div className="ls-ds-fact-k">{label}</div>
-    <div className={"ls-ds-fact-v" + (present(value) ? "" : " ls-empty")}>
-      {present(value) ? value : "–"}
+  <div className={"ls-ds-fact ls-ds-" + tone}>
+    <span className="ls-ds-badge">
+      <FontAwesomeIcon icon={icon} fixedWidth />
+    </span>
+    <div className="ls-ds-fact-text">
+      <div className="ls-ds-fact-k">{label}</div>
+      <div className={"ls-ds-fact-v" + (present(value) ? "" : " ls-empty")}>
+        {present(value) ? value : "–"}
+      </div>
+      {present(sub) && <div className="ls-ds-fact-sub">{sub}</div>}
     </div>
-    {present(sub) && <div className="ls-ds-fact-sub">{sub}</div>}
   </div>
 );
 
@@ -263,6 +276,8 @@ const SecondaryInfoModal = ({
   const facts = (
     <div className="ls-ds-facts">
       <Fact
+        icon={faRulerCombined}
+        tone="blue"
         label="Fläche"
         value={
           p.flaechengroesse != null
@@ -272,12 +287,21 @@ const SecondaryInfoModal = ({
         sub={p.flaechengroesse != null ? p.flaeche?.name : undefined}
       />
       <Fact
+        icon={faEuroSign}
+        tone="yellow"
         label="Nettokaltmiete"
         value={p.kaltmiete != null ? formatEuro(p.kaltmiete) : undefined}
         sub={proQmText ? `${proQmText} pro m²` : undefined}
       />
-      <Fact label="Geschosse" value={p.geschosse} />
       <Fact
+        icon={faLayerGroup}
+        tone="navy"
+        label="Geschosse"
+        value={p.geschosse}
+      />
+      <Fact
+        icon={faCalendarCheck}
+        tone="green"
         label="Verfügbar seit/ab"
         value={formatDate(p.verfuegbar) ?? "unbekannt"}
       />
