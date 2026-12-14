@@ -1158,6 +1158,31 @@ textarea.ls-inp {
 .ls-ds-phone.ls-ds-bld .ls-ds-fact:last-child {
   grid-column: span 2;
 }
+/* label above value: long values like address lists get the full width */
+.ls-ds-phone.ls-ds-bld .ls-ds-kv {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 0;
+}
+.ls-ds-phone.ls-ds-bld .ls-ds-kv > span:first-child {
+  font-size: 13px;
+}
+.ls-ds-phone.ls-ds-bld .ls-ds-kv > span:last-child {
+  text-align: left;
+}
+/* footer at the bottom of the screen also for short datasheets */
+.ls-ds-phone.ls-ds-bld .ls-ds-scroll {
+  display: flex;
+  flex-direction: column;
+}
+.ls-ds-phone.ls-ds-bld .ls-ds-scroll > * {
+  flex-shrink: 0;
+}
+.ls-ds-phone.ls-ds-bld .ls-ds-scroll > .ls-ds-body {
+  flex-grow: 1;
+}
 .ls-ds-phone.ls-ds-bld .ls-ds-body {
   min-height: 0;
   max-height: none;

@@ -41,17 +41,21 @@ const gemarkungText = (nummer: number | null) => {
   return name ? `${name} (${nummer})` : String(nummer);
 };
 
-/** "Wall 1, Wall 3, Neumarkt 2" → ["Wall 1, 3", "Neumarkt 2"] */
+/** "Wall 3, Wall 1, Neumarkt 2 a" → ["Wall 1, 3", "Neumarkt 2 a"] */
 const groupByStreet = (addresses: string[]) => {
   const byStreet = new Map<string, string[]>();
   for (const address of addresses) {
-    const cut = address.lastIndexOf(" ");
-    const street = cut > 0 ? address.slice(0, cut) : address;
-    const number = cut > 0 ? address.slice(cut + 1) : "";
+    // the house number may carry a letter after a space: "Schloßbleiche 42 a"
+    const match = /^(.+?)\s+(\d+(?:\s*[a-z])?)$/i.exec(address);
+    const street = match ? match[1] : address;
+    const number = match ? match[2] : "";
     byStreet.set(street, [...(byStreet.get(street) ?? []), number]);
   }
   return [...byStreet].map(([street, numbers]) =>
-    `${street} ${numbers.filter(Boolean).join(", ")}`.trim()
+    `${street} ${numbers
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, "de", { numeric: true }))
+      .join(", ")}`.trim()
   );
 };
 
