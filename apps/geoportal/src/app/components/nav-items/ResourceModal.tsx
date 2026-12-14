@@ -11,9 +11,14 @@ import {
 import { useMeasurement3dRuntimeServices } from "@carma-mapping/addons";
 import {
   CatalogItemAvailabilityProvider,
+  CatalogViewSwitchProvider,
   LayerCatalog,
 } from "@carma-mapping/layers";
-import type { CustomCategoryDefinition, Item } from "@carma-mapping/layers";
+import type {
+  CatalogViewSwitch,
+  CustomCategoryDefinition,
+  Item,
+} from "@carma-mapping/layers";
 import { carma } from "@carma-api";
 import { useLibreContext } from "@carma-mapping/contexts";
 import { addCustomFeatureFlags } from "../../store/slices/layers";
@@ -141,66 +146,79 @@ const ResourceModal = () => {
     [measurement3dReady]
   );
 
+  // "zur 3D-Ansicht wechseln und hinzufügen" switches the way the 3D button
+  // does; the framework switcher behind the catalog's default knows only
+  // Leaflet and Cesium
+  const switchCatalogView = useCallback<CatalogViewSwitch>((mapMode) => {
+    if (mapMode === "3d") {
+      carma.mapping3D.activate();
+    } else {
+      carma.mapping2D.activate();
+    }
+  }, []);
+
   return (
-    <CatalogItemAvailabilityProvider value={isCatalogItemAvailable}>
-      {contextHolder}
-      <LayerCatalog
-        open={showResourceModal}
-        setOpen={(show) => dispatch(setShowResourceModal(show))}
-        setAdditionalLayers={updateLayers}
-        savedCollections={savedLayerConfigs}
-        onAddCollection={(layer) => {
-          dispatch(appendSavedLayerConfig(layer));
-        }}
-        onRemoveCollection={(layer) => {
-          dispatch(deleteSavedLayerConfig(layer.id));
-        }}
-        activeLayers={[backgroundLayer, ...activeLayers]}
-        isWorkflowActive={isWorkflowActive}
-        customCategories={customCategories}
-        updateActiveLayer={(layer) => {
-          dispatch(updateLayer(layer));
+    <CatalogViewSwitchProvider value={switchCatalogView}>
+      <CatalogItemAvailabilityProvider value={isCatalogItemAvailable}>
+        {contextHolder}
+        <LayerCatalog
+          open={showResourceModal}
+          setOpen={(show) => dispatch(setShowResourceModal(show))}
+          setAdditionalLayers={updateLayers}
+          savedCollections={savedLayerConfigs}
+          onAddCollection={(layer) => {
+            dispatch(appendSavedLayerConfig(layer));
+          }}
+          onRemoveCollection={(layer) => {
+            dispatch(deleteSavedLayerConfig(layer.id));
+          }}
+          activeLayers={[backgroundLayer, ...activeLayers]}
+          isWorkflowActive={isWorkflowActive}
+          customCategories={customCategories}
+          updateActiveLayer={(layer) => {
+            dispatch(updateLayer(layer));
 
-          if (layer.layerType !== "vector" || !layer.props?.style) {
-            return;
-          }
+            if (layer.layerType !== "vector" || !layer.props?.style) {
+              return;
+            }
 
-          const entry = store
-            .getState()
-            .mapping.maplibreMaps.find((e) => e.id === layer.id);
-          if (!entry?.map) {
-            return;
-          }
+            const entry = store
+              .getState()
+              .mapping.maplibreMaps.find((e) => e.id === layer.id);
+            if (!entry?.map) {
+              return;
+            }
 
-          const raw = layer.props.style;
-          let updatedStyle = raw;
-          if (typeof raw === "string" && raw.trim().startsWith("{")) {
+            const raw = layer.props.style;
+            let updatedStyle = raw;
+            if (typeof raw === "string" && raw.trim().startsWith("{")) {
+              try {
+                updatedStyle = JSON.parse(raw);
+              } catch (err) {
+                console.error("parse failed", err);
+                throw err;
+              }
+            }
             try {
-              updatedStyle = JSON.parse(raw);
+              entry.map.setStyle(updatedStyle);
             } catch (err) {
-              console.error("parse failed", err);
+              console.error("setStyle failed", err);
               throw err;
             }
-          }
-          try {
-            entry.map.setStyle(updatedStyle);
-          } catch (err) {
-            console.error("setStyle failed", err);
-            throw err;
-          }
-        }}
-        removeLastLayer={() => {
-          dispatch(removeLastLayer());
-        }}
-        setFeatureFlags={(flags) => {
-          dispatch(addCustomFeatureFlags(flags));
-        }}
-        unauthorizedCallback={() => {
-          dispatch(setShowLoginModal(true));
-        }}
-        appKey="geoportal"
-      />
-    </CatalogItemAvailabilityProvider>
+          }}
+          removeLastLayer={() => {
+            dispatch(removeLastLayer());
+          }}
+          setFeatureFlags={(flags) => {
+            dispatch(addCustomFeatureFlags(flags));
+          }}
+          unauthorizedCallback={() => {
+            dispatch(setShowLoginModal(true));
+          }}
+          appKey="geoportal"
+        />
+      </CatalogItemAvailabilityProvider>
+    </CatalogViewSwitchProvider>
   );
 };
 

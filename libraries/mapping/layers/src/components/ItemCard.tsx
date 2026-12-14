@@ -35,6 +35,7 @@ import {
 } from "../context/LayerCatalogProvider";
 import { useCatalogInteraction } from "../context/CatalogInteractionContext";
 import { useCatalogItemAvailability } from "../context/CatalogItemAvailabilityContext";
+import { useCatalogViewSwitch } from "../context/CatalogViewSwitchContext";
 import { useLayerCatalogConfig } from "../config/LayerCatalogConfigContext";
 import { deleteDiscoverItem } from "../helper/discover";
 import {
@@ -69,6 +70,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
   const { isCesium, requestTransitionToCesium, requestTransitionToLeaflet } =
     useMapFrameworkSwitcherContext();
   const isAvailableInView = useCatalogItemAvailability();
+  const switchView = useCatalogViewSwitch();
   const [messageApi, contextHolder] = message.useMessage();
   const { discoverProps } = useLayerCatalogConfig();
   const [hovered, setHovered] = useState(false);
@@ -222,7 +224,9 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
             className="!px-0"
             onClick={async () => {
               messageApi.destroy();
-              if (targetIs3d) {
+              if (switchView) {
+                await switchView(targetIs3d ? MAP_MODE_3D : MAP_MODE_2D);
+              } else if (targetIs3d) {
                 await requestTransitionToCesium();
               } else {
                 await requestTransitionToLeaflet();

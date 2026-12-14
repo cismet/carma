@@ -33,6 +33,11 @@ export {
   type CatalogItemAvailability,
 } from "./context/CatalogItemAvailabilityContext";
 export {
+  CatalogViewSwitchProvider,
+  useCatalogViewSwitch,
+  type CatalogViewSwitch,
+} from "./context/CatalogViewSwitchContext";
+export {
   LayerCatalogProvider,
   useCatalogData,
   useCatalogDataOptional,
