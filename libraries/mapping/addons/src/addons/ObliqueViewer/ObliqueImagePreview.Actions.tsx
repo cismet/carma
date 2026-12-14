@@ -38,6 +38,8 @@ type ImageActionsProps = {
   /** false while the image is hidden, e.g. during a hop to a sibling */
   shown: boolean;
   onClose?: () => void;
+  /** what sits at the bottom centre when there is nothing to download */
+  bottomCenter?: ReactNode;
 };
 
 const BUTTON_CLASS =
@@ -90,6 +92,7 @@ export const ImageActions: FC<ImageActionsProps> = ({
   yOffset,
   shown,
   onClose,
+  bottomCenter,
 }) => {
   const w = `var(${PREVIEW_WIDTH_VAR}, 0px)`;
   const h = `var(${PREVIEW_HEIGHT_VAR}, 0px)`;
@@ -144,6 +147,12 @@ export const ImageActions: FC<ImageActionsProps> = ({
               <FontAwesomeIcon icon={faXmark} />
             </button>
           </Tooltip>
+        )}
+      {!downloadUrl &&
+        bottomCenter &&
+        corner(
+          { left: "50%", bottom: 0, transform: "translateX(-50%)" },
+          bottomCenter
         )}
       {downloadUrl &&
         corner(

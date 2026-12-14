@@ -34,4 +34,9 @@ export const strings = {
   siblingRight: "Nächstes Bild nach rechts",
   expand: "Weitere Einstellungen",
   collapse: "Einstellungen schließen",
+  dropOnlyJpeg: "Nur JPEG-Bilder lassen sich auf die Karte ziehen",
+  dropNoPose: "Das Bild trägt keine verwertbare Aufnahmeposition",
+  photoOpacity: "Deckkraft",
+  adhocSeriesLabel: "Ad hoc",
+  adhocSeriesTitle: "Auf die Karte gezogene Fotos",
 } as const;

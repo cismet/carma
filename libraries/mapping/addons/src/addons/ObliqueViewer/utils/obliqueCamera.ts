@@ -50,6 +50,22 @@ export const freePitch = (map: MaplibreMap): void => {
   );
 };
 
+/**
+ * Let a flight take a tilt beyond the free one: a photo shot level or
+ * looking up (pitch 90 or more). MapLibre works the centre out for the pitch
+ * asked for and then clamps the pitch to its maximum, which puts the camera
+ * kilometres away from the pose. The viewer's override goes back with
+ * `releaseCamera`.
+ */
+export const allowPitch = (map: MaplibreMap, pitchDeg: number): void => {
+  if (pitchDeg <= map.getMaxPitch()) return;
+  setCameraRestrictionOverride(
+    map,
+    { restricted: false, maxPitch: Math.min(180, Math.ceil(pitchDeg) + 1) },
+    OBLIQUE_RESTRICTION_OWNER
+  );
+};
+
 /** hand the camera back to whoever restricted it before */
 export const releaseCamera = (map: MaplibreMap): void => {
   map.setMinPitch(0);
@@ -198,6 +214,11 @@ export const tweenFovWithEase = (
  * clamping finds nothing to correct.
  */
 export const restoreCenterOnGround = (map: MaplibreMap): void => {
+  // A level or upward view has no ground under its centre: MapLibre would
+  // put the centre 10 km out and drop the zoom with it, so only a far band
+  // of tiles loads. The centre the flight set a short way along the view
+  // stays.
+  if (Math.cos(degToRad(map.getPitch())) <= 0.1) return;
   const terrain = map.terrain;
   if (terrain) {
     map.transform.recalculateZoomAndCenter(terrain);
@@ -235,6 +256,8 @@ export const leaveObliqueView = (
   const free = !restriction?.restricted;
   if (free) restoreCenterOnGround(map);
   map.easeTo({
+    // a dropped photo's preview may have rolled the camera
+    roll: 0,
     ...(free
       ? {
           pitch: Math.min(

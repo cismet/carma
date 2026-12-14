@@ -20,6 +20,11 @@ type PreviewImageProps = {
   translate: string;
   /** turns the image about the principal point, degrees */
   rollDeg: number;
+  /**
+   * The photo's opacity while shown, 0 to 1, for a slider: it follows at
+   * once instead of fading
+   */
+  opacity?: number;
 };
 
 /**
@@ -36,6 +41,7 @@ export const PreviewImage: FC<PreviewImageProps> = ({
   boxShadowStyle,
   translate,
   rollDeg,
+  opacity,
 }) => {
   const wrapperStyle: CSSProperties = {
     position: "absolute",
@@ -56,8 +62,13 @@ export const PreviewImage: FC<PreviewImageProps> = ({
     minHeight: `var(${PREVIEW_HEIGHT_VAR}, 0px)`,
     boxSizing: "content-box",
     pointerEvents: "none",
-    opacity: shown ? 1 : 0,
-    transition: fadeIn ? "opacity 0.8s linear" : "opacity 0s linear",
+    opacity: shown ? opacity ?? 1 : 0,
+    transition:
+      opacity !== undefined
+        ? "none"
+        : fadeIn
+        ? "opacity 0.8s linear"
+        : "opacity 0s linear",
     border: borderStyle,
     boxShadow: boxShadowStyle,
   };
