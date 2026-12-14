@@ -451,10 +451,12 @@ export function Tiles3dLayerManager({
         }
         releaseStandaloneTerrain?.();
         remove3dPresence(map, runtimeId);
-        unregisterRuntime();
         if (lease.layer.hasRuntime(runtime.scene.id)) {
           lease.layer.removeRuntime(runtime.scene.id);
         }
+        // Unregistering notifies content listeners; they read the shared
+        // layer's runtimes too, so it has to be out of the layer by then.
+        unregisterRuntime();
       };
     };
     if (standalone) {
