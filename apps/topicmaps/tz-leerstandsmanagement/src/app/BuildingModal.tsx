@@ -7,7 +7,6 @@ import {
   faLayerGroup,
   faPlusSquare,
   faRulerCombined,
-  faTag,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -210,10 +209,10 @@ const BuildingModal = ({
           value={geschosseValue(b)}
         />
         <Fact icon={faHouse} tone="yellow" label="Gebäudetyp" value={b.typ} />
-        <Fact icon={faTag} tone="green" label="Funktion" value={b.funktion} />
       </div>
       <div className="ls-ds-body">
-        <Section header="Lage" bsStyle="info">
+        <Section header="Grunddaten" bsStyle="info">
+          <KV label="Funktion">{b.funktion}</KV>
           <KV label="Gemarkung">{gemarkungText(b.gemarkungsnummer)}</KV>
           {more.length > 0 && (
             <KV label="Weitere Adressen">
