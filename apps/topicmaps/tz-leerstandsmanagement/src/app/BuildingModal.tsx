@@ -215,7 +215,6 @@ const BuildingModal = ({
       <div className="ls-ds-body">
         <Section header="Lage" bsStyle="info">
           <KV label="Gemarkung">{gemarkungText(b.gemarkungsnummer)}</KV>
-          <KV label="Adresse">{first ?? b.mainAddress}</KV>
           {more.length > 0 && (
             <KV label="Weitere Adressen">
               {groupByStreet(more).map((line) => (
