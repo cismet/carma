@@ -6,6 +6,11 @@ on:
     branches:
       - dev
 
+# Repo variable NX_NO_CLOUD=true builds without Nx Cloud (e.g. during an Nx
+# Cloud outage); unset, Nx Cloud is used as configured in nx.json.
+env:
+  NX_NO_CLOUD: ${{ vars.NX_NO_CLOUD }}
+
 jobs:
   determine_projects:
     runs-on: ubuntu-latest
