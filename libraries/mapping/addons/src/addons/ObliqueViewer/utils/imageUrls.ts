@@ -1,4 +1,7 @@
-import { PREVIEW_IMAGE_EXTENSION, type PreviewQualityLevel } from "../constants";
+import {
+  PREVIEW_IMAGE_EXTENSION,
+  type PreviewQualityLevel,
+} from "../constants";
 import type { CardinalDirection, ObliqueImageRecordMap } from "../types";
 import { computeSiblingsByCardinal } from "./siblings";
 
@@ -43,7 +46,9 @@ export const prefetchSiblingPreviewFor = (
   if (!rec || !imageRecords) return;
   const sibling = computeSiblingsByCardinal(rec, imageRecords)[dir];
   if (!sibling) return;
-  prefetchImage(getImageUrls(sibling.id, previewPath, previewQualityLevel).previewUrl);
+  prefetchImage(
+    getImageUrls(sibling.id, previewPath, previewQualityLevel).previewUrl
+  );
 };
 
 /**
@@ -57,17 +62,50 @@ export const obliqueDownloadName = (
 ): string => {
   const file = downloadUrl.split("/").pop() || `${Date.now()}.jpg`;
   const series = seriesLabel?.trim().replace(/[^\w-]+/g, "-");
-  return series ? `Schraegluftbild_${series}_${file}` : `Schraegluftbild_${file}`;
+  return series
+    ? `Schraegluftbild_${series}_${file}`
+    : `Schraegluftbild_${file}`;
 };
 
+/**
+ * The body as a blob, read chunk by chunk when the server sends the size,
+ * so `onProgress` can tell the share received so far (0 to 1).
+ */
+const readBlobAsync = async (
+  response: Response,
+  onProgress?: (fraction: number) => void
+): Promise<Blob> => {
+  const total = Number(response.headers.get("Content-Length"));
+  if (!onProgress || !response.body || !(total > 0)) return response.blob();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    onProgress(Math.min(received / total, 1));
+  }
+  return new Blob(chunks as BlobPart[], {
+    type: response.headers.get("Content-Type") ?? "",
+  });
+};
+
+/**
+ * Saves the file under `filename`. The image server is another origin, where
+ * an `<a download>` would open the image instead of saving it, so the bytes
+ * come through `fetch` and are saved from a blob.
+ */
 export const downloadAsBlobAsync = async (
   downloadUrl: string,
-  filename?: string
+  filename?: string,
+  onProgress?: (fraction: number) => void
 ): Promise<void> => {
   try {
     const response = await fetch(downloadUrl, { mode: "cors" });
     if (!response.ok) throw new Error("Network response was not ok");
-    const blob = await response.blob();
+    const blob = await readBlobAsync(response, onProgress);
     const blobUrl = window.URL.createObjectURL(blob);
     filename ??=
       downloadUrl.split("/").pop() || `oblique-image-${Date.now()}.jpg`;
