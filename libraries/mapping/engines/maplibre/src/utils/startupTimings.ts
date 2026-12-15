@@ -16,6 +16,8 @@ import type maplibregl from "maplibre-gl";
  */
 let recorded = false;
 
+const FIRST_IDLE_MARK = "carma:map:first-idle";
+
 export const markStartupTimings = (map: maplibregl.Map) => {
   if (recorded || typeof performance?.mark !== "function") return;
   recorded = true;
@@ -34,7 +36,35 @@ export const markStartupTimings = (map: maplibregl.Map) => {
     const sources = map.getStyle()?.sources ?? {};
     if (Object.keys(sources).length === 0) return;
     map.off("idle", onIdle);
-    performance.mark("carma:map:first-idle");
+    performance.mark(FIRST_IDLE_MARK);
   };
   map.on("idle", onIdle);
 };
+
+/**
+ * Resolves once the first map of the page has drawn its initial view
+ * (`carma:map:first-idle`), or after `timeoutMs` if that never happens.
+ * Lets startup work that is not needed for the first view (search data,
+ * catalog extras) wait until the map tiles no longer compete for bandwidth.
+ */
+export const whenFirstMapIdle = (timeoutMs: number): Promise<void> =>
+  new Promise((resolve) => {
+    if (
+      typeof performance?.getEntriesByName !== "function" ||
+      typeof PerformanceObserver === "undefined" ||
+      performance.getEntriesByName(FIRST_IDLE_MARK, "mark").length > 0
+    ) {
+      resolve();
+      return;
+    }
+    const observer = new PerformanceObserver((list) => {
+      if (list.getEntriesByName(FIRST_IDLE_MARK).length > 0) done();
+    });
+    const timer = setTimeout(() => done(), timeoutMs);
+    function done() {
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve();
+    }
+    observer.observe({ type: "mark" });
+  });

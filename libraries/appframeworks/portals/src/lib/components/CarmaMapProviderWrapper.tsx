@@ -53,6 +53,8 @@ type CarmaMapProviderWrapperProps = {
   children: React.ReactNode;
   overlayOptions: { background: { transparency: number; color: string } };
   gazDataConfig?: GazDataConfig;
+  /** Passed to GazDataProvider as `loadAfter`: the first gazetteer load waits for it. */
+  gazDataLoadAfter?: Promise<unknown>;
   mapStyleConfig: MapStyleConfig;
   /** Redux store instance from the app for cross-library state access */
   store?: Store<PortalRootState>;
@@ -161,6 +163,7 @@ export const CarmaMapProviderWrapper = ({
   children,
   overlayOptions,
   gazDataConfig = defaultGazDataConfig,
+  gazDataLoadAfter,
   mapStyleConfig,
   topicMapConfig = {},
   store,
@@ -186,7 +189,7 @@ export const CarmaMapProviderWrapper = ({
   return (
     <AuthProvider>
       <SandboxedEvalProvider>
-        <GazDataProvider config={gazDataConfig}>
+        <GazDataProvider config={gazDataConfig} loadAfter={gazDataLoadAfter}>
           <SelectionProvider>
             <MapStyleProvider config={mapStyleConfig}>
               <TopicMapContextProvider

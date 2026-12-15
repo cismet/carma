@@ -50,6 +50,7 @@ import {
 import { MeasurementsProvider as LibreMeasurementsProvider } from "@carma-mapping/measurements";
 
 import { type AddonEntry, type AddonKind } from "@carma-mapping/addons";
+import { whenFirstMapIdle } from "@carma-mapping/engines/maplibre";
 
 // Local Modules
 import AppErrorFallback from "./components/AppErrorFallback";
@@ -126,6 +127,10 @@ const VIEW_STATE_HASH_CODEC_OPTIONS: ShareableViewStateHashCodecOptions = {
   defaultFovDeg: DEFAULT_CAMERA_FOV_DEG,
   zoomConvention: HASH_ZOOM_CONVENTION.LEAFLET_256,
 };
+
+// The address search data (gazetteer, ~5.6 MB) starts loading once the map has
+// drawn its first view, so it does not compete with the startup tiles.
+const GAZ_DATA_LOAD_AFTER = whenFirstMapIdle(10000);
 
 const MAP_OVERLAY_OPTIONS = {
   background: backgroundSettings,
@@ -290,6 +295,7 @@ function App({
                 overlayOptions={MAP_OVERLAY_OPTIONS}
                 mapStyleConfig={geoportalMapStyleConfig}
                 store={store}
+                gazDataLoadAfter={GAZ_DATA_LOAD_AFTER}
                 topicMapConfig={{ appKey: APP_KEY }}
                 addons={mergedAddons}
                 addonScope={routePath}
