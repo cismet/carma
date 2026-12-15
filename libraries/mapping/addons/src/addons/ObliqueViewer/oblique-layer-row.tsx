@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPlane, faXmark } from "@fortawesome/free-solid-svg-icons";
+import {
+  faChevronDown,
+  faChevronUp,
+  faPlane,
+  faUpDownLeftRight,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
 
 import type { InteractionButton, Layer } from "@carma-mapping/layers";
 
@@ -26,17 +32,18 @@ export const OBLIQUE_FLY_TOGGLE_ID = "oblique-viewer-fly-toggle";
 /** blue while the ribbon is open, black while it is not */
 export const OBLIQUE_ICON_COLOR = { open: "#1677ff", closed: "#000000" };
 
-/** pulls the readout away from the title and towards the buttons */
-const READOUT_STYLE: CSSProperties = {
+/** pulls the year and the tools button away from the title */
+const SEPARATOR_STYLE: CSSProperties = {
   marginLeft: "6px",
   paddingLeft: "8px",
   borderLeft: "1px solid rgb(0 0 0 / 0.12)",
 };
 
 /**
- * The row the layer bar shows while the viewer is on: the title, the sector
- * and image under the map centre, and the flight to it. Same shape as the
- * flood's and the time series' rows, so a route's tools read as one family.
+ * The row the layer bar shows while the viewer is on: the title, the year,
+ * the button that opens the tools, and the flight to the image. Same shape
+ * as the flood's and the time series' rows, so a route's tools read as one
+ * family.
  */
 export const OBLIQUE_LAYER: Layer = {
   id: OBLIQUE_LAYER_ID,
@@ -51,13 +58,13 @@ export const OBLIQUE_LAYER: Layer = {
 };
 
 const buildInteractionButtons = ({
-  label,
+  panelOpen,
   previewVisible,
   hasImage,
   onFlyToggle,
   series,
 }: {
-  label: string;
+  panelOpen: boolean;
   previewVisible: boolean;
   hasImage: boolean;
   onFlyToggle: () => void;
@@ -72,24 +79,27 @@ const buildInteractionButtons = ({
   if (series.options.length > 1) {
     buttons.push({
       id: OBLIQUE_SERIES_ID,
-      icon: <ObliqueSeriesDropdown {...series} style={READOUT_STYLE} />,
+      icon: <ObliqueSeriesDropdown {...series} style={SEPARATOR_STYLE} />,
       // the dropdown takes the click; a click beside it does nothing
       onClick: () => undefined,
     });
   }
-  buttons.push(
-    {
-      // same id as `rowClickInteractionId`, so the readout is lit while the
-      // ribbon is open and clicking it closes the ribbon again
-      id: OBLIQUE_TOOLS_INTERACTION_ID,
-      icon: (
-        <span className="tabular-nums" style={READOUT_STYLE}>
-          {label}
-        </span>
-      ),
-      tooltip: strings.readoutTooltip,
-    }
-  );
+  buttons.push({
+    // same id as `rowClickInteractionId`, so the button is lit while the
+    // ribbon is open and clicking it closes the ribbon again; the arrows
+    // say what the ribbon is for, the chevron that it folds out
+    id: OBLIQUE_TOOLS_INTERACTION_ID,
+    icon: (
+      <span className="inline-flex items-center gap-1" style={SEPARATOR_STYLE}>
+        <FontAwesomeIcon icon={faUpDownLeftRight} />
+        <FontAwesomeIcon
+          icon={panelOpen ? faChevronUp : faChevronDown}
+          style={{ fontSize: "8px" }}
+        />
+      </span>
+    ),
+    tooltip: panelOpen ? strings.toolsCloseTooltip : strings.toolsOpenTooltip,
+  });
   if (hasImage) {
     buttons.push({
       id: OBLIQUE_FLY_TOGGLE_ID,
@@ -142,7 +152,6 @@ export const useObliqueLayerRow = ({
     isOn,
     setOn,
     title,
-    label,
     previewVisible,
     selectedImageId,
     seriesId,
@@ -165,9 +174,11 @@ export const useObliqueLayerRow = ({
     () => ({
       ...OBLIQUE_LAYER,
       title,
-      iconColor: panelOpen ? OBLIQUE_ICON_COLOR.open : OBLIQUE_ICON_COLOR.closed,
+      iconColor: panelOpen
+        ? OBLIQUE_ICON_COLOR.open
+        : OBLIQUE_ICON_COLOR.closed,
       interactionButtons: buildInteractionButtons({
-        label,
+        panelOpen,
         previewVisible,
         hasImage: selectedImageId !== null,
         onFlyToggle: () => sendRequest({ type: "flyToImage" }),
@@ -181,7 +192,6 @@ export const useObliqueLayerRow = ({
     }),
     [
       title,
-      label,
       previewVisible,
       selectedImageId,
       panelOpen,
