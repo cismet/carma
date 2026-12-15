@@ -2049,11 +2049,16 @@ textarea.ls-inp {
   padding: 0 16px 10px;
 }
 .ls-wiz-foot {
-  padding: 10px 16px max(20px, env(safe-area-inset-bottom));
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--ls-hair);
   background: #fff;
   display: flex;
   gap: 10px;
+}
+.ls-wiz-foot .ls-btn {
+  height: 48px;
+  border-radius: 10px;
+  font-size: 16px;
 }
 .ls-wiz-foot .ls-sec {
   flex: 1;
