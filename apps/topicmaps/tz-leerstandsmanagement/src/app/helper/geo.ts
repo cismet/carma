@@ -1,7 +1,5 @@
 import { getProj4Converter, ManagedProjections } from "@carma-geo/proj";
-
-export type LngLat = [lng: number, lat: number];
-export type Utm = [x: number, y: number];
+import type { LngLat, Utm } from "../types/location";
 
 const converter = getProj4Converter(
   ManagedProjections.EPSG4326,

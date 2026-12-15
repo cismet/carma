@@ -8,23 +8,7 @@ import {
   faPlus,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-
-export interface CapturedPhoto {
-  id: string;
-  file?: File;
-  /** object URL for the thumbnail, revoked by the form */
-  url: string;
-}
-
-export interface PhotoGroup<K extends string = string> {
-  name: K;
-  /** short name in the summary */
-  short: string;
-  label: string;
-  artKey: number;
-  min: number;
-  max: number;
-}
+import type { CapturedPhoto, PhotoGroup } from "../types/form";
 
 const hasCamera = () => window.matchMedia("(any-pointer: coarse)").matches;
 

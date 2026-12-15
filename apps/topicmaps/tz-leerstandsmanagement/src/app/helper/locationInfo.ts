@@ -1,19 +1,7 @@
 import { APP_CONFIG } from "../../config/appConfig";
 import { gql } from "./graphql";
-import { utmDistance, utmPoint, utmSquare, type Utm } from "./geo";
-
-export interface NearbyAddress {
-  street: string;
-  number: string;
-  /** distance from the placed point in metres */
-  distance: number;
-}
-
-export interface LocationInfo {
-  /** nearest official address point, used when no ALKIS building is hit */
-  address?: NearbyAddress;
-  stadtbezirk?: string;
-}
+import { utmDistance, utmPoint, utmSquare } from "./geo";
+import type { LocationInfo, Utm } from "../types/location";
 
 interface AddressRow {
   hausnummer: string | null;

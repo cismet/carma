@@ -3,8 +3,8 @@ import type {
   FlaechenKlasse,
   LeerstandPhoto,
   LeerstandProperties,
-} from "./leerstandApi";
-import type { NearbyAddress } from "./locationInfo";
+} from "../types/leerstand";
+import type { BuildingInfo, NearestAddress } from "../types/location";
 
 const EURO = new Intl.NumberFormat("de-DE", {
   style: "currency",
@@ -61,32 +61,6 @@ export const flaecheIdOfQm = (
 
 export const present = (value: ReactNode) =>
   value !== null && value !== undefined && value !== "";
-
-/** attributes of an ALKIS building as delivered by the vector tiles */
-export interface BuildingInfo {
-  /** ALKIS object id, e.g. DENW29AL1000GXa6 */
-  alkisId: string;
-  /** "Hauptgebäude" or "Nebengebäude" (ALKIS geb_typ, trimmed) */
-  typ: string | null;
-  funktion: string | null;
-  geschosseOberirdisch: number | null;
-  /** first address of the building, e.g. "Wall 1" */
-  mainAddress: string | null;
-  /** number of addresses attached to the building */
-  addressCount: number;
-  addresses: string[];
-  /** footprint in m² */
-  grundflaeche: number | null;
-  geschosseUnterirdisch: number | null;
-  gemarkungsnummer: number | null;
-  oeffentlich: boolean;
-  baudenkmal: {
-    nummer: string | null;
-    eintragung: string | null;
-    /** id on the Denkmalliste online */
-    vid: string | null;
-  } | null;
-}
 
 const asNumber = (value: unknown): number | null => {
   if (typeof value === "number" && !isNaN(value)) return value;
@@ -307,9 +281,6 @@ export const createBuildingInfoBoxControlObject = (
     ],
   };
 };
-
-/** nearest address of a free point: still loading, none in the search window, lookup failed, or found */
-export type NearestAddress = NearbyAddress | "loading" | "none" | "failed";
 
 const nearestAddressLine = (nearest: NearestAddress) => {
   if (nearest === "loading") return "Nächste Adresse wird ermittelt …";

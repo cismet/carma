@@ -18,10 +18,7 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { LightBoxDispatchContext } from "@carma-mapping/lightbox";
-import type {
-  LeerstandPhoto,
-  LeerstandProperties,
-} from "./helper/leerstandApi";
+import type { LeerstandPhoto, LeerstandProperties } from "./types/leerstand";
 import type { createLeerstandInfoBoxControlObject } from "./helper/leerstandHelper";
 import {
   formatEuro,
