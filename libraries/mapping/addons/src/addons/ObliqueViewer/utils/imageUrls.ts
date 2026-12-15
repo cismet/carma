@@ -46,13 +46,30 @@ export const prefetchSiblingPreviewFor = (
   prefetchImage(getImageUrls(sibling.id, previewPath, previewQualityLevel).previewUrl);
 };
 
-export const downloadAsBlobAsync = async (downloadUrl: string): Promise<void> => {
+/**
+ * The name a downloaded image is saved under: the flight's year in front of
+ * the image's own name, since the flights name their images differently and
+ * the files say nothing about the year, e.g. `Schraegluftbild_2026_FW_25_4031.jpg`.
+ */
+export const obliqueDownloadName = (
+  downloadUrl: string,
+  seriesLabel: string | undefined
+): string => {
+  const file = downloadUrl.split("/").pop() || `${Date.now()}.jpg`;
+  const series = seriesLabel?.trim().replace(/[^\w-]+/g, "-");
+  return series ? `Schraegluftbild_${series}_${file}` : `Schraegluftbild_${file}`;
+};
+
+export const downloadAsBlobAsync = async (
+  downloadUrl: string,
+  filename?: string
+): Promise<void> => {
   try {
     const response = await fetch(downloadUrl, { mode: "cors" });
     if (!response.ok) throw new Error("Network response was not ok");
     const blob = await response.blob();
     const blobUrl = window.URL.createObjectURL(blob);
-    const filename =
+    filename ??=
       downloadUrl.split("/").pop() || `oblique-image-${Date.now()}.jpg`;
     const link = document.createElement("a");
     link.href = blobUrl;
