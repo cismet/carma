@@ -1975,9 +1975,17 @@ textarea.ls-inp {
     grid-template-columns: 1fr;
   }
 }
+/* the mobile step bars, shown once the sidebar is hidden */
+.ls-wizc-steps {
+  display: none;
+  padding: 4px 24px 12px;
+}
 @media (max-width: 759px) {
   .ls-wizc-nav {
     display: none;
+  }
+  .ls-wizc-steps {
+    display: block;
   }
   .ls-wizc .ls-form {
     grid-template-columns: 1fr;
