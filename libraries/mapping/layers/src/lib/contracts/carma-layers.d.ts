@@ -13,6 +13,12 @@ export type InteractionButton = {
   id: string;
   tooltip?: string;
   onClick?: () => void;
+  /**
+   * For a button that switches something on and off itself, e.g. a preview:
+   * true draws it switched on, with a blue background like the header's mode
+   * switches. Left out, the host lights the button only while its tool is open.
+   */
+  switchedOn?: boolean;
 };
 
 export type DynamicStylingOption = {

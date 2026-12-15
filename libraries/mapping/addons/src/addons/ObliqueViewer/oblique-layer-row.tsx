@@ -5,7 +5,6 @@ import {
   faChevronUp,
   faPlane,
   faUpDownLeftRight,
-  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 
 import type { InteractionButton, Layer } from "@carma-mapping/layers";
@@ -26,7 +25,10 @@ export const OBLIQUE_TOOLS_INTERACTION_ID = "oblique-viewer-tools";
 /** the row's year dropdown, which opens its menu instead of the ribbon */
 export const OBLIQUE_SERIES_ID = "oblique-viewer-series";
 
-/** the row's own fly/close button, which acts instead of opening anything */
+/**
+ * The row's plane: flies to the image and shows the preview, or ends it.
+ * It acts instead of opening anything and is blue while the preview is on.
+ */
 export const OBLIQUE_FLY_TOGGLE_ID = "oblique-viewer-fly-toggle";
 
 /** blue while the ribbon is open, black while it is not */
@@ -103,7 +105,8 @@ const buildInteractionButtons = ({
   if (hasImage) {
     buttons.push({
       id: OBLIQUE_FLY_TOGGLE_ID,
-      icon: <FontAwesomeIcon icon={previewVisible ? faXmark : faPlane} />,
+      icon: <FontAwesomeIcon icon={faPlane} />,
+      switchedOn: previewVisible,
       tooltip: previewVisible
         ? strings.closePreviewTooltip
         : strings.flyToImageTooltip,
