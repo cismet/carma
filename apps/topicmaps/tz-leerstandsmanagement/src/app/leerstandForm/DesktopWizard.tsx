@@ -27,7 +27,8 @@ const useActiveSection = (count: number) => {
     const onScroll = () => {
       const top = el.getBoundingClientRect().top + 80;
       let current = 0;
-      el.querySelectorAll("section").forEach((s, i) => {
+      // only the wizard sections, the photo cards inside are sections too
+      el.querySelectorAll(":scope > section").forEach((s, i) => {
         if (s.getBoundingClientRect().top <= top) current = i;
       });
       if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
