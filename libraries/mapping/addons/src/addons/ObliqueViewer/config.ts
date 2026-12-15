@@ -83,7 +83,7 @@ export const IMAGE_ACTIONS_SCREEN_INSET = {
 /** where the image's feedback button mails to, and how the mail is headed */
 export const FEEDBACK_MAIL = {
   emailAddress: "geodatenzentrum@stadt.wuppertal.de",
-  subjectPrefix: "Datenschutzprüfung Luftbildschrägaufnahme",
+  subjectPrefix: "Prüfung Luftbildschrägaufnahme",
   productName: "Luftbildschrägaufnahmen",
   portalName: "Wuppertaler Geodatenportal",
 } as const;
