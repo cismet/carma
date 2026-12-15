@@ -5,6 +5,13 @@ export const GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES = {
   base: "px-1.5 flex items-center justify-center text-sm [&_svg]:text-current",
   active: "!text-[#1677ff] hover:!text-[#1677ff] !shadow-none",
   inactive: "text-gray-600 hover:!text-gray-500",
+  /**
+   * A button whose `switchedOn` is true: blue like the header's mode
+   * switches. The ring widens the blue past the icon's edges without
+   * moving the row, so the white icon keeps a margin to read against.
+   */
+  switchedOn:
+    "rounded bg-[#1677ff] hover:bg-[#4096ff] ring-[3px] ring-[#1677ff] hover:ring-[#4096ff] !text-white hover:!text-white",
 } as const;
 
 export const getGeoportalLayerToolActionButtonClassName = (
