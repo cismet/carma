@@ -54,11 +54,19 @@ export const MobileWizard = ({
             </span>
             <span style={{ width: 40 }} />
           </div>
-          <div className="ls-wiz-bars">
+          <nav className="ls-wiz-bars" aria-label="Schritte">
             {sections.map((s, i) => (
-              <i key={s.key} className={i <= step ? "ls-on" : undefined} />
+              <button
+                key={s.key}
+                type="button"
+                className={i <= step ? "ls-on" : undefined}
+                aria-current={i === step ? "step" : undefined}
+                aria-label={`Schritt ${i + 1}: ${s.title}`}
+                onClick={() => setStep(i)}
+                disabled={saving}
+              />
             ))}
-          </div>
+          </nav>
           <h2 className="ls-wiz-title">{current.title}</h2>
           <div className="ls-wiz-hint">{current.hint}</div>
         </div>
