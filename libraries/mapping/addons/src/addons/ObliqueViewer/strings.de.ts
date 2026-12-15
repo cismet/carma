@@ -7,6 +7,7 @@ export const strings = {
   openImage: "Bild öffnen",
   openImageTooltip: "Bild im Browser öffnen",
   downloadImage: "Herunterladen",
+  downloadingImage: "Lädt …",
   downloadImageTooltip: "Bild direkt herunterladen",
   feedback: "Rückmeldung",
   imageUnavailable: "Bild nicht verfügbar",

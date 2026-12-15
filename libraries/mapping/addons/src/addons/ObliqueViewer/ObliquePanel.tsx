@@ -21,6 +21,7 @@ import { ContactMailButton } from "@carma-mapping/components";
 
 import { useIsAdminMode } from "../../lib/admin-mode";
 import { BACKDROP_LOOK_BOUNDS, FEEDBACK_MAIL } from "./config";
+import { useImageDownload } from "./hooks/useImageDownload";
 import {
   activeSeriesOption,
   useObliqueViewerActions,
@@ -28,7 +29,7 @@ import {
 } from "./oblique-actions";
 import { strings } from "./strings.de";
 import type { CardinalDirection, ObliqueBackdropLook } from "./types";
-import { downloadAsBlobAsync, obliqueDownloadName } from "./utils/imageUrls";
+import { obliqueDownloadName } from "./utils/imageUrls";
 import {
   CARDINALS_CLOCKWISE,
   CardinalDirectionEnum,
@@ -326,6 +327,7 @@ export const ObliquePanel = () => {
   const isAdminMode = useIsAdminMode();
   const [expanded, setExpanded] = useState(false);
   const settingsOpen = isAdminMode && expanded;
+  const download = useImageDownload();
 
   const ready = isAllDataReady && selectedImageId !== null;
   const held = isBusy || !ready;
@@ -471,12 +473,12 @@ export const ObliquePanel = () => {
                         }}
                       />
                       <RibbonButton
-                        label={strings.downloadImage}
+                        label={download.label}
                         icon={faFileArrowDown}
                         disabled={!downloadUrl || downloadAvailable !== true}
                         onClick={() => {
                           if (downloadUrl)
-                            void downloadAsBlobAsync(
+                            download.start(
                               downloadUrl,
                               obliqueDownloadName(
                                 downloadUrl,
