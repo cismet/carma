@@ -1406,7 +1406,7 @@ textarea.ls-inp {
   flex-direction: column;
   gap: 2px;
   flex: none;
-  width: 230px;
+  width: 250px;
   padding: 16px 12px;
   border-right: 1px solid var(--ls-line-soft);
   background: var(--ls-surface);
@@ -1424,6 +1424,12 @@ textarea.ls-inp {
   color: var(--ls-ink-2);
   text-align: left;
   cursor: pointer;
+}
+.ls-wizc-nav button > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .ls-wizc-nav button:hover {
   background: rgba(255, 255, 255, 0.6);
@@ -1955,7 +1961,12 @@ textarea.ls-inp {
 
 @media (max-width: 899px) {
   .ls-wizc-nav {
-    width: 190px;
+    width: 224px;
+    padding: 16px 8px;
+  }
+  .ls-wizc-nav button {
+    padding: 9px 10px;
+    font-size: 13px;
   }
   .ls-wizc-scroll {
     padding: 0 24px 32px;
