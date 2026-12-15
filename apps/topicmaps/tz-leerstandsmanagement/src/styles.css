@@ -2015,15 +2015,28 @@ textarea.ls-inp {
 .ls-wiz-bars {
   display: flex;
   gap: 5px;
-  margin-top: 6px;
+  margin: -4px 0 -10px;
 }
-.ls-wiz-bars i {
+/* the button is the tap area, the bar itself is drawn by ::before */
+.ls-wiz-bars button {
   flex: 1;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ls-wiz-bars button:disabled {
+  cursor: default;
+}
+.ls-wiz-bars button::before {
+  content: "";
+  display: block;
   height: 4px;
   border-radius: 2px;
   background: var(--ls-line-soft);
 }
-.ls-wiz-bars i.ls-on {
+.ls-wiz-bars button.ls-on::before {
   background: var(--ls-navy);
 }
 .ls-wiz-title {
