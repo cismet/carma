@@ -19,6 +19,7 @@ import { Slider, Tooltip } from "antd";
 
 import { ContactMailButton } from "@carma-mapping/components";
 
+import { useIsAdminMode } from "../../lib/admin-mode";
 import { BACKDROP_LOOK_BOUNDS, FEEDBACK_MAIL } from "./config";
 import {
   activeSeriesOption,
@@ -293,8 +294,9 @@ const RibbonButton = ({
 
 /**
  * The ribbon under the layer bar: the turns, the sibling steps and the
- * flight to the image while collapsed; the image's links and the look of
- * the backdrop under it while open.
+ * flight to the image. In admin mode (`ff=admin`) it also folds out the
+ * image's links and the look of the backdrop; visitors do not get these,
+ * and give feedback on the shown photo instead.
  */
 export const ObliquePanel = () => {
   const {
@@ -321,7 +323,9 @@ export const ObliquePanel = () => {
     resetLook,
   } = useObliqueViewerActions();
 
+  const isAdminMode = useIsAdminMode();
   const [expanded, setExpanded] = useState(false);
+  const settingsOpen = isAdminMode && expanded;
 
   const ready = isAllDataReady && selectedImageId !== null;
   const held = isBusy || !ready;
@@ -352,7 +356,7 @@ export const ObliquePanel = () => {
     <div
       className={`relative max-w-[100vw] shrink-0 bg-white rounded-[10px] px-4 py-2 shadow-lg ${
         // collapsed it is as wide as its controls; the sliders below need room
-        expanded
+        settingsOpen
           ? "w-[100vw] sm:w-[86vw] sm:max-w-[680px] md:max-w-[760px]"
           : "w-max"
       }`}
@@ -415,16 +419,20 @@ export const ObliquePanel = () => {
           onClick={() => sendRequest({ type: "flyToImage" })}
         />
 
-        <span className="grow" />
+        {isAdminMode && (
+          <>
+            <span className="grow" />
 
-        <IconButton
-          label={expanded ? strings.collapse : strings.expand}
-          icon={expanded ? faChevronUp : faChevronDown}
-          onClick={() => setExpanded((open) => !open)}
-        />
+            <IconButton
+              label={expanded ? strings.collapse : strings.expand}
+              icon={expanded ? faChevronUp : faChevronDown}
+              onClick={() => setExpanded((open) => !open)}
+            />
+          </>
+        )}
       </div>
 
-      {expanded && (
+      {settingsOpen && (
         <div className="mt-2 border-0 border-t border-solid border-gray-200 pt-2">
           <div className="mb-2 flex items-center justify-between gap-4">
             <span className="min-w-0 truncate text-sm text-gray-500 tabular-nums">
