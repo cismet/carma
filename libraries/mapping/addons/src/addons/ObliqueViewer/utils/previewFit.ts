@@ -9,7 +9,7 @@ import { clamp } from "./cameraMath";
  * Room kept from the photo's edge to the controls and the map's edges, CSS
  * pixels: 23 clear of the frame drawn around it.
  */
-const UI_GAP_PX = 23 + PREVIEW_FRAME_PX;
+export const UI_GAP_PX = 23 + PREVIEW_FRAME_PX;
 
 /**
  * The ribbon's row of controls, the first child of its root as
@@ -41,7 +41,8 @@ export const topControlElements = (): Element[] => {
   return [row, ribbon].filter((element): element is Element => !!element);
 };
 
-const topControlsInsetPx = (map: MaplibreMap): number => {
+/** how far down from the map's top edge the controls over it reach, CSS pixels */
+export const topControlsInsetPx = (map: MaplibreMap): number => {
   const mapTop = map.getContainer().getBoundingClientRect().top;
   return Math.max(
     0,

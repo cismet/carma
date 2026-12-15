@@ -56,6 +56,7 @@ import {
   settleToView,
 } from "./utils/flyToImage";
 import { fitPreviewFov, fovKeepingZoom } from "./utils/previewFit";
+import { keepOutlineClearOfControls } from "./utils/outlineFit";
 import { findMatchingFeature, isPointInRing } from "./utils/footprints";
 import { getImageUrls, prefetchSiblingPreviewFor } from "./utils/imageUrls";
 import {
@@ -453,14 +454,18 @@ export const ObliqueViewer = ({
     if (!running) previewReturnFovRef.current = null;
   }, [running]);
 
-  /** back from an image's pose to browsing: centre on the ground, then the view */
+  /**
+   * back from an image's pose to browsing: centre on the ground, then the
+   * view, then the image's outline slid clear of the controls on top
+   */
   const settleToBrowsing = useCallback(
-    async (view: Partial<CameraView>, durationMs?: number) => {
+    async (view: Partial<CameraView>, outline?: readonly Position[]) => {
       if (!libreMap) return;
       setBusy(true);
       try {
         restoreCenterOnGround(libreMap);
-        await settleToView(libreMap, view, durationMs).done;
+        await settleToView(libreMap, view).done;
+        if (outline) await keepOutlineClearOfControls(libreMap, outline);
       } finally {
         setBusy(false);
       }
@@ -874,7 +879,11 @@ export const ObliqueViewer = ({
           previewQualityLevel
         );
       } else if (browsingLook) {
-        await settleToBrowsing(browsingLook);
+        await settleToBrowsing(
+          browsingLook,
+          findMatchingFeature(data.footprintData.features, candidate.id)
+            ?.geometry.coordinates[0]
+        );
       }
     },
     [
