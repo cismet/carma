@@ -38,6 +38,7 @@ import {
   ADDON_MAP_VIEW,
   AddonHost,
   useAddonState,
+  useObliqueViewerActions,
 } from "@carma-mapping/addons";
 import { LibFuzzySearch } from "@carma-mapping/fuzzy-search";
 import {
@@ -240,6 +241,17 @@ const MapWrapper = () => {
   useFeatureInfoModeCursorStyle("routedMap", libreMap);
 
   const { setSelection } = useSelection();
+
+  // the search would fly the map away under the oblique preview, which then
+  // shows the wrong place: going into the search box ends the preview
+  // (wupp #4232, point 12)
+  const {
+    previewVisible: obliquePreviewVisible,
+    sendRequest: sendObliqueRequest,
+  } = useObliqueViewerActions();
+  const closeObliquePreview = () => {
+    if (obliquePreviewVisible) sendObliqueRequest({ type: "closePreview" });
+  };
 
   const onGazetteerSelection = (
     selection: SearchResultItem,
@@ -479,7 +491,11 @@ const MapWrapper = () => {
           )}
           {visibleControls.gazetteer && (
             <Control position="bottomleft" order={10}>
-              <div ref={tourRefLabels.gazetteer} className="h-full w-full">
+              <div
+                ref={tourRefLabels.gazetteer}
+                className="h-full w-full"
+                onFocusCapture={closeObliquePreview}
+              >
                 <LibFuzzySearch
                   gazData={gazData}
                   onSelection={onGazetteerSelection}
