@@ -26,7 +26,7 @@ import { APP_CONFIG } from "../config/appConfig";
 import { Menu } from "./Menu";
 import SecondaryInfoModal from "./Modal";
 import BuildingModal, { BAUDENKMALE_LAYER_ID } from "./BuildingModal";
-import { LeerstandForm } from "./LeerstandForm";
+import { LeerstandForm } from "./leerstandForm/LeerstandForm";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
