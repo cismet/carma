@@ -142,10 +142,55 @@ const datumText = (modus: DatumModus, monat: Dayjs | undefined) =>
     ? monat?.format("MM/YYYY") ?? "Monat fehlt"
     : "unbekannt";
 
+type NachnutzungAnlass = "leer" | "vermietet" | "zwischennutzung";
+
+const ANLASS_OPTIONS: { value: NachnutzungAnlass; label: string }[] = [
+  { value: "leer", label: "Noch leer" },
+  { value: "vermietet", label: "Vermietet" },
+  { value: "zwischennutzung", label: "Zwischennutzung" },
+];
+
+const ZWISCHENNUTZUNGSART_OPTIONS = [
+  "Einzelhandel",
+  "Gastronomie",
+  "Dienstleistung - Handwerk",
+  "Dienstleistung - Büro",
+  "Praxisfläche/Gesundheit/Kosmetik",
+  "Kunst-/Kulturangebot",
+  "Versammlungsraum",
+  "Sonstiges",
+  "Unbekannt",
+];
+
+type MietvertragModus = "monat" | "unbefristet" | "unbekannt";
+
+const MIETVERTRAG_OPTIONS: { value: MietvertragModus; label: string }[] = [
+  { value: "monat", label: "Monat/Jahr" },
+  { value: "unbefristet", label: "unbefristet" },
+  { value: "unbekannt", label: "unbekannt" },
+];
+
+const mietvertragText = (
+  modus: MietvertragModus | undefined,
+  monat: Dayjs | undefined
+) =>
+  modus === "monat"
+    ? monat?.format("MM/YYYY") ?? "Monat fehlt"
+    : modus ?? "fehlt";
+
+type Foerderung = "unbekannt" | "keine" | "gefoerdert";
+
+const FOERDERUNG_OPTIONS: { value: Foerderung; label: string }[] = [
+  { value: "unbekannt", label: "Unbekannt" },
+  { value: "keine", label: "Keine Förderung" },
+  { value: "gefoerdert", label: "Gefördert" },
+];
+
 const MONTH_FORMATS = ["MM/YYYY", "M/YYYY", "MM.YYYY", "M.YYYY", "MMYYYY"];
 
-const DatumField = ({
+const DatumField = <M extends string>({
   label,
+  options,
   modus,
   monat,
   onModus,
@@ -153,15 +198,16 @@ const DatumField = ({
   noFuture,
 }: {
   label: string;
-  modus: DatumModus;
+  options: { value: M; label: string }[];
+  modus?: M;
   monat?: Dayjs;
-  onModus: (modus: DatumModus) => void;
+  onModus: (modus: M) => void;
   onMonat: (monat: Dayjs | undefined) => void;
   noFuture?: boolean;
 }) => (
   <>
     <Label required>{label}</Label>
-    <Chips seg options={DATUM_OPTIONS} value={modus} onChange={onModus} />
+    <Chips seg options={options} value={modus} onChange={onModus} />
     {modus === "monat" && (
       <div className="ls-cond ls-cond-month">
         <div className="ls-cond-title">Monat und Jahr</div>
@@ -205,6 +251,15 @@ interface Draft {
   leerstandSeitMonat?: Dayjs;
   verfuegbarModus: DatumModus;
   verfuegbarMonat?: Dayjs;
+  nachnutzungAnlass: NachnutzungAnlass;
+  nachnutzungName: string;
+  nachnutzungsart?: number;
+  zwischennutzungsart?: string;
+  mietvertragModus?: MietvertragModus;
+  mietvertragMonat?: Dayjs;
+  foerderung?: Foerderung;
+  foerderprojekt: string;
+  nachnutzungHinweise: string;
 }
 
 const STEPS = [
@@ -224,6 +279,17 @@ const STEPS = [
     title: "Prüfen und speichern",
     hint: "Letzter Blick vor dem Speichern.",
   },
+];
+
+const NACHNUTZUNG_STEP = 3;
+
+const EDIT_STEPS = [
+  ...STEPS.slice(0, NACHNUTZUNG_STEP),
+  {
+    title: "Nachnutzung",
+    hint: "Ist die Fläche vermietet oder zwischengenutzt, wird hier die Nachnutzung erfasst.",
+  },
+  ...STEPS.slice(NACHNUTZUNG_STEP),
 ];
 
 const parseFlaeche = (text: string) => {
@@ -276,6 +342,10 @@ const emptyDraft = (geschosse?: number): Draft => ({
   link: "",
   leerstandSeitModus: "sofort",
   verfuegbarModus: "sofort",
+  nachnutzungAnlass: "leer",
+  nachnutzungName: "",
+  foerderprojekt: "",
+  nachnutzungHinweise: "",
 });
 
 const storedPhotoId = (photo: LeerstandPhoto) => `ls_foto_${photo.fotoId}`;
@@ -326,8 +396,20 @@ const draftFromExisting = (
 };
 
 const sameDraft = (a: Draft, b: Draft) => {
-  const { photos: pa, verfuegbarMonat: ma, leerstandSeitMonat: la, ...ra } = a;
-  const { photos: pb, verfuegbarMonat: mb, leerstandSeitMonat: lb, ...rb } = b;
+  const {
+    photos: pa,
+    verfuegbarMonat: ma,
+    leerstandSeitMonat: la,
+    mietvertragMonat: na,
+    ...ra
+  } = a;
+  const {
+    photos: pb,
+    verfuegbarMonat: mb,
+    leerstandSeitMonat: lb,
+    mietvertragMonat: nb,
+    ...rb
+  } = b;
   const photoIds = (photos: Draft["photos"]) =>
     PHOTO_GROUPS.map((g) => photos[g.name].map((p) => p.id).join(",")).join(
       "|"
@@ -336,6 +418,7 @@ const sameDraft = (a: Draft, b: Draft) => {
     photoIds(pa) === photoIds(pb) &&
     ma?.format("YYYY-MM") === mb?.format("YYYY-MM") &&
     la?.format("YYYY-MM") === lb?.format("YYYY-MM") &&
+    na?.format("YYYY-MM") === nb?.format("YYYY-MM") &&
     (Object.keys(ra) as (keyof typeof ra)[]).every((k) => ra[k] === rb[k]) &&
     Object.keys(ra).length === Object.keys(rb).length
   );
@@ -354,6 +437,7 @@ export const LeerstandForm = ({
   const suggestedStoreys = building?.geschosseOberirdisch ?? undefined;
   const editing = existing !== undefined;
   const title = editing ? "Leerstand bearbeiten" : "Leerstand erfassen";
+  const steps = editing ? EDIT_STEPS : STEPS;
 
   const [step, setStep] = useState(0);
   const [initialDraft] = useState<Draft>(() =>
@@ -392,6 +476,9 @@ export const LeerstandForm = ({
   const gastronomieJa =
     draft.gastronomie !== undefined && draft.gastronomie === gastronomieJaId;
   const multiStorey = (draft.geschosse ?? 0) > 1;
+  const umgewidmet = editing && draft.nachnutzungAnlass !== "leer";
+  const vermietet = draft.nachnutzungAnlass === "vermietet";
+  const gefoerdert = draft.foerderung === "gefoerdert";
   const flaeche = parseFlaeche(draft.flaeche);
   const kaltmiete = parseEuro(draft.kaltmiete);
   const kaltmieteInvalid =
@@ -456,13 +543,13 @@ export const LeerstandForm = ({
         if (s && s.getBoundingClientRect().top <= top) current = i;
       });
       if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
-        current = STEPS.length - 1;
+        current = steps.length - 1;
       }
       setActiveSection(current);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
-  }, [isDesktop]);
+  }, [isDesktop, steps]);
 
   useEffect(() => {
     if (!link) return;
@@ -560,6 +647,24 @@ export const LeerstandForm = ({
   }
   if (!draft.quelle) missing.push({ label: "Quelle fehlt", step: 2 });
   if (linkBad) missing.push({ label: "Link ist nicht gültig", step: 2 });
+  if (umgewidmet) {
+    const need = (label: string) =>
+      missing.push({ label, step: NACHNUTZUNG_STEP });
+    if (!trimmed(draft.nachnutzungName)) {
+      need(vermietet ? "Neue Nutzung fehlt" : "Zwischennutzende*r fehlt");
+    }
+    if (vermietet ? !draft.nachnutzungsart : !draft.zwischennutzungsart) {
+      need(vermietet ? "Nutzungsart fehlt" : "Zwischennutzungsart fehlt");
+    }
+    if (!draft.mietvertragModus) need("Mietvertrag bis fehlt");
+    else if (draft.mietvertragModus === "monat" && !draft.mietvertragMonat) {
+      need("Monat des Mietvertragsendes fehlt");
+    }
+    if (!draft.foerderung) need("Förderung fehlt");
+    else if (gefoerdert && !trimmed(draft.foerderprojekt)) {
+      need("Förderprojekt fehlt");
+    }
+  }
 
   const submit = async () => {
     if (missing.length > 0 || saving) return;
@@ -701,7 +806,7 @@ export const LeerstandForm = ({
     else setStep(step - 1);
   };
 
-  const last = step === STEPS.length - 1;
+  const last = step === steps.length - 1;
   const next = () => {
     if (last) submit();
     else setStep(step + 1);
@@ -841,10 +946,61 @@ export const LeerstandForm = ({
   if (trimmed(draft.sonstige_hinweise)) {
     summary.push({ k: "Sonstige Hinweise", v: draft.sonstige_hinweise.trim() });
   }
+  if (editing) {
+    summary.push({
+      k: "Nachnutzung",
+      v:
+        ANLASS_OPTIONS.find((o) => o.value === draft.nachnutzungAnlass)
+          ?.label ?? "–",
+    });
+  }
+  if (umgewidmet) {
+    const art = vermietet
+      ? nameOf(lookups.nutzungsart, draft.nachnutzungsart)
+      : draft.zwischennutzungsart;
+    summary.push(
+      {
+        k: vermietet ? "Neue Nutzung" : "Zwischennutzende*r",
+        v: trimmed(draft.nachnutzungName) ?? FEHLT,
+        miss: !trimmed(draft.nachnutzungName),
+      },
+      {
+        k: vermietet ? "Neue Nutzungsart" : "Zwischennutzungsart",
+        v: art ?? FEHLT,
+        miss: !art,
+      },
+      {
+        k: "Mietvertrag bis",
+        v: mietvertragText(draft.mietvertragModus, draft.mietvertragMonat),
+        miss:
+          !draft.mietvertragModus ||
+          (draft.mietvertragModus === "monat" && !draft.mietvertragMonat),
+      },
+      {
+        k: "Förderung",
+        v: !draft.foerderung
+          ? FEHLT
+          : gefoerdert
+          ? `Gefördert: ${
+              trimmed(draft.foerderprojekt) ?? "Förderprojekt fehlt"
+            }`
+          : FOERDERUNG_OPTIONS.find((o) => o.value === draft.foerderung)
+              ?.label ?? "–",
+        miss:
+          !draft.foerderung || (gefoerdert && !trimmed(draft.foerderprojekt)),
+      }
+    );
+    if (trimmed(draft.nachnutzungHinweise)) {
+      summary.push({
+        k: "Hinweise zur Nachnutzung",
+        v: draft.nachnutzungHinweise.trim(),
+      });
+    }
+  }
 
   const vorhandenOptions = lookupOptions(lookups.vorhanden);
 
-  const stepLabel = `Schritt ${step + 1} von ${STEPS.length}`;
+  const stepLabel = `Schritt ${step + 1} von ${steps.length}`;
 
   const goTo = (index: number) => {
     if (isDesktop) {
@@ -1117,6 +1273,7 @@ export const LeerstandForm = ({
       <Field>
         <DatumField
           label="Leerstand seit"
+          options={DATUM_OPTIONS}
           modus={draft.leerstandSeitModus}
           monat={draft.leerstandSeitMonat}
           onModus={(v) => set("leerstandSeitModus", v)}
@@ -1128,6 +1285,7 @@ export const LeerstandForm = ({
       <Field>
         <DatumField
           label="Verfügbar seit/ab"
+          options={DATUM_OPTIONS}
           modus={draft.verfuegbarModus}
           monat={draft.verfuegbarMonat}
           onModus={(v) => set("verfuegbarModus", v)}
@@ -1213,6 +1371,114 @@ export const LeerstandForm = ({
     </div>
   );
 
+  const nachnutzungContent = (
+    <div className="ls-form">
+      <Field full>
+        <Label required>Status</Label>
+        <Chips
+          seg
+          options={ANLASS_OPTIONS}
+          value={draft.nachnutzungAnlass}
+          onChange={(v) => set("nachnutzungAnlass", v)}
+        />
+      </Field>
+
+      {umgewidmet && (
+        <>
+          <Field>
+            <Label htmlFor="ls-nn-name" required>
+              {vermietet ? "Neue Nutzung (Name/Firma)" : "Zwischennutzende*r"}
+            </Label>
+            <input
+              id="ls-nn-name"
+              className="ls-inp"
+              value={draft.nachnutzungName}
+              onChange={(e) => set("nachnutzungName", e.target.value)}
+            />
+          </Field>
+
+          <Field>
+            <DatumField
+              label="Mietvertrag bis"
+              options={MIETVERTRAG_OPTIONS}
+              modus={draft.mietvertragModus}
+              monat={draft.mietvertragMonat}
+              onModus={(v) => set("mietvertragModus", v)}
+              onMonat={(v) => set("mietvertragMonat", v)}
+            />
+          </Field>
+
+          <Field full>
+            <Label required>
+              {vermietet ? "Nutzungsart" : "Zwischennutzungsart"}
+            </Label>
+            {vermietet ? (
+              <OptionList
+                options={lookupOptions(lookups.nutzungsart)}
+                value={draft.nachnutzungsart}
+                onChange={(v) => set("nachnutzungsart", v)}
+              />
+            ) : (
+              <OptionList
+                options={ZWISCHENNUTZUNGSART_OPTIONS.map((a) => ({
+                  value: a,
+                  label: a,
+                }))}
+                value={draft.zwischennutzungsart}
+                onChange={(v) => set("zwischennutzungsart", v)}
+              />
+            )}
+          </Field>
+
+          <Field full>
+            <Label required>Förderung</Label>
+            <Chips
+              seg
+              options={FOERDERUNG_OPTIONS}
+              value={draft.foerderung}
+              onChange={(v) => set("foerderung", v)}
+            />
+            {gefoerdert && (
+              <div className="ls-cond">
+                <label
+                  className="ls-cond-title ls-cond-label"
+                  htmlFor="ls-foerderprojekt"
+                >
+                  Über Förderprojekt <span className="ls-req">Pflicht</span>
+                </label>
+                <input
+                  id="ls-foerderprojekt"
+                  className="ls-inp"
+                  placeholder="Name des Förderprojekts"
+                  value={draft.foerderprojekt}
+                  onChange={(e) => set("foerderprojekt", e.target.value)}
+                />
+              </div>
+            )}
+          </Field>
+
+          <Field full>
+            <Label htmlFor="ls-nn-hinweise">
+              Sonstige Hinweise zur Nachnutzung
+            </Label>
+            <textarea
+              id="ls-nn-hinweise"
+              className="ls-inp"
+              rows={3}
+              placeholder="optional"
+              value={draft.nachnutzungHinweise}
+              onChange={(e) => set("nachnutzungHinweise", e.target.value)}
+            />
+            <div className="ls-wiz-meta">
+              Erfasser und Datum der Nachnutzung setzt die App beim Speichern:{" "}
+              {user}, heute.
+            </div>
+          </Field>
+        </>
+      )}
+    </div>
+  );
+
   const pruefenContent = (
     <div>
       {missing.length > 0 ? (
@@ -1260,12 +1526,15 @@ export const LeerstandForm = ({
     </div>
   );
 
-  const contents = [
-    photosContent,
-    objektContent,
-    verfuegbarContent,
-    pruefenContent,
-  ];
+  const contents = editing
+    ? [
+        photosContent,
+        objektContent,
+        verfuegbarContent,
+        nachnutzungContent,
+        pruefenContent,
+      ]
+    : [photosContent, objektContent, verfuegbarContent, pruefenContent];
 
   const progressNote = saving && progress && (
     <div className="ls-note ls-note-info">
@@ -1332,7 +1601,6 @@ export const LeerstandForm = ({
         onHide={cancel}
         backdrop="static"
         keyboard={!saving}
-        // the antd month picker opens outside the modal
         enforceFocus={false}
         className="ls-wizc"
         backdropClassName="ls-wizc-backdrop"
@@ -1362,9 +1630,9 @@ export const LeerstandForm = ({
 
         <div className="ls-wizc-wrap">
           <nav className="ls-wizc-nav" aria-label="Abschnitte">
-            {STEPS.map((s, i) => {
+            {steps.map((s, i) => {
               const n = missingIn(i);
-              const isLast = i === STEPS.length - 1;
+              const isLast = i === steps.length - 1;
               const done = isLast ? missing.length === 0 : n === 0;
               return (
                 <button
@@ -1397,7 +1665,7 @@ export const LeerstandForm = ({
           </nav>
 
           <div className="ls-wizc-scroll" ref={bodyRef}>
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <section
                 key={s.title}
                 className="ls-wizc-sec"
@@ -1485,12 +1753,12 @@ export const LeerstandForm = ({
             <span style={{ width: 40 }} />
           </div>
           <div className="ls-wiz-bars">
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <i key={s.title} className={i <= step ? "ls-on" : undefined} />
             ))}
           </div>
-          <h2 className="ls-wiz-title">{STEPS[step].title}</h2>
-          <div className="ls-wiz-hint">{STEPS[step].hint}</div>
+          <h2 className="ls-wiz-title">{steps[step].title}</h2>
+          <div className="ls-wiz-hint">{steps[step].hint}</div>
         </div>
 
         <div className="ls-wiz-body" ref={bodyRef}>
