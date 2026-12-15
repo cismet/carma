@@ -201,10 +201,11 @@ export const useObliqueLayerRow = ({
   const onOpenPanelRef = useRef(onOpenPanel);
   onOpenPanelRef.current = onOpenPanel;
 
-  // The ribbon is closed by default and opens with the viewer only if it
-  // was open when the viewer last ran. Its state is remembered while the
-  // viewer runs and its row is there, so the closing of the viewer, which
-  // takes the ribbon with it, does not count.
+  // The ribbon opens with the viewer on its first start ever (nothing
+  // stored yet) and afterwards only if it was open when the viewer last
+  // ran. Its state is remembered while the viewer runs and its row is
+  // there, so the closing of the viewer, which takes the ribbon with it,
+  // does not count.
   const ribbonRestoredRef = useRef(false);
   useEffect(() => {
     if (!isOn) {

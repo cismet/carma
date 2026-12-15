@@ -59,7 +59,8 @@ export type ObliqueViewerState = {
   panelOpen: boolean;
   /**
    * Whether the ribbon was open when the viewer last ran: it opens with the
-   * viewer only then, and stays closed by default
+   * viewer only then. With nothing stored yet (the first start ever) it
+   * opens, so a new user sees the tools at once
    */
   ribbonOpen: boolean;
   /** the flight the user chose; null is the first the route offers */
@@ -103,7 +104,7 @@ export const OBLIQUE_STATE_DEFAULT: ObliqueViewerState = {
   isOn: false,
   title: strings.title,
   panelOpen: false,
-  ribbonOpen: false,
+  ribbonOpen: true,
   seriesId: null,
   seriesOptions: [],
   jpegPreviews: true,
