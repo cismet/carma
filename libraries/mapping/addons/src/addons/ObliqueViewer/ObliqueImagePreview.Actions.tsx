@@ -17,8 +17,9 @@ import {
   PREVIEW_PAN_Y_VAR,
   PREVIEW_WIDTH_VAR,
 } from "./hooks/usePreviewSizeSync";
+import { activeSeriesOption, useObliqueViewerActions } from "./oblique-actions";
 import { strings } from "./strings.de";
-import { downloadAsBlobAsync } from "./utils/imageUrls";
+import { downloadAsBlobAsync, obliqueDownloadName } from "./utils/imageUrls";
 
 /** how far the buttons keep from the image's edge */
 const INSET_PX = 10;
@@ -94,6 +95,9 @@ export const ImageActions: FC<ImageActionsProps> = ({
   onClose,
   bottomCenter,
 }) => {
+  // the year goes into the saved file's name
+  const { seriesId, seriesOptions } = useObliqueViewerActions();
+  const seriesLabel = activeSeriesOption(seriesId, seriesOptions)?.label;
   const w = `var(${PREVIEW_WIDTH_VAR}, 0px)`;
   const h = `var(${PREVIEW_HEIGHT_VAR}, 0px)`;
   const px = `var(${PREVIEW_PAN_X_VAR}, 0px)`;
@@ -173,7 +177,12 @@ export const ImageActions: FC<ImageActionsProps> = ({
                 icon={faFileArrowDown}
                 label={strings.downloadImage}
                 disabled={downloadAvailable !== true}
-                onClick={() => void downloadAsBlobAsync(downloadUrl)}
+                onClick={() =>
+                  void downloadAsBlobAsync(
+                    downloadUrl,
+                    obliqueDownloadName(downloadUrl, seriesLabel)
+                  )
+                }
               />
             </span>
           </Tooltip>

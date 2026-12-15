@@ -27,7 +27,7 @@ import {
 } from "./oblique-actions";
 import { strings } from "./strings.de";
 import type { CardinalDirection, ObliqueBackdropLook } from "./types";
-import { downloadAsBlobAsync } from "./utils/imageUrls";
+import { downloadAsBlobAsync, obliqueDownloadName } from "./utils/imageUrls";
 import {
   CARDINALS_CLOCKWISE,
   CardinalDirectionEnum,
@@ -467,7 +467,14 @@ export const ObliquePanel = () => {
                         icon={faFileArrowDown}
                         disabled={!downloadUrl || downloadAvailable !== true}
                         onClick={() => {
-                          if (downloadUrl) void downloadAsBlobAsync(downloadUrl);
+                          if (downloadUrl)
+                            void downloadAsBlobAsync(
+                              downloadUrl,
+                              obliqueDownloadName(
+                                downloadUrl,
+                                activeSeriesOption(seriesId, seriesOptions)?.label
+                              )
+                            );
                         }}
                       />
                     </span>
