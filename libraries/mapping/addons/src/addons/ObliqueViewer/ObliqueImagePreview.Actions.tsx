@@ -17,9 +17,10 @@ import {
   PREVIEW_PAN_Y_VAR,
   PREVIEW_WIDTH_VAR,
 } from "./hooks/usePreviewSizeSync";
+import { useImageDownload } from "./hooks/useImageDownload";
 import { activeSeriesOption, useObliqueViewerActions } from "./oblique-actions";
 import { strings } from "./strings.de";
-import { downloadAsBlobAsync, obliqueDownloadName } from "./utils/imageUrls";
+import { obliqueDownloadName } from "./utils/imageUrls";
 
 /** how far the buttons keep from the image's edge */
 const INSET_PX = 10;
@@ -98,6 +99,7 @@ export const ImageActions: FC<ImageActionsProps> = ({
   // the year goes into the saved file's name
   const { seriesId, seriesOptions } = useObliqueViewerActions();
   const seriesLabel = activeSeriesOption(seriesId, seriesOptions)?.label;
+  const download = useImageDownload();
   const w = `var(${PREVIEW_WIDTH_VAR}, 0px)`;
   const h = `var(${PREVIEW_HEIGHT_VAR}, 0px)`;
   const px = `var(${PREVIEW_PAN_X_VAR}, 0px)`;
@@ -175,10 +177,10 @@ export const ImageActions: FC<ImageActionsProps> = ({
               />
               <PillButton
                 icon={faFileArrowDown}
-                label={strings.downloadImage}
+                label={download.label}
                 disabled={downloadAvailable !== true}
                 onClick={() =>
-                  void downloadAsBlobAsync(
+                  download.start(
                     downloadUrl,
                     obliqueDownloadName(downloadUrl, seriesLabel)
                   )
