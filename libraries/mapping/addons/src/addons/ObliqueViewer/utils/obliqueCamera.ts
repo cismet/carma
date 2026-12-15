@@ -258,6 +258,9 @@ export const leaveObliqueView = (
   map.easeTo({
     // a dropped photo's preview may have rolled the camera
     roll: 0,
+    // a step's slide that kept the outline clear of the controls (see
+    // `outlineFit.ts`) goes with the viewer
+    padding: { top: 0, bottom: 0, left: 0, right: 0 },
     ...(free
       ? {
           pitch: Math.min(
