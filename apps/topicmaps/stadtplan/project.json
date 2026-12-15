@@ -25,8 +25,7 @@
       "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
       "options": {
-        "buildTarget": "stadtplan:build",
-        "host": "0.0.0.0"
+        "buildTarget": "stadtplan:build"
       },
       "configurations": {
         "development": {

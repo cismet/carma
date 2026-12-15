@@ -11,7 +11,8 @@ export default defineConfig({
 
   server: {
     port: 4200,
-    host: true,
+    // localhost unless CARMA_DEV_HOST is set (e.g. CARMA_DEV_HOST=0.0.0.0 for LAN access)
+    host: process.env.CARMA_DEV_HOST || "localhost",
     fs: {
       allow: ["../../.."],
     },

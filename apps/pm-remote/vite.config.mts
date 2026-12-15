@@ -7,10 +7,12 @@ export default defineConfig({
   root: __dirname,
   cacheDir: "../../node_modules/.vite/apps/pm-remote",
 
-  // `host: true` so a phone on the same network reaches the dev server
+  // A phone on the same network reaches the dev server only when started with
+  // CARMA_DEV_HOST=0.0.0.0 (see GHSA-p4f5-76q4-ffq7: never expose a Vite 5 dev server by default)
   server: {
     port: 4210,
-    host: true,
+    // localhost unless CARMA_DEV_HOST is set (e.g. CARMA_DEV_HOST=0.0.0.0 for LAN access)
+    host: process.env.CARMA_DEV_HOST || "localhost",
     fs: {
       allow: ["../.."],
     },
@@ -36,7 +38,8 @@ export default defineConfig({
 
   preview: {
     port: 4310,
-    host: true,
+    // localhost unless CARMA_DEV_HOST is set (e.g. CARMA_DEV_HOST=0.0.0.0 for LAN access)
+    host: process.env.CARMA_DEV_HOST || "localhost",
   },
 
   plugins: [react(), nxViteTsPaths()],

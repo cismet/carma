@@ -27,8 +27,7 @@
       "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
       "options": {
-        "buildTarget": "annotations:build",
-        "host": "0.0.0.0"
+        "buildTarget": "annotations:build"
       },
       "configurations": {
         "development": {

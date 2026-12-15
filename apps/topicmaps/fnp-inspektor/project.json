@@ -30,13 +30,11 @@
       "configurations": {
         "development": {
           "buildTarget": "fnp-inspektor:build:development",
-          "hmr": true,
-          "host": "0.0.0.0"
+          "hmr": true
         },
         "production": {
           "buildTarget": "fnp-inspektor:build:production",
-          "hmr": false,
-          "host": "0.0.0.0"
+          "hmr": false
         }
       }
     },
