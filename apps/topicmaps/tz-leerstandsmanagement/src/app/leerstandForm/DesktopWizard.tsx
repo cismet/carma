@@ -90,6 +90,21 @@ export const DesktopWizard = ({
         </button>
       </header>
 
+      <div className="ls-wizc-steps">
+        <nav className="ls-wiz-bars" aria-label="Schritte">
+          {sections.map((s, i) => (
+            <button
+              key={s.key}
+              type="button"
+              className={i <= active ? "ls-on" : undefined}
+              aria-current={i === active ? "step" : undefined}
+              aria-label={`Schritt ${i + 1}: ${s.title}`}
+              onClick={() => scrollToSection(i)}
+            />
+          ))}
+        </nav>
+      </div>
+
       <div className="ls-wizc-wrap">
         <nav className="ls-wizc-nav" aria-label="Abschnitte">
           {sections.map((s, i) => {
