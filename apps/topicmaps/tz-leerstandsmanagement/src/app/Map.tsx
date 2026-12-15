@@ -26,7 +26,7 @@ import { APP_CONFIG } from "../config/appConfig";
 import { Menu } from "./Menu";
 import SecondaryInfoModal from "./Modal";
 import BuildingModal, { BAUDENKMALE_LAYER_ID } from "./BuildingModal";
-import { LeerstandForm, type PlacedPoint } from "./LeerstandForm";
+import { LeerstandForm } from "./LeerstandForm";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
@@ -40,18 +40,19 @@ import {
   createFreePointInfoBoxControlObject,
   createLeerstandInfoBoxControlObject,
   parseLeerstandProperties,
-  type NearestAddress,
 } from "./helper/leerstandHelper";
-import { lngLatToUtm, type LngLat } from "./helper/geo";
+import { lngLatToUtm } from "./helper/geo";
 import { fetchLocationInfo } from "./helper/locationInfo";
 import { GraphQLRequestError } from "./helper/graphql";
-import { loadLookups, type Lookups } from "./helper/lookups";
-import {
-  loadLeerstaende,
-  loadLeerstand,
-  type LeerstandFeatureCollection,
-  type LeerstandProperties,
-} from "./helper/leerstandApi";
+import { loadLookups } from "./helper/lookups";
+import { loadLeerstaende, loadLeerstand } from "./helper/leerstandApi";
+import type {
+  LeerstandFeatureCollection,
+  LeerstandProperties,
+  PlacedPoint,
+} from "./types/leerstand";
+import type { Lookups } from "./types/lookups";
+import type { LngLat, NearestAddress } from "./types/location";
 
 interface FormDialog {
   point: PlacedPoint;

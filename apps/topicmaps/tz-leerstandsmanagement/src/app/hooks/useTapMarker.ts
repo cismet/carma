@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import maplibregl from "maplibre-gl";
-import type { LngLat } from "../helper/geo";
+import type { LngLat } from "../types/location";
 
 /**
  * Ring at the tapped position, the place a new Leerstand takes its geometry

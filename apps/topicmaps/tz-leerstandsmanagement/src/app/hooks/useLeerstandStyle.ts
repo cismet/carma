@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
-import type { LeerstandFeatureCollection } from "../helper/leerstandApi";
+import type { LeerstandFeatureCollection } from "../types/leerstand";
 
 /** vector tile source with the ALKIS buildings (source layer `building`) */
 export const ALKIS_SOURCE = "alkis_data";

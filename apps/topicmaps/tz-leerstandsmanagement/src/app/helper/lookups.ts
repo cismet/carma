@@ -1,23 +1,5 @@
 import { gql } from "./graphql";
-
-export interface LookupEntry {
-  id: number;
-  key: number;
-  name: string;
-}
-
-export interface FlaecheEntry extends LookupEntry {
-  min: number | null;
-  max: number | null;
-}
-
-export interface Lookups {
-  fotoArt: LookupEntry[];
-  vorhanden: LookupEntry[];
-  nutzungsart: LookupEntry[];
-  gastronomie: LookupEntry[];
-  flaeche: FlaecheEntry[];
-}
+import type { FlaecheEntry, LookupEntry, Lookups } from "../types/lookups";
 
 /** keys of ls_foto_art (seeded from wupp #4137) */
 export const FOTO_ART_KEY = {

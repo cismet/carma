@@ -13,8 +13,6 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import dayjs, { type Dayjs } from "dayjs";
-import type { LngLat, Utm } from "./helper/geo";
-import type { BuildingInfo } from "./helper/leerstandHelper";
 import {
   flaecheIdOfQm,
   formatEuro,
@@ -23,7 +21,7 @@ import {
   isLinkReachable,
   parseLink,
 } from "./helper/leerstandHelper";
-import { fetchLocationInfo, type LocationInfo } from "./helper/locationInfo";
+import { fetchLocationInfo } from "./helper/locationInfo";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import {
   FOTO_ART_KEY,
@@ -31,34 +29,32 @@ import {
   QUELLE_OPTIONS,
   byKey,
   idOfKey,
-  type LookupEntry,
-  type Lookups,
 } from "./helper/lookups";
 import { compressImage, uploadPhoto } from "./helper/photoUpload";
-import {
-  saveLeerstand,
-  updateLeerstand,
-  type LeerstandInput,
-  type LeerstandPhoto,
-  type LeerstandProperties,
-  type NewLeerstandPhoto,
-} from "./helper/leerstandApi";
+import { saveLeerstand, updateLeerstand } from "./helper/leerstandApi";
 import { describeError, describeErrorParts, inStep } from "./helper/request";
 import { buildErrorReport } from "./helper/errorReport";
 import { CopyReportButton } from "./components/CopyReportButton";
 import { Chips, Field, Label, OptionList } from "./components/formPieces";
-import {
-  PhotoStep,
-  type CapturedPhoto,
-  type PhotoGroup,
-} from "./components/PhotoStep";
-
-export interface PlacedPoint {
-  lngLat: LngLat;
-  utm: Utm;
-  /** ALKIS building that was tapped on the map */
-  building?: BuildingInfo;
-}
+import { PhotoStep } from "./components/PhotoStep";
+import type {
+  DatumModus,
+  Draft,
+  Foerderung,
+  MietvertragModus,
+  NachnutzungAnlass,
+  PhotoField,
+  PhotoGroup,
+} from "./types/form";
+import type {
+  LeerstandInput,
+  LeerstandPhoto,
+  LeerstandProperties,
+  NewLeerstandPhoto,
+  PlacedPoint,
+} from "./types/leerstand";
+import type { LocationInfo } from "./types/location";
+import type { LookupEntry, Lookups } from "./types/lookups";
 
 interface LeerstandFormProps {
   jwt: string;
@@ -69,8 +65,6 @@ interface LeerstandFormProps {
   onSaved: (id: number) => void;
   onCancel: () => void;
 }
-
-type PhotoField = "fotosAussen" | "fotosLinks" | "fotosRechts" | "fotosInnen";
 
 const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
   {
@@ -109,8 +103,6 @@ const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
 
 const SHOW_EXACT_FLAECHE = false;
 
-type DatumModus = "sofort" | "unbekannt" | "monat";
-
 const DATUM_OPTIONS: { value: DatumModus; label: string }[] = [
   { value: "sofort", label: "sofort (heute)" },
   { value: "monat", label: "Monat/Jahr" },
@@ -142,8 +134,6 @@ const datumText = (modus: DatumModus, monat: Dayjs | undefined) =>
     ? monat?.format("MM/YYYY") ?? "Monat fehlt"
     : "unbekannt";
 
-type NachnutzungAnlass = "leer" | "vermietet" | "zwischennutzung";
-
 const ANLASS_OPTIONS: { value: NachnutzungAnlass; label: string }[] = [
   { value: "leer", label: "Noch leer" },
   { value: "vermietet", label: "Vermietet" },
@@ -162,8 +152,6 @@ const ZWISCHENNUTZUNGSART_OPTIONS = [
   "Unbekannt",
 ];
 
-type MietvertragModus = "monat" | "unbefristet" | "unbekannt";
-
 const MIETVERTRAG_OPTIONS: { value: MietvertragModus; label: string }[] = [
   { value: "monat", label: "Monat/Jahr" },
   { value: "unbefristet", label: "unbefristet" },
@@ -177,8 +165,6 @@ const mietvertragText = (
   modus === "monat"
     ? monat?.format("MM/YYYY") ?? "Monat fehlt"
     : modus ?? "fehlt";
-
-type Foerderung = "unbekannt" | "keine" | "gefoerdert";
 
 const FOERDERUNG_OPTIONS: { value: Foerderung; label: string }[] = [
   { value: "unbekannt", label: "Unbekannt" },
@@ -226,41 +212,6 @@ const DatumField = <M extends string>({
     )}
   </>
 );
-
-interface Draft {
-  photos: Record<PhotoField, CapturedPhoto[]>;
-  adresse?: string;
-  zus_adressangabe: string;
-  flaecheId?: number;
-  /** as typed, a decimal comma is fine */
-  flaeche: string;
-  kaltmiete: string;
-  geschosse?: number;
-  rolltreppe?: number;
-  personenaufzug?: number;
-  lastenaufzug?: number;
-  vorherige_nutzungsart?: number;
-  vorherige_nutzung: string;
-  gastronomie?: number;
-  gastronomie_begruendung: string;
-  ausstattung: string;
-  sonstige_hinweise: string;
-  quelle?: string;
-  link: string;
-  leerstandSeitModus: DatumModus;
-  leerstandSeitMonat?: Dayjs;
-  verfuegbarModus: DatumModus;
-  verfuegbarMonat?: Dayjs;
-  nachnutzungAnlass: NachnutzungAnlass;
-  nachnutzungName: string;
-  nachnutzungsart?: number;
-  zwischennutzungsart?: string;
-  mietvertragModus?: MietvertragModus;
-  mietvertragMonat?: Dayjs;
-  foerderung?: Foerderung;
-  foerderprojekt: string;
-  nachnutzungHinweise: string;
-}
 
 const STEPS = [
   {

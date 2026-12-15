@@ -15,7 +15,7 @@ import {
   useCarmaMapAPISelector,
 } from "@carma-mapping/carma-map-api";
 import { buildingInfoFromProperties } from "./helper/leerstandHelper";
-import type { BuildingInfo } from "./helper/leerstandHelper";
+import type { BuildingInfo } from "./types/location";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import { Fact, KV, Section, WideFooter } from "./components/datasheetParts";
 
