@@ -63,7 +63,10 @@ export const loadObliqueState = (
           ? parsed.seriesId
           : null,
       previewQuality: parsed.previewQuality === "hq" ? "hq" : "standard",
-      ribbonOpen: parsed.ribbonOpen === true,
+      ribbonOpen:
+        typeof parsed.ribbonOpen === "boolean"
+          ? parsed.ribbonOpen
+          : OBLIQUE_STATE_DEFAULT.ribbonOpen,
       backdropLook: resolveBackdropLook(
         isRecord(parsed.backdropLook)
           ? (parsed.backdropLook as Partial<ObliqueViewerState["backdropLook"]>)
