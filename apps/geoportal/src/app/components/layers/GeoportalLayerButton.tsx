@@ -86,6 +86,7 @@ import { useLibreMapEnabled } from "../../hooks/useLibreMapEnabled";
 import { useGeoportalLayerButtonActions } from "../../hooks/use-geoportal-layer-button-actions";
 import { useCurrentMapZoom } from "../../hooks/useCurrentMapZoom";
 import {
+  GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES,
   getGeoportalLayerButtonBackgroundClassName,
   getGeoportalLayerToolActionButtonClassName,
 } from "./layer-tool-action-button-style";
@@ -483,7 +484,10 @@ const GeoportalLayerButton = ({
                     key={btn.id}
                     id={`layerInteractionButton-${id}-${btn.id}`}
                     className={getGeoportalLayerToolActionButtonClassName(
-                      isActive
+                      isActive,
+                      btn.switchedOn
+                        ? GEOPORTAL_LAYER_TOOL_ACTION_BUTTON_CLASS_NAMES.switchedOn
+                        : undefined
                     )}
                     onClick={(e) => {
                       e.preventDefault();
