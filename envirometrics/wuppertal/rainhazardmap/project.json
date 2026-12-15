@@ -25,8 +25,7 @@
       "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
       "options": {
-        "buildTarget": "rainhazardmap-wuppertal:build",
-         "host": "0.0.0.0"
+        "buildTarget": "rainhazardmap-wuppertal:build"
 
       },
       "configurations": {

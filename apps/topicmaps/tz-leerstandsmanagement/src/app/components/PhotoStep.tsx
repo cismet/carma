@@ -6,7 +6,7 @@ import { faCamera, faXmark } from "@fortawesome/free-solid-svg-icons";
 
 export interface CapturedPhoto {
   id: string;
-  file: File;
+  file?: File;
   /** object URL for the thumbnail, revoked by the form */
   url: string;
 }

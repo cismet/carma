@@ -9,6 +9,7 @@ import {
   buildInlineVectorStyle,
   buildLiveVectorStyle,
   layerHasActiveFilter,
+  withPrintAreaLoaded,
   type StyleLayerLike,
 } from "@carma-mapping/print-core/maplibre";
 
@@ -64,7 +65,8 @@ const LibrePrintPreview = () => {
   const layers = useSelector(getLayers);
   const { map: libreMap } = useLibreContext();
 
-  const resolveLayers = useCallback(
+  // Builds the print layer stack from the live map.
+  const collectPrintLayers = useCallback(
     (
       map: MaplibreMap,
       bbox: [number, number, number, number]
@@ -142,6 +144,20 @@ const LibrePrintPreview = () => {
       });
     },
     [bgLayer, layers]
+  );
+
+  // Inlined layers only see the tiles of the current viewport. When the print
+  // rectangle reaches past the screen, the map glides onto it and waits for its
+  // tiles before the stack is built, so nothing off screen goes missing
+  // (wupp#4310). The glide happens for every print, so the user always sees
+  // the area that goes on paper.
+  const resolveLayers = useCallback(
+    (
+      map: MaplibreMap,
+      bbox: [number, number, number, number]
+    ): Promise<PrintInputLayer[]> =>
+      withPrintAreaLoaded(map, bbox, () => collectPrintLayers(map, bbox)),
+    [collectPrintLayers]
   );
 
   return (

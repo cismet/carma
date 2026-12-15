@@ -30,13 +30,11 @@
       "configurations": {
         "development": {
           "buildTarget": "baederkarte:build:development",
-          "hmr": true,
-          "host": "0.0.0.0"
+          "hmr": true
         },
         "production": {
           "buildTarget": "baederkarte:build:production",
-          "hmr": false,
-          "host": "0.0.0.0"
+          "hmr": false
         }
       }
     },

@@ -4,6 +4,7 @@ import { faInfoCircle } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Panel from "react-cismap/commons/Panel";
 import type { LeerstandPhoto, LeerstandProperties } from "./helper/leerstandApi";
+import { formatEuro, kaltmieteProQm, kaltmieteProQmRange } from "./helper/leerstandHelper";
 
 interface SecondaryInfoModalProps {
   feature?: { properties?: Partial<LeerstandProperties> };
@@ -11,6 +12,8 @@ interface SecondaryInfoModalProps {
   versionString?: string;
   Footer?: React.ComponentType<{ close: () => void; version: string }>;
 }
+
+const euroOrDash = (value?: number) => (value !== undefined ? formatEuro(value) : "–");
 
 const formatDate = (value?: string | null) => {
   if (!value) return "–";
@@ -75,14 +78,26 @@ const SecondaryInfoModal = ({
           <h2 style={{ marginTop: 0 }}>
             {p.nutzungsart ? `Leerstand: ${p.nutzungsart}` : `Leerstand ${p.id ?? ""}`}
           </h2>
-          <div style={{ fontSize: "16px", color: "#666" }}>{p.zus_adressangabe}</div>
+          <div style={{ fontSize: "16px", color: "#666" }}>
+            {[p.adresse, p.zus_adressangabe].filter(Boolean).join(" · ")}
+          </div>
         </div>
 
         <Accordion style={{ marginBottom: 6 }} defaultActiveKey="0">
           <Panel header="Objektdaten" eventKey="0" bsStyle="success">
             <Descriptions column={1} layout="horizontal" bordered size="small">
               <Descriptions.Item label="Fläche">
-                {p.flaechengroesse != null ? `${p.flaechengroesse} m²` : "–"}
+                {[p.flaechengroesse != null ? `${p.flaechengroesse} m²` : null, p.flaeche?.name]
+                  .filter(Boolean)
+                  .join(" · ") || "–"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Nettokaltmiete">
+                {p.kaltmiete != null ? formatEuro(p.kaltmiete) : "–"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Nettokaltmiete pro m²">
+                {p.flaechengroesse != null
+                  ? euroOrDash(kaltmieteProQm(p.kaltmiete, p.flaechengroesse))
+                  : kaltmieteProQmRange(p.kaltmiete, p.flaeche) ?? "–"}
               </Descriptions.Item>
               <Descriptions.Item label="Geschosse">{dash(p.geschosse)}</Descriptions.Item>
               {(p.geschosse ?? 0) > 1 && (
@@ -113,6 +128,9 @@ const SecondaryInfoModal = ({
                 ) : (
                   "–"
                 )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Leerstand seit">
+                {p.leerstand_seit ? formatDate(p.leerstand_seit) : "unbekannt"}
               </Descriptions.Item>
               <Descriptions.Item label="Verfügbar seit/ab">
                 {p.verfuegbar ? formatDate(p.verfuegbar) : "unbekannt"}

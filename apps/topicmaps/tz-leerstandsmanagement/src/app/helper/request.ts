@@ -192,8 +192,19 @@ function problemOf(e: unknown): string {
   return "Unbekannter Fehler";
 }
 
-export function describeError(e: unknown, step?: string): string {
+export function describeErrorParts(
+  e: unknown,
+  step?: string
+): { lead: string; reason: string } {
   const inner = e instanceof StepError ? e.original : e;
   const where = e instanceof StepError ? e.step : step;
-  return `${where ? `Fehler ${where}` : "Fehler"}: ${problemOf(inner)}.`;
+  return {
+    lead: where ? `Fehler ${where}` : "Fehler",
+    reason: problemOf(inner),
+  };
+}
+
+export function describeError(e: unknown, step?: string): string {
+  const { lead, reason } = describeErrorParts(e, step);
+  return `${lead}: ${reason}.`;
 }

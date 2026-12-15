@@ -7,12 +7,24 @@ export interface LeerstandPhoto {
   beschreibung: string | null;
   artKey: number | null;
   artName: string | null;
+  fotoId: number;
+  joinId: number;
+}
+
+export interface FlaechenKlasse {
+  id: number;
+  name: string;
+  min: number | null;
+  max: number | null;
 }
 
 export interface LeerstandProperties {
   id: number;
+  adresse: string | null;
   zus_adressangabe: string | null;
+  flaeche: FlaechenKlasse | null;
   flaechengroesse: number | null;
+  kaltmiete: number | null;
   geschosse: number | null;
   rolltreppe: string | null;
   personenaufzug: string | null;
@@ -26,10 +38,17 @@ export interface LeerstandProperties {
   quelle: string | null;
   link: string | null;
   verfuegbar: string | null;
+  leerstand_seit: string | null;
   erfasser: string | null;
   erfassungsdatum: string | null;
   letzte_aenderung_nutzer: string | null;
   letzte_aenderung_zeit: string | null;
+  rolltreppe_id: number | null;
+  personenaufzug_id: number | null;
+  lastenaufzug_id: number | null;
+  nutzungsart_id: number | null;
+  gastronomie_id: number | null;
+  fotos_key: number | null;
   fotos: LeerstandPhoto[];
 }
 
@@ -45,10 +64,17 @@ export interface LeerstandFeatureCollection {
   features: LeerstandFeature[];
 }
 
+interface LookupRef {
+  id: number;
+  name: string;
+}
+
 interface LsInfoRow {
   id: number;
+  adresse: string | null;
   zus_adressangabe: string | null;
   flaechengroesse: number | null;
+  kaltmiete: number | null;
   geschosse: number | null;
   vorherige_nutzung: string | null;
   gastronomie_begruendung: string | null;
@@ -57,18 +83,23 @@ interface LsInfoRow {
   quelle: string | null;
   link: string | null;
   verfuegbar: string | null;
+  leerstand_seit: string | null;
   erfasser: string | null;
   erfassungsdatum: string | null;
   letzte_aenderung_nutzer: string | null;
   letzte_aenderung_zeit: string | null;
+  fotos: number | null;
   geo_field: { type: string; coordinates: [number, number] } | null;
-  ls_nutzungsart: { name: string } | null;
-  ls_gastronomie: { name: string } | null;
-  rolltreppeObject: { name: string } | null;
-  personenaufzugObject: { name: string } | null;
-  lastenaufzugObject: { name: string } | null;
+  ls_nutzungsart: LookupRef | null;
+  ls_gastronomie: LookupRef | null;
+  flaecheObject: FlaechenKlasse | null;
+  rolltreppeObject: LookupRef | null;
+  personenaufzugObject: LookupRef | null;
+  lastenaufzugObject: LookupRef | null;
   fotosArray: {
+    id: number;
     ls_foto: {
+      id: number;
       link: string | null;
       beschreibung: string | null;
       ls_foto_art: { key: number; name: string } | null;
@@ -76,11 +107,12 @@ interface LsInfoRow {
   }[];
 }
 
-const LIST_QUERY = `{
-  ls_info(order_by: {id: asc}) {
+const LS_INFO_FIELDS = `
     id
+    adresse
     zus_adressangabe
     flaechengroesse
+    kaltmiete
     geschosse
     vorherige_nutzung
     gastronomie_begruendung
@@ -89,71 +121,110 @@ const LIST_QUERY = `{
     quelle
     link
     verfuegbar
+    leerstand_seit
     erfasser
     erfassungsdatum
     letzte_aenderung_nutzer
     letzte_aenderung_zeit
+    fotos
     geo_field
-    ls_nutzungsart { name }
-    ls_gastronomie { name }
-    rolltreppeObject { name }
-    personenaufzugObject { name }
-    lastenaufzugObject { name }
+    ls_nutzungsart { id name }
+    ls_gastronomie { id name }
+    flaecheObject { id name min max }
+    rolltreppeObject { id name }
+    personenaufzugObject { id name }
+    lastenaufzugObject { id name }
     fotosArray {
+      id
       ls_foto {
+        id
         link
         beschreibung
         ls_foto_art { key name }
       }
-    }
+    }`;
+
+const LIST_QUERY = `{
+  ls_info(order_by: {id: asc}) {${LS_INFO_FIELDS}
   }
 }`;
+
+const BY_ID_QUERY = `query($id: Int!) {
+  ls_info(where: { id: { _eq: $id } }) {${LS_INFO_FIELDS}
+  }
+}`;
+
+const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
+  if (!row.geo_field || row.geo_field.type !== "Point") return undefined;
+  const [lng, lat] = utmToLngLat(row.geo_field.coordinates);
+  return {
+    type: "Feature",
+    id: row.id,
+    geometry: { type: "Point", coordinates: [lng, lat] },
+    properties: {
+      id: row.id,
+      adresse: row.adresse,
+      zus_adressangabe: row.zus_adressangabe,
+      flaeche: row.flaecheObject,
+      flaechengroesse: row.flaechengroesse,
+      kaltmiete: row.kaltmiete,
+      geschosse: row.geschosse,
+      rolltreppe: row.rolltreppeObject?.name ?? null,
+      personenaufzug: row.personenaufzugObject?.name ?? null,
+      lastenaufzug: row.lastenaufzugObject?.name ?? null,
+      nutzungsart: row.ls_nutzungsart?.name ?? null,
+      vorherige_nutzung: row.vorherige_nutzung,
+      gastronomie: row.ls_gastronomie?.name ?? null,
+      gastronomie_begruendung: row.gastronomie_begruendung,
+      ausstattung: row.ausstattung,
+      sonstige_hinweise: row.sonstige_hinweise,
+      quelle: row.quelle,
+      link: row.link,
+      verfuegbar: row.verfuegbar,
+      leerstand_seit: row.leerstand_seit,
+      erfasser: row.erfasser,
+      erfassungsdatum: row.erfassungsdatum,
+      letzte_aenderung_nutzer: row.letzte_aenderung_nutzer,
+      letzte_aenderung_zeit: row.letzte_aenderung_zeit,
+      rolltreppe_id: row.rolltreppeObject?.id ?? null,
+      personenaufzug_id: row.personenaufzugObject?.id ?? null,
+      lastenaufzug_id: row.lastenaufzugObject?.id ?? null,
+      nutzungsart_id: row.ls_nutzungsart?.id ?? null,
+      gastronomie_id: row.ls_gastronomie?.id ?? null,
+      fotos_key: row.fotos,
+      fotos: row.fotosArray.flatMap((f) =>
+        f.ls_foto?.link
+          ? [
+              {
+                link: f.ls_foto.link,
+                beschreibung: f.ls_foto.beschreibung,
+                artKey: f.ls_foto.ls_foto_art?.key ?? null,
+                artName: f.ls_foto.ls_foto_art?.name ?? null,
+                fotoId: f.ls_foto.id,
+                joinId: f.id,
+              },
+            ]
+          : []
+      ),
+    },
+  };
+};
 
 export async function loadLeerstaende(
   jwt: string
 ): Promise<LeerstandFeatureCollection> {
   const data = await gql<{ ls_info: LsInfoRow[] }>(jwt, LIST_QUERY);
-  const features: LeerstandFeature[] = [];
-  for (const row of data.ls_info) {
-    if (!row.geo_field || row.geo_field.type !== "Point") continue;
-    const [lng, lat] = utmToLngLat(row.geo_field.coordinates);
-    features.push({
-      type: "Feature",
-      id: row.id,
-      geometry: { type: "Point", coordinates: [lng, lat] },
-      properties: {
-        id: row.id,
-        zus_adressangabe: row.zus_adressangabe,
-        flaechengroesse: row.flaechengroesse,
-        geschosse: row.geschosse,
-        rolltreppe: row.rolltreppeObject?.name ?? null,
-        personenaufzug: row.personenaufzugObject?.name ?? null,
-        lastenaufzug: row.lastenaufzugObject?.name ?? null,
-        nutzungsart: row.ls_nutzungsart?.name ?? null,
-        vorherige_nutzung: row.vorherige_nutzung,
-        gastronomie: row.ls_gastronomie?.name ?? null,
-        gastronomie_begruendung: row.gastronomie_begruendung,
-        ausstattung: row.ausstattung,
-        sonstige_hinweise: row.sonstige_hinweise,
-        quelle: row.quelle,
-        link: row.link,
-        verfuegbar: row.verfuegbar,
-        erfasser: row.erfasser,
-        erfassungsdatum: row.erfassungsdatum,
-        letzte_aenderung_nutzer: row.letzte_aenderung_nutzer,
-        letzte_aenderung_zeit: row.letzte_aenderung_zeit,
-        fotos: row.fotosArray
-          .filter((f) => f.ls_foto?.link)
-          .map((f) => ({
-            link: f.ls_foto!.link!,
-            beschreibung: f.ls_foto!.beschreibung,
-            artKey: f.ls_foto!.ls_foto_art?.key ?? null,
-            artName: f.ls_foto!.ls_foto_art?.name ?? null,
-          })),
-      },
-    });
-  }
+  const features = data.ls_info.flatMap((row) => toFeature(row) ?? []);
   return { type: "FeatureCollection", features };
+}
+
+export async function loadLeerstand(
+  jwt: string,
+  id: number
+): Promise<LeerstandFeature | undefined> {
+  const data = await gql<{ ls_info: LsInfoRow[] }>(jwt, BY_ID_QUERY, { id });
+  const row = data.ls_info[0];
+  return row ? toFeature(row) : undefined;
 }
 
 export interface NewLeerstandPhoto {
@@ -164,10 +235,12 @@ export interface NewLeerstandPhoto {
   beschreibung?: string;
 }
 
-export interface NewLeerstand {
-  utm: Utm;
+export interface LeerstandInput {
+  adresse?: string;
   zus_adressangabe?: string;
-  flaechengroesse: number;
+  flaeche: number;
+  flaechengroesse?: number;
+  kaltmiete?: number;
   geschosse: number;
   /** ids of ls_vorhanden rows, only when geschosse > 1 */
   rolltreppe?: number;
@@ -183,9 +256,13 @@ export interface NewLeerstand {
   sonstige_hinweise?: string;
   quelle: string;
   link?: string;
-  /** ISO date (YYYY-MM-DD) or null for "unbekannt" */
   verfuegbar: string | null;
+  leerstand_seit: string | null;
   photos: NewLeerstandPhoto[];
+}
+
+export interface NewLeerstand extends LeerstandInput {
+  utm: Utm;
 }
 
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
@@ -198,6 +275,38 @@ const localTimestamp = (d: Date) =>
 
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+const columnsOf = (input: LeerstandInput) => ({
+  adresse: input.adresse || null,
+  zus_adressangabe: input.zus_adressangabe || null,
+  flaeche: input.flaeche,
+  flaechengroesse: input.flaechengroesse ?? null,
+  kaltmiete: input.kaltmiete ?? null,
+  geschosse: input.geschosse,
+  rolltreppe: input.rolltreppe ?? null,
+  personenaufzug: input.personenaufzug ?? null,
+  lastenaufzug: input.lastenaufzug ?? null,
+  vorherige_nutzungsart: input.vorherige_nutzungsart,
+  vorherige_nutzung: input.vorherige_nutzung || null,
+  gastronomie: input.gastronomie,
+  gastronomie_begruendung: input.gastronomie_begruendung || null,
+  ausstattung: input.ausstattung || null,
+  sonstige_hinweise: input.sonstige_hinweise || null,
+  quelle: input.quelle,
+  link: input.link || null,
+  verfuegbar: input.verfuegbar,
+  leerstand_seit: input.leerstand_seit,
+});
+
+const fotoInsertOf = (p: NewLeerstandPhoto) => ({
+  ls_foto: {
+    data: {
+      link: p.link,
+      art: p.artId,
+      beschreibung: p.beschreibung || null,
+    },
+  },
+});
 
 const INSERT_MUTATION = `mutation($objects: [ls_info_insert_input!]!) {
   insert_ls_info(objects: $objects) { affected_rows }
@@ -233,38 +342,14 @@ export async function saveLeerstand(
   const tmpKey = Date.now() % 2147483647;
 
   const object: Record<string, unknown> = {
-    zus_adressangabe: input.zus_adressangabe || null,
-    flaechengroesse: input.flaechengroesse,
-    geschosse: input.geschosse,
-    rolltreppe: input.rolltreppe ?? null,
-    personenaufzug: input.personenaufzug ?? null,
-    lastenaufzug: input.lastenaufzug ?? null,
-    vorherige_nutzungsart: input.vorherige_nutzungsart,
-    vorherige_nutzung: input.vorherige_nutzung || null,
-    gastronomie: input.gastronomie,
-    gastronomie_begruendung: input.gastronomie_begruendung || null,
-    ausstattung: input.ausstattung || null,
-    sonstige_hinweise: input.sonstige_hinweise || null,
-    quelle: input.quelle,
-    link: input.link || null,
-    verfuegbar: input.verfuegbar,
+    ...columnsOf(input),
     erfasser: user,
     erfassungsdatum: localDate(now),
     letzte_aenderung_nutzer: user,
     letzte_aenderung_zeit: stamp,
     geo_field: utmPoint(input.utm),
     fotos: tmpKey,
-    fotosArray: {
-      data: input.photos.map((p) => ({
-        ls_foto: {
-          data: {
-            link: p.link,
-            art: p.artId,
-            beschreibung: p.beschreibung || null,
-          },
-        },
-      })),
-    },
+    fotosArray: { data: input.photos.map(fotoInsertOf) },
   };
 
   await inStep("beim Speichern des Leerstands", () =>
@@ -288,4 +373,57 @@ export async function saveLeerstand(
     gql(jwt, FIX_ARRAY_KEY_MUTATION, { id, tmpKey })
   );
   return id;
+}
+
+export async function updateLeerstand(
+  jwt: string,
+  user: string,
+  existing: Pick<LeerstandProperties, "id" | "fotos_key">,
+  input: LeerstandInput,
+  removedPhotos: LeerstandPhoto[]
+): Promise<void> {
+  const id = existing.id;
+  const fotosKey = existing.fotos_key ?? id;
+  const variables: Record<string, unknown> = {
+    id,
+    set: {
+      ...columnsOf(input),
+      fotos: fotosKey,
+      letzte_aenderung_nutzer: user,
+      letzte_aenderung_zeit: localTimestamp(new Date()),
+    },
+  };
+  const params = ["$id: Int!", "$set: ls_info_set_input!"];
+  const fields = [
+    "update_ls_info(where: { id: { _eq: $id } }, _set: $set) { affected_rows }",
+  ];
+  if (removedPhotos.length > 0) {
+    variables.joinIds = removedPhotos.map((p) => p.joinId);
+    variables.fotoIds = removedPhotos.map((p) => p.fotoId);
+    params.push("$joinIds: [Int!]!", "$fotoIds: [Int!]!");
+    fields.push(
+      "delete_ls_info_ls_foto(where: { id: { _in: $joinIds } }) { affected_rows }",
+      "delete_ls_foto(where: { id: { _in: $fotoIds } }) { affected_rows }"
+    );
+  }
+  if (input.photos.length > 0) {
+    variables.newPhotos = input.photos.map((p) => ({
+      ls_info_reference: fotosKey,
+      ...fotoInsertOf(p),
+    }));
+    params.push("$newPhotos: [ls_info_ls_foto_insert_input!]!");
+    fields.push(
+      "insert_ls_info_ls_foto(objects: $newPhotos) { affected_rows }"
+    );
+  }
+  const mutation = `mutation(${params.join(", ")}) {\n  ${fields.join(
+    "\n  "
+  )}\n}`;
+
+  const result = await inStep("beim Speichern der Änderungen", () =>
+    gql<{ update_ls_info: { affected_rows: number } }>(jwt, mutation, variables)
+  );
+  if (result.update_ls_info.affected_rows === 0) {
+    throw new Error("Der Leerstand existiert nicht mehr");
+  }
 }

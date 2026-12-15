@@ -8,10 +8,11 @@ Die Karte folgt dem Muster von `tz-baumbewirtschaftung`: ein Vektor-Layer (`Cism
 
 1. Anmeldung mit WuNDa-Login (Domain `WUNDA_BLAU`).
 2. Der Vektor-Layer zeigt die ALKIS-Gebäude (`tiles.cismet.de/alkis`, Source-Layer `building`) und die erfassten Leerstände (GeoJSON-Source, per `setData` befüllt). Ein Tipp auf ein Gebäude selektiert es und zeigt die ALKIS-Infobox des Geoportals (Kopfzeile Gebäudetyp, Adresse, Funktion, Grundfläche) mit drei Symbolen: Zoom auf das Gebäude, Info-Symbol für das ALKIS-Datenblatt (`AlkisSIM` aus der Wuppertal-Collab) und Plus-Symbol für die Erfassung. Zum eigenen Standort geht es mit dem Locate-Control.
-3. Das Plus-Symbol in der Infobox öffnet den Erfassungsdialog. Der angetippte Punkt wird als Geometrie übernommen, die Geschosszahl aus dem Gebäude vorgeschlagen, Adresse und Stadtbezirk (`kst_stadtbezirk`, nächste `adresse` als Rückfall) werden angezeigt. Für beides hat das Datenschema keine Spalten.
+3. Das Plus-Symbol in der Infobox öffnet den Erfassungsdialog. Der angetippte Punkt wird als Geometrie übernommen, die Geschosszahl aus dem Gebäude vorgeschlagen, Die Adresse wird aus dem Gebäude vorgeschlagen (nächste `adresse` als Rückfall), ist im Dialog änderbar und wird in `ls_info.adresse` gespeichert. Der Stadtbezirk (`kst_stadtbezirk`) wird nur angezeigt, dafür hat das Datenschema keine Spalte.
 4. Fotos werden im Browser verkleinert (max. 1600 px, JPEG) und per WebDAV in den Ordner `leerstand/` des in `geoportal.files` konfigurierten Servers hochgeladen.
 5. Der Datensatz wird mit einem verschachtelten Insert (`ls_info` + `ls_info_ls_foto` + `ls_foto`) über den cids-GraphQL-Proxy gespeichert.
 6. Ein Tipp auf einen roten Punkt zeigt den Leerstand in der Infobox (mit Fotovorschau), das Info-Symbol öffnet das Datenblatt.
+7. Das Stift-Symbol in der Infobox lädt den Leerstand neu und öffnet ihn im selben Dialog zum Bearbeiten. Gespeichert wird in einem Request: `update_ls_info` (Erfasser und Erfassungsdatum bleiben, die letzte Änderung wird gesetzt), entfernte Fotos per `delete_ls_info_ls_foto` + `delete_ls_foto`, neue per `insert_ls_info_ls_foto`. Die Dateien entfernter Fotos bleiben auf dem WebDAV-Server.
 
 ## Konfiguration
 
@@ -24,7 +25,7 @@ Für die lokale Entwicklung kann `public/devSecrets.json` (git-ignoriert) mit `c
 
 ## Nachschlagetabellen
 
-Die App erwartet gefüllte Tabellen `ls_foto_art`, `ls_vorhanden`, `ls_nutzungsart` und `ls_gastronomie`. Die Zuordnung läuft über die Spalte `key`, die `id` ist egal. Auf „rot“ wurden sie am 09.09.2026 mit dieser Mutation angelegt (Werte aus wupp #4137):
+Die App erwartet gefüllte Tabellen `ls_foto_art`, `ls_vorhanden`, `ls_nutzungsart`, `ls_gastronomie` und `ls_flaeche` (Größenklassen mit `min`/`max` in m², `-1` bei offenem Ende). Die Zuordnung läuft über die Spalte `key`, die `id` ist egal. Auf „rot“ wurden sie am 09.09.2026 mit dieser Mutation angelegt (Werte aus wupp #4137):
 
 ```json
 {"query":"mutation($fotoArt:[ls_foto_art_insert_input!]!,$vorhanden:[ls_vorhanden_insert_input!]!,$nutzungsart:[ls_nutzungsart_insert_input!]!,$gastronomie:[ls_gastronomie_insert_input!]!){ insert_ls_foto_art(objects:$fotoArt){ affected_rows } insert_ls_vorhanden(objects:$vorhanden){ affected_rows } insert_ls_nutzungsart(objects:$nutzungsart){ affected_rows } insert_ls_gastronomie(objects:$gastronomie){ affected_rows } }",
