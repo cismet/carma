@@ -149,6 +149,14 @@ const LookSlider = ({
   );
 };
 
+/** what each sector button does, as its tooltip */
+const ALIGN_LABEL: Record<CardinalDirection, string> = {
+  [CardinalDirectionEnum.North]: strings.alignNorth,
+  [CardinalDirectionEnum.East]: strings.alignEast,
+  [CardinalDirectionEnum.South]: strings.alignSouth,
+  [CardinalDirectionEnum.West]: strings.alignWest,
+};
+
 /** the four sectors as a segmented control; the active one is lit */
 const SectorSwitch = ({
   active,
@@ -161,20 +169,25 @@ const SectorSwitch = ({
 }) => (
   <div className="inline-flex shrink-0 gap-1 rounded-lg bg-gray-100 p-1">
     {CARDINALS_CLOCKWISE.map((direction) => (
-      <button
-        key={direction}
-        type="button"
-        disabled={disabled || direction === active}
-        onClick={() => onSelect(direction)}
-        className={`h-6 w-7 cursor-pointer rounded-md border-0 text-xs font-semibold disabled:cursor-default ${
-          direction === active
-            ? "bg-white text-gray-900 shadow-sm"
-            : "bg-transparent text-gray-500 hover:text-gray-900"
-        }`}
-        aria-pressed={direction === active}
-      >
-        {cardinalLetter(direction)}
-      </button>
+      // the span carries the tooltip, a disabled button fires no hover
+      <Tooltip key={direction} title={ALIGN_LABEL[direction]} placement="top">
+        <span className="inline-flex">
+          <button
+            type="button"
+            aria-label={ALIGN_LABEL[direction]}
+            disabled={disabled || direction === active}
+            onClick={() => onSelect(direction)}
+            className={`h-6 w-7 cursor-pointer rounded-md border-0 text-xs font-semibold disabled:cursor-default ${
+              direction === active
+                ? "bg-white text-gray-900 shadow-sm"
+                : "bg-transparent text-gray-500 hover:text-gray-900"
+            }`}
+            aria-pressed={direction === active}
+          >
+            {cardinalLetter(direction)}
+          </button>
+        </span>
+      </Tooltip>
     ))}
   </div>
 );
@@ -248,23 +261,35 @@ const RibbonButton = ({
   label,
   icon,
   disabled,
+  tooltip,
   onClick,
 }: {
   label: string;
   icon: IconDefinition;
   disabled?: boolean;
+  tooltip?: string;
   onClick: () => void;
-}) => (
-  <button
-    type="button"
-    disabled={disabled}
-    onClick={onClick}
-    className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-solid border-gray-200 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-white"
-  >
-    <FontAwesomeIcon icon={icon} />
-    {label}
-  </button>
-);
+}) => {
+  const button = (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-solid border-gray-200 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-white"
+    >
+      <FontAwesomeIcon icon={icon} />
+      {label}
+    </button>
+  );
+  return tooltip ? (
+    <Tooltip title={tooltip} placement="top">
+      {/* the span carries the tooltip, a disabled button fires no hover */}
+      <span className="inline-flex">{button}</span>
+    </Tooltip>
+  ) : (
+    button
+  );
+};
 
 /**
  * The ribbon under the layer bar: the turns, the sibling steps and the
@@ -381,6 +406,11 @@ export const ObliquePanel = () => {
         <RibbonButton
           label={previewVisible ? strings.closePreview : strings.flyToImage}
           icon={previewVisible ? faXmark : faPlane}
+          tooltip={
+            previewVisible
+              ? strings.closePreviewTooltip
+              : strings.flyToImageTooltip
+          }
           disabled={held && !previewVisible}
           onClick={() => sendRequest({ type: "flyToImage" })}
         />
