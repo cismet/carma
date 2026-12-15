@@ -11,7 +11,7 @@ export const strings = {
   downloadImageTooltip: "Bild direkt herunterladen",
   feedback: "Rückmeldung",
   imageUnavailable: "Bild nicht verfügbar",
-  requestReview: "Datenschutzprüfung beantragen",
+  requestReview: "Prüfung beantragen",
   rotateLeft: "Gegen den Uhrzeigersinn drehen",
   alignNorth: "Nach Norden ausrichten",
   alignEast: "Nach Osten ausrichten",

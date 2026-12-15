@@ -18,7 +18,7 @@ const greetText = "Sehr geehrte Damen und Herren,";
 const introPrefix = "zu den ";
 const introSuffix = " möchte ich Folgendes mitteilen:";
 const ownerText =
-  "Ich bin Eigentümer des unten angegebenen Grundstückes und fühle mich in meinen Rechten verletzt. Ich bitte daher um Überprüfung der datenschutzrechtlichen Zulässigkeit und ggf. Unkenntlichmachung.";
+  "Ich bin Eigentümer des unten angegebenen Grundstückes und fühle mich in meinen Rechten verletzt. Ich bitte daher um Überprüfung und ggf. Unkenntlichmachung.";
 const otherLabel = "Sonstige Mitteilungen";
 const otherPlaceholder = "(bitte Text eingeben)";
 const consentText =
