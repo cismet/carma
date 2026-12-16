@@ -47,6 +47,12 @@ const LOOKUP_QUERY = `{
   ls_foerderung(order_by: {key: asc}) { id key name }
 }`;
 
+export const spacedSlashes = (name: string) =>
+  name.replace(/(?<=\p{L})\/(?=\p{L})/gu, " / ");
+
+const spaced = <T extends LookupEntry>(entries: T[]) =>
+  entries.map((e) => ({ ...e, name: spacedSlashes(e.name) }));
+
 interface LookupResponse {
   ls_foto_art: LookupEntry[];
   ls_vorhanden: LookupEntry[];
@@ -62,15 +68,15 @@ interface LookupResponse {
 export async function loadLookups(jwt: string): Promise<Lookups> {
   const data = await gql<LookupResponse>(jwt, LOOKUP_QUERY);
   return {
-    fotoArt: data.ls_foto_art,
-    vorhanden: data.ls_vorhanden,
-    nutzungsart: data.ls_nutzungsart,
-    gastronomie: data.ls_gastronomie,
-    flaeche: data.ls_flaeche,
-    nachnutzungAnlass: data.ls_nachnutzung_anlass,
-    nachnutzungsart: data.ls_nachnutzungsart,
-    zwischennutzungsart: data.ls_zwischennutzungsart,
-    foerderung: data.ls_foerderung,
+    fotoArt: spaced(data.ls_foto_art),
+    vorhanden: spaced(data.ls_vorhanden),
+    nutzungsart: spaced(data.ls_nutzungsart),
+    gastronomie: spaced(data.ls_gastronomie),
+    flaeche: spaced(data.ls_flaeche),
+    nachnutzungAnlass: spaced(data.ls_nachnutzung_anlass),
+    nachnutzungsart: spaced(data.ls_nachnutzungsart),
+    zwischennutzungsart: spaced(data.ls_zwischennutzungsart),
+    foerderung: spaced(data.ls_foerderung),
   };
 }
 

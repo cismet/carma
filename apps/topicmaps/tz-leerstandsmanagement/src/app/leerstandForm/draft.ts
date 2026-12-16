@@ -44,7 +44,7 @@ export const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
   {
     name: "fotosLinks",
     short: "Links",
-    label: "Zuweg/Umgebung links",
+    label: "Zuweg / Umgebung links",
     artKey: FOTO_ART_KEY.ZUWEG_LINKS,
     min: 1,
     max: 3,
@@ -52,7 +52,7 @@ export const PHOTO_GROUPS: PhotoGroup<PhotoField>[] = [
   {
     name: "fotosRechts",
     short: "Rechts",
-    label: "Zuweg/Umgebung rechts",
+    label: "Zuweg / Umgebung rechts",
     artKey: FOTO_ART_KEY.ZUWEG_RECHTS,
     min: 1,
     max: 3,

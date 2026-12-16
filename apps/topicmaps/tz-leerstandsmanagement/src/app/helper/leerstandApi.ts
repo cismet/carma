@@ -1,6 +1,7 @@
 import { gql } from "./graphql";
 import { inStep } from "./request";
 import { utmPoint, utmToLngLat } from "./geo";
+import { spacedSlashes } from "./lookups";
 import type {
   FlaechenKlasse,
   LeerstandFeature,
@@ -122,6 +123,9 @@ const BY_ID_QUERY = `query($id: Int!) {
   }
 }`;
 
+const nameOf = (ref: { name: string } | null | undefined) =>
+  ref ? spacedSlashes(ref.name) : null;
+
 const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
   if (!row.geo_field || row.geo_field.type !== "Point") return undefined;
   const [lng, lat] = utmToLngLat(row.geo_field.coordinates);
@@ -137,12 +141,12 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
       flaechengroesse: row.flaechengroesse,
       kaltmiete: row.kaltmiete,
       geschosse: row.geschosse,
-      rolltreppe: row.rolltreppeObject?.name ?? null,
-      personenaufzug: row.personenaufzugObject?.name ?? null,
-      lastenaufzug: row.lastenaufzugObject?.name ?? null,
-      nutzungsart: row.ls_nutzungsart?.name ?? null,
+      rolltreppe: nameOf(row.rolltreppeObject),
+      personenaufzug: nameOf(row.personenaufzugObject),
+      lastenaufzug: nameOf(row.lastenaufzugObject),
+      nutzungsart: nameOf(row.ls_nutzungsart),
       vorherige_nutzung: row.vorherige_nutzung,
-      gastronomie: row.ls_gastronomie?.name ?? null,
+      gastronomie: nameOf(row.ls_gastronomie),
       gastronomie_begruendung: row.gastronomie_begruendung,
       ausstattung: row.ausstattung,
       sonstige_hinweise: row.sonstige_hinweise,
@@ -159,15 +163,15 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
       lastenaufzug_id: row.lastenaufzugObject?.id ?? null,
       nutzungsart_id: row.ls_nutzungsart?.id ?? null,
       gastronomie_id: row.ls_gastronomie?.id ?? null,
-      nachnutzung_anlass: row.nachnutzung_anlassObject?.name ?? null,
+      nachnutzung_anlass: nameOf(row.nachnutzung_anlassObject),
       nachnutzung_anlass_key: row.nachnutzung_anlassObject?.key ?? null,
       nachnutzer: row.nachnutzer,
-      nachnutzungsart: row.nachnutzungsartObject?.name ?? null,
+      nachnutzungsart: nameOf(row.nachnutzungsartObject),
       nachnutzungsart_id: row.nachnutzungsartObject?.id ?? null,
-      zwischennutzungsart: row.zwischennutzungsartObject?.name ?? null,
+      zwischennutzungsart: nameOf(row.zwischennutzungsartObject),
       zwischennutzungsart_id: row.zwischennutzungsartObject?.id ?? null,
       mietvertrag_bis: row.mietvertrag_bis,
-      foerderung: row.foerderungObject?.name ?? null,
+      foerderung: nameOf(row.foerderungObject),
       foerderung_id: row.foerderungObject?.id ?? null,
       foerderprojekt: row.foerderprojekt,
       nachnutzung_hinweise: row.nachnutzung_hinweise,
@@ -181,7 +185,7 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
                 link: f.ls_foto.link,
                 beschreibung: f.ls_foto.beschreibung,
                 artKey: f.ls_foto.ls_foto_art?.key ?? null,
-                artName: f.ls_foto.ls_foto_art?.name ?? null,
+                artName: nameOf(f.ls_foto.ls_foto_art),
                 fotoId: f.ls_foto.id,
                 joinId: f.id,
               },
