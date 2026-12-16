@@ -27,7 +27,6 @@ export interface PhotoGroup<K extends string = string> {
 export type DatumModus = "sofort" | "unbekannt" | "monat";
 export type NachnutzungAnlass = "leer" | "vermietet" | "zwischennutzung";
 export type MietvertragModus = "monat" | "unbefristet" | "unbekannt";
-export type Foerderung = "unbekannt" | "keine" | "gefoerdert";
 
 export interface Option<T> {
   value: T;
@@ -60,11 +59,12 @@ export interface Draft {
   verfuegbarMonat?: Dayjs;
   nachnutzungAnlass: NachnutzungAnlass;
   nachnutzungName: string;
+  /** ids of ls_nachnutzungsart, ls_zwischennutzungsart and ls_foerderung */
   nachnutzungsart?: number;
-  zwischennutzungsart?: string;
+  zwischennutzungsart?: number;
   mietvertragModus?: MietvertragModus;
   mietvertragMonat?: Dayjs;
-  foerderung?: Foerderung;
+  foerderung?: number;
   foerderprojekt: string;
   nachnutzungHinweise: string;
 }

@@ -5,7 +5,6 @@ import type { Lookups } from "../types/lookups";
 import {
   ANLASS_OPTIONS,
   AUFZUG_FIELDS,
-  FOERDERUNG_OPTIONS,
   PHOTO_GROUPS,
   datumText,
   labelOf,
@@ -65,8 +64,8 @@ export const buildReview = ({
   const begruendung = trimmed(draft.gastronomie_begruendung);
   const nnName = trimmed(draft.nachnutzungName);
   const nnArt = d.vermietet
-    ? nameOf(lookups.nutzungsart, draft.nachnutzungsart)
-    : draft.zwischennutzungsart;
+    ? nameOf(lookups.nachnutzungsart, draft.nachnutzungsart)
+    : nameOf(lookups.zwischennutzungsart, draft.zwischennutzungsart);
   const foerderprojekt = trimmed(draft.foerderprojekt);
 
   const rows: (ReviewRow | false)[] = [
@@ -249,14 +248,15 @@ export const buildReview = ({
           },
           {
             k: "Förderung",
-            v: !draft.foerderung
-              ? FEHLT
-              : d.gefoerdert
-              ? `Gefördert: ${foerderprojekt ?? "Förderprojekt fehlt"}`
-              : labelOf(FOERDERUNG_OPTIONS, draft.foerderung) ?? "–",
+            v:
+              draft.foerderung === undefined
+                ? FEHLT
+                : d.gefoerdert
+                ? `Gefördert: ${foerderprojekt ?? "Förderprojekt fehlt"}`
+                : nameOf(lookups.foerderung, draft.foerderung) ?? "–",
             step: "nachnutzung" as const,
             missing: need(
-              [!draft.foerderung, "Förderung fehlt"],
+              [draft.foerderung === undefined, "Förderung fehlt"],
               [d.gefoerdert && !foerderprojekt, "Förderprojekt fehlt"]
             ),
           },

@@ -15,6 +15,19 @@ export const VORHANDEN_KEY = { JA: 1, NEIN: 2, UNBEKANNT: 3 } as const;
 /** keys of ls_gastronomie */
 export const GASTRONOMIE_KEY = { JA: 1, NEIN: 2, UNKLAR: 3 } as const;
 
+/** keys of ls_nachnutzung_anlass; "noch leer" has no row and is stored as null */
+export const NACHNUTZUNG_ANLASS_KEY = {
+  VERMIETET: 1,
+  ZWISCHENNUTZUNG: 2,
+} as const;
+
+/** keys of ls_foerderung */
+export const FOERDERUNG_KEY = {
+  UNBEKANNT: 1,
+  KEINE: 2,
+  GEFOERDERT: 3,
+} as const;
+
 /** `quelle` is a plain text column; these are the allowed values from #4137 */
 export const QUELLE_OPTIONS = [
   "Erfassung vor Ort",
@@ -30,6 +43,10 @@ const LOOKUP_QUERY = `{
   ls_nutzungsart(order_by: {key: asc}) { id key name }
   ls_gastronomie(order_by: {key: asc}) { id key name }
   ls_flaeche(order_by: {key: asc}) { id key name min max }
+  ls_nachnutzung_anlass(order_by: {key: asc}) { id key name }
+  ls_nachnutzungsart(order_by: {key: asc}) { id key name }
+  ls_zwischennutzungsart(order_by: {key: asc}) { id key name }
+  ls_foerderung(order_by: {key: asc}) { id key name }
 }`;
 
 interface LookupResponse {
@@ -38,6 +55,10 @@ interface LookupResponse {
   ls_nutzungsart: LookupEntry[];
   ls_gastronomie: LookupEntry[];
   ls_flaeche: FlaecheEntry[];
+  ls_nachnutzung_anlass: LookupEntry[];
+  ls_nachnutzungsart: LookupEntry[];
+  ls_zwischennutzungsart: LookupEntry[];
+  ls_foerderung: LookupEntry[];
 }
 
 export async function loadLookups(jwt: string): Promise<Lookups> {
@@ -48,6 +69,10 @@ export async function loadLookups(jwt: string): Promise<Lookups> {
     nutzungsart: data.ls_nutzungsart,
     gastronomie: data.ls_gastronomie,
     flaeche: data.ls_flaeche,
+    nachnutzungAnlass: data.ls_nachnutzung_anlass,
+    nachnutzungsart: data.ls_nachnutzungsart,
+    zwischennutzungsart: data.ls_zwischennutzungsart,
+    foerderung: data.ls_foerderung,
   };
 }
 

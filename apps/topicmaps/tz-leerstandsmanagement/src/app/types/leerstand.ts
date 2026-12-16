@@ -46,6 +46,20 @@ export interface LeerstandProperties {
   lastenaufzug_id: number | null;
   nutzungsart_id: number | null;
   gastronomie_id: number | null;
+  nachnutzung_anlass: string | null;
+  nachnutzung_anlass_key: number | null;
+  nachnutzer: string | null;
+  nachnutzungsart: string | null;
+  nachnutzungsart_id: number | null;
+  zwischennutzungsart: string | null;
+  zwischennutzungsart_id: number | null;
+  mietvertrag_bis: string | null;
+  foerderung: string | null;
+  foerderung_id: number | null;
+  foerderprojekt: string | null;
+  nachnutzung_hinweise: string | null;
+  nachnutzung_erfasser: string | null;
+  nachnutzung_erfassungsdatum: string | null;
   fotos_key: number | null;
   fotos: LeerstandPhoto[];
 }
@@ -93,6 +107,16 @@ export interface LeerstandInput {
   link?: string;
   verfuegbar: string | null;
   leerstand_seit: string | null;
+  /** lookup ids; undefined while the shop is still empty */
+  nachnutzung_anlass?: number;
+  nachnutzer?: string;
+  nachnutzungsart?: number;
+  zwischennutzungsart?: number;
+  /** "9999-12-31" means "unbefristet", null "unbekannt" */
+  mietvertrag_bis: string | null;
+  foerderung?: number;
+  foerderprojekt?: string;
+  nachnutzung_hinweise?: string;
   photos: NewLeerstandPhoto[];
 }
 

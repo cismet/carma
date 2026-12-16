@@ -6,11 +6,17 @@ import {
   kaltmieteProQmRange,
   parseLink,
 } from "../helper/leerstandHelper";
-import { FOTO_ART_KEY, GASTRONOMIE_KEY, byKey } from "../helper/lookups";
+import {
+  FOERDERUNG_KEY,
+  FOTO_ART_KEY,
+  GASTRONOMIE_KEY,
+  NACHNUTZUNG_ANLASS_KEY,
+  byKey,
+  idOfKey,
+} from "../helper/lookups";
 import type {
   DatumModus,
   Draft,
-  Foerderung,
   MietvertragModus,
   NachnutzungAnlass,
   Option,
@@ -115,28 +121,26 @@ export const ANLASS_OPTIONS: Option<NachnutzungAnlass>[] = [
   { value: "zwischennutzung", label: "Zwischennutzung" },
 ];
 
-export const ZWISCHENNUTZUNGSART_OPTIONS = asOptions([
-  "Einzelhandel",
-  "Gastronomie",
-  "Dienstleistung - Handwerk",
-  "Dienstleistung - Büro",
-  "Praxisfläche/Gesundheit/Kosmetik",
-  "Kunst-/Kulturangebot",
-  "Versammlungsraum",
-  "Sonstiges",
-  "Unbekannt",
-]);
+const ANLASS_KEY: Record<NachnutzungAnlass, number | undefined> = {
+  leer: undefined,
+  vermietet: NACHNUTZUNG_ANLASS_KEY.VERMIETET,
+  zwischennutzung: NACHNUTZUNG_ANLASS_KEY.ZWISCHENNUTZUNG,
+};
+
+const anlassOfKey = (key: number | null): NachnutzungAnlass =>
+  key === NACHNUTZUNG_ANLASS_KEY.VERMIETET
+    ? "vermietet"
+    : key === NACHNUTZUNG_ANLASS_KEY.ZWISCHENNUTZUNG
+    ? "zwischennutzung"
+    : "leer";
+
+/** agreed with the backend: a lease without end date is stored as this date */
+const MIETVERTRAG_UNBEFRISTET = "9999-12-31";
 
 export const MIETVERTRAG_OPTIONS: Option<MietvertragModus>[] = [
   { value: "monat", label: "Monat/Jahr" },
   { value: "unbefristet", label: "unbefristet" },
   { value: "unbekannt", label: "unbekannt" },
-];
-
-export const FOERDERUNG_OPTIONS: Option<Foerderung>[] = [
-  { value: "unbekannt", label: "Unbekannt" },
-  { value: "keine", label: "Keine Förderung" },
-  { value: "gefoerdert", label: "Gefördert" },
 ];
 
 export const labelOf = <T>(options: Option<T>[], value?: T) =>
@@ -243,6 +247,12 @@ export const draftFromExisting = (
   }
   const leerstandSeit = datumFromStored(existing.leerstand_seit);
   const verfuegbar = datumFromStored(existing.verfuegbar);
+  const anlass = anlassOfKey(existing.nachnutzung_anlass_key);
+  const mietvertragBis = existing.mietvertrag_bis
+    ? dayjs(existing.mietvertrag_bis)
+    : undefined;
+  const unbefristet = mietvertragBis?.year() === 9999;
+  const umgewidmet = anlass !== "leer";
   return {
     ...draft,
     adresse: existing.adresse ?? undefined,
@@ -267,6 +277,22 @@ export const draftFromExisting = (
     leerstandSeitMonat: leerstandSeit.monat,
     verfuegbarModus: verfuegbar.modus,
     verfuegbarMonat: verfuegbar.monat,
+    nachnutzungAnlass: anlass,
+    nachnutzungName: existing.nachnutzer ?? "",
+    nachnutzungsart: existing.nachnutzungsart_id ?? undefined,
+    zwischennutzungsart: existing.zwischennutzungsart_id ?? undefined,
+    mietvertragModus: unbefristet
+      ? "unbefristet"
+      : mietvertragBis?.isValid()
+      ? "monat"
+      : umgewidmet
+      ? "unbekannt"
+      : undefined,
+    mietvertragMonat:
+      !unbefristet && mietvertragBis?.isValid() ? mietvertragBis : undefined,
+    foerderung: existing.foerderung_id ?? undefined,
+    foerderprojekt: existing.foerderprojekt ?? "",
+    nachnutzungHinweise: existing.nachnutzung_hinweise ?? "",
   };
 };
 
@@ -284,6 +310,22 @@ const draftKey = (d: Draft) => {
 
 export const sameDraft = (a: Draft, b: Draft) => draftKey(a) === draftKey(b);
 
+const nachnutzungKey = (d: Draft) =>
+  JSON.stringify([
+    d.nachnutzungAnlass,
+    d.nachnutzungName.trim(),
+    d.nachnutzungsart,
+    d.zwischennutzungsart,
+    d.mietvertragModus,
+    d.mietvertragMonat?.format("YYYY-MM"),
+    d.foerderung,
+    d.foerderprojekt.trim(),
+    d.nachnutzungHinweise.trim(),
+  ]);
+
+export const nachnutzungChanged = (a: Draft, b: Draft) =>
+  nachnutzungKey(a) !== nachnutzungKey(b);
+
 export const deriveDraft = (
   draft: Draft,
   lookups: Lookups,
@@ -297,6 +339,7 @@ export const deriveDraft = (
   const link = parseLink(draft.link);
   const linkUnreachable = !!link && linkCheck?.url === link && !linkCheck.ok;
   const gastronomieJaId = byKey(lookups.gastronomie, GASTRONOMIE_KEY.JA)?.id;
+  const gefoerdertId = byKey(lookups.foerderung, FOERDERUNG_KEY.GEFOERDERT)?.id;
   return {
     flaeche,
     flaecheKlasse,
@@ -316,16 +359,47 @@ export const deriveDraft = (
     // the status chips exist only in the edit wizard, so a new draft stays "leer"
     umgewidmet: draft.nachnutzungAnlass !== "leer",
     vermietet: draft.nachnutzungAnlass === "vermietet",
-    gefoerdert: draft.foerderung === "gefoerdert",
+    gefoerdert:
+      draft.foerderung !== undefined && draft.foerderung === gefoerdertId,
   };
 };
 
 export type Derived = ReturnType<typeof deriveDraft>;
 
+const nachnutzungInput = (
+  draft: Draft,
+  d: Derived,
+  lookups: Lookups,
+  existing?: LeerstandProperties
+) => {
+  const anlassKey = ANLASS_KEY[draft.nachnutzungAnlass];
+  if (anlassKey === undefined) return { mietvertrag_bis: null };
+  return {
+    nachnutzung_anlass: idOfKey(lookups.nachnutzungAnlass, anlassKey),
+    nachnutzer: trimmed(draft.nachnutzungName),
+    nachnutzungsart: d.vermietet ? draft.nachnutzungsart : undefined,
+    zwischennutzungsart: d.vermietet ? undefined : draft.zwischennutzungsart,
+    mietvertrag_bis:
+      draft.mietvertragModus === "monat"
+        ? storedDatumOf(
+            "monat",
+            draft.mietvertragMonat,
+            existing?.mietvertrag_bis
+          )
+        : draft.mietvertragModus === "unbefristet"
+        ? MIETVERTRAG_UNBEFRISTET
+        : null,
+    foerderung: draft.foerderung,
+    foerderprojekt: d.gefoerdert ? trimmed(draft.foerderprojekt) : undefined,
+    nachnutzung_hinweise: trimmed(draft.nachnutzungHinweise),
+  };
+};
+
 /** only valid once nothing is missing */
 export const draftToInput = (
   draft: Draft,
   d: Derived,
+  lookups: Lookups,
   adresse: string,
   photos: NewLeerstandPhoto[],
   existing?: LeerstandProperties
@@ -359,6 +433,7 @@ export const draftToInput = (
     draft.leerstandSeitMonat,
     existing?.leerstand_seit
   ),
+  ...nachnutzungInput(draft, d, lookups, existing),
   photos,
 });
 
