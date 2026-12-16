@@ -52,3 +52,31 @@ export {
   type CarmaPage,
   type CarmaPageOptions,
 } from "./lib/carma-page";
+
+// Recorded network (HAR zip record/replay)
+export {
+  useRecordedNetwork,
+  isRecordMode,
+  ANALYTICS_HOSTS,
+  type RecordedNetwork,
+  type RecordedNetworkOptions,
+} from "./lib/replay";
+
+// Recording manifest and download
+export {
+  ensureRecordings,
+  recordingPath,
+  readManifest,
+  sha256OfFile,
+  type RecordingEntry,
+  type RecordingManifest,
+} from "./lib/recordings";
+
+// MapLibre map state via window.__carmaMap
+export {
+  waitForMapIdle,
+  getMapState,
+  countRenderedFeatures,
+  type MapState,
+  type MapLayerState,
+} from "./lib/map-state";
