@@ -201,7 +201,7 @@ export default defineConfig(({ mode }) => {
     // Rollup pass that does not inherit the top-level `plugins`. Without
     // nxViteTsPaths here, workspace aliases the worker pulls in transitively
     // (e.g. @carma-geo/proj via copcLoader) fail to resolve in production
-    // builds. Vite 5 requires the function form. The worker is created with
+    // builds. Vite 5 and later require the function form. The worker is created with
     // { type: "module" }, so emit an ES worker bundle.
     worker: {
       format: "es",

@@ -413,8 +413,8 @@ until further notice keep:
 - eslint at 8.57
 - prettier at 2.8.8
 - react at 18
-- vite at v5 (no v6 support in nx yet)
-- vitest at 1.6
+- vite at 6.x, never below 6.4.6 (earlier versions have the dev server RCE GHSA-p4f5-76q4-ffq7 / CVE-2026-140097; vite 7 needs nx 22, @nx/vite 20.8 accepts vite 5 and 6 only)
+- vitest at 3.x (@nx/vite 20.8 accepts vitest up to 3)
 - ua-parser-js at 1.0.40 (v2 has AGPL license)
 
 the remaining dev deps can be listed
