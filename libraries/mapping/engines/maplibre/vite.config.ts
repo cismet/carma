@@ -24,6 +24,19 @@ export default defineConfig({
     plugins: () => [nxViteTsPaths()],
   },
 
+  // Only Vitest starts a server for this library. It inlines meshoptimizer's
+  // *.module.js files (ESM in a package without "type": "module"), and since
+  // Vite 6 a file is only read when it lies inside server.fs.allow. The default
+  // stops at this library's package.json, so the root node_modules is denied.
+  server: {
+    fs: {
+      allow: [
+        __dirname,
+        path.resolve(__dirname, '../../../../node_modules/meshoptimizer'),
+      ],
+    },
+  },
+
   // Configuration for building your library.
   // See: https://vitejs.dev/guide/build.html#library-mode
   build: {
