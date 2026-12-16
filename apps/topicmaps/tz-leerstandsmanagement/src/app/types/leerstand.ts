@@ -107,12 +107,10 @@ export interface LeerstandInput {
   link?: string;
   verfuegbar: string | null;
   leerstand_seit: string | null;
-  /** lookup ids; undefined while the shop is still empty */
   nachnutzung_anlass?: number;
   nachnutzer?: string;
   nachnutzungsart?: number;
   zwischennutzungsart?: number;
-  /** "9999-12-31" means "unbefristet", null "unbekannt" */
   mietvertrag_bis: string | null;
   foerderung?: number;
   foerderprojekt?: string;

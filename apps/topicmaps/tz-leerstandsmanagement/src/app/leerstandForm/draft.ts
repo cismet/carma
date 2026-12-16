@@ -134,7 +134,6 @@ const anlassOfKey = (key: number | null): NachnutzungAnlass =>
     ? "zwischennutzung"
     : "leer";
 
-/** agreed with the backend: a lease without end date is stored as this date */
 const MIETVERTRAG_UNBEFRISTET = "9999-12-31";
 
 export const MIETVERTRAG_OPTIONS: Option<MietvertragModus>[] = [
