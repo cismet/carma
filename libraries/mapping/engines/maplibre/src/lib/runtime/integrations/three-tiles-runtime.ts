@@ -462,6 +462,7 @@ export function buildThreeTilesRuntime(
       originMerc: state.originMerc,
       mScale: state.mScale,
       setHeightOffset: lifecycle.setHeightOffset,
+      getHeightOffset: () => state.offsetGroup.position.y,
     },
     picking: {
       raycast: picking.raycast,

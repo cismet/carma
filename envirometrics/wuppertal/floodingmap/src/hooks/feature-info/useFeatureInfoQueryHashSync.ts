@@ -1,6 +1,6 @@
 import { useContext, useEffect } from "react";
 
-import { EnviroMetricMapContext } from "@cismet-dev/react-cismap-envirometrics-maps/EnviroMetricMapContextProvider";
+import { EnviroMetricMapContext } from "@carma-appframeworks/envirometrics";
 
 import { useHashState } from "@carma-providers/hash-state";
 
@@ -12,9 +12,7 @@ import { floorToMeterGrid } from "../../utils/geo";
 
 /** Mirrors the active feature-info query position into the qx/qy hash params (floored to the meter grid), clearing them when no query is active. */
 export const useFeatureInfoQueryHashSync = () => {
-  const { controlState } = useContext<typeof EnviroMetricMapContext>(
-    EnviroMetricMapContext
-  );
+  const { controlState } = useContext(EnviroMetricMapContext);
   const { updateHashState } = useHashState();
 
   useEffect(() => {

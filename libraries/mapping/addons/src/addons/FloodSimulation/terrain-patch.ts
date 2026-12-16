@@ -339,3 +339,45 @@ export const loadTerrainPatch = async (
     hasData,
   };
 };
+
+/**
+ * The ground height at one place, read from the source's finest tile with
+ * bilinear interpolation; null outside the coverage or before the tile can
+ * be read. For things that stand on the ground the flood is measured
+ * against, such as a gauge at a queried spot.
+ */
+export const sampleTerrainHeight = async (
+  source: ResolvedFloodTerrainSource,
+  lngLat: [number, number]
+): Promise<number | null> => {
+  const { tileSize, encoding, maxzoom } = source;
+  const n = 2 ** maxzoom;
+  const merc = MercatorCoordinate.fromLngLat(lngLat);
+  const tileX = Math.floor(merc.x * n);
+  const tileY = Math.floor(merc.y * n);
+  const bitmap = await loadTile(tileUrl(source.tiles, maxzoom, tileX, tileY));
+  if (!bitmap) return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = tileSize;
+  canvas.height = tileSize;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(bitmap, 0, 0, tileSize, tileSize);
+
+  // pixel centres sit at half pixels; clamp the 2x2 window into the tile
+  const px = clamp((merc.x * n - tileX) * tileSize - 0.5, 0, tileSize - 2);
+  const py = clamp((merc.y * n - tileY) * tileSize - 0.5, 0, tileSize - 2);
+  const x0 = Math.floor(px);
+  const y0 = Math.floor(py);
+  const fx = px - x0;
+  const fy = py - y0;
+  const { data } = context.getImageData(x0, y0, 2, 2);
+  const heights = [0, 1, 2, 3].map((i) =>
+    decodeHeight(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], encoding)
+  );
+  if (heights.some((h) => h < NO_DATA_BELOW)) return null;
+  const top = heights[0] + (heights[1] - heights[0]) * fx;
+  const bottom = heights[2] + (heights[3] - heights[2]) * fx;
+  return top + (bottom - top) * fy;
+};

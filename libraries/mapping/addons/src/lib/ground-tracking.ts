@@ -11,7 +11,7 @@ import type { Map as MaplibreMap } from "maplibre-gl";
  * close: the brief zoom-in on the second 3D click.
  *
  * Fixed upstream in 6.11.1 (maplibre-gl-js#8471); this file can go then.
- * `groundTracking.spec.ts` fails once the field is gone.
+ * `ground-tracking.spec.ts` fails once the field is gone.
  */
 type MapWithElevationFreeze = MaplibreMap & { _elevationFreeze?: boolean };
 

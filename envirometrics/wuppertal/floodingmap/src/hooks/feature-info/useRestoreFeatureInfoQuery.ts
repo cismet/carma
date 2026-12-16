@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef } from "react";
 import {
   EnviroMetricMapContext,
   EnviroMetricMapDispatchContext,
-} from "@cismet-dev/react-cismap-envirometrics-maps/EnviroMetricMapContextProvider";
+} from "@carma-appframeworks/envirometrics";
 
 import { isNumberArrayEqual } from "@carma-commons/utils";
 
@@ -11,13 +11,9 @@ import { getWebMercatorInWGS84 } from "../../utils/geo";
 
 /** Restores a feature-info query (qx/qy) carried in the URL on load. The library async-restores `featureInfoModeActivated` from localforage and can clobber the URL's `true`; re-assert the mode within a bounded startup window and auto-fetch the restored value once. */
 export const useRestoreFeatureInfoQuery = () => {
-  const { controlState } = useContext<typeof EnviroMetricMapContext>(
-    EnviroMetricMapContext
-  );
+  const { controlState } = useContext(EnviroMetricMapContext);
   const { executeFeatureInfoRequest, setFeatureInfoModeActivation } =
-    useContext<typeof EnviroMetricMapDispatchContext>(
-      EnviroMetricMapDispatchContext
-    );
+    useContext(EnviroMetricMapDispatchContext);
 
   const initialRestoredQueryPositionRef = useRef<[number, number] | null>(
     controlState.currentFeatureInfoPosition ?? null

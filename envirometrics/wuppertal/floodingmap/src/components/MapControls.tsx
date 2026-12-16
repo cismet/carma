@@ -1,10 +1,8 @@
 import { useContext } from "react";
 
-import {
-  faHouseChimney,
-  faMinus,
-  faPlus,
-} from "@fortawesome/free-solid-svg-icons";
+import { Tooltip } from "antd";
+
+import { faHouseChimney } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import { ResponsiveTopicMapContext } from "react-cismap/contexts/ResponsiveTopicMapContextProvider";
@@ -12,15 +10,11 @@ import { ResponsiveTopicMapContext } from "react-cismap/contexts/ResponsiveTopic
 import { useGazData } from "@carma-appframeworks/portals";
 import {
   FullscreenControl,
+  LibreMapLocateControl,
+  LibrePitchingCompass,
   MapFrameworkSwitcher,
-  RoutedMapLocateControl,
-  useMapFrameworkSwitcherContext,
+  ZoomControl,
 } from "@carma-mapping/components";
-import {
-  PitchingCompass,
-  useCesiumContext,
-  useZoomControls as useZoomControlsCesium,
-} from "@carma-mapping/engines/cesium/react/runtime";
 import {
   LibFuzzySearch,
   type SearchResultItem,
@@ -28,10 +22,9 @@ import {
 import {
   Control,
   ControlButtonStyler,
-  ControlLayout,
 } from "@carma-mapping/map-controls-layout";
 
-import useLeafletZoomControls from "../hooks/useLeafletZoomControls";
+import { useEnvirometrics3d } from "@carma-appframeworks/envirometrics";
 
 type MapControlsProps = {
   is3dSupported: boolean;
@@ -40,7 +33,9 @@ type MapControlsProps = {
 };
 
 /**
- * Map toolbar: zoom, compass + framework switcher, fullscreen, locate, home, gazetteer search.
+ * Map toolbar: zoom, compass + 2D/3D switch, fullscreen, locate, home,
+ * gazetteer search. Rendered as a child of EnvirometricsMap, whose control
+ * layout the controls register in.
  */
 export const MapControls = ({
   is3dSupported,
@@ -54,50 +49,38 @@ export const MapControls = ({
     responsiveState === "normal" ? "300px" : windowSize.width - gap - 2;
 
   const { gazData } = useGazData();
-  const { isCesium, isLeaflet } = useMapFrameworkSwitcherContext();
-
-  const ctx = useCesiumContext();
-  const {
-    handleZoomIn: handleZoomInCesium,
-    handleZoomOut: handleZoomOutCesium,
-  } = useZoomControlsCesium(ctx, { fovMode: false });
-  const { zoomInLeaflet, zoomOutLeaflet } = useLeafletZoomControls();
+  const view3d = useEnvirometrics3d();
+  const is3d = view3d?.is3d ?? false;
+  const libreMap = view3d?.map ?? null;
 
   return (
-    <ControlLayout ifStorybook={false}>
+    <>
       <Control position="topleft" order={10}>
-        <div className="flex flex-col">
-          <ControlButtonStyler
-            onClick={isLeaflet ? zoomInLeaflet : handleZoomInCesium}
-            className="!border-b-0 !rounded-b-none font-bold !z-[9999999]"
-            dataTestId="zoom-in-control"
-            title="Maßstab vergrößern (Zoom in)"
-          >
-            <FontAwesomeIcon icon={faPlus} className="text-base" />
-          </ControlButtonStyler>
-          <ControlButtonStyler
-            onClick={isLeaflet ? zoomOutLeaflet : handleZoomOutCesium}
-            className="!rounded-t-none !border-t-[1px]"
-            dataTestId="zoom-out-control"
-            title="Maßstab verkleinern (Zoom out)"
-          >
-            <FontAwesomeIcon icon={faMinus} className="text-base" />
-          </ControlButtonStyler>
-        </div>
+        <ZoomControl mapEngine="maplibre" libreMap={libreMap} />
       </Control>
       {is3dSupported && (
         <Control position="topleft" order={30}>
           <div className="flex flex-col">
-            <ControlButtonStyler
-              useDisabledStyle={false}
-              className="!border-b-0 !rounded-b-none font-bold !z-[9999999]"
-              disabled={isLeaflet}
-              dataTestId="compass-control"
-              title="Nach Norden ausrichten"
+            <Tooltip
+              title="mit gedrückter Maustaste drehen und kippen"
+              placement="right"
             >
-              <PitchingCompass />
-            </ControlButtonStyler>
-            <MapFrameworkSwitcher nativeTooltip={true} />
+              <ControlButtonStyler
+                useDisabledStyle={false}
+                className="!border-b-0 !rounded-b-none font-bold !z-[9999999]"
+                disabled={!is3d}
+                dataTestId="compass-control"
+              >
+                <LibrePitchingCompass map={is3d ? libreMap : null} />
+              </ControlButtonStyler>
+            </Tooltip>
+            {/* joined to the compass, as in the geoportal (MapWrapper) */}
+            <MapFrameworkSwitcher
+              className="!rounded-t-none !border-t-[1px]"
+              useDisabledStyle={false}
+              onToggleOverride={view3d?.toggle3d}
+              is3d={is3d}
+            />
           </div>
         </Control>
       )}
@@ -105,11 +88,7 @@ export const MapControls = ({
         <FullscreenControl />
       </Control>
       <Control position="topleft" order={60}>
-        <RoutedMapLocateControl
-          tourRefLabels={null}
-          disabled={isCesium}
-          nativeTooltip={true}
-        />
+        <LibreMapLocateControl nativeTooltip={true} />
       </Control>
       <Control position="topleft" order={70}>
         <ControlButtonStyler
@@ -130,7 +109,7 @@ export const MapControls = ({
           />
         </div>
       </Control>
-    </ControlLayout>
+    </>
   );
 };
 
