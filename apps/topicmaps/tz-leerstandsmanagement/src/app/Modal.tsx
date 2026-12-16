@@ -10,6 +10,7 @@ import {
   faCircleQuestion,
   faCircleXmark,
   faEuroSign,
+  faHandshake,
   faLayerGroup,
   faPen,
   faPlus,
@@ -26,6 +27,7 @@ import {
   kaltmieteProQmRange,
   present,
 } from "./helper/leerstandHelper";
+import { NACHNUTZUNG_ANLASS_KEY } from "./helper/lookups";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import { Fact, KV, NONE, Section } from "./components/datasheetParts";
 
@@ -60,6 +62,14 @@ const formatDateTime = (value?: string | null) => {
     hour: "2-digit",
     minute: "2-digit",
   })}`;
+};
+
+// the wizard stores "unbefristet" as 9999-12-31 and "unbekannt" as null
+const mietvertragText = (value?: string | null) => {
+  const d = parseDate(value);
+  if (!d) return "unbekannt";
+  if (d.getFullYear() === 9999) return "unbefristet";
+  return `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 };
 
 const linkLabel = (link: string) => {
@@ -141,6 +151,9 @@ const SecondaryInfoModal = ({
   const multiStorey = (p.geschosse ?? 0) > 1;
   const verfuegbar = availability(p.verfuegbar);
   const title = p.adresse || `Leerstand ${p.id ?? ""}`;
+  const umgewidmet = p.nachnutzung_anlass_key != null;
+  const vermietet =
+    p.nachnutzung_anlass_key === NACHNUTZUNG_ANLASS_KEY.VERMIETET;
 
   const log: { icon: IconDefinition; title: string; text: string }[] = [];
   const by = (when?: string, who?: string | null) =>
@@ -152,6 +165,16 @@ const SecondaryInfoModal = ({
       text: by(
         formatDateTime(p.letzte_aenderung_zeit),
         p.letzte_aenderung_nutzer
+      ),
+    });
+  }
+  if (p.nachnutzung_erfasser || p.nachnutzung_erfassungsdatum) {
+    log.push({
+      icon: faHandshake,
+      title: "Nachnutzung erfasst",
+      text: by(
+        formatDate(p.nachnutzung_erfassungsdatum),
+        p.nachnutzung_erfasser
       ),
     });
   }
@@ -267,6 +290,29 @@ const SecondaryInfoModal = ({
       <Section header="Nutzung" bsStyle="info">
         <KV label="Vorherige Nutzungsart">{p.nutzungsart}</KV>
         <KV label="Vorherige Nutzung">{p.vorherige_nutzung}</KV>
+      </Section>
+      <Section header="Nachnutzung" bsStyle="warning">
+        <KV label="Status">{p.nachnutzung_anlass ?? "Noch leer"}</KV>
+        {umgewidmet && (
+          <>
+            <KV label={vermietet ? "Neue Nutzung" : "Zwischennutzende*r"}>
+              {p.nachnutzer}
+            </KV>
+            <KV label={vermietet ? "Nutzungsart" : "Zwischennutzungsart"}>
+              {vermietet ? p.nachnutzungsart : p.zwischennutzungsart}
+            </KV>
+            <KV label="Mietvertrag bis">
+              {mietvertragText(p.mietvertrag_bis)}
+            </KV>
+            <KV label="Förderung">{p.foerderung}</KV>
+            {p.foerderprojekt && (
+              <KV label="Förderprojekt">{p.foerderprojekt}</KV>
+            )}
+            {p.nachnutzung_hinweise && (
+              <p className="ls-ds-text">{p.nachnutzung_hinweise}</p>
+            )}
+          </>
+        )}
       </Section>
       <Section header="Verfügbarkeit" bsStyle="success">
         <KV label="Leerstand seit">
