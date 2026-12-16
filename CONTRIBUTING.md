@@ -67,7 +67,7 @@ Beyond that: use the path aliases from `tsconfig.base.json` rather than long rel
 
 A `localStorage` key written from a library must be prefixed by the consuming application. Libraries never write to a global key.
 
-Some dependencies are pinned on purpose and must not be upgraded: ESLint 8.57, Prettier 2.8.8, React 18, Vite 5, Vitest 1.6, `ua-parser-js` 1.0.40 (version 2 is AGPL).
+Some dependencies are pinned on purpose and must not be upgraded: ESLint 8.57, Prettier 2.8.8, React 18, Vite 6 (never below 6.4.6, see GHSA-p4f5-76q4-ffq7; Vite 7 needs Nx 22), Vitest 3, `ua-parser-js` 1.0.40 (version 2 is AGPL).
 
 Target zero lint warnings in new code. Playground projects under `playgrounds/` have relaxed rules.
 
