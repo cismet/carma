@@ -4,6 +4,7 @@ import { Slider } from "antd";
 
 import { PREVIEW_QUALITY, type PreviewQualityLevel } from "./constants";
 import { usePreviewSizeSync } from "./hooks/usePreviewSizeSync";
+import { useImageActionsClearOfControls } from "./hooks/useImageActionsClearOfControls";
 import { usePreviewPan } from "./hooks/usePreviewPan";
 import { useProgressivePreviewSource } from "./hooks/useProgressivePreviewSource";
 import type {
@@ -192,6 +193,8 @@ export const ObliqueImagePreview: FC<ObliqueImagePreviewProps> = ({
     imageAspectRatio,
     scaleFactor,
   });
+  // after the size sync, so it reads the image where this frame puts it
+  useImageActionsClearOfControls({ map, rootRef, enabled: true });
 
   // a tick after mounting, so the first appearance is a fade rather than a cut
   useEffect(() => {

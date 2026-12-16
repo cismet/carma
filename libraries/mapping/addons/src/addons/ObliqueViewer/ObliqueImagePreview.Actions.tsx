@@ -17,6 +17,10 @@ import {
   PREVIEW_PAN_Y_VAR,
   PREVIEW_WIDTH_VAR,
 } from "./hooks/usePreviewSizeSync";
+import {
+  IMAGE_ACTION_EDGE_ATTRIBUTE,
+  type ImageActionEdge,
+} from "./hooks/useImageActionsClearOfControls";
 import { useImageDownload } from "./hooks/useImageDownload";
 import { activeSeriesOption, useObliqueViewerActions } from "./oblique-actions";
 import { strings } from "./strings.de";
@@ -108,10 +112,22 @@ export const ImageActions: FC<ImageActionsProps> = ({
   // right edge one width further; top and bottom alike
   const box: CSSProperties = {
     position: "absolute",
-    left: edge(`50% + ${px} + ${n(xOffset - 0.5)} * ${w}`, IMAGE_ACTIONS_SCREEN_INSET.left),
-    right: edge(`50% - ${px} - ${n(xOffset + 0.5)} * ${w}`, IMAGE_ACTIONS_SCREEN_INSET.right),
-    top: edge(`50% + ${py} + ${n(yOffset - 0.5)} * ${h}`, IMAGE_ACTIONS_SCREEN_INSET.top),
-    bottom: edge(`50% - ${py} - ${n(yOffset + 0.5)} * ${h}`, IMAGE_ACTIONS_SCREEN_INSET.bottom),
+    left: edge(
+      `50% + ${px} + ${n(xOffset - 0.5)} * ${w}`,
+      IMAGE_ACTIONS_SCREEN_INSET.left
+    ),
+    right: edge(
+      `50% - ${px} - ${n(xOffset + 0.5)} * ${w}`,
+      IMAGE_ACTIONS_SCREEN_INSET.right
+    ),
+    top: edge(
+      `50% + ${py} + ${n(yOffset - 0.5)} * ${h}`,
+      IMAGE_ACTIONS_SCREEN_INSET.top
+    ),
+    bottom: edge(
+      `50% - ${py} - ${n(yOffset + 0.5)} * ${h}`,
+      IMAGE_ACTIONS_SCREEN_INSET.bottom
+    ),
     pointerEvents: "none",
     zIndex: 4,
     opacity: shown ? 1 : 0,
@@ -119,13 +135,27 @@ export const ImageActions: FC<ImageActionsProps> = ({
     transition: shown ? "opacity 0.4s linear" : "none",
   };
 
-  const corner = (style: CSSProperties, child: ReactNode) => (
-    <div style={{ position: "absolute", ...style }}>{child}</div>
+  // A group along the top or bottom edge moves past the map's controls,
+  // down or up, while it would sit under one
+  // (`useImageActionsClearOfControls`). The outer div stays where it is
+  // placed and tells where the group belongs; the inner one moves.
+  const edgeGroup = (
+    edge: ImageActionEdge,
+    style: CSSProperties,
+    child: ReactNode
+  ) => (
+    <div
+      {...{ [IMAGE_ACTION_EDGE_ATTRIBUTE]: edge }}
+      style={{ position: "absolute", ...style }}
+    >
+      <div style={{ transition: "transform 0.15s ease-out" }}>{child}</div>
+    </div>
   );
 
   return (
     <div style={box} data-test-id="oblique-image-actions">
-      {corner(
+      {edgeGroup(
+        "top",
         { left: 0, top: 0 },
         <ContactMailButton
           {...FEEDBACK_MAIL}
@@ -134,14 +164,19 @@ export const ImageActions: FC<ImageActionsProps> = ({
           renderTrigger={(open) => (
             <Tooltip title={strings.requestReview} placement="bottom">
               <span>
-                <PillButton icon={faComment} label={strings.feedback} onClick={open} />
+                <PillButton
+                  icon={faComment}
+                  label={strings.feedback}
+                  onClick={open}
+                />
               </span>
             </Tooltip>
           )}
         />
       )}
       {onClose &&
-        corner(
+        edgeGroup(
+          "top",
           { right: 0, top: 0 },
           <Tooltip title={strings.closePreviewTooltip} placement="bottom">
             <button
@@ -156,16 +191,20 @@ export const ImageActions: FC<ImageActionsProps> = ({
         )}
       {!downloadUrl &&
         bottomCenter &&
-        corner(
+        edgeGroup(
+          "bottom",
           { left: "50%", bottom: 0, transform: "translateX(-50%)" },
           bottomCenter
         )}
       {downloadUrl &&
-        corner(
+        edgeGroup(
+          "bottom",
           { left: "50%", bottom: 0, transform: "translateX(-50%)" },
           // the span takes the hover, as disabled buttons fire no events
           <Tooltip
-            title={downloadAvailable === false ? strings.imageUnavailable : undefined}
+            title={
+              downloadAvailable === false ? strings.imageUnavailable : undefined
+            }
             placement="top"
           >
             <span className="pointer-events-auto flex gap-2">
