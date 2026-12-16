@@ -335,7 +335,6 @@ export async function updateLeerstand(
   existing: Pick<LeerstandProperties, "id" | "fotos_key">,
   input: LeerstandInput,
   removedPhotos: LeerstandPhoto[],
-  /** stamps who recorded the Nachnutzung and when; left alone by unrelated edits */
   nachnutzungChanged: boolean
 ): Promise<void> {
   const id = existing.id;

@@ -59,7 +59,6 @@ export interface Draft {
   verfuegbarMonat?: Dayjs;
   nachnutzungAnlass: NachnutzungAnlass;
   nachnutzungName: string;
-  /** ids of ls_nachnutzungsart, ls_zwischennutzungsart and ls_foerderung */
   nachnutzungsart?: number;
   zwischennutzungsart?: number;
   mietvertragModus?: MietvertragModus;

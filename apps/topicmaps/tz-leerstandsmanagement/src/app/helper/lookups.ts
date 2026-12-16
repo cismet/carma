@@ -15,13 +15,11 @@ export const VORHANDEN_KEY = { JA: 1, NEIN: 2, UNBEKANNT: 3 } as const;
 /** keys of ls_gastronomie */
 export const GASTRONOMIE_KEY = { JA: 1, NEIN: 2, UNKLAR: 3 } as const;
 
-/** keys of ls_nachnutzung_anlass; "noch leer" has no row and is stored as null */
 export const NACHNUTZUNG_ANLASS_KEY = {
   VERMIETET: 1,
   ZWISCHENNUTZUNG: 2,
 } as const;
 
-/** keys of ls_foerderung */
 export const FOERDERUNG_KEY = {
   UNBEKANNT: 1,
   KEINE: 2,
