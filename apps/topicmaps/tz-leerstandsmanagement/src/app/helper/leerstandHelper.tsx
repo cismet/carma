@@ -5,6 +5,7 @@ import type {
   LeerstandProperties,
 } from "../types/leerstand";
 import type { BuildingInfo, NearestAddress } from "../types/location";
+import { leerstandStatus, STATUS_STYLE } from "./status";
 
 const EURO = new Intl.NumberFormat("de-DE", {
   style: "currency",
@@ -229,9 +230,12 @@ export const createLeerstandInfoBoxControlObject = (
   const fotos = properties.fotos.map((f) => f.link);
   const link = parseLink(properties.link ?? "");
 
+  const status =
+    STATUS_STYLE[leerstandStatus(properties.nachnutzung_anlass_key)];
+
   return {
-    headerColor: "#c62828",
-    header: "Leerstand",
+    headerColor: status.fill,
+    header: status.label,
     puretitle,
     title: '<html><h3 class="ls-infobox-title">' + puretitle + "</h3></html>",
     subtitle: details.join(", "),

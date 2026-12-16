@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import type { LeerstandFeatureCollection } from "../types/leerstand";
+import { byStatus, statusSortKey } from "../helper/status";
 
 /** vector tile source with the ALKIS buildings (source layer `building`) */
 export const ALKIS_SOURCE = "alkis_data";
@@ -114,10 +115,13 @@ export const useLeerstandStyle = (
           source: LEERSTAND_SOURCE,
           minzoom: 0,
           maxzoom: 24,
+          layout: {
+            "circle-sort-key": statusSortKey,
+          },
           paint: {
             "circle-radius": circleRadius(markerSymbolSize),
-            "circle-color": "#c62828",
-            "circle-stroke-color": "#7f0000",
+            "circle-color": byStatus((s) => s.fill),
+            "circle-stroke-color": byStatus((s) => s.stroke),
             "circle-stroke-width": circleStrokeWidth(markerSymbolSize),
             "circle-opacity": 0.8,
             "circle-stroke-opacity": 1,
