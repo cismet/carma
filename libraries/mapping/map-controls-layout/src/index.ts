@@ -1,4 +1,6 @@
 export * from "./lib/map-control";
+export { useControlBoxes, useControlContext } from "./lib/control-context";
+export type { ControlBox, ControlBoxes } from "./lib/control-boxes";
 
 export { default as ControlLayout } from "./lib/map-control";
 export { default as Control } from "./lib/components/Control";

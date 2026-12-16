@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef } from "react";
-import { Positions, useControlContext } from "../map-control";
+import { useControlContext } from "../control-context";
+import type { Positions } from "../map-control";
 
 interface ControlProps {
   position: Positions;
