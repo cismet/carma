@@ -71,3 +71,8 @@ vitest.config.*.timestamp*
 .claude/
 
 .cup
+
+# e2e record/replay: recording zips live on assets.cismet.de, git holds recordings.json
+e2e/**/recordings/
+# darwin screenshot baselines stay local until Linux baselines exist for CI
+e2e/**/*-snapshots/*-darwin.png

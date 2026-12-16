@@ -7,6 +7,14 @@ import { appWebServer, chromeProject } from "@carma-commons/e2e";
 export default defineConfig({
   testDir: "./src/e2e",
   outputDir: "./test-results",
+  // Pulls the recordings listed in recordings.json (see README.md).
+  globalSetup: "./src/global-setup.ts",
+  expect: {
+    // threshold is the per-pixel colour distance. At the default 0.2 a fully
+    // blank base map differed in only 3.4 % of the pixels (pale map colours
+    // count as equal to the grey page); at 0.05 it differs in 52 %.
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.05 },
+  },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
