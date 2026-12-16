@@ -15,4 +15,8 @@ export interface Lookups {
   nutzungsart: LookupEntry[];
   gastronomie: LookupEntry[];
   flaeche: FlaecheEntry[];
+  nachnutzungAnlass: LookupEntry[];
+  nachnutzungsart: LookupEntry[];
+  zwischennutzungsart: LookupEntry[];
+  foerderung: LookupEntry[];
 }

@@ -44,6 +44,16 @@ interface LsInfoRow {
   rolltreppeObject: LookupRef | null;
   personenaufzugObject: LookupRef | null;
   lastenaufzugObject: LookupRef | null;
+  nachnutzer: string | null;
+  mietvertrag_bis: string | null;
+  foerderprojekt: string | null;
+  nachnutzung_hinweise: string | null;
+  nachnutzung_erfasser: string | null;
+  nachnutzung_erfassungsdatum: string | null;
+  nachnutzung_anlassObject: { key: number; name: string } | null;
+  nachnutzungsartObject: LookupRef | null;
+  zwischennutzungsartObject: LookupRef | null;
+  foerderungObject: LookupRef | null;
   fotosArray: {
     id: number;
     ls_foto: {
@@ -82,6 +92,16 @@ const LS_INFO_FIELDS = `
     rolltreppeObject { id name }
     personenaufzugObject { id name }
     lastenaufzugObject { id name }
+    nachnutzer
+    mietvertrag_bis
+    foerderprojekt
+    nachnutzung_hinweise
+    nachnutzung_erfasser
+    nachnutzung_erfassungsdatum
+    nachnutzung_anlassObject { key name }
+    nachnutzungsartObject { id name }
+    zwischennutzungsartObject { id name }
+    foerderungObject { id name }
     fotosArray {
       id
       ls_foto {
@@ -139,6 +159,20 @@ const toFeature = (row: LsInfoRow): LeerstandFeature | undefined => {
       lastenaufzug_id: row.lastenaufzugObject?.id ?? null,
       nutzungsart_id: row.ls_nutzungsart?.id ?? null,
       gastronomie_id: row.ls_gastronomie?.id ?? null,
+      nachnutzung_anlass: row.nachnutzung_anlassObject?.name ?? null,
+      nachnutzung_anlass_key: row.nachnutzung_anlassObject?.key ?? null,
+      nachnutzer: row.nachnutzer,
+      nachnutzungsart: row.nachnutzungsartObject?.name ?? null,
+      nachnutzungsart_id: row.nachnutzungsartObject?.id ?? null,
+      zwischennutzungsart: row.zwischennutzungsartObject?.name ?? null,
+      zwischennutzungsart_id: row.zwischennutzungsartObject?.id ?? null,
+      mietvertrag_bis: row.mietvertrag_bis,
+      foerderung: row.foerderungObject?.name ?? null,
+      foerderung_id: row.foerderungObject?.id ?? null,
+      foerderprojekt: row.foerderprojekt,
+      nachnutzung_hinweise: row.nachnutzung_hinweise,
+      nachnutzung_erfasser: row.nachnutzung_erfasser,
+      nachnutzung_erfassungsdatum: row.nachnutzung_erfassungsdatum,
       fotos_key: row.fotos,
       fotos: row.fotosArray.flatMap((f) =>
         f.ls_foto?.link
@@ -206,6 +240,14 @@ const columnsOf = (input: LeerstandInput) => ({
   link: input.link || null,
   verfuegbar: input.verfuegbar,
   leerstand_seit: input.leerstand_seit,
+  nachnutzung_anlass: input.nachnutzung_anlass ?? null,
+  nachnutzer: input.nachnutzer || null,
+  nachnutzungsart: input.nachnutzungsart ?? null,
+  zwischennutzungsart: input.zwischennutzungsart ?? null,
+  mietvertrag_bis: input.mietvertrag_bis,
+  foerderung: input.foerderung ?? null,
+  foerderprojekt: input.foerderprojekt || null,
+  nachnutzung_hinweise: input.nachnutzung_hinweise || null,
 });
 
 const fotoInsertOf = (p: NewLeerstandPhoto) => ({
@@ -274,7 +316,9 @@ export async function saveLeerstand(
     );
     const newId = found.ls_info[0]?.id;
     if (!newId) {
-      throw new Error("Datensatz gespeichert, aber die neue ID wurde nicht gefunden");
+      throw new Error(
+        "Datensatz gespeichert, aber die neue ID wurde nicht gefunden"
+      );
     }
     return newId;
   });
@@ -290,17 +334,25 @@ export async function updateLeerstand(
   user: string,
   existing: Pick<LeerstandProperties, "id" | "fotos_key">,
   input: LeerstandInput,
-  removedPhotos: LeerstandPhoto[]
+  removedPhotos: LeerstandPhoto[],
+  /** stamps who recorded the Nachnutzung and when; left alone by unrelated edits */
+  nachnutzungChanged: boolean
 ): Promise<void> {
   const id = existing.id;
   const fotosKey = existing.fotos_key ?? id;
+  const now = new Date();
+  const recorded = input.nachnutzung_anlass !== undefined;
   const variables: Record<string, unknown> = {
     id,
     set: {
       ...columnsOf(input),
+      ...(nachnutzungChanged && {
+        nachnutzung_erfasser: recorded ? user : null,
+        nachnutzung_erfassungsdatum: recorded ? localDate(now) : null,
+      }),
       fotos: fotosKey,
       letzte_aenderung_nutzer: user,
-      letzte_aenderung_zeit: localTimestamp(new Date()),
+      letzte_aenderung_zeit: localTimestamp(now),
     },
   };
   const params = ["$id: Int!", "$set: ls_info_set_input!"];

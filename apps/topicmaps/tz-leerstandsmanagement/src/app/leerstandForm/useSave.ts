@@ -9,7 +9,12 @@ import type {
   NewLeerstandPhoto,
   PlacedPoint,
 } from "../types/leerstand";
-import { PHOTO_GROUPS, draftToInput, removedPhotos } from "./draft";
+import {
+  PHOTO_GROUPS,
+  draftToInput,
+  nachnutzungChanged,
+  removedPhotos,
+} from "./draft";
 import type { LeerstandFormState } from "./useLeerstandForm";
 
 export interface SaveError {
@@ -103,13 +108,21 @@ export const useSave = ({
       const input = draftToInput(
         draft,
         form.d,
+        lookups,
         form.address.value,
         photos,
         existing
       );
       if (existing) {
         const removed = removedPhotos(existing, form.initialDraft, draft);
-        await updateLeerstand(jwt, user, existing, input, removed);
+        await updateLeerstand(
+          jwt,
+          user,
+          existing,
+          input,
+          removed,
+          nachnutzungChanged(form.initialDraft, draft)
+        );
         onSaved(existing.id);
       } else {
         onSaved(await saveLeerstand(jwt, user, { ...input, utm: point.utm }));

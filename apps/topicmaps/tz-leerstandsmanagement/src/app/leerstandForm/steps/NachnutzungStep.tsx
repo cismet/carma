@@ -7,13 +7,7 @@ import {
   OptionList,
   TextField,
 } from "../../components/formPieces";
-import {
-  ANLASS_OPTIONS,
-  FOERDERUNG_OPTIONS,
-  MIETVERTRAG_OPTIONS,
-  ZWISCHENNUTZUNGSART_OPTIONS,
-  lookupOptions,
-} from "../draft";
+import { ANLASS_OPTIONS, MIETVERTRAG_OPTIONS, lookupOptions } from "../draft";
 import type { LeerstandFormState } from "../useLeerstandForm";
 
 export const NachnutzungStep = ({
@@ -63,13 +57,13 @@ export const NachnutzungStep = ({
             </Label>
             {d.vermietet ? (
               <OptionList
-                options={lookupOptions(lookups.nutzungsart)}
+                options={lookupOptions(lookups.nachnutzungsart)}
                 value={draft.nachnutzungsart}
                 onChange={(v) => set("nachnutzungsart", v)}
               />
             ) : (
               <OptionList
-                options={ZWISCHENNUTZUNGSART_OPTIONS}
+                options={lookupOptions(lookups.zwischennutzungsart)}
                 value={draft.zwischennutzungsart}
                 onChange={(v) => set("zwischennutzungsart", v)}
               />
@@ -80,7 +74,7 @@ export const NachnutzungStep = ({
             <Label required>Förderung</Label>
             <Chips
               seg
-              options={FOERDERUNG_OPTIONS}
+              options={lookupOptions(lookups.foerderung)}
               value={draft.foerderung}
               onChange={(v) => set("foerderung", v)}
             />
