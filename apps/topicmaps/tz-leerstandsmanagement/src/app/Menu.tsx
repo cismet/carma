@@ -6,11 +6,11 @@ import ModalApplicationMenu from "react-cismap/topicmaps/menu/ModalApplicationMe
 import Section from "react-cismap/topicmaps/menu/Section";
 import { Form } from "react-bootstrap";
 import { getApplicationVersion } from "@carma-commons/utils";
-import { PreviewLibreMap } from "@carma-mapping/engines/maplibre";
 import versionData from "../version.json";
 import type { LeerstandStatus } from "./helper/status";
 import { STATUS_STYLE } from "./helper/status";
 import { FilterUI } from "./components/FilterUI";
+import { PreviewMap } from "./components/PreviewMap";
 import type { LeerstandFilter } from "./helper/filter";
 import type { LeerstandFeatureCollection } from "./types/leerstand";
 import type { Lookups } from "./types/lookups";
@@ -111,9 +111,9 @@ export const Menu = ({
             value={settingsFeatureCollectionContext}
           >
             <DefaultSettingsPanel
-              skipClusteringSettings={true}
+              checkBoxTextClustering="Ladenlokale maßstabsabhängig zusammenfassen"
               getSymbolSVG={previewSVG}
-              overridingMapPreview={<PreviewLibreMap />}
+              overridingMapPreview={<PreviewMap />}
               sparseSettingsSectionsExtensions={[
                 <Form key="display-options">
                   <label
