@@ -295,7 +295,7 @@ const SecondaryInfoModal = ({
         <KV label="Status">{p.nachnutzung_anlass ?? "Noch leer"}</KV>
         {umgewidmet && (
           <>
-            <KV label={vermietet ? "Neue Nutzung" : "Zwischennutzende*r"}>
+            <KV label={vermietet ? "Neue Nutzung" : "Zwischennutzende"}>
               {p.nachnutzer}
             </KV>
             <KV label={vermietet ? "Nutzungsart" : "Zwischennutzungsart"}>

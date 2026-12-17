@@ -36,7 +36,7 @@ export const NachnutzungStep = ({
           <TextField
             id="ls-nn-name"
             label={
-              d.vermietet ? "Neue Nutzung (Name/Firma)" : "Zwischennutzende*r"
+              d.vermietet ? "Neue Nutzung (Name/Firma)" : "Zwischennutzende"
             }
             required
             {...bind("nachnutzungName")}
