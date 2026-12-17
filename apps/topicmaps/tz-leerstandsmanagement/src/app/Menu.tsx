@@ -1,12 +1,17 @@
 import CustomizationContextProvider from "react-cismap/contexts/CustomizationContextProvider";
 import DefaultSettingsPanel from "react-cismap/topicmaps/menu/DefaultSettingsPanel";
 import ModalApplicationMenu from "react-cismap/topicmaps/menu/ModalApplicationMenu";
+import Section from "react-cismap/topicmaps/menu/Section";
 import { Form } from "react-bootstrap";
 import { getApplicationVersion } from "@carma-commons/utils";
 import { PreviewLibreMap } from "@carma-mapping/engines/maplibre";
 import versionData from "../version.json";
 import type { LeerstandStatus } from "./helper/status";
 import { STATUS_STYLE } from "./helper/status";
+import { FilterUI } from "./components/FilterUI";
+import type { LeerstandFilter } from "./helper/filter";
+import type { LeerstandFeatureCollection } from "./types/leerstand";
+import type { Lookups } from "./types/lookups";
 
 const statusDot = (status: LeerstandStatus, size: number) => (
   <svg
@@ -32,11 +37,26 @@ const previewSVG = (size: number) => statusDot("leer", size * 1.3);
 interface MenuProps {
   showBaudenkmale: boolean;
   onShowBaudenkmaleChange: (show: boolean) => void;
+  filter: LeerstandFilter;
+  onFilterChange: (filter: LeerstandFilter) => void;
+  filtered?: LeerstandFeatureCollection;
+  shownCount: number;
+  lookups?: Lookups;
 }
+
+const filterHeader = (found: number, shown: number) =>
+  `Filter (${found} ${
+    found === 1 ? "Ladenlokal" : "Ladenlokale"
+  } gefunden, davon ${shown} in der Karte)`;
 
 export const Menu = ({
   showBaudenkmale,
   onShowBaudenkmaleChange,
+  filter,
+  onFilterChange,
+  filtered,
+  shownCount,
+  lookups,
 }: MenuProps) => {
   return (
     <CustomizationContextProvider customizations={{}}>
@@ -59,6 +79,23 @@ export const Menu = ({
           </div>
         }
         menuSections={[
+          <Section
+            key="filter"
+            sectionKey="filter"
+            sectionTitle={filterHeader(
+              filtered?.features.length ?? 0,
+              shownCount
+            )}
+            sectionBsStyle="primary"
+            sectionContent={
+              <FilterUI
+                filter={filter}
+                onFilterChange={onFilterChange}
+                filtered={filtered}
+                lookups={lookups}
+              />
+            }
+          />,
           <DefaultSettingsPanel
             key="settings"
             skipClusteringSettings={true}
