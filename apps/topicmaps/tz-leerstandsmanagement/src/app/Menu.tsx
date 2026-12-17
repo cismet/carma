@@ -76,10 +76,11 @@ export const Menu = ({
         menuIntroduction={
           <p>
             Mit dieser Anwendung werden leerstehende Ladenlokale erfasst. Ein
-            Tipp auf ein ALKIS-Gebäude zeigt Adresse, Gebäudefunktion und
-            Geschosszahl an; über das Plus-Symbol in der Infobox werden Fotos
+            Tippen auf ein ALKIS-Gebäude zeigt Adresse, Gebäudefunktion und
+            Geschosszahl an. Über das Plus-Symbol in der Infobox werden Fotos
             und die Angaben zum Leerstand erfasst. Bereits erfasste Leerstände
-            erscheinen als rote Punkte, ein Tipp darauf öffnet das Datenblatt.
+            erscheinen als rote Punkte, ein Tippen darauf öffnet das
+            Datenblatt.
           </p>
         }
         menuFooter={
