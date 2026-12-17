@@ -35,6 +35,7 @@ import {
   useLeerstandStyle,
 } from "./hooks/useLeerstandStyle";
 import { useTapMarker } from "./hooks/useTapMarker";
+import { useClusterPies } from "./hooks/useClusterPies";
 import {
   buildingInfoFromProperties,
   createBuildingInfoBoxControlObject,
@@ -172,6 +173,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
 
   const style = useLeerstandStyle(markerSymbolSize, filtered);
   useTapMarker(libreMap, tapPoint);
+  useClusterPies(libreMap, `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`);
 
   const handleError = useCallback(
     (e: unknown) => {

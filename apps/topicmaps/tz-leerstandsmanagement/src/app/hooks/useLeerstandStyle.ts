@@ -1,7 +1,12 @@
 import { useMemo } from "react";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import type { LeerstandFeatureCollection } from "../types/leerstand";
-import { byStatus, statusSortKey } from "../helper/status";
+import {
+  byStatus,
+  STATUS_ORDER,
+  STATUS_STYLE,
+  statusSortKey,
+} from "../helper/status";
 
 /** vector tile source with the ALKIS buildings (source layer `building`) */
 export const ALKIS_SOURCE = "alkis_data";
@@ -9,6 +14,22 @@ export const ALKIS_SOURCE = "alkis_data";
 export const LEERSTAND_SOURCE = "leerstaende";
 /** the building footprints are drawn from this zoom on; below it a tap cannot tell a building from open ground */
 export const BUILDING_MINZOOM = 15;
+
+export const CLUSTER_COLORS = STATUS_ORDER.map((s) => STATUS_STYLE[s].fill);
+
+const NOT_CLUSTER: ExpressionSpecification = ["!", ["has", "point_count"]];
+
+const CLUSTER_RADIUS: ExpressionSpecification = [
+  "step",
+  ["get", "point_count"],
+  25,
+  10,
+  33,
+  100,
+  44,
+  1000,
+  69,
+];
 
 const EMPTY_FEATURE_COLLECTION: LeerstandFeatureCollection = {
   type: "FeatureCollection",
@@ -67,6 +88,15 @@ export const useLeerstandStyle = (
         [LEERSTAND_SOURCE]: {
           type: "geojson",
           data: leerstaende ?? EMPTY_FEATURE_COLLECTION,
+          cluster: true,
+          clusterMaxZoom: 16,
+          clusterRadius: 40,
+          clusterProperties: Object.fromEntries(
+            CLUSTER_COLORS.map((color) => [
+              color,
+              ["+", ["case", ["==", byStatus((s) => s.fill), color], 1, 0]],
+            ])
+          ),
         },
       },
       layers: [
@@ -110,9 +140,20 @@ export const useLeerstandStyle = (
           },
         },
         {
+          id: "leerstand-clusters",
+          type: "circle",
+          source: LEERSTAND_SOURCE,
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-radius": CLUSTER_RADIUS,
+            "circle-color": "rgba(0,0,0,0)",
+          },
+        },
+        {
           id: "leerstand-dots",
           type: "circle",
           source: LEERSTAND_SOURCE,
+          filter: NOT_CLUSTER,
           minzoom: 0,
           maxzoom: 24,
           layout: {
@@ -131,6 +172,7 @@ export const useLeerstandStyle = (
           id: "leerstand-dots-selection",
           type: "circle",
           source: LEERSTAND_SOURCE,
+          filter: NOT_CLUSTER,
           minzoom: 0,
           maxzoom: 24,
           paint: {
