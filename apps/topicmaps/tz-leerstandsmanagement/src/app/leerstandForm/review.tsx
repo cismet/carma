@@ -217,12 +217,12 @@ export const buildReview = ({
     ...(d.umgewidmet
       ? [
           {
-            k: d.vermietet ? "Neue Nutzung" : "Zwischennutzende*r",
+            k: d.vermietet ? "Neue Nutzung" : "Zwischennutzende",
             v: nnName ?? FEHLT,
             step: "nachnutzung" as const,
             missing: need([
               !nnName,
-              d.vermietet ? "Neue Nutzung fehlt" : "Zwischennutzende*r fehlt",
+              d.vermietet ? "Neue Nutzung fehlt" : "Zwischennutzende fehlt",
             ]),
           },
           {
