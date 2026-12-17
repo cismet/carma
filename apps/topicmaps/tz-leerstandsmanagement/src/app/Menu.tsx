@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import CustomizationContextProvider from "react-cismap/contexts/CustomizationContextProvider";
+import { FeatureCollectionContext } from "react-cismap/contexts/FeatureCollectionContextProvider";
 import DefaultSettingsPanel from "react-cismap/topicmaps/menu/DefaultSettingsPanel";
 import ModalApplicationMenu from "react-cismap/topicmaps/menu/ModalApplicationMenu";
 import Section from "react-cismap/topicmaps/menu/Section";
@@ -58,6 +60,14 @@ export const Menu = ({
   shownCount,
   lookups,
 }: MenuProps) => {
+  const featureCollectionContext = useContext(FeatureCollectionContext) as
+    | Record<string, unknown>
+    | undefined;
+  const settingsFeatureCollectionContext = {
+    ...featureCollectionContext,
+    filterFunction: () => filtered?.features ?? [],
+  };
+
   return (
     <CustomizationContextProvider customizations={{}}>
       <ModalApplicationMenu
@@ -96,34 +106,38 @@ export const Menu = ({
               />
             }
           />,
-          <DefaultSettingsPanel
+          <FeatureCollectionContext.Provider
             key="settings"
-            skipClusteringSettings={true}
-            getSymbolSVG={previewSVG}
-            overridingMapPreview={<PreviewLibreMap />}
-            sparseSettingsSectionsExtensions={[
-              <Form key="display-options">
-                <label
-                  style={{
-                    display: "inline-block",
-                    maxWidth: "100%",
-                    marginBottom: "5px",
-                    fontWeight: 700,
-                  }}
-                >
-                  Hilfsebenen
-                </label>
-                <br />
-                <Form.Check
-                  type="checkbox"
-                  id="checkbox_baudenkmale"
-                  checked={showBaudenkmale}
-                  onChange={() => onShowBaudenkmaleChange(!showBaudenkmale)}
-                  label="Baudenkmäler einblenden"
-                />
-              </Form>,
-            ]}
-          />,
+            value={settingsFeatureCollectionContext}
+          >
+            <DefaultSettingsPanel
+              skipClusteringSettings={true}
+              getSymbolSVG={previewSVG}
+              overridingMapPreview={<PreviewLibreMap />}
+              sparseSettingsSectionsExtensions={[
+                <Form key="display-options">
+                  <label
+                    style={{
+                      display: "inline-block",
+                      maxWidth: "100%",
+                      marginBottom: "5px",
+                      fontWeight: 700,
+                    }}
+                  >
+                    Hilfsebenen
+                  </label>
+                  <br />
+                  <Form.Check
+                    type="checkbox"
+                    id="checkbox_baudenkmale"
+                    checked={showBaudenkmale}
+                    onChange={() => onShowBaudenkmaleChange(!showBaudenkmale)}
+                    label="Baudenkmäler einblenden"
+                  />
+                </Form>,
+              ]}
+            />
+          </FeatureCollectionContext.Provider>,
         ]}
       />
     </CustomizationContextProvider>

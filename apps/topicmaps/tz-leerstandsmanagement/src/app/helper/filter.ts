@@ -2,11 +2,10 @@ import type { LeerstandFeatureCollection } from "../types/leerstand";
 import type { Lookups } from "../types/lookups";
 import { GASTRONOMIE_KEY } from "./lookups";
 import type { LeerstandStatus } from "./status";
-import { leerstandStatus, STATUS_ORDER } from "./status";
+import { leerstandStatus, STATUS_ORDER, STATUS_STYLE } from "./status";
 
 export interface LeerstandFilter {
   status: LeerstandStatus[];
-  /** ids of ls_flaeche classes that are hidden */
   excludedFlaechen: number[];
   nurGastronomie: boolean;
 }
@@ -15,6 +14,36 @@ export const DEFAULT_FILTER: LeerstandFilter = {
   status: STATUS_ORDER,
   excludedFlaechen: [],
   nurGastronomie: false,
+};
+
+export const describeFilter = (
+  filter: LeerstandFilter,
+  lookups?: Lookups
+): string | null => {
+  const parts: string[] = [];
+  if (filter.status.length < STATUS_ORDER.length) {
+    parts.push(
+      filter.status.length === 0
+        ? "kein Status"
+        : STATUS_ORDER.filter((s) => filter.status.includes(s))
+            .map((s) => STATUS_STYLE[s].label)
+            .join(", ")
+    );
+  }
+  if (filter.excludedFlaechen.length > 0 && lookups) {
+    const shown = lookups.flaeche.filter(
+      (f) => !filter.excludedFlaechen.includes(f.id)
+    );
+    parts.push(
+      shown.length === 0
+        ? "keine Flächengröße"
+        : shown.map((f) => f.name).join(", ")
+    );
+  }
+  if (filter.nurGastronomie) {
+    parts.push("für Gastronomie geeignet");
+  }
+  return parts.length > 0 ? parts.join(" | ") : null;
 };
 
 export const applyFilter = (

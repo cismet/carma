@@ -129,7 +129,6 @@ export const FilterUI = ({
                 <br />
               </Form>
             </td>
-            {/* PieChart renders its own <td> */}
             {wide && pieChart}
           </tr>
         </tbody>
