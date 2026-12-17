@@ -12,6 +12,9 @@ import {
 export const ALKIS_SOURCE = "alkis_data";
 /** GeoJSON source that receives the Leerstand points via `setData` */
 export const LEERSTAND_SOURCE = "leerstaende";
+/** name of the vector layer; the merged style prefixes source and layer ids with it */
+export const LEERSTAND_LAYER_NAME = "leerstand";
+export const LEERSTAND_CLUSTER_SOURCE = `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`;
 /** the building footprints are drawn from this zoom on; below it a tap cannot tell a building from open ground */
 export const BUILDING_MINZOOM = 15;
 
@@ -73,6 +76,7 @@ const circleStrokeWidth = (
  */
 export const useLeerstandStyle = (
   markerSymbolSize: number,
+  clusteringEnabled: boolean,
   leerstaende?: LeerstandFeatureCollection
 ): StyleSpecification =>
   useMemo<StyleSpecification>(
@@ -88,7 +92,7 @@ export const useLeerstandStyle = (
         [LEERSTAND_SOURCE]: {
           type: "geojson",
           data: leerstaende ?? EMPTY_FEATURE_COLLECTION,
-          cluster: true,
+          cluster: clusteringEnabled,
           clusterMaxZoom: 16,
           clusterRadius: 40,
           clusterProperties: Object.fromEntries(
@@ -196,5 +200,5 @@ export const useLeerstandStyle = (
         },
       ],
     }),
-    [markerSymbolSize, leerstaende]
+    [markerSymbolSize, clusteringEnabled, leerstaende]
   );

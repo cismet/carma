@@ -12,6 +12,7 @@ import type maplibregl from "maplibre-gl";
 import type { Geometry } from "geojson";
 import { TopicMapStylingContext } from "react-cismap/contexts/TopicMapStylingContextProvider";
 import { ResponsiveTopicMapContext } from "react-cismap/contexts/ResponsiveTopicMapContextProvider";
+import { FeatureCollectionContext } from "react-cismap/contexts/FeatureCollectionContextProvider";
 import { FeatureInfobox } from "@carma-appframeworks/portals";
 import { CarmaMap } from "@carma-mapping/core";
 import { CarmaMapAPIProvider } from "@carma-mapping/carma-map-api";
@@ -31,6 +32,8 @@ import { LeerstandForm } from "./leerstandForm/LeerstandForm";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
+  LEERSTAND_CLUSTER_SOURCE,
+  LEERSTAND_LAYER_NAME,
   LEERSTAND_SOURCE,
   useLeerstandStyle,
 } from "./hooks/useLeerstandStyle";
@@ -83,9 +86,6 @@ const InfoModal = (props: any) => {
   return <SecondaryInfoModal {...props} />;
 };
 
-/** name of the vector layer; the merged style prefixes source and layer ids with it */
-const LEERSTAND_LAYER_NAME = "leerstand";
-
 const GLYPHS_URL = "https://tiles.cismet.de/fonts/{fontstack}/{range}.pbf";
 
 /** source layer of the Baudenkmäler points in their vector tiles */
@@ -125,6 +125,9 @@ interface InfoboxFeature {
 export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => {
   const { markerSymbolSize } = useContext(TopicMapStylingContext) as {
     markerSymbolSize: number;
+  };
+  const { clusteringEnabled } = useContext(FeatureCollectionContext) as {
+    clusteringEnabled: boolean;
   };
   const { responsiveState, gap, windowSize } = useContext(
     ResponsiveTopicMapContext
@@ -171,9 +174,13 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     [mapBounds, filtered]
   );
 
-  const style = useLeerstandStyle(markerSymbolSize, filtered);
+  const style = useLeerstandStyle(
+    markerSymbolSize,
+    clusteringEnabled,
+    filtered
+  );
   useTapMarker(libreMap, tapPoint);
-  useClusterPies(libreMap, `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`);
+  useClusterPies(libreMap, LEERSTAND_CLUSTER_SOURCE);
 
   const handleError = useCallback(
     (e: unknown) => {
