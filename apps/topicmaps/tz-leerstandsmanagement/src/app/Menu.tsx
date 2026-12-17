@@ -6,7 +6,7 @@ import { getApplicationVersion } from "@carma-commons/utils";
 import { PreviewLibreMap } from "@carma-mapping/engines/maplibre";
 import versionData from "../version.json";
 import type { LeerstandStatus } from "./helper/status";
-import { STATUS_ORDER, STATUS_STYLE } from "./helper/status";
+import { STATUS_STYLE } from "./helper/status";
 
 const statusDot = (status: LeerstandStatus, size: number) => (
   <svg
@@ -49,16 +49,7 @@ export const Menu = ({
             Tipp auf ein ALKIS-Gebäude zeigt Adresse, Gebäudefunktion und
             Geschosszahl an; über das Plus-Symbol in der Infobox werden Fotos
             und die Angaben zum Leerstand erfasst. Bereits erfasste Leerstände
-            erscheinen als Punkte; ein Tipp darauf zeigt sie in der Infobox, das
-            Stift-Symbol öffnet sie zum Bearbeiten. Die Farbe zeigt, ob die
-            Fläche noch leer steht oder eine Nachnutzung erfasst ist:
-            <span style={{ display: "block", marginTop: 6 }}>
-              {STATUS_ORDER.map((s) => (
-                <span key={s} style={{ marginRight: 16, whiteSpace: "nowrap" }}>
-                  {statusDot(s, 14)} {STATUS_STYLE[s].label}
-                </span>
-              ))}
-            </span>
+            erscheinen als rote Punkte, ein Tipp darauf öffnet das Datenblatt.
           </p>
         }
         menuFooter={
