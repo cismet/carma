@@ -61,6 +61,35 @@ describe("nextMemoryErrorTarget", () => {
     );
   });
 
+  it("coarsens a converged view only once it is held clearly above a shrunken ceiling", () => {
+    const converged = {
+      ...base,
+      current: 6,
+      maximum: 100,
+      cacheFull: true,
+      viewConverged: true,
+      now: 10_000,
+      changedAt: 0,
+    };
+    // 2.5 GB held after the window share shrank to 2 GB: give memory back.
+    expect(
+      nextMemoryErrorTarget({
+        ...converged,
+        cachedBytes: 2.5e9,
+        residentBytes: 2.5e9,
+        ceilingBytes: 2e9,
+      }).target
+    ).toBe(9);
+    // At its own ceiling a converged view keeps its cut.
+    expect(
+      nextMemoryErrorTarget({
+        ...converged,
+        cachedBytes: 1.02e9,
+        residentBytes: 1.02e9,
+      }).target
+    ).toBe(6);
+  });
+
   it("relaxes towards the requested target once memory frees", () => {
     const relaxed = nextMemoryErrorTarget({
       ...base,

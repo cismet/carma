@@ -84,18 +84,49 @@ export const resolveTilesCacheMaximum = (
 
 /**
  * One tileset's share of the window budget: what the other tilesets of the
- * window do not hold. Each LRU keeps unused retention only up to a fraction
- * of its own share, so a tileset that needs room finds it and the others
- * shrink as it grows. The floor keeps a late tileset drawable next to a full
- * one.
+ * window do not hold, and never less than its guaranteed part. Each LRU keeps
+ * unused retention only up to a fraction of its own share, so a tileset that
+ * needs room finds it and the others shrink as it grows. The guarantee keeps
+ * a tileset that arrived second from being starved by one that filled the
+ * window first; the others then shrink to make room for it. The floor keeps a
+ * late tileset drawable next to a full one.
  */
 export const resolveTilesPoolShare = (
-  input: Readonly<{ budgetBytes: number; othersCachedBytes: number }>
+  input: Readonly<{
+    budgetBytes: number;
+    othersCachedBytes: number;
+    /** Bytes this tileset may claim whatever the others hold. */
+    guaranteedBytes?: number;
+  }>
 ): number =>
   Math.max(
     TILES_CACHE_CEILING_BYTES.floor,
-    Math.floor(input.budgetBytes - Math.max(0, input.othersCachedBytes))
+    Math.floor(input.budgetBytes - Math.max(0, input.othersCachedBytes)),
+    Math.floor(Math.min(input.budgetBytes, input.guaranteedBytes ?? 0))
   );
+
+/**
+ * A tileset's guaranteed part of the window budget, weighted by the
+ * `cachePriority` of every tileset in the window (1 when not declared). Two
+ * tilesets of priority 1 and 0.5 are guaranteed two thirds and one third.
+ */
+export const resolveTilesPoolGuarantee = (
+  input: Readonly<{
+    budgetBytes: number;
+    priority: number;
+    /** Sum over all tilesets of the window, this one included. */
+    totalPriority: number;
+  }>
+): number =>
+  input.totalPriority > 0 && input.priority > 0
+    ? Math.floor((input.budgetBytes * input.priority) / input.totalPriority)
+    : 0;
+
+/** A declared `cachePriority`, or 1; zero, negative and non-finite count as 1. */
+export const normalizeTilesCachePriority = (priority?: number): number =>
+  priority !== undefined && Number.isFinite(priority) && priority > 0
+    ? priority
+    : 1;
 
 export const resolveTilesCacheCeiling = (
   device: TilesDeviceProfile,

@@ -138,6 +138,15 @@ export interface Tiles3dConfig {
    */
   cacheOverflowBytes?: number;
   /**
+   * Weight of this tileset when the 3D tilesets of a window share their
+   * memory budget (default 1). Each tileset is guaranteed the budget times its
+   * priority divided by the sum of all priorities, and may hold more while
+   * the others leave room. A city mesh at 1 next to a surrounding mesh at 0.5
+   * keeps two thirds of the budget, the surrounding mesh one third. Read when
+   * the layer is created.
+   */
+  cachePriority?: number;
+  /**
    * Draw the edges the tileset marks with `CESIUM_primitive_outline`. Defaults
    * to on, matching what Cesium does with the same tileset.
    */
@@ -335,6 +344,7 @@ export function Tiles3dLayerManager({
           cameraLocalMount: true,
           cacheBudgetBytes: initialConfig.cacheBudgetBytes,
           cacheOverflowBytes: initialConfig.cacheOverflowBytes,
+          cachePriority: initialConfig.cachePriority,
           outline: initialConfig.outline,
           outlineColor: initialConfig.outlineColor,
           outlineOpacity: initialConfig.outlineOpacity,

@@ -1,4 +1,7 @@
-import { resolveTilesPoolShare } from "../../core/tile-cache-policy";
+import {
+  resolveTilesPoolGuarantee,
+  resolveTilesPoolShare,
+} from "../../core/tile-cache-policy";
 
 /**
  * Decision: TILES_COVERAGE.md#resident-cache-ceiling-policy.
@@ -13,6 +16,11 @@ export const UNFOCUSED_TRIM_DELAY_MS = 5_000;
 export type TilesWindowPoolMember = Readonly<{
   /** Bytes the member's cache holds now, admitted predictions included. */
   cachedBytes: () => number;
+  /**
+   * Weight of the member's guaranteed part of the budget (normalised
+   * `cachePriority`, 1 when absent).
+   */
+  priority?: () => number;
   /** The pool changed: re-read the share and the trim state. */
   refresh: () => void;
 }>;
@@ -98,6 +106,9 @@ export const joinTilesWindowPool = (
   if (pool.members.has(owner)) return false;
   pool.members.set(owner, member);
   listen();
+  // A newcomer claims its guaranteed part: the others re-read their shares.
+  for (const [key, other] of [...pool.members])
+    if (key !== owner) other.refresh();
   return true;
 };
 
@@ -116,6 +127,26 @@ export const tilesWindowOthersCachedBytes = (owner: object): number => {
   return othersCachedBytes;
 };
 
+const memberPriority = (member: TilesWindowPoolMember) =>
+  member.priority?.() ?? 1;
+
+/** The owner's guaranteed part of `budgetBytes`, by priority. */
+export const tilesWindowGuaranteedBytes = (
+  owner: object,
+  budgetBytes: number
+): number => {
+  const own = pool.members.get(owner);
+  if (!own) return 0;
+  let totalPriority = 0;
+  for (const member of pool.members.values())
+    totalPriority += memberPriority(member);
+  return resolveTilesPoolGuarantee({
+    budgetBytes,
+    priority: memberPriority(own),
+    totalPriority,
+  });
+};
+
 /** What the owner may hold of `budgetBytes` next to the other tilesets. */
 export const resolveTilesWindowShare = (
   owner: object,
@@ -124,6 +155,7 @@ export const resolveTilesWindowShare = (
   resolveTilesPoolShare({
     budgetBytes,
     othersCachedBytes: tilesWindowOthersCachedBytes(owner),
+    guaranteedBytes: tilesWindowGuaranteedBytes(owner, budgetBytes),
   });
 
 /** Bytes all tilesets of the window hold together. */

@@ -10,8 +10,10 @@ import {
   writeCacheCeilingMemory,
 } from "./three-tiles-cache-ceiling-memory";
 import {
+  normalizeTilesCachePriority,
   resolveTilesCacheBounds,
   resolveTilesCacheMaximum,
+  resolveTilesPoolShare,
 } from "../../core/tile-cache-policy";
 import {
   isTilesWindowTrimmed,
@@ -65,6 +67,8 @@ export function createThreeTilesCacheBudget(
   let contextLossLearned = false;
   let lastSharedCeilingCheck = Number.NEGATIVE_INFINITY;
   let appliedTrim = false;
+  /** The share the unused-tile retention was last sized from. */
+  let appliedRetentionShare = Number.POSITIVE_INFINITY;
 
   /** The budget all tilesets of this window share. */
   const windowBudgetBytes = () =>
@@ -87,12 +91,41 @@ export function createThreeTilesCacheBudget(
       resolveTilesWindowShare(runtimeState, windowBudgetBytes())
     );
 
+  /**
+   * What the window leaves this tileset without its guarantee. Unused tiles
+   * are retained only within this, so a guaranteed part protects what the
+   * tileset loads for its view, never a reserve of tiles it no longer draws
+   * while another tileset needs the room.
+   */
+  const resolveRetentionShare = () =>
+    Math.min(
+      runtimeState.ceilingBytes,
+      resolveTilesPoolShare({
+        budgetBytes: windowBudgetBytes(),
+        othersCachedBytes: tilesWindowOthersCachedBytes(runtimeState),
+      })
+    );
+
   const refreshPoolShare = () => {
     if (!runtimeState.tiles || runtimeState.disposed) return;
     const previous = runtimeState.ceilingBytes;
     const next = resolvePooledCeiling();
     const trimmed = isTilesWindowTrimmed();
     const trimChanged = trimmed !== appliedTrim;
+    // A ceiling held by the guarantee can stay put while the room the others
+    // leave shrinks; the retention must follow that room all the same.
+    // Before the first applied budget there is no retention to follow.
+    const retentionShare = Math.min(next, resolveRetentionShare());
+    if (
+      Number.isFinite(appliedRetentionShare) &&
+      Math.abs(retentionShare - appliedRetentionShare) >=
+        POOL_SHARE_HYSTERESIS_BYTES &&
+      next < previous + POOL_SHARE_HYSTERESIS_BYTES &&
+      next > previous - POOL_SHARE_HYSTERESIS_BYTES
+    ) {
+      applyCacheBudget();
+      return;
+    }
     const recovery = runtimeState.allocationRecovery;
     // A tileset recovering from a memory failure keeps its lowered limit.
     const healthy =
@@ -143,6 +176,8 @@ export function createThreeTilesCacheBudget(
       (runtimeState.tiles?.lruCache as RuntimeLruCache | undefined)
         ?.cachedBytes ?? 0,
     refresh: refreshPoolShare,
+    priority: () =>
+      normalizeTilesCachePriority(runtimeState.options.cachePriority),
   };
 
   /** Disposal leaves the pool (`three-tiles-runtime-attachment-disposal`). */
@@ -172,8 +207,18 @@ export function createThreeTilesCacheBudget(
       // in-flight tiles once the real bytes drift far beyond the estimates.
       cache.minSize = DEFAULT_CACHE_MIN_ITEMS;
       cache.maxSize = DEFAULT_CACHE_MAX_ITEMS;
+      appliedRetentionShare = resolveRetentionShare();
+      const retentionBounds =
+        appliedRetentionShare < ceiling
+          ? resolveTilesCacheBounds({
+              ceilingBytes: appliedRetentionShare,
+              estimateBytes: runtimeState.bytesPredictor.globalEstimate(),
+            })
+          : bounds;
       // An unfocused window retains nothing beyond what it draws.
-      cache.minBytesSize = appliedTrim ? 0 : bounds.minBytesSize;
+      cache.minBytesSize = appliedTrim
+        ? 0
+        : Math.min(bounds.minBytesSize, retentionBounds.minBytesSize);
       cache.maxBytesSize = bounds.maxBytesSize;
       cache.unloadPercent = TILES_LOAD_POLICY.cacheUnloadPercent;
       cache.isFull = () =>

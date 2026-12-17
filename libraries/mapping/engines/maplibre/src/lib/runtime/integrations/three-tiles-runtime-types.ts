@@ -348,6 +348,8 @@ export interface ThreeTilesRuntimeOptions {
   cacheBudgetBytes?: number;
   /** Bytes allowed beyond the eviction budget before downloads pause. */
   cacheOverflowBytes?: number;
+  /** Weight of this tileset's guaranteed part of the window budget (default 1). */
+  cachePriority?: number;
   requestConcurrency?: number;
   onRequestStateChange?: () => void;
   onContentChanged?: (

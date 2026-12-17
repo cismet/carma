@@ -5,6 +5,8 @@ import {
   resolveTilesCacheBounds,
   resolveTilesCacheCeiling,
   resolveTilesCacheMaximum,
+  normalizeTilesCachePriority,
+  resolveTilesPoolGuarantee,
   resolveTilesPoolShare,
 } from "./tile-cache-policy";
 import { TILES_LOAD_POLICY } from "./tile-load-config";
@@ -125,6 +127,53 @@ describe("window budget", () => {
     expect(
       resolveTilesPoolShare({ budgetBytes, othersCachedBytes: 4 * GIB })
     ).toBe(TILES_CACHE_CEILING_BYTES.floor);
+  });
+
+  it("never gives a tileset less than its guaranteed part", () => {
+    const budgetBytes = 3 * GIB;
+    // The other tileset filled 2.5 GiB first; this one is guaranteed 1 GiB.
+    expect(
+      resolveTilesPoolShare({
+        budgetBytes,
+        othersCachedBytes: 2.5 * GIB,
+        guaranteedBytes: GIB,
+      })
+    ).toBe(GIB);
+    // More room than the guarantee is still used.
+    expect(
+      resolveTilesPoolShare({
+        budgetBytes,
+        othersCachedBytes: 0.5 * GIB,
+        guaranteedBytes: GIB,
+      })
+    ).toBe(2.5 * GIB);
+    // A guarantee never exceeds the budget.
+    expect(
+      resolveTilesPoolShare({
+        budgetBytes,
+        othersCachedBytes: 0,
+        guaranteedBytes: 5 * GIB,
+      })
+    ).toBe(budgetBytes);
+  });
+
+  it("weights guarantees by cache priority", () => {
+    const budgetBytes = 3 * GIB;
+    expect(
+      resolveTilesPoolGuarantee({ budgetBytes, priority: 1, totalPriority: 1.5 })
+    ).toBe(2 * GIB);
+    expect(
+      resolveTilesPoolGuarantee({
+        budgetBytes,
+        priority: 0.5,
+        totalPriority: 1.5,
+      })
+    ).toBe(GIB);
+    expect(normalizeTilesCachePriority(undefined)).toBe(1);
+    expect(normalizeTilesCachePriority(0)).toBe(1);
+    expect(normalizeTilesCachePriority(-2)).toBe(1);
+    expect(normalizeTilesCachePriority(Number.NaN)).toBe(1);
+    expect(normalizeTilesCachePriority(0.5)).toBe(0.5);
   });
 
   it("respects explicit, learned, mobile and reported low-memory hard limits", () => {

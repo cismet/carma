@@ -14,18 +14,22 @@ import {
 const GIB = 1024 ** 3;
 const BUDGET = 3 * GIB;
 
-const member = (bytes: number) => {
+const member = (bytes: number, priority?: number) => {
   const state = { bytes };
   return {
     state,
-    member: { cachedBytes: () => state.bytes, refresh: vi.fn() },
+    member: {
+      cachedBytes: () => state.bytes,
+      refresh: vi.fn(),
+      ...(priority === undefined ? {} : { priority: () => priority }),
+    },
   };
 };
 
 let owners: object[] = [];
-const join = (bytes: number) => {
+const join = (bytes: number, priority?: number) => {
   const owner = {};
-  const subject = member(bytes);
+  const subject = member(bytes, priority);
   joinTilesWindowPool(owner, subject.member);
   owners.push(owner);
   return { owner, ...subject };
@@ -45,18 +49,39 @@ afterEach(() => {
 });
 
 describe("window tile pool", () => {
-  it("gives each tileset what the others do not hold", () => {
+  it("gives each tileset what the others do not hold, at least its guarantee", () => {
     const mesh = join(2 * GIB);
     const trees = join(100 * 1024 ** 2);
     expect(tilesWindowCachedBytes()).toBe(2 * GIB + 100 * 1024 ** 2);
-    expect(resolveTilesWindowShare(trees.owner, BUDGET)).toBe(GIB);
+    // Equal priorities: each is guaranteed half, more than the 1 GiB left.
+    expect(resolveTilesWindowShare(trees.owner, BUDGET)).toBe(BUDGET / 2);
     expect(resolveTilesWindowShare(mesh.owner, BUDGET)).toBe(
       BUDGET - 100 * 1024 ** 2
     );
     mesh.state.bytes = 4 * GIB;
+    expect(resolveTilesWindowShare(trees.owner, BUDGET)).toBe(BUDGET / 2);
+  });
+
+  it("keeps the floor for a tileset of negligible priority", () => {
+    join(4 * GIB);
+    const trees = join(0, 1e-9);
     expect(resolveTilesWindowShare(trees.owner, BUDGET)).toBe(
       TILES_CACHE_CEILING_BYTES.floor
     );
+  });
+
+  it("guarantees a later tileset its weighted part next to a full one", () => {
+    const city = join(2.5 * GIB);
+    const surroundings = join(0.6 * GIB, 0.5);
+    // Joining asks the tileset already in the window to re-read its share.
+    expect(city.member.refresh).toHaveBeenCalledTimes(1);
+    expect(resolveTilesWindowShare(surroundings.owner, BUDGET)).toBe(GIB);
+    // The city keeps its two thirds once the surroundings claimed theirs.
+    surroundings.state.bytes = GIB;
+    expect(resolveTilesWindowShare(city.owner, BUDGET)).toBe(2 * GIB);
+    // With the surroundings small, the city may use the rest.
+    surroundings.state.bytes = 0.25 * GIB;
+    expect(resolveTilesWindowShare(city.owner, BUDGET)).toBe(2.75 * GIB);
   });
 
   it("returns a leaving tileset's bytes to the others", () => {
