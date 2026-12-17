@@ -573,7 +573,7 @@ textarea.ls-inp {
   --tone: #27718d;
   --tint: #d8eef7;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   min-width: 0;
   padding: 12px;
