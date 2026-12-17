@@ -24,6 +24,7 @@ import { SandboxedEvalProvider } from "@carma-commons/sandbox-eval";
 import versionData from "../version.json";
 import { APP_CONFIG } from "../config/appConfig";
 import { Menu } from "./Menu";
+import { FilterTitle } from "./components/FilterTitle";
 import SecondaryInfoModal from "./Modal";
 import BuildingModal, { BAUDENKMALE_LAYER_ID } from "./BuildingModal";
 import { LeerstandForm } from "./leerstandForm/LeerstandForm";
@@ -428,6 +429,8 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
           />
         </SandboxedEvalProvider>
       </CarmaMapAPIProvider>
+
+      {jwt && <FilterTitle filter={filter} lookups={lookups} />}
 
       {jwt && user && dialog && lookups && (
         <LeerstandForm
