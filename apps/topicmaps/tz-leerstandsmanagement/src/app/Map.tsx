@@ -46,6 +46,8 @@ import { fetchLocationInfo } from "./helper/locationInfo";
 import { GraphQLRequestError } from "./helper/graphql";
 import { loadLookups } from "./helper/lookups";
 import { loadLeerstaende, loadLeerstand } from "./helper/leerstandApi";
+import type { LeerstandFilter } from "./helper/filter";
+import { applyFilter, DEFAULT_FILTER } from "./helper/filter";
 import type {
   LeerstandFeatureCollection,
   LeerstandProperties,
@@ -138,8 +140,36 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
   // counts selections, so the address lookup of an earlier tap cannot
   // overwrite the info box of a later one
   const selectionSeq = useRef(0);
+  const [filter, setFilter] = useState<LeerstandFilter>(DEFAULT_FILTER);
+  const [mapBounds, setMapBounds] = useState<maplibregl.LngLatBounds>();
 
-  const style = useLeerstandStyle(markerSymbolSize, featureCollection);
+  const filtered = useMemo(
+    () =>
+      featureCollection && applyFilter(featureCollection, filter, lookups),
+    [featureCollection, filter, lookups]
+  );
+
+  useEffect(() => {
+    if (!libreMap) return;
+    const update = () => setMapBounds(libreMap.getBounds());
+    update();
+    libreMap.on("moveend", update);
+    return () => {
+      libreMap.off("moveend", update);
+    };
+  }, [libreMap]);
+
+  const shownCount = useMemo(
+    () =>
+      mapBounds && filtered
+        ? filtered.features.filter((f) =>
+            mapBounds.contains(f.geometry.coordinates)
+          ).length
+        : 0,
+    [mapBounds, filtered]
+  );
+
+  const style = useLeerstandStyle(markerSymbolSize, filtered);
   useTapMarker(libreMap, tapPoint);
 
   const handleError = useCallback(
@@ -358,6 +388,11 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
               <Menu
                 showBaudenkmale={showBaudenkmale}
                 onShowBaudenkmaleChange={setShowBaudenkmale}
+                filter={filter}
+                onFilterChange={setFilter}
+                filtered={filtered}
+                shownCount={shownCount}
+                lookups={lookups}
               />
             }
             applicationMenuTooltipString="Einstellungen"
