@@ -1936,6 +1936,13 @@ textarea.ls-inp {
   border: 1.5px dashed var(--ls-hair);
 }
 
+.ls-confirm-layer {
+  position: fixed;
+  inset: 0;
+  font-family: var(--ls-font);
+  color: var(--ls-ink);
+}
+
 .ls-wizc .ls-wiz-confirm {
   align-items: center;
   justify-content: center;
