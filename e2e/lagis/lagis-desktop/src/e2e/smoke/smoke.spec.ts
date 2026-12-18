@@ -124,8 +124,10 @@ test.describe("lagis smoke test", () => {
       }
     );
 
-    // Navigate to the application
-    await page.goto("/");
+    // Navigate to the application. The first request makes the freshly
+    // started Vite dev server compile the app, which on CI runners can take
+    // longer than the 15 s navigationTimeout, so this one load gets 60 s.
+    await page.goto("/", { timeout: 60_000 });
     // Check initial page load
     // await expect(page.locator('text=LagIS')).toBeVisible();
 
