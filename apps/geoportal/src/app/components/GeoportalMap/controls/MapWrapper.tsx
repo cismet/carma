@@ -106,7 +106,10 @@ import {
 let hasGPU = false;
 const setHasGPU = (flag: boolean) => (hasGPU = flag);
 const testGPU = () => detectWebGLContext(setHasGPU);
-window.addEventListener("load", testGPU, false);
+// The app module loads after the boot map, usually after the page's `load`
+// event: a listener added then never fires and 3D stays off.
+if (document.readyState === "complete") testGPU();
+else window.addEventListener("load", testGPU, false);
 
 const MapWrapper = () => {
   const dispatch = useDispatch();

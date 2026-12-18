@@ -539,7 +539,28 @@ export interface VectorStylesToMapLibreStyleOptions {
 export interface LayerSourceRegistration {
   carmaLayerId: string;
   sourceIds: string[];
+  /**
+   * url of a light variant of the layer's style for the boot map, from the
+   * style's `metadata.carmaConf.bootStyle` (relative to the style's url)
+   */
+  bootStyle?: string;
 }
+
+/** `metadata.carmaConf.bootStyle` of a style, resolved against its url */
+const readBootStyle = (
+  style: StyleSpecification,
+  styleUrl: string | undefined
+): string | undefined => {
+  const carmaConf = (style.metadata as { carmaConf?: unknown } | undefined)
+    ?.carmaConf as { bootStyle?: unknown } | undefined;
+  const bootStyle = carmaConf?.bootStyle;
+  if (typeof bootStyle !== "string" || bootStyle === "") return undefined;
+  try {
+    return new URL(bootStyle, styleUrl).href;
+  } catch {
+    return undefined;
+  }
+};
 
 export interface VectorStylesToMapLibreStyleResult {
   style: StyleSpecification;
@@ -757,9 +778,13 @@ export const vectorStylesToMapLibreStyle = async ({
       const fetched = prefetched[index];
       if (!fetched) continue;
 
-      const recordSources = (sourceIds: string[]) => {
+      const recordSources = (sourceIds: string[], bootStyle?: string) => {
         if (layer.carmaLayerId && sourceIds.length > 0) {
-          layerSources.push({ carmaLayerId: layer.carmaLayerId, sourceIds });
+          layerSources.push({
+            carmaLayerId: layer.carmaLayerId,
+            sourceIds,
+            ...(bootStyle ? { bootStyle } : {}),
+          });
         }
       };
 
@@ -1021,7 +1046,13 @@ export const vectorStylesToMapLibreStyle = async ({
         } else {
           style.layers = [...style.layers!, ...additionalStyle.layers];
         }
-        recordSources(Object.keys(namespacedSources));
+        recordSources(
+          Object.keys(namespacedSources),
+          readBootStyle(
+            additionalStyle,
+            typeof layer.style === "string" ? layer.style : undefined
+          )
+        );
 
         // Global state the style declares, with the host's current values as
         // defaults. It is map wide, so the names have to be unique across

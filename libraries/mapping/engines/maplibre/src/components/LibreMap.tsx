@@ -141,6 +141,12 @@ import {
   notifyMapLibreStyleCompositionReady,
   notifyMapLibreStyleCompositionStarted,
 } from "../lib/runtime/integrations/map-style-layer-suppression";
+import { markStartupTimings } from "../utils/startupTimings";
+import {
+  extractBaseMapStyle,
+  handOverBootMap,
+  writeBootMapHint,
+} from "../boot";
 
 const buildGazetteerRouteInfobox = (pos: number[], label: string) => ({
   properties: {
@@ -393,6 +399,12 @@ export interface LibreMapProps {
   logErrors?: boolean;
   /** Expose the map instance as window.__carmaMap for console debugging */
   exposeMapToWindow?: boolean;
+  /**
+   * App-scoped localStorage key under which the map stores its background and
+   * start view for the boot map of the next page load (see `boot/index.ts`).
+   * Without it nothing is stored; a boot map on screen is handed over anyway.
+   */
+  bootMapHintKey?: string;
   /** Re-request tiles once the server's Cache-Control/Expires marks them stale
    * (default: true, MapLibre's own default). Each refresh repaints the tile
    * through the raster fade, so a window that is being screen-captured or
@@ -639,6 +651,7 @@ export const LibreMap = ({
   debugLog = false,
   logErrors = false,
   exposeMapToWindow = false,
+  bootMapHintKey,
   refreshExpiredTiles = true,
   hashWriteEnabled = true,
   hashKeepLaunchFlag3d = false,
@@ -760,6 +773,10 @@ export const LibreMap = ({
   markerSymbolSizeRef.current = markerSymbolSize;
   const backgroundRasterPaintRef = useRef(backgroundRasterPaint);
   backgroundRasterPaintRef.current = backgroundRasterPaint;
+  const bootMapHintKeyRef = useRef(bootMapHintKey);
+  bootMapHintKeyRef.current = bootMapHintKey;
+  const canvasColorRef = useRef(canvasColor);
+  canvasColorRef.current = canvasColor;
   const {
     setMapStyle,
     geoJsonMetadata,
@@ -1276,6 +1293,13 @@ export const LibreMap = ({
             : { url },
       });
       map.current = mapInstance;
+      markStartupTimings(mapInstance);
+      handOverBootMap(mapInstance);
+      if (bootMapHintKey) {
+        writeBootMapHint(bootMapHintKey, {
+          defaultView: { center: [lng, lat], zoom, bearing, pitch },
+        });
+      }
 
       setCameraRestrictionBase(mapInstance, {
         restricted: restrictCamera,
@@ -2090,6 +2114,25 @@ export const LibreMap = ({
             ),
             backgroundRasterPaintRef.current
           );
+
+          // what the boot map of the next page load shows: the bottom layer
+          // of the stack, see `boot/index.ts`
+          // (or the light variant its style names for that, by url)
+          if (bootMapHintKeyRef.current) {
+            const baseCarmaLayerId = effectiveLayers[0]?.carmaLayerId;
+            const baseSources = layerSources.find(
+              (r) => r.carmaLayerId === baseCarmaLayerId
+            );
+            const baseMapStyle =
+              baseSources?.bootStyle ??
+              extractBaseMapStyle(style, baseSources?.sourceIds ?? []);
+            if (baseMapStyle) {
+              writeBootMapHint(bootMapHintKeyRef.current, {
+                style: baseMapStyle,
+                canvasColor: canvasColorRef.current,
+              });
+            }
+          }
 
           // Store geojson metadata for pie chart rendering (local ref and context)
           geoJsonMetadataRef.current = geoJsonMetadata;

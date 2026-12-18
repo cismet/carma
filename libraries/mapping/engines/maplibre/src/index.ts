@@ -36,6 +36,7 @@ export type {
   RasterPaintOverrides,
 } from "./components/LibreMap";
 export { RASTER_PAINT_PRESETS } from "./utils/rasterPaintPresets";
+export { whenFirstMapIdle } from "./utils/startupTimings";
 export {
   DEFAULT_MAX_PITCH,
   getCameraRestriction,

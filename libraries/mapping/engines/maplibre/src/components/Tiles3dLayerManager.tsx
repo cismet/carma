@@ -17,7 +17,8 @@ import {
 import { claimStandaloneTerrain } from "../lib/runtime/integrations/shared-three-terrain-registry";
 import { fetchGroundElevationMeters } from "../lib/core/ground-elevation";
 import { acquireSharedThreeScene } from "../lib/runtime/integrations/shared-three-scene-registry";
-import { buildThreeTilesRuntime } from "../lib/runtime/integrations/three-tiles-runtime";
+import { threeTilesRuntimeModule } from "../lib/runtime/integrations/tiles-runtime-loaders";
+import { useTilesRuntimeModule } from "../hooks/useTilesRuntimeModule";
 import {
   registerTiles3dRuntimeHandle,
   unregisterTiles3dRuntimeHandle,
@@ -280,6 +281,12 @@ export function Tiles3dLayerManager({
   const resolved = useMemo(() => resolveTiles3dConfig(config), [config]);
   const configRef = useRef(resolved);
   configRef.current = resolved;
+  // The tileset runtime is loaded with the first tileset; until it is there
+  // the manager behaves as if it had not mounted yet.
+  const runtimeModule = useTilesRuntimeModule(
+    threeTilesRuntimeModule,
+    !!config.tilesetUrl
+  );
 
   // Native style-declared tilesets use the shared Three.js scene as well. This
   // is what lets the shadow add-on's directional light and shadow map reach
@@ -290,7 +297,9 @@ export function Tiles3dLayerManager({
   // everything else reaches it through its setters below, so a slider does not
   // drop the tile cache.
   useEffect(() => {
-    if (!map || !config.tilesetUrl || !mapIsUsable(map)) return;
+    if (!map || !config.tilesetUrl || !mapIsUsable(map) || !runtimeModule)
+      return;
+    const { buildThreeTilesRuntime } = runtimeModule;
     if (!isTilesetSourceFormatReadable(config.format)) {
       console.warn("[tiles3d] no reader for tileset format, not mounted", {
         tilesetUrl: config.tilesetUrl,
@@ -503,6 +512,7 @@ export function Tiles3dLayerManager({
     config.heightOffset,
     config.providesTerrain,
     resolved.basemap,
+    runtimeModule,
   ]);
 
   // Terrain is only ever switched on here, never off again: the way back

@@ -7,6 +7,7 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 
 import { carma } from "@carma-api";
 import {
+  ensureTemporal,
   isAvailable,
   type Availability,
   type AvailabilityContext,
@@ -16,6 +17,8 @@ import type {
   GazDataSourceConfig,
 } from "@carma-mapping/fuzzy-search";
 import type { LayerStackEntry } from "@carma-mapping/layers";
+
+import { lazyAddon } from "./lazy-addon";
 
 import { MapStyle3d, type MapStyle3dConfig } from "../addons/MapStyle3d";
 import { AddonManager, type AddonManagerConfig } from "../addons/AddonManager";
@@ -27,12 +30,10 @@ import {
   type CameraRestrictionConfig,
 } from "../addons/CameraRestriction";
 import { FreeCamera, type FreeCameraConfig } from "../addons/FreeCamera";
-import {
-  AnnotationControl,
-  AnnotationOverlay,
-  type AnnotationControlConfig,
-  type AnnotationOverlayConfig,
-  type AnnotationState,
+import type {
+  AnnotationControlConfig,
+  AnnotationOverlayConfig,
+  AnnotationState,
 } from "../addons/Annotation";
 import { GazetteerMode } from "../addons/GazetteerMode";
 import {
@@ -41,130 +42,91 @@ import {
 } from "../addons/HighlightFromFilter";
 import { GazetteerSource } from "../addons/GazetteerSource";
 import { HomeOverride, type HomeOverrideConfig } from "../addons/HomeOverride";
-import {
-  InfoBoxZoomImage,
-  type InfoBoxImageState,
-  type InfoBoxZoomImageConfig,
+import type {
+  InfoBoxImageState,
+  InfoBoxZoomImageConfig,
 } from "../addons/InfoBoxZoomImage";
-import {
-  NearestFeature,
-  NearestFeatureApotheken,
-  NearestFeatureBahnhoefe,
-  NearestFeatureKrankenhaeuser,
-  type NearestFeatureApothekenConfig,
-  type NearestFeatureBahnhoefeConfig,
-  type NearestFeatureKrankenhaeuserConfig,
-  type NearestFeatureCategoryState,
-  type NearestFeatureConfig,
+import type {
+  NearestFeatureApothekenConfig,
+  NearestFeatureBahnhoefeConfig,
+  NearestFeatureKrankenhaeuserConfig,
+  NearestFeatureCategoryState,
+  NearestFeatureConfig,
 } from "../addons/NearestFeature";
-import {
-  OriginSearch,
-  type OriginLocationState,
-  type OriginSearchConfig,
+import type {
+  OriginLocationState,
+  OriginSearchConfig,
 } from "../addons/OriginSearch";
-import {
-  MapRelay,
-  type MapRelayConfig,
-  type MapRelayState,
-} from "../addons/MapRelay";
-import { OutletAddon, type OutletConfig } from "../addons/outlet/Outlet";
-import {
-  RelayFollower,
-  type RelayFollowerConfig,
-} from "../addons/RelayFollower";
-import { ShowScenes, type ShowScenesConfig } from "../addons/ShowScenes";
-import {
-  VectorHighlight,
-  VectorHighlightControl,
-  VectorHighlightDebugPanel,
-  type HighlightModeState,
-  type VectorHighlightConfig,
-  type VectorHighlightControlConfig,
-  type VectorHighlightDebugPanelConfig,
+import type { MapRelayConfig, MapRelayState } from "../addons/MapRelay";
+import type { OutletConfig } from "../addons/outlet/Outlet";
+import type { RelayFollowerConfig } from "../addons/RelayFollower";
+import type { ShowScenesConfig } from "../addons/ShowScenes";
+import type {
+  HighlightModeState,
+  VectorHighlightConfig,
+  VectorHighlightControlConfig,
+  VectorHighlightDebugPanelConfig,
 } from "../addons/VectorHighlight";
 import { LibreTerrain, type LibreTerrainConfig } from "../addons/LibreTerrain";
-import {
-  ShadowSimulation,
-  type ShadowDateState,
-  type ShadowSimulationConfig,
-  type ShadowSimulationState,
+import type {
+  ShadowDateState,
+  ShadowSimulationConfig,
+  ShadowSimulationState,
 } from "../addons/ShadowSimulation";
-import {
-  Measurement3d,
-  type Measurement3dConfig,
-  type Measurement3dState,
+import type {
+  Measurement3dConfig,
+  Measurement3dState,
 } from "../addons/Measurement3d";
-import {
-  ShadowTexture,
-  type ShadowTextureConfig,
-  type ShadowTextureState,
+import type {
+  ShadowTextureConfig,
+  ShadowTextureState,
 } from "../addons/ShadowTexture";
-import {
-  ModelCollection,
-  type ModelCollectionConfig,
-  type ModelCollectionState,
+import type {
+  ModelCollectionConfig,
+  ModelCollectionState,
 } from "../addons/ModelCollection";
-import { TiltedModels, type TiltedModelsConfig } from "../addons/TiltedModels";
+import type { TiltedModelsConfig } from "../addons/TiltedModels";
 import {
   LayerVisibility,
   layerVisibilityTrigger,
   type LayerVisibilityConfig,
 } from "../addons/LayerVisibility";
-import {
-  VisibleFeatureStatsPanel,
-  type VisibleFeatureStatsPanelConfig,
-} from "../addons/VisibleFeatureStatsPanel";
-import {
-  VisibleFeatureStatsSource,
-  type VisibleFeatureStatsSourceConfig,
-  type VisibleFeatureStatsState,
+import type { VisibleFeatureStatsPanelConfig } from "../addons/VisibleFeatureStatsPanel";
+import type {
+  VisibleFeatureStatsSourceConfig,
+  VisibleFeatureStatsState,
 } from "../addons/VisibleFeatureStatsSource";
-import {
-  TimeSlider,
-  type TimeSliderConfig,
-  type TimeSliderState,
-} from "../addons/TimeSlider";
-import {
-  FlowField,
-  type FlowFieldConfig,
-  type FlowFieldState,
-} from "../addons/FlowField";
-import {
-  VehicleAnimation,
-  type VehicleAnimationConfig,
-  type VehicleAnimationState,
+import type { TimeSliderConfig, TimeSliderState } from "../addons/TimeSlider";
+import type { FlowFieldConfig, FlowFieldState } from "../addons/FlowField";
+import type {
+  VehicleAnimationConfig,
+  VehicleAnimationState,
 } from "../addons/VehicleAnimation";
-import {
-  FloodSimulation,
-  type FloodSimulationConfig,
-  type FloodState,
+import type {
+  FloodSimulationConfig,
+  FloodState,
 } from "../addons/FloodSimulation";
-import {
-  TrafficAnimation,
-  type TrafficAnimationConfig,
-  type TrafficAnimationState,
+import type {
+  TrafficAnimationConfig,
+  TrafficAnimationState,
 } from "../addons/TrafficAnimation";
-import {
-  SpotHighlights,
-  type SpotHighlightsConfig,
-  type SpotHighlightsState,
+import type {
+  SpotHighlightsConfig,
+  SpotHighlightsState,
 } from "../addons/SpotHighlights";
-import {
-  ObliqueViewer,
-  type ObliqueViewerConfig,
-  type ObliqueViewerState,
+import type {
+  ObliqueViewerConfig,
+  ObliqueViewerState,
 } from "../addons/ObliqueViewer";
 import {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "../addons/ZoomToExtent";
-import { CameraOrbit, type CameraOrbitConfig } from "../addons/CameraOrbit";
-import {
-  TiltShift,
-  TiltShiftControl,
-  type TiltShiftConfig,
-  type TiltShiftControlConfig,
-  type TiltShiftState,
+import type { CameraOrbitConfig } from "../addons/CameraOrbit";
+import type {
+  TiltShiftConfig,
+  TiltShiftControlConfig,
+  TiltShiftState,
 } from "../addons/TiltShift";
 import type { AlwaysOnTopConfig } from "../addons/AlwaysOnTop";
 import type { SwitchOnConfig } from "../addons/SwitchOn";
@@ -173,22 +135,10 @@ import {
   CageIndicatorBadge,
   type CageIndicatorBadgeConfig,
 } from "./caged-addons";
-import {
-  CompareArena,
-  type CompareArenaConfig,
-} from "../addons/comparing/CompareArena";
-import {
-  CompareSpyglass,
-  type CompareSpyglassConfig,
-} from "../addons/comparing/CompareSpyglass";
-import {
-  CompareSwipe,
-  type CompareSwipeConfig,
-} from "../addons/comparing/CompareSwipe";
-import {
-  ComparingControl,
-  type ComparingControlConfig,
-} from "../addons/comparing/ComparingControl";
+import type { CompareArenaConfig } from "../addons/comparing/CompareArena";
+import type { CompareSpyglassConfig } from "../addons/comparing/CompareSpyglass";
+import type { CompareSwipeConfig } from "../addons/comparing/CompareSwipe";
+import type { ComparingControlConfig } from "../addons/comparing/ComparingControl";
 import type { CompareState } from "../addons/comparing/comparing-actions";
 import type { CompareLayerEntry } from "../addons/comparing/comparing-layers";
 
@@ -628,63 +578,132 @@ export const addonRegistry: {
   cameraRestriction: { Component: CameraRestriction },
   freeCamera: { Component: FreeCamera },
   comparingControl: {
-    Component: ComparingControl,
+    Component: lazyAddon(() =>
+      import("../addons/comparing/ComparingControl").then(
+        (m) => m.ComparingControl
+      )
+    ),
     provides: ["compareState", "compareLayers"],
   },
-  compareSwipe: { Component: CompareSwipe, requires: ["compareState"] },
-  compareArena: { Component: CompareArena, requires: ["compareState"] },
-  compareSpyglass: { Component: CompareSpyglass, requires: ["compareState"] },
+  compareSwipe: {
+    Component: lazyAddon(() =>
+      import("../addons/comparing/CompareSwipe").then((m) => m.CompareSwipe)
+    ),
+    requires: ["compareState"],
+  },
+  compareArena: {
+    Component: lazyAddon(() =>
+      import("../addons/comparing/CompareArena").then((m) => m.CompareArena)
+    ),
+    requires: ["compareState"],
+  },
+  compareSpyglass: {
+    Component: lazyAddon(() =>
+      import("../addons/comparing/CompareSpyglass").then(
+        (m) => m.CompareSpyglass
+      )
+    ),
+    requires: ["compareState"],
+  },
   annotationOverlay: {
-    Component: AnnotationOverlay,
+    Component: lazyAddon(() =>
+      import("../addons/Annotation").then((m) => m.AnnotationOverlay)
+    ),
     provides: ["annotationMode"],
   },
   annotationControl: {
-    Component: AnnotationControl,
+    Component: lazyAddon(() =>
+      import("../addons/Annotation").then((m) => m.AnnotationControl)
+    ),
     requires: ["annotationMode"],
   },
   gazetteerSource: { Component: GazetteerSource },
   // no channel: it sets the map's filter presentation directly
   highlightFromFilter: { Component: HighlightFromFilter },
-  mapRelay: { Component: MapRelay, provides: ["mapRelay"] },
-  outlet: { Component: OutletAddon, requires: ["mapRelay"] },
-  relayFollower: { Component: RelayFollower, requires: ["mapRelay"] },
-  showScenes: { Component: ShowScenes },
-  spotHighlights: { Component: SpotHighlights, provides: ["spotHighlights"] },
+  mapRelay: {
+    Component: lazyAddon(() =>
+      import("../addons/MapRelay").then((m) => m.MapRelay)
+    ),
+    provides: ["mapRelay"],
+  },
+  outlet: {
+    Component: lazyAddon(() =>
+      import("../addons/outlet/Outlet").then((m) => m.OutletAddon)
+    ),
+    requires: ["mapRelay"],
+  },
+  relayFollower: {
+    Component: lazyAddon(() =>
+      import("../addons/RelayFollower").then((m) => m.RelayFollower)
+    ),
+    requires: ["mapRelay"],
+  },
+  showScenes: {
+    Component: lazyAddon(() =>
+      import("../addons/ShowScenes").then((m) => m.ShowScenes)
+    ),
+  },
+  spotHighlights: {
+    Component: lazyAddon(() =>
+      import("../addons/SpotHighlights").then((m) => m.SpotHighlights)
+    ),
+    provides: ["spotHighlights"],
+  },
   gazetteerMode: { Component: GazetteerMode },
   homeOverride: { Component: HomeOverride },
   nearestFeature: {
     // it writes `originLocation` (its request for the input) and reads the
     // origin from it, but does not require it: without `originSearch` the
     // channel stays empty and the configured origin is used
-    Component: NearestFeature,
+    Component: lazyAddon(() =>
+      import("../addons/NearestFeature").then((m) => m.NearestFeature)
+    ),
     requires: ["nearestFeatureCategories"],
   },
   nearestFeatureApotheken: {
-    Component: NearestFeatureApotheken,
+    Component: lazyAddon(() =>
+      import("../addons/NearestFeature").then((m) => m.NearestFeatureApotheken)
+    ),
     provides: ["nearestFeatureCategories"],
   },
   nearestFeatureBahnhoefe: {
-    Component: NearestFeatureBahnhoefe,
+    Component: lazyAddon(() =>
+      import("../addons/NearestFeature").then((m) => m.NearestFeatureBahnhoefe)
+    ),
     provides: ["nearestFeatureCategories"],
   },
   nearestFeatureKrankenhaeuser: {
-    Component: NearestFeatureKrankenhaeuser,
+    Component: lazyAddon(() =>
+      import("../addons/NearestFeature").then(
+        (m) => m.NearestFeatureKrankenhaeuser
+      )
+    ),
     provides: ["nearestFeatureCategories"],
   },
   originSearch: {
-    Component: OriginSearch,
+    Component: lazyAddon(() =>
+      import("../addons/OriginSearch").then((m) => m.OriginSearch)
+    ),
     provides: ["originLocation"],
   },
   vectorHighlight: {
-    Component: VectorHighlight,
+    Component: lazyAddon(() =>
+      import("../addons/VectorHighlight").then((m) => m.VectorHighlight)
+    ),
     provides: ["highlightMode"],
   },
   vectorHighlightControl: {
-    Component: VectorHighlightControl,
+    Component: lazyAddon(() =>
+      import("../addons/VectorHighlight").then((m) => m.VectorHighlightControl)
+    ),
     requires: ["highlightMode"],
   },
   vectorHighlightDebug: {
-    Component: VectorHighlightDebugPanel,
+    Component: lazyAddon(() =>
+      import("../addons/VectorHighlight").then(
+        (m) => m.VectorHighlightDebugPanel
+      )
+    ),
     requires: ["highlightMode"],
   },
   layerVisibility: {
@@ -693,14 +712,27 @@ export const addonRegistry: {
   },
   libreTerrain: { Component: LibreTerrain },
   mapStyle3d: { Component: MapStyle3d },
-  measurement3d: { Component: Measurement3d, provides: ["measurement3d"] },
+  measurement3d: {
+    Component: lazyAddon(() =>
+      import("../addons/Measurement3d").then((m) => m.Measurement3d)
+    ),
+    provides: ["measurement3d"],
+  },
   shadowSimulation: {
-    Component: ShadowSimulation,
+    Component: lazyAddon(() =>
+      ensureTemporal()
+        .then(() => import("../addons/ShadowSimulation"))
+        .then((m) => m.ShadowSimulation)
+    ),
     targetPlacement: ADDON_TARGET_PLACEMENT.SECONDARY_VIEW,
     provides: ["shadowSimulation", "shadowDate"],
   },
   shadowTexture: {
-    Component: ShadowTexture,
+    Component: lazyAddon(() =>
+      ensureTemporal()
+        .then(() => import("../addons/ShadowTexture"))
+        .then((m) => m.ShadowTexture)
+    ),
     targetPlacement: ADDON_TARGET_PLACEMENT.SECONDARY_VIEW,
     provides: [
       "shadowSimulation",
@@ -710,51 +742,93 @@ export const addonRegistry: {
     ],
   },
   modelCollection: {
-    Component: ModelCollection,
+    Component: lazyAddon(() =>
+      import("../addons/ModelCollection").then((m) => m.ModelCollection)
+    ),
     targetPlacement: ADDON_TARGET_PLACEMENT.SECONDARY_VIEW,
     provides: ["modelCollection"],
   },
-  tiltedModels: { Component: TiltedModels },
+  tiltedModels: {
+    Component: lazyAddon(() =>
+      import("../addons/TiltedModels").then((m) => m.TiltedModels)
+    ),
+  },
   infoBoxZoomImage: {
-    Component: InfoBoxZoomImage,
+    Component: lazyAddon(() =>
+      import("../addons/InfoBoxZoomImage").then((m) => m.InfoBoxZoomImage)
+    ),
     provides: ["infoBoxImage"],
   },
   visibleFeatureStatsSource: {
-    Component: VisibleFeatureStatsSource,
+    Component: lazyAddon(() =>
+      import("../addons/VisibleFeatureStatsSource").then(
+        (m) => m.VisibleFeatureStatsSource
+      )
+    ),
     provides: ["visibleFeatureStats"],
   },
   visibleFeatureStatsPanel: {
-    Component: VisibleFeatureStatsPanel,
+    Component: lazyAddon(() =>
+      import("../addons/VisibleFeatureStatsPanel").then(
+        (m) => m.VisibleFeatureStatsPanel
+      )
+    ),
     requires: ["visibleFeatureStats"],
   },
-  timeSlider: { Component: TimeSlider, provides: ["timeSeries"] },
-  flowField: { Component: FlowField, provides: ["flowField"] },
+  timeSlider: {
+    Component: lazyAddon(() =>
+      import("../addons/TimeSlider").then((m) => m.TimeSlider)
+    ),
+    provides: ["timeSeries"],
+  },
+  flowField: {
+    Component: lazyAddon(() =>
+      import("../addons/FlowField").then((m) => m.FlowField)
+    ),
+    provides: ["flowField"],
+  },
   vehicleAnimation: {
-    Component: VehicleAnimation,
+    Component: lazyAddon(() =>
+      import("../addons/VehicleAnimation").then((m) => m.VehicleAnimation)
+    ),
     provides: ["vehicleAnimation"],
   },
   floodSimulation: {
-    Component: FloodSimulation,
+    Component: lazyAddon(() =>
+      import("../addons/FloodSimulation").then((m) => m.FloodSimulation)
+    ),
     provides: ["floodSimulation"],
   },
   trafficAnimation: {
-    Component: TrafficAnimation,
+    Component: lazyAddon(() =>
+      import("../addons/TrafficAnimation").then((m) => m.TrafficAnimation)
+    ),
     provides: ["trafficAnimation"],
   },
   obliqueViewer: {
-    Component: ObliqueViewer,
+    Component: lazyAddon(() =>
+      import("../addons/ObliqueViewer").then((m) => m.ObliqueViewer)
+    ),
     provides: ["obliqueViewer"],
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
-  cameraOrbit: { Component: CameraOrbit },
+  cameraOrbit: {
+    Component: lazyAddon(() =>
+      import("../addons/CameraOrbit").then((m) => m.CameraOrbit)
+    ),
+  },
   // the look is on while it is mounted, and only the 3D view is tilted
   tiltShift: {
-    Component: TiltShift,
+    Component: lazyAddon(() =>
+      import("../addons/TiltShift").then((m) => m.TiltShift)
+    ),
     provides: ["tiltShift"],
     mapViews: [ADDON_MAP_VIEW.THREE_D],
   },
   tiltShiftControl: {
-    Component: TiltShiftControl,
+    Component: lazyAddon(() =>
+      import("../addons/TiltShift").then((m) => m.TiltShiftControl)
+    ),
     mapViews: [ADDON_MAP_VIEW.THREE_D],
   },
   alwaysOnTop: { perTarget: true },

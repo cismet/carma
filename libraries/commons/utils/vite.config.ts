@@ -26,6 +26,12 @@ const secondaryEntryPoints = [
         'export { promiseWithTimeout, waitFrames } from "./lib/promise/index";\n',
     },
     {
+      entryName: 'temporal',
+      entryPath: 'src/lib/temporal.ts',
+      typesShim:
+        'export { ensureTemporal, getTemporal } from "./lib/temporal";\n',
+    },
+    {
       entryName: 'window',
       entryPath: 'src/lib/window/index.ts',
       typesShim: 'export { carmaWindow, cjsGlobalShim } from "./lib/window/index";\n',

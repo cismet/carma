@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { buildThreeTilesRuntime } from "../lib/runtime/integrations/three-tiles-runtime";
+import { threeTilesRuntimeModule } from "../lib/runtime/integrations/tiles-runtime-loaders";
 import { THREE_TILES_DEFAULT_REQUEST_CONCURRENCY } from "../lib/runtime/integrations/three-tiles-runtime-config";
 import {
   notifySharedThreeSceneContentChanged,
@@ -10,6 +10,7 @@ import {
 import { acquireSharedThreeScene } from "../lib/runtime/integrations/shared-three-scene-registry";
 import type { ThreeTilesLayer } from "../lib/runtime/integrations/three-tiles-layer";
 import { useLibreContext } from "../contexts/LibreContext";
+import { useTilesRuntimeModule } from "../hooks/useTilesRuntimeModule";
 
 const runtimeId = (name: string) =>
   `three-tiles-${name.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
@@ -21,9 +22,14 @@ export const SharedThreeTilesLayerManager = ({
 }) => {
   const { map } = useLibreContext();
   const layerKey = JSON.stringify(layers);
+  const runtimeModule = useTilesRuntimeModule(
+    threeTilesRuntimeModule,
+    layers.length > 0
+  );
 
   useEffect(() => {
-    if (!map || layers.length === 0) return;
+    if (!map || layers.length === 0 || !runtimeModule) return;
+    const { buildThreeTilesRuntime } = runtimeModule;
 
     const lease = acquireSharedThreeScene(map);
     const runtimeRegistrations = layers.map((layer) => {
@@ -72,7 +78,7 @@ export const SharedThreeTilesLayerManager = ({
     // layerKey is the serializable lifecycle contract; depending on the array
     // identity would reload tiles after unrelated host rerenders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layerKey, map]);
+  }, [layerKey, map, runtimeModule]);
 
   return null;
 };

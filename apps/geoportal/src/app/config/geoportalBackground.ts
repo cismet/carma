@@ -170,14 +170,18 @@ export const geoportalLayerMap: LayerMap = {
   },
   stadtplan: {
     title: "Stadtplan",
-    layers: "amtlich@90",
-    description: `Stadtplan (Stadtkarte 2.0) © RVR und Kooperationspartner`,
-    inhalt: `<span>Kartendienst (WMS) des Regionalverbandes Ruhr (RVR). Datengrundlage: Stadtkarte 2.0. Wöchentlich in einem automatischen Prozess aktualisierte Zusammenführung des Straßennetzes der OpenStreetMap mit Amtlichen Geobasisdaten des Landes NRW aus den Fachverfahren ALKIS (Gebäude, Flächennutzungen) und ATKIS (Gewässer). © RVR und Kooperationspartner (</span><a class="remove-margins" href="https://www.govdata.de/dl-de/by-2-0">
-                Datenlizenz Deutschland - Namensnennung - Version 2.0
-              </a><span>). Lizenzen der Ausgangsprodukte: </span><a href="https://www.govdata.de/dl-de/zero-2-0">
-                Datenlizenz Deutschland - Zero - Version 2.0
-              </a><span> (Amtliche Geobasisdaten) und </span><a href="https://opendatacommons.org/licenses/odbl/1-0/">    ODbL    </a><span> (OpenStreetMap contributors).</span>`,
-    eignung: `Der Stadtplan ist der am einfachsten und sichersten interpretierbare Kartenhintergrund, weil er an den von Stadtplänen geprägten Sehgewohnheiten von Kartennutzerinnen und -nutzern anschließt. Durch die schrittweise Reduzierung des Karteninhalts bei kleiner werdenden Maßstäben eignet sich der Stadtplan als Hintergrund für beliebige Maßstäbe. Aktualität: der Gebäudebestand ist durch die wöchentliche Ableitung aus dem Liegenschaftskataster sehr aktuell. Gebäude können sicher identifiziert werden, da bei Detailbetrachtungen alle Hausnummern dargestellt werden.`,
+    layers: "stadtplan_vector@90",
+    description: `Stadtplan (Vektor) © GeoBasis-DE / BKG, OpenStreetMap contributors, Stadt Wuppertal`,
+    inhalt: `<span>Vektorkarte im Aussehen des RVR-Stadtplans, gehostet von der</span>
+              <a href="https://cismet.de/" target="_blank" rel="noopener noreferrer">cismet GmbH</a>
+              <span>für die Stadt Wuppertal. Datengrundlagen:</span>
+              <a href="https://basemap.de/web-vektor/">basemap.de Web Vektor</a>
+              <span>des Bundesamtes für Kartographie und Geodäsie (© GeoBasis-DE / BKG,</span>
+              <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><span>, verändert), OpenStreetMap im Schema von</span>
+              <a href="https://shortbread-tiles.org/" target="_blank" rel="noopener noreferrer">Shortbread</a>
+              <span>(©</span>
+              <a href="https://www.opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a><span>) und ALKIS-Daten der Stadt Wuppertal.</span>`,
+    eignung: `Der Stadtplan ist der am einfachsten und sichersten interpretierbare Kartenhintergrund, weil er an den von Stadtplänen geprägten Sehgewohnheiten von Kartennutzerinnen und -nutzern anschließt. Durch die schrittweise Reduzierung des Karteninhalts bei kleiner werdenden Maßstäben eignet sich der Stadtplan als Hintergrund für beliebige Maßstäbe.`,
   },
   gelaende: {
     title: "Reliefkarte",
