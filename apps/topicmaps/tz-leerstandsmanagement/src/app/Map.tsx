@@ -29,6 +29,7 @@ import { FilterTitle } from "./components/FilterTitle";
 import SecondaryInfoModal from "./Modal";
 import BuildingModal, { BAUDENKMALE_LAYER_ID } from "./BuildingModal";
 import { LeerstandForm } from "./leerstandForm/LeerstandForm";
+import { editDraftId, newDraftId } from "./leerstandForm/draftStore";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
@@ -64,6 +65,7 @@ import type { LngLat, NearestAddress } from "./types/location";
 interface FormDialog {
   point: PlacedPoint;
   existing?: LeerstandProperties;
+  draftId: string;
 }
 
 interface MapProps {
@@ -289,6 +291,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
       setDialog({
         point: { lngLat, utm: lngLatToUtm(lngLat) },
         existing: feature.properties,
+        draftId: editDraftId(id),
       });
     } catch (e) {
       handleError(e);
@@ -306,7 +309,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     const utm = lngLatToUtm(lngLat);
     const show = (nearest: NearestAddress) => {
       const info = createFreePointInfoBoxControlObject(nearest, () => {
-        setDialog({ point: { lngLat, utm } });
+        setDialog({ point: { lngLat, utm }, draftId: newDraftId() });
       });
       setSelectedFeature({
         type: "Feature",
@@ -361,7 +364,10 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
         return;
       }
       const info = createBuildingInfoBoxControlObject(building, () => {
-        setDialog({ point: { lngLat, utm: lngLatToUtm(lngLat), building } });
+        setDialog({
+          point: { lngLat, utm: lngLatToUtm(lngLat), building },
+          draftId: newDraftId(),
+        });
       });
       feature.properties.info = info;
       feature.text = info.puretitle;
@@ -447,8 +453,16 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
           user={user}
           point={dialog.point}
           existing={dialog.existing}
+          draftId={dialog.draftId}
           lookups={lookups}
-          onCancel={() => setDialog(undefined)}
+          onCancel={(kept) => {
+            setDialog(undefined);
+            if (kept) {
+              setSelectedFeature(undefined);
+              setTapPoint(undefined);
+              message.info("Als Entwurf auf diesem Gerät gespeichert.");
+            }
+          }}
           onSaved={(id) => {
             setDialog(undefined);
             setSelectedFeature(undefined);

@@ -126,7 +126,7 @@ export const PhotoStep = <K extends string>({
               <div className="ls-pslots">
                 {current.map((photo) => (
                   <div key={photo.id} className="ls-pslot">
-                    <img src={photo.url} alt={group.label} />
+                    <img src={photo.url || undefined} alt={group.label} />
                     <button
                       type="button"
                       onClick={() => onRemove(group.name, photo.id)}
@@ -208,7 +208,7 @@ export const PhotoStep = <K extends string>({
             <div className="ls-thumbs">
               {current.map((photo) => (
                 <div key={photo.id} className="ls-thumb">
-                  <img src={photo.url} alt={group.label} />
+                  <img src={photo.url || undefined} alt={group.label} />
                   <button
                     type="button"
                     onClick={() => onRemove(group.name, photo.id)}
