@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { chromeProject } from "@carma-commons/e2e";
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -19,15 +20,7 @@ export default defineConfig({
     actionTimeout: 10_000,
     testIdAttribute: "data-test-id",
   },
-  projects: [
-    {
-      name: "chrome",
-      use: {
-        // Use PW_CHANNEL to select system Chrome if desired
-        channel: process.env.PW_CHANNEL || undefined,
-      },
-    },
-  ],
+  projects: [chromeProject],
   webServer: {
     command: "npx nx serve lagis-desktop --port=4222",
     url: "http://localhost:4222",

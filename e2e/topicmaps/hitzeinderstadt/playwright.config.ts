@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { chromeProject } from "@carma-commons/e2e";
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -17,14 +18,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     testIdAttribute: "data-test-id",
   },
-  projects: [
-    {
-      name: "chrome",
-      use: {
-        channel: process.env.PW_CHANNEL || undefined,
-      },
-    },
-  ],
+  projects: [chromeProject],
   webServer: {
     command: "npx nx serve hitzeinderstadt --port=4222",
     url: "http://localhost:4222",

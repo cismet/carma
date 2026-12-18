@@ -1,3 +1,6 @@
+// Browser project shared by all E2E configs
+export { chromeProject } from "./lib/chrome-project";
+
 // Main smoke test functions
 export {
   runMapSmokeTest,
