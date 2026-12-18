@@ -274,7 +274,7 @@ export const createDraftInfoBoxControlObject = (
 ) => {
   const puretitle =
     meta.kind === "edit"
-      ? `Entwurf: Änderungen an Leerstand ${meta.leerstandId}`
+      ? "Entwurf: Änderungen an Leerstand"
       : "Entwurf: neuer Leerstand";
   const details = [
     meta.adresse,
