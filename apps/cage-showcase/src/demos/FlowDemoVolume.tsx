@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import FlowMapDemo, { type FlowMapHints } from "./FlowMapDemo";
 
 /**
@@ -41,9 +42,15 @@ const LAYER = {
 };
 
 const HINTS: FlowMapHints = {
-  loading: "Windfeld wird geladen …",
-  zoom: "Zum Ansehen des Windes näher heranzoomen.",
-  error: "Das Windfeld ließ sich nicht laden.",
+  loading: t("Windfeld wird geladen …", "Loading the wind field …"),
+  zoom: t(
+    "Zum Ansehen des Windes näher heranzoomen.",
+    "Zoom in closer to see the wind."
+  ),
+  error: t(
+    "Das Windfeld ließ sich nicht laden.",
+    "The wind field could not be loaded."
+  ),
 };
 
 export default function FlowDemoVolume() {

@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
@@ -24,5 +25,12 @@ export default defineConfig({
     // the live demos bundle cage code; no source maps, so none of it ships
     // in readable form
     sourcemap: false,
+    rollupOptions: {
+      // German at the root, English under /en/, as on www.cismet.de
+      input: {
+        main: resolve(__dirname, "index.html"),
+        en: resolve(__dirname, "en/index.html"),
+      },
+    },
   },
 });

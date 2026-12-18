@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-import { items } from "./items";
+import { groupLabel, items } from "./items";
+import { locale, t } from "./i18n";
 import { renderShareCard, type ShareCard } from "./shareCard";
 
 /**
@@ -30,7 +31,7 @@ const candidates = items.filter(
 const toModule = (item: (typeof items)[number]): Module => ({
   id: item.id,
   title: item.title,
-  group: item.group,
+  group: item.group && groupLabel(item.group),
   days: item.effortDays ?? 0,
   paid: (item.funding ?? []).reduce((sum, s) => sum + s.days, 0),
 });
@@ -44,13 +45,40 @@ const developing = candidates
 
 const open = (m: Module) => Math.max(0, m.days - m.paid);
 const num = (n: number) =>
-  n.toLocaleString("de-DE", { maximumFractionDigits: 1 });
-const pt = (n: number) => `${num(n)} PT`;
-/** "A", "A und B", "A, B und C" */
-const listDe = (xs: string[]) =>
+  n.toLocaleString(locale, { maximumFractionDigits: 1 });
+/** person-days: Personentage in German, PD in English */
+const pt = (n: number) => `${num(n)} ${t("PT", "PD")}`;
+/** "A", "A und B", "A, B und C"; in English "A, B and C" */
+const list = (xs: string[]) =>
   xs.length < 2
     ? xs.join("")
-    : `${xs.slice(0, -1).join(", ")} und ${xs[xs.length - 1]}`;
+    : `${xs.slice(0, -1).join(", ")} ${t("und", "and")} ${xs[xs.length - 1]}`;
+const of = t("von", "of");
+const OPEN = t("offen", "open");
+const PAID = t("bereits finanziert", "already funded");
+const PERSON_DAYS = t("Personentage", "person-days");
+const SHARES = t(
+  "Anteile an Modulen in Entwicklung",
+  "shares in modules in development"
+);
+const CHOSEN = t(
+  "Aufwand der gewählten Module",
+  "effort of the chosen modules"
+);
+const TOTAL = t("zusammen", "total");
+const OPEN_TO_FREE = t("zur Freigabe noch offen", "still open until set free");
+const FREED_BY = t("damit frei", "set free by it");
+const USED = t("eingesetzt", "used");
+const STARTED = t("angefangen", "started");
+const LEFT = t(
+  "übrig, etwa als Anteil an Modulen in Entwicklung",
+  "left, for example as a share in modules in development"
+);
+const FREE = t("frei", "free");
+const modules = (n: number) =>
+  n === 1 ? t("Modul", "module") : t("Module", "modules");
+const missing = (title: string, n: number) =>
+  t(`${title}, es fehlen ${pt(n)}`, `${title}, ${pt(n)} missing`);
 const half = (n: number) => Math.round(n * 2) / 2;
 const EPS = 1e-9;
 
@@ -89,7 +117,7 @@ function Legend({ mine }: { mine?: string }) {
     <p className="calc-legend">
       <span>
         <i className="paid" />
-        bereits finanziert
+        {PAID}
       </span>
       {mine && (
         <span>
@@ -99,7 +127,7 @@ function Legend({ mine }: { mine?: string }) {
       )}
       <span>
         <i />
-        offen
+        {OPEN}
       </span>
     </p>
   );
@@ -139,7 +167,13 @@ function Share({ card, disabled }: { card: ShareCard; disabled?: boolean }) {
     dialog.current?.showModal();
     renderShareCard(card).then(
       (blob) => setPng({ blob, url: URL.createObjectURL(blob) }),
-      () => setMsg("Das Bild ließ sich in diesem Browser nicht erzeugen.")
+      () =>
+        setMsg(
+          t(
+            "Das Bild ließ sich in diesem Browser nicht erzeugen.",
+            "This browser could not create the image."
+          )
+        )
     );
   };
   const copy = async () => {
@@ -148,15 +182,25 @@ function Share({ card, disabled }: { card: ShareCard; disabled?: boolean }) {
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": png.blob }),
       ]);
-      setMsg("Das Bild ist in der Zwischenablage.");
+      setMsg(
+        t(
+          "Das Bild ist in der Zwischenablage.",
+          "The image is on the clipboard."
+        )
+      );
     } catch {
       setMsg(
-        "Kopieren geht in diesem Browser nicht, bitte das Bild speichern."
+        t(
+          "Kopieren geht in diesem Browser nicht, bitte das Bild speichern.",
+          "This browser cannot copy the image; please save it instead."
+        )
       );
     }
   };
   const close = () => dialog.current?.close();
-  const file = `cage-rechner-${new Date().toISOString().slice(0, 10)}.png`;
+  const file = `${t("cage-rechner", "cage-calculator")}-${new Date()
+    .toISOString()
+    .slice(0, 10)}.png`;
 
   return (
     <div className="calc-out">
@@ -166,11 +210,13 @@ function Share({ card, disabled }: { card: ShareCard; disabled?: boolean }) {
         disabled={disabled}
         onClick={open}
       >
-        Ergebnis als Bild
+        {t("Ergebnis als Bild", "Result as an image")}
       </button>
       <p className="calc-note">
-        Fasst eure Rechnung als Bild zusammen, zum Kopieren oder Speichern.
-        Verbindlich wird erst ein Angebot oder ein Auftrag.
+        {t(
+          "Fasst eure Rechnung als Bild zusammen, zum Kopieren oder Speichern. Verbindlich wird erst ein Angebot oder ein Auftrag.",
+          "Sums up your calculation as an image, to copy or save. Only a quote or an order is binding."
+        )}
       </p>
       <dialog
         ref={dialog}
@@ -178,12 +224,22 @@ function Share({ card, disabled }: { card: ShareCard; disabled?: boolean }) {
         aria-labelledby="calc-dialog-title"
       >
         <div className="calc-dialog-body">
-          <h4 id="calc-dialog-title">Euer Ergebnis als Bild</h4>
+          <h4 id="calc-dialog-title">
+            {t("Euer Ergebnis als Bild", "Your result as an image")}
+          </h4>
           <div className="calc-dialog-preview">
             {png ? (
-              <img src={png.url} alt="Zusammenfassung der Rechnung" />
+              <img
+                src={png.url}
+                alt={t(
+                  "Zusammenfassung der Rechnung",
+                  "Summary of the calculation"
+                )}
+              />
             ) : (
-              <span className="calc-note">Bild wird erstellt …</span>
+              <span className="calc-note">
+                {t("Bild wird erstellt …", "Creating the image …")}
+              </span>
             )}
           </div>
           <div className="calc-dialog-actions">
@@ -193,28 +249,34 @@ function Share({ card, disabled }: { card: ShareCard; disabled?: boolean }) {
               disabled={!png}
               onClick={() => void copy()}
             >
-              Bild kopieren
+              {t("Bild kopieren", "Copy image")}
             </button>
             {png ? (
               <a className="calc-btn" href={png.url} download={file}>
-                Bild speichern
+                {t("Bild speichern", "Save image")}
               </a>
             ) : (
               <button type="button" className="calc-btn" disabled>
-                Bild speichern
+                {t("Bild speichern", "Save image")}
               </button>
             )}
             <button type="button" className="calc-btn quiet" onClick={close}>
-              Schließen
+              {t("Schließen", "Close")}
             </button>
           </div>
           <p className="calc-dialog-msg" aria-live="polite">
             {msg}
           </p>
           <p className="calc-note">
-            Schickt das Bild an Thorsten Hell,{" "}
-            <a href={`mailto:${CONTACT}`}>{CONTACT}</a>, oder teilt es im
-            eigenen Team.
+            {t(
+              "Schickt das Bild an Thorsten Hell, ",
+              "Send the image to Thorsten Hell, "
+            )}
+            <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+            {t(
+              ", oder teilt es im eigenen Team.",
+              ", or share it within your team."
+            )}
           </p>
         </div>
       </dialog>
@@ -244,7 +306,12 @@ function Selection() {
   return (
     <div className="calc-grid">
       <div className="calc-list">
-        <h4 className="calc-group">Im cage: lassen sich ganz befreien</h4>
+        <h4 className="calc-group">
+          {t(
+            "Im cage: lassen sich ganz befreien",
+            "In the cage: can be set free as a whole"
+          )}
+        </h4>
         {caged.map((m) => (
           <label
             key={m.id}
@@ -258,7 +325,7 @@ function Selection() {
             <ModuleName m={m} />
             <span className="calc-days">
               {m.paid > 0
-                ? `${num(open(m))} von ${pt(m.days)} offen`
+                ? `${num(open(m))} ${of} ${pt(m.days)} ${OPEN}`
                 : pt(m.days)}
             </span>
             <FundingBar paid={m.paid} total={m.days} />
@@ -266,17 +333,30 @@ function Selection() {
         ))}
         {developing.length > 0 && (
           <>
-            <h4 className="calc-group">In Entwicklung: nur Anteile möglich</h4>
+            <h4 className="calc-group">
+              {t(
+                "In Entwicklung: nur Anteile möglich",
+                "In development: shares only"
+              )}
+            </h4>
             <p className="calc-note">
-              Der Aufwand steht erst fest, wenn das Modul fertig ist. Bis dahin
-              sammelt es Anteile, befreit wird es danach.
+              {t(
+                "Der Aufwand steht erst fest, wenn das Modul fertig ist. Bis dahin sammelt es Anteile, befreit wird es danach.",
+                "The effort is settled only once the module is finished. Until then it collects shares; it is set free after that."
+              )}
             </p>
             {developing.map((m) => (
               <div key={m.id} className="calc-row">
                 <span />
-                <ModuleName m={m} note={`bisher mindestens ${pt(m.days)}`} />
+                <ModuleName
+                  m={m}
+                  note={t(
+                    `bisher mindestens ${pt(m.days)}`,
+                    `at least ${pt(m.days)} so far`
+                  )}
+                />
                 <label className="calc-share">
-                  <span>Anteil in PT</span>
+                  <span>{t("Anteil in PT", "Share in PD")}</span>
                   <input
                     type="number"
                     min={0}
@@ -295,21 +375,21 @@ function Selection() {
       </div>
       <div className="calc-sum" aria-live="polite">
         <div>
-          <div className="calc-k">zur Freigabe noch offen</div>
+          <div className="calc-k">{OPEN_TO_FREE}</div>
           <div className="calc-v">
-            {num(rest)} <small>Personentage</small>
+            {num(rest)} <small>{PERSON_DAYS}</small>
           </div>
         </div>
         <FundingBar paid={paid} total={total} big />
         <Legend />
         <dl>
-          <dt>Aufwand der gewählten Module</dt>
+          <dt>{CHOSEN}</dt>
           <dd>{pt(total)}</dd>
-          <dt>bereits finanziert</dt>
+          <dt>{PAID}</dt>
           <dd>{pt(paid)}</dd>
-          <dt>Anteile an Modulen in Entwicklung</dt>
+          <dt>{SHARES}</dt>
           <dd>{pt(shareSum)}</dd>
-          <dt>zusammen</dt>
+          <dt>{TOTAL}</dt>
           <dd>
             <strong>{pt(rest + shareSum)}</strong>
           </dd>
@@ -317,44 +397,53 @@ function Selection() {
         <Share
           disabled={chosen.length === 0 && withShare.length === 0}
           card={{
-            key:
-              chosen.length > 0
-                ? "zur Freigabe noch offen"
-                : "Anteile an Modulen in Entwicklung",
+            key: chosen.length > 0 ? OPEN_TO_FREE : SHARES,
             value: num(chosen.length > 0 ? rest : shareSum),
-            unit: "Personentage",
+            unit: PERSON_DAYS,
             sub:
               chosen.length > 0 && withShare.length > 0
-                ? `dazu ${pt(shareSum)} Anteile an Modulen in Entwicklung`
+                ? t(
+                    `dazu ${pt(shareSum)} Anteile an Modulen in Entwicklung`,
+                    `plus ${pt(shareSum)} in shares in modules in development`
+                  )
                 : undefined,
-            mine: "mit dieser Auswahl",
+            mine: t("mit dieser Auswahl", "with this selection"),
             sections: [
               {
-                heading: "Module im cage, ganz zu befreien",
+                heading: t(
+                  "Module im cage, ganz zu befreien",
+                  "Modules in the cage, set free as a whole"
+                ),
                 rows: chosen.map((m) => ({
                   title: m.title,
                   group: m.group,
                   value:
                     m.paid > 0
-                      ? `${num(open(m))} von ${pt(m.days)} offen`
+                      ? `${num(open(m))} ${of} ${pt(m.days)} ${OPEN}`
                       : pt(m.days),
                   bar: { paid: m.paid, mine: open(m), total: m.days },
                 })),
               },
               {
-                heading: "Anteile an Modulen in Entwicklung",
+                heading: t(
+                  "Anteile an Modulen in Entwicklung",
+                  "Shares in modules in development"
+                ),
                 rows: withShare.map((m) => ({
                   title: m.title,
-                  group: `Aufwand mindestens ${pt(m.days)}`,
+                  group: t(
+                    `Aufwand mindestens ${pt(m.days)}`,
+                    `effort at least ${pt(m.days)}`
+                  ),
                   value: pt(shares[m.id] ?? 0),
                 })),
               },
             ],
             totals: [
-              ["Aufwand der gewählten Module", pt(total)],
-              ["bereits finanziert", pt(paid)],
-              ["Anteile an Modulen in Entwicklung", pt(shareSum)],
-              ["zusammen", pt(rest + shareSum)],
+              [CHOSEN, pt(total)],
+              [PAID, pt(paid)],
+              [SHARES, pt(shareSum)],
+              [TOTAL, pt(rest + shareSum)],
             ],
           }}
         />
@@ -403,7 +492,9 @@ function Budget() {
       <div>
         <div className="calc-controls">
           <label className="calc-field">
-            <span>Euer Budget in Personentagen</span>
+            <span>
+              {t("Euer Budget in Personentagen", "Your budget in person-days")}
+            </span>
             <input
               type="number"
               min={0}
@@ -415,11 +506,14 @@ function Budget() {
             />
           </label>
           <Segmented
-            label="Reihenfolge"
+            label={t("Reihenfolge", "Order")}
             value={order}
             options={[
-              ["small", "kleinste Reste zuerst"],
-              ["page", "wie auf der Seite"],
+              [
+                "small",
+                t("kleinste Reste zuerst", "smallest remainders first"),
+              ],
+              ["page", t("wie auf der Seite", "as on the page")],
             ]}
             onChange={setOrder}
           />
@@ -432,11 +526,11 @@ function Budget() {
           step={0.5}
           value={Math.min(budget, max)}
           onChange={(e) => setBudget(Number(e.target.value))}
-          aria-label="Budget"
+          aria-label={t("Budget", "Budget")}
         />
         <div className="calc-list">
           {pool.map((m) => {
-            const t = take.get(m.id) ?? 0;
+            const share = take.get(m.id) ?? 0;
             return (
               <label
                 key={m.id}
@@ -450,98 +544,118 @@ function Budget() {
                 <ModuleName m={m} />
                 <span className="calc-days">
                   {isFree(m) ? (
-                    <strong>frei</strong>
-                  ) : t > EPS ? (
-                    `${num(t)} von ${num(open(m))}`
+                    <strong>{FREE}</strong>
+                  ) : share > EPS ? (
+                    `${num(share)} ${of} ${num(open(m))}`
                   ) : (
-                    `${num(open(m))} offen`
+                    `${num(open(m))} ${OPEN}`
                   )}
                 </span>
-                <FundingBar paid={m.paid} mine={t} total={m.days} />
+                <FundingBar paid={m.paid} mine={share} total={m.days} />
               </label>
             );
           })}
           {developing.length > 0 && (
             <p className="calc-note">
-              {listDe(developing.map((m) => m.title))}{" "}
-              {developing.length === 1 ? "ist" : "sind"} noch in Entwicklung und{" "}
-              {developing.length === 1 ? "nimmt" : "nehmen"} nur Anteile an. Was
-              vom Budget übrig bleibt, kann dorthin gehen.
+              {list(developing.map((m) => m.title))}{" "}
+              {t(
+                `${
+                  developing.length === 1 ? "ist" : "sind"
+                } noch in Entwicklung und ${
+                  developing.length === 1 ? "nimmt" : "nehmen"
+                } nur Anteile an. Was vom Budget übrig bleibt, kann dorthin gehen.`,
+                `${
+                  developing.length === 1 ? "is" : "are"
+                } still in development and only ${
+                  developing.length === 1 ? "takes" : "take"
+                } shares. What is left of the budget can go there.`
+              )}
             </p>
           )}
         </div>
       </div>
       <div className="calc-sum" aria-live="polite">
         <div>
-          <div className="calc-k">damit frei</div>
+          <div className="calc-k">{FREED_BY}</div>
           <div className="calc-v">
-            {freed.length}{" "}
-            <small>{freed.length === 1 ? "Modul" : "Module"}</small>
+            {freed.length} <small>{modules(freed.length)}</small>
           </div>
         </div>
         <p className="calc-chips">
           {freed.length > 0 ? (
             freed.map((m) => <span key={m.id}>{m.title}</span>)
           ) : (
-            <em>Das Budget reicht noch für kein ganzes Modul.</em>
+            <em>
+              {t(
+                "Das Budget reicht noch für kein ganzes Modul.",
+                "The budget does not cover a whole module yet."
+              )}
+            </em>
           )}
         </p>
         <dl>
-          <dt>eingesetzt</dt>
+          <dt>{USED}</dt>
           <dd>{pt(budget - left)}</dd>
-          <dt>angefangen</dt>
+          <dt>{STARTED}</dt>
           <dd>
             {partial
-              ? `${partial.title}, es fehlen ${pt(
+              ? missing(
+                  partial.title,
                   open(partial) - (take.get(partial.id) ?? 0)
-                )}`
+                )
               : "–"}
           </dd>
-          <dt>übrig, etwa als Anteil an Modulen in Entwicklung</dt>
+          <dt>{LEFT}</dt>
           <dd>{pt(left)}</dd>
         </dl>
         <p className="calc-note">
-          Ein angefangenes Modul bleibt im cage, bis der Rest gedeckt ist. Der
-          Anteil zählt aber schon.
+          {t(
+            "Ein angefangenes Modul bleibt im cage, bis der Rest gedeckt ist. Der Anteil zählt aber schon.",
+            "A started module stays in the cage until the rest is covered. The share counts already, though."
+          )}
         </p>
         <Share
           disabled={budget < EPS}
           card={{
-            key: "damit frei",
+            key: FREED_BY,
             value: String(freed.length),
-            unit: freed.length === 1 ? "Modul" : "Module",
-            sub: `mit einem Budget von ${pt(budget)}`,
-            mine: "aus dem Budget",
+            unit: modules(freed.length),
+            sub: t(
+              `mit einem Budget von ${pt(budget)}`,
+              `with a budget of ${pt(budget)}`
+            ),
+            mine: t("aus dem Budget", "from the budget"),
             sections: [
               {
-                heading: "Module im cage",
+                heading: t("Module im cage", "Modules in the cage"),
                 rows: pool
                   .filter((m) => (take.get(m.id) ?? 0) > EPS)
                   .map((m) => {
-                    const t = take.get(m.id) ?? 0;
+                    const share = take.get(m.id) ?? 0;
                     return {
                       title: m.title,
                       group: m.group,
                       value: isFree(m)
-                        ? "frei"
-                        : `${num(t)} von ${pt(open(m))}`,
+                        ? FREE
+                        : `${num(share)} ${of} ${pt(open(m))}`,
                       strong: isFree(m),
-                      bar: { paid: m.paid, mine: t, total: m.days },
+                      bar: { paid: m.paid, mine: share, total: m.days },
                     };
                   }),
               },
             ],
             totals: [
-              ["eingesetzt", pt(budget - left)],
+              [USED, pt(budget - left)],
               [
-                "angefangen",
+                STARTED,
                 partial
-                  ? `${partial.title}, es fehlen ${pt(
+                  ? missing(
+                      partial.title,
                       open(partial) - (take.get(partial.id) ?? 0)
-                    )}`
+                    )
                   : "–",
               ],
-              ["übrig, etwa als Anteil an Modulen in Entwicklung", pt(left)],
+              [LEFT, pt(left)],
             ],
           }}
         />
@@ -585,14 +699,20 @@ function Segmented<T extends string>({
 const TABS = [
   {
     id: "auswahl",
-    label: "Auswahl",
-    hint: "Module ankreuzen und sehen, was bis zur Freigabe noch offen ist.",
+    label: t("Auswahl", "Selection"),
+    hint: t(
+      "Module ankreuzen und sehen, was bis zur Freigabe noch offen ist.",
+      "Tick modules and see what is still open until they are set free."
+    ),
     Panel: Selection,
   },
   {
     id: "budget",
-    label: "Budget",
-    hint: "Vom eigenen Budget ausgehen und sehen, welche Module es befreit.",
+    label: t("Budget", "Budget"),
+    hint: t(
+      "Vom eigenen Budget ausgehen und sehen, welche Module es befreit.",
+      "Start from your own budget and see which modules it sets free."
+    ),
     Panel: Budget,
   },
 ] as const;

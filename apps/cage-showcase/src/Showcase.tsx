@@ -9,7 +9,14 @@ import {
 
 import { Calculator } from "./Calculator";
 import { liveDemos } from "./demos";
-import { items, statusLabel, type ShowcaseItem, type Slide } from "./items";
+import {
+  groupLabel,
+  items,
+  statusLabel,
+  type ShowcaseItem,
+  type Slide,
+} from "./items";
+import { lang, locale, otherLang, t } from "./i18n";
 import { CageFigure } from "./CageFigure";
 import { FreedStamp } from "./FreedStamp";
 import { Signet } from "./Signet";
@@ -57,12 +64,13 @@ function navEntries() {
       entries.push({ id: item.id, label: item.title });
     } else if (!seen.has(item.group)) {
       seen.add(item.group);
-      entries.push({ id: groupId(item.group), label: item.group });
+      entries.push({ id: groupId(item.group), label: groupLabel(item.group) });
     }
   }
   return entries;
 }
 
+/** from the German group name, so the anchor is the same on both pages */
 function groupId(group: string) {
   return `gruppe-${group.toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-")}`;
 }
@@ -70,7 +78,7 @@ function groupId(group: string) {
 function GroupHead({ group }: { group: string }) {
   return (
     <div className="group-head" id={groupId(group)}>
-      <h2>{group}</h2>
+      <h2>{groupLabel(group)}</h2>
     </div>
   );
 }
@@ -92,20 +100,42 @@ function Bar({
   onToggleTheme: () => void;
   theme: Theme;
 }) {
-  const label = theme === "light" ? "Dunkle Darstellung" : "Helle Darstellung";
+  const label =
+    theme === "light"
+      ? t("Dunkle Darstellung", "Switch to the dark theme")
+      : t("Helle Darstellung", "Switch to the light theme");
+  // the other language opens at the same place: both pages share their anchors
+  const [hash, setHash] = useState(() => location.hash);
+  useEffect(() => {
+    const onHash = () => setHash(location.hash);
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
   return (
     <header className="bar">
-      <a className="home" href="#top" aria-label="Nach oben">
+      <a
+        className="home"
+        href="#top"
+        aria-label={t("Nach oben", "Back to top")}
+      >
         <Signet />
       </a>
-      <nav aria-label="Bausteine">
+      <nav aria-label={t("Bausteine", "Building blocks")}>
         <a href="#modell">cage</a>
         {navEntries().map(({ id, label }) => (
           <a key={id} href={`#${id}`}>
             {label}
           </a>
         ))}
-        <a href="#rechner">Rechner</a>
+        <a href="#rechner">{t("Rechner", "Calculator")}</a>
+        <a
+          className="lang"
+          href={`${otherLang.href}${hash}`}
+          lang={otherLang.lang}
+          hrefLang={otherLang.lang}
+        >
+          {otherLang.label}
+        </a>
         <button
           className="theme"
           type="button"
@@ -167,7 +197,7 @@ function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
   return (
     <figure
       className="carousel"
-      aria-roledescription="Karussell"
+      aria-roledescription={t("Karussell", "carousel")}
       aria-label={label}
     >
       <div className="carousel-frame">
@@ -199,7 +229,7 @@ function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
         <button
           type="button"
           className="carousel-nav carousel-prev"
-          aria-label="Zurück"
+          aria-label={t("Zurück", "Previous")}
           onClick={() => go(index - 1)}
           onKeyDown={onKey}
         >
@@ -210,7 +240,7 @@ function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
         <button
           type="button"
           className="carousel-nav carousel-next"
-          aria-label="Weiter"
+          aria-label={t("Weiter", "Next")}
           onClick={() => go(index + 1)}
           onKeyDown={onKey}
         >
@@ -226,7 +256,9 @@ function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
             <button
               key={slide.src}
               type="button"
-              aria-label={`${i + 1} von ${count}: ${slide.caption}`}
+              aria-label={`${i + 1} ${t("von", "of")} ${count}: ${
+                slide.caption
+              }`}
               aria-current={i === index}
               onClick={() => go(i)}
             />
@@ -318,7 +350,9 @@ function Demo({ item }: { item: ShowcaseItem }) {
   if (Live) return <LiveDemo item={item} Live={Live} />;
   return (
     <div className="demo-slot" data-item={item.id}>
-      <span>Live-Demo folgt: {item.demo.note}</span>
+      <span>
+        {t("Live-Demo folgt", "Live demo to follow")}: {item.demo.note}
+      </span>
     </div>
   );
 }
@@ -370,13 +404,15 @@ function LiveDemo({
   );
 }
 
-const days = (n: number) => n.toLocaleString("de-DE");
+const days = (n: number) => n.toLocaleString(locale);
 
 function Effort({ item }: { item: ShowcaseItem }) {
   if (item.effortDays === undefined) {
     return (
       <dd>
-        {item.status === "developing" ? "steht nach Abschluss fest" : "folgt"}
+        {item.status === "developing"
+          ? t("steht nach Abschluss fest", "settled on completion")
+          : t("folgt", "to follow")}
       </dd>
     );
   }
@@ -393,12 +429,12 @@ function Effort({ item }: { item: ShowcaseItem }) {
     <dd className="effort">
       <span>
         {atLeast}
-        {days(total)} Personentage
+        {days(total)} {t("Personentage", "person-days")}
       </span>
       <span
         className={`effort-bar${item.status === "freed" ? " is-freed" : ""}`}
         role="progressbar"
-        aria-label="davon finanziert"
+        aria-label={t("davon finanziert", "funded so far")}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={funded}
@@ -407,12 +443,17 @@ function Effort({ item }: { item: ShowcaseItem }) {
       </span>
       <span className="effort-note">
         {funded === 0
-          ? `noch nichts finanziert, ${atLeast}${days(open)} offen`
+          ? t(
+              `noch nichts finanziert, ${atLeast}${days(open)} offen`,
+              `nothing funded yet, ${atLeast}${days(open)} open`
+            )
           : open === 0
-          ? `vollständig finanziert${by ? ` (${by})` : ""}`
-          : `${days(funded)} finanziert${
+          ? `${t("vollständig finanziert", "fully funded")}${
               by ? ` (${by})` : ""
-            }, ${atLeast}${days(open)} offen`}
+            }`
+          : `${days(funded)} ${t("finanziert", "funded")}${
+              by ? ` (${by})` : ""
+            }, ${atLeast}${days(open)} ${t("offen", "open")}`}
       </span>
     </dd>
   );
@@ -423,18 +464,22 @@ function Facts({ item }: { item: ShowcaseItem }) {
     <>
       <dl className="facts">
         <div>
-          <dt>Aufwand</dt>
+          <dt>{t("Aufwand", "Effort")}</dt>
           <Effort item={item} />
         </div>
         <div>
-          <dt>{item.status === "freed" ? "Lizenz" : "Lizenz nach Freigabe"}</dt>
+          <dt>
+            {item.status === "freed"
+              ? t("Lizenz", "Licence")
+              : t("Lizenz nach Freigabe", "Licence once set free")}
+          </dt>
           <dd>
             {item.license}
             {item.licenseNote && "*"}
           </dd>
         </div>
         <div>
-          <dt>Stand</dt>
+          <dt>{t("Stand", "Status")}</dt>
           <dd>{statusLabel[item.status]}</dd>
         </div>
       </dl>
@@ -463,7 +508,9 @@ function ItemSection({ item }: { item: ShowcaseItem }) {
             ))}
           </div>
         ) : (
-          <div className="draft">Beschreibung folgt.</div>
+          <div className="draft">
+            {t("Beschreibung folgt.", "Description to follow.")}
+          </div>
         )}
         <Facts item={item} />
       </div>
@@ -479,51 +526,89 @@ export function Showcase() {
       <main id="top">
         <div className="hero">
           <Signet className="hero-signet" />
-          <h1>Bausteine für carma</h1>
+          <h1>{t("Bausteine für carma", "Building blocks for carma")}</h1>
           <p className="claim">
-            Entwickelt von cismet, freigegeben, sobald ihr Aufwand bezahlt ist
+            {t(
+              "Entwickelt von cismet, freigegeben, sobald ihr Aufwand bezahlt ist",
+              "Developed by cismet, released once their effort is paid for"
+            )}
           </p>
         </div>
 
-        {/* text from www.cismet.de (web-main-website src/texts/de.md, section "cage") */}
+        {/* text from www.cismet.de (web-main-website src/texts/de.md and en.md, section "cage") */}
         <section className="sec" id="modell">
           <Step />
           <header>
             <h3>cage</h3>
           </header>
           <div className="with-figure">
-            <div>
-              <p>
-                cage (carma Add-ons, Gated Edition) enthält Erweiterungen für
-                carma, die noch nicht Open Source sind. Unsere Kunden können sie
-                in ihren Anwendungen nutzen. carma läuft auch ohne sie: Wo ein
-                Modul fehlt, greift eine einfachere Lösung oder die Funktion
-                entfällt.
-              </p>
-              <p>
-                Ein Modul bleibt im cage, bis es „befreit“ ist, bis also die
-                Tage ausgeglichen sind, die seine Entwicklung gedauert hat.
-                Diese Kosten können sich mehrere Kunden teilen. Ist ein Modul
-                „befreit“, wandert es nach carma und wird veröffentlicht, in der
-                Regel unter MIT-Lizenz. Wo eine andere Lizenz gilt, steht das
-                beim Modul. Für unsere Kunden ist die Nutzung von cage-Modulen
-                kostenlos.
-              </p>
-              <p>
-                Jedes Modul unten nennt seinen Aufwand in Personentagen und
-                zeigt, wie viel davon schon finanziert ist. Anteile können in
-                beliebiger Höhe übernommen werden. Kunden mit Rahmenvereinbarung
-                beauftragen ihren Anteil darüber, alle anderen erhalten ein
-                eigenes Angebot. Sind die offenen Personentage gedeckt, wird das
-                Modul befreit und unter der angegebenen Lizenz veröffentlicht.
-              </p>
-              <p>
-                Ansprechpartner: Thorsten Hell,{" "}
-                <a href="mailto:thorsten.hell@cismet.de">
-                  thorsten.hell@cismet.de
-                </a>
-              </p>
-            </div>
+            {lang === "en" ? (
+              <div>
+                <p>
+                  cage (carma Add-ons, Gated Edition) holds extensions to carma
+                  that are not open source yet. Our customers can use them in
+                  their applications. carma runs without them: where a module is
+                  missing, a simpler solution takes over or the feature is left
+                  out.
+                </p>
+                <p>
+                  A module stays in the cage until it is “set free”, that is,
+                  until the days its development took have been settled. Several
+                  customers can share that cost. Once a module is “set free”, it
+                  moves into carma and is published, as a rule under the MIT
+                  licence. Where a different licence applies, the module says
+                  so. Our customers can use cage modules free of charge.
+                </p>
+                <p>
+                  Each module below states its effort in person-days and shows
+                  how much of it is already funded. Shares can be taken in any
+                  amount. Customers with a framework agreement commission their
+                  share through it; everyone else receives a quote of their own.
+                  Once the open person-days are covered, the module is set free
+                  and published under the licence stated.
+                </p>
+                <p>
+                  Contact: Thorsten Hell,{" "}
+                  <a href="mailto:thorsten.hell@cismet.de">
+                    thorsten.hell@cismet.de
+                  </a>
+                </p>
+              </div>
+            ) : (
+              <div>
+                <p>
+                  cage (carma Add-ons, Gated Edition) enthält Erweiterungen für
+                  carma, die noch nicht Open Source sind. Unsere Kunden können
+                  sie in ihren Anwendungen nutzen. carma läuft auch ohne sie: Wo
+                  ein Modul fehlt, greift eine einfachere Lösung oder die
+                  Funktion entfällt.
+                </p>
+                <p>
+                  Ein Modul bleibt im cage, bis es „befreit“ ist, bis also die
+                  Tage ausgeglichen sind, die seine Entwicklung gedauert hat.
+                  Diese Kosten können sich mehrere Kunden teilen. Ist ein Modul
+                  „befreit“, wandert es nach carma und wird veröffentlicht, in
+                  der Regel unter MIT-Lizenz. Wo eine andere Lizenz gilt, steht
+                  das beim Modul. Für unsere Kunden ist die Nutzung von
+                  cage-Modulen kostenlos.
+                </p>
+                <p>
+                  Jedes Modul unten nennt seinen Aufwand in Personentagen und
+                  zeigt, wie viel davon schon finanziert ist. Anteile können in
+                  beliebiger Höhe übernommen werden. Kunden mit
+                  Rahmenvereinbarung beauftragen ihren Anteil darüber, alle
+                  anderen erhalten ein eigenes Angebot. Sind die offenen
+                  Personentage gedeckt, wird das Modul befreit und unter der
+                  angegebenen Lizenz veröffentlicht.
+                </p>
+                <p>
+                  Ansprechpartner: Thorsten Hell,{" "}
+                  <a href="mailto:thorsten.hell@cismet.de">
+                    thorsten.hell@cismet.de
+                  </a>
+                </p>
+              </div>
+            )}
             <CageFigure />
           </div>
         </section>
@@ -540,14 +625,14 @@ export function Showcase() {
         <section className="sec" id="rechner">
           <Step />
           <header>
-            <h3>Rechner</h3>
+            <h3>{t("Rechner", "Calculator")}</h3>
           </header>
           <div className="body">
             <p className="lead">
-              Hier könnt ihr unverbindlich kalkulieren, was bis zur Freigabe
-              eines Moduls noch fehlt. Module im cage lassen sich ganz befreien.
-              Module in Entwicklung nehmen nur Anteile an, weil ihr Aufwand erst
-              nach Abschluss feststeht.
+              {t(
+                "Hier könnt ihr unverbindlich kalkulieren, was bis zur Freigabe eines Moduls noch fehlt. Module im cage lassen sich ganz befreien. Module in Entwicklung nehmen nur Anteile an, weil ihr Aufwand erst nach Abschluss feststeht.",
+                "Here you can work out, without obligation, what is still missing before a module is set free. Modules in the cage can be set free as a whole. Modules in development only take shares, because their effort is settled only once they are finished."
+              )}
             </p>
             <Calculator />
           </div>
@@ -556,7 +641,9 @@ export function Showcase() {
       <footer className="foot">
         <a href="https://www.cismet.de">cismet GmbH</a>
         <span>·</span>
-        <a href="https://github.com/cismet/carma">carma auf GitHub</a>
+        <a href="https://github.com/cismet/carma">
+          {t("carma auf GitHub", "carma on GitHub")}
+        </a>
       </footer>
     </>
   );

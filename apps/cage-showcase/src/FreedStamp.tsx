@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { t } from "./i18n";
+
 /**
  * The stamp on the demo of a freed item: it lands with a small jolt once half
  * of the demo scrolls into view, and stays. A click lands it again. With
@@ -10,7 +12,7 @@ export function FreedStamp({
   thanks,
 }: {
   license: string;
-  /** who freed it, the stamp's middle line ("durch …") */
+  /** who freed it, the stamp's middle line ("durch …", "by …") */
   thanks?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -50,11 +52,16 @@ export function FreedStamp({
       className="freed-stamp"
       data-landed={landed}
       onClick={again}
-      title="Noch einmal stempeln"
+      title={t("Noch einmal stempeln", "Stamp again")}
     >
-      <strong>befreit</strong>
+      <strong>{t("befreit", "set free")}</strong>
       {thanks && <em>{thanks}</em>}
-      <span>{license}-Lizenz · Teil von carma</span>
+      <span>
+        {t(
+          `${license}-Lizenz · Teil von carma`,
+          `${license} licence · part of carma`
+        )}
+      </span>
     </button>
   );
 }

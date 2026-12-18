@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import FlowMapDemo, { type FlowMapHints } from "./FlowMapDemo";
 
 /**
@@ -27,9 +28,15 @@ const LAYER = {
 };
 
 const HINTS: FlowMapHints = {
-  loading: "Strömungsdaten werden geladen …",
-  zoom: "Zum Ansehen der Fließwege näher heranzoomen.",
-  error: "Die Strömungsdaten ließen sich nicht laden.",
+  loading: t("Strömungsdaten werden geladen …", "Loading the flow data …"),
+  zoom: t(
+    "Zum Ansehen der Fließwege näher heranzoomen.",
+    "Zoom in closer to see the flow paths."
+  ),
+  error: t(
+    "Die Strömungsdaten ließen sich nicht laden.",
+    "The flow data could not be loaded."
+  ),
 };
 
 export default function FlowDemo2d() {

@@ -1,4 +1,5 @@
 import signetPaths from "./signet-paths.json";
+import { locale, t } from "./i18n";
 
 /**
  * The picture a visitor takes away from the calculator: their figures drawn
@@ -177,7 +178,7 @@ function layout(ctx: Ctx, card: ShareCard, draw: boolean) {
 
   // header: signet left, what this is right
   if (draw) signet(ctx, PAD, y, 40);
-  text("cage-Rechner", right, y + 30, f(600, 22), C.soft, "right");
+  text(t("cage-Rechner", "cage calculator"), right, y + 30, f(600, 22), C.soft, "right");
   y += 40 + 72;
 
   // the big figure
@@ -235,9 +236,9 @@ function layout(ctx: Ctx, card: ShareCard, draw: boolean) {
           text(label, x + 26, y, f(400, 22), C.soft);
           x += 26 + ctx.measureText(label).width + 36;
         };
-        item(C.paid, "bereits finanziert");
+        item(C.paid, t("bereits finanziert", "already funded"));
         if (card.mine) item(C.orange, card.mine);
-        item(C.rule, "offen");
+        item(C.rule, t("offen", "open"));
       }
       y += 6;
     }
@@ -257,16 +258,19 @@ function layout(ctx: Ctx, card: ShareCard, draw: boolean) {
   y += 44;
   rule(y);
   y += 44;
-  const date = new Date().toLocaleDateString("de-DE");
+  const date = new Date().toLocaleDateString(locale);
   text(
-    `Unverbindlich gerechnet am ${date}. Verbindlich wird erst ein Angebot oder ein Auftrag.`,
+    t(
+      `Unverbindlich gerechnet am ${date}. Verbindlich wird erst ein Angebot oder ein Auftrag.`,
+      `Calculated without obligation on ${date}. Only a quote or an order is binding.`
+    ),
     PAD,
     y,
     f(400, 20),
     C.soft
   );
   y += 32;
-  text(`Kontakt: ${CONTACT}`, PAD, y, f(400, 20), C.soft);
+  text(`${t("Kontakt", "Contact")}: ${CONTACT}`, PAD, y, f(400, 20), C.soft);
   return y + PAD - 12;
 }
 

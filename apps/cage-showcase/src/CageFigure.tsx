@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import kernel from "./hairline/kernel.js?raw";
 import cageSource from "./hairline/cage.js?raw";
+import { t } from "./i18n";
 
 /**
  * The vending machine from www.cismet.de: carma's hub with empty sockets and
@@ -32,7 +33,11 @@ function load(): Def {
   return def!;
 }
 
-const LABEL = "Ein Automat mit Gitterfront, aus dem ein Modul fällt und an seinen Platz am Kern rückt";
+// as on www.cismet.de (web-main-website `src/lib/i18n.ts`, figCage)
+const LABEL = t(
+  "Ein Automat mit Gitterfront, aus dem ein Modul fällt und an seinen Platz am Kern rückt",
+  "A vending machine with a grille front, from which a module drops and moves into its place at the core"
+);
 
 export function CageFigure({ intensity = 0.6 }: { intensity?: number }) {
   const ref = useRef<HTMLDivElement>(null);

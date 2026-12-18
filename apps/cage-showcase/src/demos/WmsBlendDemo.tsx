@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import { t } from "../i18n";
 import { createBlendLayer, type BlendLayerHandle } from "./cage";
 
 /**
@@ -111,18 +112,27 @@ export default function WmsBlendDemo() {
     return (
       <div className="demo-slot">
         <span>
-          Diese Demo braucht cage und ist in diesem Build nicht enthalten.
+          {t(
+            "Diese Demo braucht cage und ist in diesem Build nicht enthalten.",
+            "This demo needs cage and is not part of this build."
+          )}
         </span>
       </div>
     );
   }
 
   const hint = failed
-    ? "Einzelne Zeitschritte ließen sich nicht laden."
+    ? t(
+        "Einzelne Zeitschritte ließen sich nicht laden.",
+        "Some time steps could not be loaded."
+      )
     : loaded < HOURS.length
-    ? `Zeitschritte werden geladen: ${String(loaded)} von ${String(
-        HOURS.length
-      )}`
+    ? t(
+        `Zeitschritte werden geladen: ${String(loaded)} von ${String(
+          HOURS.length
+        )}`,
+        `Loading time steps: ${String(loaded)} of ${String(HOURS.length)}`
+      )
     : null;
 
   return (
@@ -132,7 +142,7 @@ export default function WmsBlendDemo() {
         <button
           type="button"
           className="demo-play"
-          aria-label={playing ? "Anhalten" : "Abspielen"}
+          aria-label={playing ? t("Anhalten", "Pause") : t("Abspielen", "Play")}
           onClick={() => setPlaying((p) => !p)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -149,14 +159,17 @@ export default function WmsBlendDemo() {
           max={MAX_POSITION}
           step={1}
           value={position}
-          aria-label="Uhrzeit"
+          aria-label={t("Uhrzeit", "Time of day")}
           aria-valuetext={timeAt(position)}
           onChange={(e) => {
             setPlaying(false);
             setPosition(Number(e.target.value));
           }}
         />
-        <span className="demo-time">{timeAt(position)} Uhr</span>
+        <span className="demo-time">
+          {timeAt(position)}
+          {t(" Uhr", "")}
+        </span>
       </div>
       {hint && <div className="demo-hint demo-hint-high">{hint}</div>}
     </div>
