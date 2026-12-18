@@ -41,7 +41,6 @@ import {
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
-  DRAFT_SOURCE,
   LEERSTAND_CLUSTER_SOURCE,
   LEERSTAND_LAYER_NAME,
   LEERSTAND_SOURCE,
@@ -428,9 +427,14 @@ export const Map = ({
       | (maplibregl.MapGeoJSONFeature & InfoboxFeature)
       | undefined;
     const lngLat: LngLat = [e.latlng.lng, e.latlng.lat];
-    const draft =
-      feature?.source.endsWith(`::${DRAFT_SOURCE}`) &&
-      drafts.find((d) => d.id === feature.properties.draftId);
+    // the merged style namespaces the source id as "<layer name>::<source>"
+    const fromLeerstandSource = feature?.source.endsWith(
+      `::${LEERSTAND_SOURCE}`
+    );
+    const draftId = fromLeerstandSource
+      ? (feature?.properties.draftId as string | undefined)
+      : undefined;
+    const draft = draftId && drafts.find((d) => d.id === draftId);
     if (feature && draft) {
       const info = createDraftInfoBoxControlObject(
         draft,
@@ -443,8 +447,7 @@ export const Map = ({
       setTapPoint(undefined);
       return;
     }
-    // the merged style namespaces the source id as "<layer name>::<source>"
-    if (feature?.source.endsWith(`::${LEERSTAND_SOURCE}`)) {
+    if (feature && fromLeerstandSource && !draftId) {
       const properties = parseLeerstandProperties(feature.properties);
       const info = createLeerstandInfoBoxControlObject(properties, () => {
         openEdit(properties.id);
