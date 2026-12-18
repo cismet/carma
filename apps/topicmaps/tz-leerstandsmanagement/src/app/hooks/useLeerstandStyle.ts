@@ -52,6 +52,24 @@ const EMPTY_FEATURE_COLLECTION: LeerstandFeatureCollection = {
   features: [],
 };
 
+/** an edit draft stands in for the Leerstand it changes, so each is drawn and clustered once */
+const mergeDrafts = (
+  leerstaende: LeerstandFeatureCollection | undefined,
+  drafts: DraftFeatureCollection | undefined
+) => {
+  const draftFeatures = drafts?.features ?? [];
+  const edited = new Set(draftFeatures.map((f) => f.properties.leerstandId));
+  return {
+    type: "FeatureCollection" as const,
+    features: [
+      ...(leerstaende ?? EMPTY_FEATURE_COLLECTION).features.filter(
+        (f) => !edited.has(f.properties.id)
+      ),
+      ...draftFeatures,
+    ],
+  };
+};
+
 /** zoom-dependent point radius, scaled by the symbol size setting (35 = unscaled) */
 const circleRadius = (markerSymbolSize: number): ExpressionSpecification => [
   "interpolate",
@@ -105,13 +123,7 @@ export const useLeerstandStyle = (
         },
         [LEERSTAND_SOURCE]: {
           type: "geojson",
-          data: {
-            type: "FeatureCollection",
-            features: [
-              ...(leerstaende ?? EMPTY_FEATURE_COLLECTION).features,
-              ...(drafts?.features ?? []),
-            ],
-          },
+          data: mergeDrafts(leerstaende, drafts),
           cluster: clusteringEnabled,
           clusterMaxZoom: 16,
           clusterRadius: 40,

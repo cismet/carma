@@ -9,6 +9,7 @@ import {
 export interface DraftFeatureProperties {
   draftId: string;
   kind: DraftMeta["kind"];
+  leerstandId?: number;
 }
 
 export type DraftFeatureCollection = FeatureCollection<
@@ -51,7 +52,11 @@ export const useStoredDrafts = (user: string | undefined) => {
         type: "Feature",
         id: DRAFT_FEATURE_ID_OFFSET + i,
         geometry: { type: "Point", coordinates: d.lngLat },
-        properties: { draftId: d.id, kind: d.kind },
+        properties: {
+          draftId: d.id,
+          kind: d.kind,
+          leerstandId: d.leerstandId,
+        },
       })),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
