@@ -9,6 +9,7 @@ import {
   isHostMountedKind,
   isImplementedKind,
   isSwitchableKind,
+  toggleAddonOverride,
   UNSUSPENDABLE_KIND,
   type AddonOverridesState,
 } from "../../lib/addon-overrides";
@@ -170,25 +171,11 @@ export const AddonPanel = () => {
   );
 
   /**
-   * Both lists are written on every toggle: switching a declared addon off
-   * suspends it, switching it on again only has to drop that suspension, and
-   * the same in reverse for an undeclared kind. Keeping both in one update
-   * avoids a row that is suspended and enabled at once. The update also stores
-   * the result, so the same set of addons comes back after a reload.
+   * The update also stores the result, so the same set of addons comes back
+   * after a reload.
    */
   const toggle = (kind: AddonKind, on: boolean) =>
-    updateOverrides((previous) => {
-      const suspended = new Set(previous.suspended);
-      const enabled = new Set(previous.enabled);
-      if (on) {
-        suspended.delete(kind);
-        enabled.add(kind);
-      } else {
-        enabled.delete(kind);
-        suspended.add(kind);
-      }
-      return { suspended: [...suspended], enabled: [...enabled] };
-    });
+    updateOverrides((previous) => toggleAddonOverride(previous, kind, on));
 
   return (
     <div className="flex flex-col gap-3">

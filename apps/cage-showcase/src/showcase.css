@@ -432,6 +432,7 @@ p {
 }
 
 .clip-frame {
+  position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid var(--rule);
@@ -450,6 +451,105 @@ p {
   margin-top: 0.4rem;
   color: var(--ink-soft);
   font-size: var(--step--1);
+}
+
+/* the stamp on the demo of a freed item, see FreedStamp.tsx. Lifted is the
+   resting state without transitions, so a click snaps it up and lands it
+   again. */
+
+.freed-stamp {
+  position: absolute;
+  z-index: 3;
+  right: 4%;
+  bottom: 7%;
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem 1rem 0.55rem;
+  border: 2px solid var(--orange);
+  border-radius: 4px;
+  background: rgb(10 10 11 / 0.72);
+  color: var(--orange);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: rotate(-5deg) scale(1.8);
+}
+
+.freed-stamp strong {
+  font-size: var(--step-2);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.freed-stamp em {
+  color: var(--orange);
+  font-size: var(--step--1);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.freed-stamp span {
+  color: #f1eee8;
+  font-size: var(--step--1);
+  letter-spacing: 0.04em;
+}
+
+.freed-stamp[data-landed="true"] {
+  opacity: 1;
+  transform: rotate(-5deg) scale(1);
+  transition: opacity 0.15s ease-out 0.2s,
+    transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s;
+}
+
+.freed-stamp[data-landed="true"]:hover {
+  transform: rotate(-2deg) scale(1.05);
+  transition: transform 0.2s ease-out;
+}
+
+/* the thank-you under the demo of a freed item */
+
+.ack {
+  max-width: var(--measure);
+  margin: 0 0 1.5rem;
+  padding: 0.2rem 0 0.2rem 1rem;
+  border-left: 3px solid var(--orange);
+  line-height: 1.55;
+}
+
+/* the effort bar of a freed item: one sweep of light across the full bar */
+
+.effort-bar.is-freed > span {
+  background: linear-gradient(
+      100deg,
+      var(--orange) 40%,
+      #ffd9a6 50%,
+      var(--orange) 60%
+    )
+    0 0 / 300% 100%;
+  animation: freed-sweep 2.4s ease-in-out 1.6s 2 both;
+}
+
+@keyframes freed-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .freed-stamp {
+    transition: none !important;
+  }
+  .effort-bar.is-freed > span {
+    animation: none;
+  }
 }
 
 /* carousel: one 16:9 frame, slides cross-fade */

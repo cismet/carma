@@ -11,6 +11,7 @@ import { Calculator } from "./Calculator";
 import { liveDemos } from "./demos";
 import { items, statusLabel, type ShowcaseItem, type Slide } from "./items";
 import { CageFigure } from "./CageFigure";
+import { FreedStamp } from "./FreedStamp";
 import { Signet } from "./Signet";
 import "./showcase.css";
 
@@ -290,6 +291,12 @@ function Demo({ item }: { item: ShowcaseItem }) {
           ) : (
             <img src={item.demo.src} alt={item.demo.caption} loading="lazy" />
           )}
+          {item.status === "freed" && (
+            <FreedStamp
+              license={item.license}
+              thanks={item.acknowledgement?.stamp}
+            />
+          )}
         </div>
         <figcaption>{item.demo.caption}</figcaption>
       </figure>
@@ -389,7 +396,7 @@ function Effort({ item }: { item: ShowcaseItem }) {
         {days(total)} Personentage
       </span>
       <span
-        className="effort-bar"
+        className={`effort-bar${item.status === "freed" ? " is-freed" : ""}`}
         role="progressbar"
         aria-label="davon finanziert"
         aria-valuemin={0}
@@ -402,7 +409,7 @@ function Effort({ item }: { item: ShowcaseItem }) {
         {funded === 0
           ? `noch nichts finanziert, ${atLeast}${days(open)} offen`
           : open === 0
-          ? "vollständig finanziert"
+          ? `vollständig finanziert${by ? ` (${by})` : ""}`
           : `${days(funded)} finanziert${
               by ? ` (${by})` : ""
             }, ${atLeast}${days(open)} offen`}
@@ -420,7 +427,7 @@ function Facts({ item }: { item: ShowcaseItem }) {
           <Effort item={item} />
         </div>
         <div>
-          <dt>Lizenz nach Freigabe</dt>
+          <dt>{item.status === "freed" ? "Lizenz" : "Lizenz nach Freigabe"}</dt>
           <dd>
             {item.license}
             {item.licenseNote && "*"}
@@ -446,6 +453,9 @@ function ItemSection({ item }: { item: ShowcaseItem }) {
       <div className="body">
         <p className="lead">{item.lead}</p>
         <Demo item={item} />
+        {item.status === "freed" && item.acknowledgement && (
+          <p className="ack">{item.acknowledgement.text}</p>
+        )}
         {item.description ? (
           <div className="description">
             {item.description.map((paragraph) => (

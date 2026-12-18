@@ -156,6 +156,13 @@ import {
   cameraOrbitTrigger,
   type CameraOrbitConfig,
 } from "../addons/CameraOrbit";
+import {
+  TiltShift,
+  TiltShiftControl,
+  type TiltShiftConfig,
+  type TiltShiftControlConfig,
+  type TiltShiftState,
+} from "../addons/TiltShift";
 import type { AlwaysOnTopConfig } from "../addons/AlwaysOnTop";
 import type { SwitchOnConfig } from "../addons/SwitchOn";
 import type { ConditionalLayerConfig } from "../addons/ConditionalLayer";
@@ -274,6 +281,14 @@ export type AddonConfigMap = {
   /** turns the MapLibre camera around the middle of the current view */
   cameraOrbit: CameraOrbitConfig;
   /**
+   * Tilt-shift ("miniature") look: blurred bands above and below a sharp
+   * strip, screen space only, drawn only while the camera is free (3D view).
+   * On while mounted, so switched like any addon; tuned only with `?ff=debug`.
+   */
+  tiltShift: TiltShiftConfig;
+  /** the button that switches the `tiltShift` addon on and off */
+  tiltShiftControl: TiltShiftControlConfig;
+  /**
    * Declared on a layer to keep it above the others; the host does the
    * stacking, so there is nothing to mount.
    */
@@ -387,6 +402,12 @@ export type AddonStateMap = {
   shadowDate: ShadowDateState;
   shadowTexture: ShadowTextureState;
   modelCollection: ModelCollectionState;
+  /**
+   * the miniature look: whether it is drawn, the ribbon and the strip and
+   * blur; see `TiltShift`. Read by the layer-bar row and the ribbon, which
+   * sit in the host's tree rather than in the addon's.
+   */
+  tiltShift: TiltShiftState;
 };
 
 export type AddonStateKey = keyof AddonStateMap;
@@ -671,6 +692,9 @@ export const addonRegistry: {
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
   cameraOrbit: { trigger: cameraOrbitTrigger },
+  // the look is on while it is mounted and drawn only while the camera is free
+  tiltShift: { Component: TiltShift, provides: ["tiltShift"] },
+  tiltShiftControl: { Component: TiltShiftControl },
   alwaysOnTop: { perTarget: true },
   switchOn: { perTarget: true },
   conditionalLayer: { perTarget: true },

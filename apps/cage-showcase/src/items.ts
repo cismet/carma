@@ -77,6 +77,11 @@ export type ShowcaseItem = {
    * the open rest is effortDays minus their sum
    */
   funding?: { by: string; days: number }[];
+  /**
+   * a freed item: who paid for its release, named in the stamp over the
+   * demo ("dank …"), and the thank-you text shown under the demo
+   */
+  acknowledgement?: { stamp: string; text: string };
   status: ItemStatus;
 };
 
@@ -152,7 +157,7 @@ export const items: ShowcaseItem[] = [
     demo: { kind: "live", note: "Starkregenszenario auf einer MapLibre-Karte" },
     license: "MIT",
     effortDays: 16,
-    funding: [{ by: "Stadt Wuppertal", days: 5.5 }],
+    funding: [{ by: "DigiTal Zwilling Wuppertal", days: 5.5 }],
     status: "funding",
   },
   {
@@ -170,7 +175,7 @@ export const items: ShowcaseItem[] = [
     demo: { kind: "live", note: "Windfeld als Volumen über der Stadt" },
     license: "MIT",
     effortDays: 7.5,
-    funding: [{ by: "Stadt Wuppertal", days: 4 }],
+    funding: [{ by: "DigiTal Zwilling Wuppertal", days: 4 }],
     status: "funding",
   },
   {
@@ -210,7 +215,8 @@ export const items: ShowcaseItem[] = [
     demo: { kind: "live", note: "Zeitreihe mit Zeitschieber" },
     license: "MIT",
     effortDays: 4.5,
-    status: "caged",
+    funding: [{ by: "DigiTal Zwilling Wuppertal", days: 3 }],
+    status: "funding",
   },
   {
     id: "tilt-shift",
@@ -222,7 +228,7 @@ export const items: ShowcaseItem[] = [
       "Vier Werte bestimmen das Aussehen: die Lage des scharfen Streifens, seine Höhe, die Länge des Übergangs und die Stärke der Unschärfe, standardmäßig 8 Pixel am Rand. Der scharfe Streifen sitzt etwas unterhalb der Bildmitte, denn dort liegt bei geneigter Kamera der nahe Boden. Eine Anwendung legt die Werte in ihrer Konfiguration fest und kann einen Knopf zum Ein- und Ausschalten dazunehmen.",
       "Die Streifen stehen fest auf dem Bildschirm und wissen nichts von der Entfernung der Gebäude, sie folgen weder Neigung noch Zoom. Eine Unschärfe nach echter Tiefe bräuchte den Tiefenpuffer der Karte, und den gibt MapLibre nicht heraus. Die Ansicht gibt es nur in 3D.",
     ],
-    path: "noch nicht in cage (carma, Zweig tilt-shift-miniature)",
+    path: "libraries/mapping/addons/src/addons/TiltShift",
     demo: {
       kind: "clip",
       video: true,
@@ -232,7 +238,12 @@ export const items: ShowcaseItem[] = [
     },
     license: "MIT",
     effortDays: 2.5,
-    status: "caged",
+    funding: [{ by: "DigiTal Zwilling Wuppertal", days: 2.5 }],
+    acknowledgement: {
+      stamp: "durch den DigiTal Zwilling Wuppertal",
+      text: "Danke an den DigiTal Zwilling Wuppertal, der die 2,5 Personentage für die Entwicklung der Tilt-Shift-Miniatur übernommen hat. Das Modul steht damit allen unter MIT-Lizenz zur Verfügung.",
+    },
+    status: "freed",
   },
   {
     id: "i3s-reader",
