@@ -10,6 +10,9 @@ test.describe("lagis smoke test", () => {
     page,
     context,
   }) => {
+    // About 11 s of fixed waits plus a cold first page load (see goto below)
+    // do not fit Playwright's default 30 s on CI runners; slow() makes it 90 s.
+    test.slow();
     await setupAllMocks(context);
     await mockOMTMapHosting(context);
 
