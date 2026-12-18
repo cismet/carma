@@ -1,0 +1,76 @@
+name: WebGL probe
+
+# One-off probe: which WebGL renderer does Chrome get on the GitHub Linux runner?
+on:
+  push:
+    branches:
+      - ci/webgl-probe
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright in a scratch folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe" && cd "$RUNNER_TEMP/probe"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright-core@1.50.0
+          npx playwright-core install chromium
+
+      - name: Runner facts
+        run: |
+          google-chrome --version || true
+          lspci | grep -iE 'vga|3d|display' || echo "no display adapter listed"
+          ls /dev/dri 2>/dev/null || echo "no /dev/dri"
+
+      - name: Probe
+        run: |
+          cd "$RUNNER_TEMP/probe"
+          cat > probe.cjs <<'EOF'
+          const { chromium } = require("playwright-core");
+          const probe = () => {
+            const out = {};
+            for (const kind of ["webgl", "webgl2"]) {
+              const c = document.createElement("canvas");
+              const gl = c.getContext(kind);
+              if (!gl) { out[kind] = null; continue; }
+              const ext = gl.getExtension("WEBGL_debug_renderer_info");
+              out[kind] = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+            }
+            out.ua = navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0];
+            return out;
+          };
+          const vulkan = ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface", "--enable-unsafe-webgpu"];
+          const cases = [
+            ["system chrome, headless, no flags (current CI setup)", { channel: "chrome" }],
+            ["system chrome, headless, --enable-unsafe-swiftshader", { channel: "chrome", args: ["--enable-unsafe-swiftshader"] }],
+            ["system chrome, headless, Promaton Vulkan flags", { channel: "chrome", args: vulkan }],
+            ["system chrome, headed under xvfb, no flags", { channel: "chrome", headless: false }],
+            ["bundled chromium, headless, no flags", {}],
+          ];
+          (async () => {
+            const only = process.argv[2];
+            for (const [name, opts] of cases) {
+              const headed = opts.headless === false;
+              if (only === "headed" ? !headed : headed) continue;
+              try {
+                const b = await chromium.launch({ headless: true, ...opts });
+                const p = await b.newPage();
+                const msgs = [];
+                p.on("console", m => msgs.push(m.text()));
+                await p.goto("about:blank");
+                const res = await p.evaluate(probe);
+                console.log("[WEBGL PROBE]", JSON.stringify({ name, ...res, console: msgs }));
+                await b.close();
+              } catch (e) {
+                console.log("[WEBGL PROBE]", JSON.stringify({ name, error: String(e).slice(0, 300) }));
+              }
+            }
+          })();
+          EOF
+          node probe.cjs
+          xvfb-run -a node probe.cjs headed
