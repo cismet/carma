@@ -19,7 +19,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/probe" && cd "$RUNNER_TEMP/probe"
           npm init -y >/dev/null
           npm install --no-audit --no-fund playwright-core@1.50.0
-          npx playwright-core install chromium
+          npx playwright-core install chromium || echo "bundled chromium not installable here"
 
       - name: Runner facts
         run: |
