@@ -16,6 +16,8 @@ export type DraftFeatureCollection = FeatureCollection<
   DraftFeatureProperties
 >;
 
+const DRAFT_FEATURE_ID_OFFSET = 1_000_000_000;
+
 export const useStoredDrafts = (user: string | undefined) => {
   const [drafts, setDrafts] = useState<DraftMeta[]>([]);
 
@@ -47,7 +49,7 @@ export const useStoredDrafts = (user: string | undefined) => {
       type: "FeatureCollection",
       features: drafts.map((d, i) => ({
         type: "Feature",
-        id: i,
+        id: DRAFT_FEATURE_ID_OFFSET + i,
         geometry: { type: "Point", coordinates: d.lngLat },
         properties: { draftId: d.id, kind: d.kind },
       })),

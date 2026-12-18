@@ -12,18 +12,28 @@ import {
 
 /** vector tile source with the ALKIS buildings (source layer `building`) */
 export const ALKIS_SOURCE = "alkis_data";
-/** GeoJSON source that receives the Leerstand points via `setData` */
+/** GeoJSON source with the Leerstand points and the locally stored drafts */
 export const LEERSTAND_SOURCE = "leerstaende";
-export const DRAFT_SOURCE = "leerstand_entwuerfe";
 /** name of the vector layer; the merged style prefixes source and layer ids with it */
 export const LEERSTAND_LAYER_NAME = "leerstand";
 export const LEERSTAND_CLUSTER_SOURCE = `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`;
 /** the building footprints are drawn from this zoom on; below it a tap cannot tell a building from open ground */
 export const BUILDING_MINZOOM = 15;
 
-export const CLUSTER_COLORS = STATUS_ORDER.map((s) => STATUS_STYLE[s].fill);
+export const CLUSTER_COLORS = [
+  ...STATUS_ORDER.map((s) => STATUS_STYLE[s].fill),
+  DRAFT_STYLE.fill,
+];
 
 const NOT_CLUSTER: ExpressionSpecification = ["!", ["has", "point_count"]];
+const IS_DRAFT: ExpressionSpecification = ["has", "draftId"];
+
+const pointFill: ExpressionSpecification = [
+  "case",
+  IS_DRAFT,
+  DRAFT_STYLE.fill,
+  byStatus((s) => s.fill),
+];
 
 const CLUSTER_RADIUS: ExpressionSpecification = [
   "step",
@@ -95,20 +105,22 @@ export const useLeerstandStyle = (
         },
         [LEERSTAND_SOURCE]: {
           type: "geojson",
-          data: leerstaende ?? EMPTY_FEATURE_COLLECTION,
+          data: {
+            type: "FeatureCollection",
+            features: [
+              ...(leerstaende ?? EMPTY_FEATURE_COLLECTION).features,
+              ...(drafts?.features ?? []),
+            ],
+          },
           cluster: clusteringEnabled,
           clusterMaxZoom: 16,
           clusterRadius: 40,
           clusterProperties: Object.fromEntries(
             CLUSTER_COLORS.map((color) => [
               color,
-              ["+", ["case", ["==", byStatus((s) => s.fill), color], 1, 0]],
+              ["+", ["case", ["==", pointFill, color], 1, 0]],
             ])
           ),
-        },
-        [DRAFT_SOURCE]: {
-          type: "geojson",
-          data: drafts ?? EMPTY_FEATURE_COLLECTION,
         },
       },
       layers: [
@@ -173,7 +185,7 @@ export const useLeerstandStyle = (
           id: "leerstand-dots",
           type: "circle",
           source: LEERSTAND_SOURCE,
-          filter: NOT_CLUSTER,
+          filter: ["all", NOT_CLUSTER, ["!", IS_DRAFT]],
           minzoom: 0,
           maxzoom: 24,
           layout: {
@@ -192,7 +204,7 @@ export const useLeerstandStyle = (
           id: "leerstand-dots-selection",
           type: "circle",
           source: LEERSTAND_SOURCE,
-          filter: NOT_CLUSTER,
+          filter: ["all", NOT_CLUSTER, ["!", IS_DRAFT]],
           minzoom: 0,
           maxzoom: 24,
           paint: {
@@ -217,7 +229,8 @@ export const useLeerstandStyle = (
         {
           id: "leerstand-draft-dots",
           type: "circle",
-          source: DRAFT_SOURCE,
+          source: LEERSTAND_SOURCE,
+          filter: IS_DRAFT,
           paint: {
             "circle-radius": circleRadius(markerSymbolSize),
             "circle-color": DRAFT_STYLE.fill,
@@ -230,7 +243,8 @@ export const useLeerstandStyle = (
         {
           id: "leerstand-draft-dots-selection",
           type: "circle",
-          source: DRAFT_SOURCE,
+          source: LEERSTAND_SOURCE,
+          filter: IS_DRAFT,
           paint: {
             "circle-radius": circleRadius(markerSymbolSize),
             "circle-color": "#3A7CEB",
