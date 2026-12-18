@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import type { LeerstandFeatureCollection } from "../types/leerstand";
+import type { DraftFeatureCollection } from "./useStoredDrafts";
 import {
   byStatus,
+  DRAFT_STYLE,
   STATUS_ORDER,
   STATUS_STYLE,
   statusSortKey,
@@ -12,6 +14,7 @@ import {
 export const ALKIS_SOURCE = "alkis_data";
 /** GeoJSON source that receives the Leerstand points via `setData` */
 export const LEERSTAND_SOURCE = "leerstaende";
+export const DRAFT_SOURCE = "leerstand_entwuerfe";
 /** name of the vector layer; the merged style prefixes source and layer ids with it */
 export const LEERSTAND_LAYER_NAME = "leerstand";
 export const LEERSTAND_CLUSTER_SOURCE = `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`;
@@ -77,7 +80,8 @@ const circleStrokeWidth = (
 export const useLeerstandStyle = (
   markerSymbolSize: number,
   clusteringEnabled: boolean,
-  leerstaende?: LeerstandFeatureCollection
+  leerstaende?: LeerstandFeatureCollection,
+  drafts?: DraftFeatureCollection
 ): StyleSpecification =>
   useMemo<StyleSpecification>(
     () => ({
@@ -102,6 +106,10 @@ export const useLeerstandStyle = (
             ])
           ),
         },
+        [DRAFT_SOURCE]: {
+          type: "geojson",
+          data: drafts ?? EMPTY_FEATURE_COLLECTION,
+        },
       },
       layers: [
         {
@@ -123,7 +131,15 @@ export const useLeerstandStyle = (
           minzoom: BUILDING_MINZOOM,
           paint: {
             "line-color": "#000000",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.05, 21, 2],
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              13,
+              0.05,
+              21,
+              2,
+            ],
           },
         },
         {
@@ -198,7 +214,43 @@ export const useLeerstandStyle = (
             ],
           },
         },
+        {
+          id: "leerstand-draft-dots",
+          type: "circle",
+          source: DRAFT_SOURCE,
+          paint: {
+            "circle-radius": circleRadius(markerSymbolSize),
+            "circle-color": DRAFT_STYLE.fill,
+            "circle-stroke-color": DRAFT_STYLE.stroke,
+            "circle-stroke-width": circleStrokeWidth(markerSymbolSize),
+            "circle-opacity": 0.8,
+            "circle-stroke-opacity": 1,
+          },
+        },
+        {
+          id: "leerstand-draft-dots-selection",
+          type: "circle",
+          source: DRAFT_SOURCE,
+          paint: {
+            "circle-radius": circleRadius(markerSymbolSize),
+            "circle-color": "#3A7CEB",
+            "circle-stroke-color": "#0D6759",
+            "circle-stroke-width": circleStrokeWidth(markerSymbolSize),
+            "circle-opacity": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              0.8,
+              0,
+            ],
+            "circle-stroke-opacity": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              0.8,
+              0,
+            ],
+          },
+        },
       ],
     }),
-    [markerSymbolSize, clusteringEnabled, leerstaende]
+    [markerSymbolSize, clusteringEnabled, leerstaende, drafts]
   );
