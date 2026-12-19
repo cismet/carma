@@ -12,6 +12,7 @@ import type maplibregl from "maplibre-gl";
 import type { Geometry } from "geojson";
 import { TopicMapStylingContext } from "react-cismap/contexts/TopicMapStylingContextProvider";
 import { ResponsiveTopicMapContext } from "react-cismap/contexts/ResponsiveTopicMapContextProvider";
+import { FeatureCollectionContext } from "react-cismap/contexts/FeatureCollectionContextProvider";
 import { FeatureInfobox } from "@carma-appframeworks/portals";
 import { CarmaMap } from "@carma-mapping/core";
 import { CarmaMapAPIProvider } from "@carma-mapping/carma-map-api";
@@ -24,19 +25,34 @@ import { SandboxedEvalProvider } from "@carma-commons/sandbox-eval";
 import versionData from "../version.json";
 import { APP_CONFIG } from "../config/appConfig";
 import { Menu } from "./Menu";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+import { FilterTitle } from "./components/FilterTitle";
 import SecondaryInfoModal from "./Modal";
 import BuildingModal, { BAUDENKMALE_LAYER_ID } from "./BuildingModal";
 import { LeerstandForm } from "./leerstandForm/LeerstandForm";
+import {
+  deleteDraft,
+  editDraftId,
+  loadDraft,
+  newDraftId,
+  type DraftMeta,
+  type RestoredDraft,
+} from "./leerstandForm/draftStore";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
   BUILDING_MINZOOM,
+  LEERSTAND_CLUSTER_SOURCE,
+  LEERSTAND_LAYER_NAME,
   LEERSTAND_SOURCE,
   useLeerstandStyle,
 } from "./hooks/useLeerstandStyle";
 import { useTapMarker } from "./hooks/useTapMarker";
+import { useClusterPies } from "./hooks/useClusterPies";
+import { useStoredDrafts } from "./hooks/useStoredDrafts";
 import {
   buildingInfoFromProperties,
   createBuildingInfoBoxControlObject,
+  createDraftInfoBoxControlObject,
   createFreePointInfoBoxControlObject,
   createLeerstandInfoBoxControlObject,
   parseLeerstandProperties,
@@ -46,6 +62,8 @@ import { fetchLocationInfo } from "./helper/locationInfo";
 import { GraphQLRequestError } from "./helper/graphql";
 import { loadLookups } from "./helper/lookups";
 import { loadLeerstaende, loadLeerstand } from "./helper/leerstandApi";
+import type { LeerstandFilter } from "./helper/filter";
+import { applyFilter, DEFAULT_FILTER } from "./helper/filter";
 import type {
   LeerstandFeatureCollection,
   LeerstandProperties,
@@ -57,6 +75,8 @@ import type { LngLat, NearestAddress } from "./types/location";
 interface FormDialog {
   point: PlacedPoint;
   existing?: LeerstandProperties;
+  draftId: string;
+  restored?: RestoredDraft;
 }
 
 interface MapProps {
@@ -78,9 +98,6 @@ const InfoModal = (props: any) => {
   }
   return <SecondaryInfoModal {...props} />;
 };
-
-/** name of the vector layer; the merged style prefixes source and layer ids with it */
-const LEERSTAND_LAYER_NAME = "leerstand";
 
 const GLYPHS_URL = "https://tiles.cismet.de/fonts/{fontstack}/{range}.pbf";
 
@@ -118,9 +135,17 @@ interface InfoboxFeature {
   text?: string;
 }
 
-export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => {
+export const Map = ({
+  jwt,
+  user,
+  onAuthError,
+  onConnectionError,
+}: MapProps) => {
   const { markerSymbolSize } = useContext(TopicMapStylingContext) as {
     markerSymbolSize: number;
+  };
+  const { clusteringEnabled } = useContext(FeatureCollectionContext) as {
+    clusteringEnabled: boolean;
   };
   const { responsiveState, gap, windowSize } = useContext(
     ResponsiveTopicMapContext
@@ -132,15 +157,53 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
   const [selectedFeature, setSelectedFeature] = useState<InfoboxFeature>();
   const [libreMap, setLibreMap] = useState<maplibregl.Map | null>(null);
   const [dialog, setDialog] = useState<FormDialog>();
+  const [discarding, setDiscarding] = useState<DraftMeta>();
   // position a capture would take its geometry from, drawn as the tap marker
   const [tapPoint, setTapPoint] = useState<LngLat>();
   const [showBaudenkmale, setShowBaudenkmale] = useState(false);
   // counts selections, so the address lookup of an earlier tap cannot
   // overwrite the info box of a later one
   const selectionSeq = useRef(0);
+  const [filter, setFilter] = useState<LeerstandFilter>(DEFAULT_FILTER);
+  const [mapBounds, setMapBounds] = useState<maplibregl.LngLatBounds>();
 
-  const style = useLeerstandStyle(markerSymbolSize, featureCollection);
+  const filtered = useMemo(
+    () => featureCollection && applyFilter(featureCollection, filter, lookups),
+    [featureCollection, filter, lookups]
+  );
+
+  useEffect(() => {
+    if (!libreMap) return;
+    const update = () => setMapBounds(libreMap.getBounds());
+    update();
+    libreMap.on("moveend", update);
+    return () => {
+      libreMap.off("moveend", update);
+    };
+  }, [libreMap]);
+
+  const shownCount = useMemo(
+    () =>
+      mapBounds && filtered
+        ? filtered.features.filter((f) =>
+            mapBounds.contains(f.geometry.coordinates)
+          ).length
+        : 0,
+    [mapBounds, filtered]
+  );
+
+  const { drafts, featureCollection: draftCollection } = useStoredDrafts(
+    user ?? undefined
+  );
+
+  const style = useLeerstandStyle(
+    markerSymbolSize,
+    clusteringEnabled,
+    filtered,
+    draftCollection
+  );
   useTapMarker(libreMap, tapPoint);
+  useClusterPies(libreMap, LEERSTAND_CLUSTER_SOURCE);
 
   const handleError = useCallback(
     (e: unknown) => {
@@ -235,8 +298,71 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     [showBaudenkmale]
   );
 
+  const resumeDraft = async (meta: DraftMeta) => {
+    if (!jwt || !user) return;
+    let current: LeerstandProperties | undefined;
+    if (meta.leerstandId !== undefined) {
+      const hide = message.loading("Leerstand wird geladen …", 0);
+      try {
+        const feature = await loadLeerstand(jwt, meta.leerstandId);
+        if (!feature) {
+          message.warning(
+            `Leerstand ${meta.leerstandId} existiert nicht mehr. Der Entwurf kann nur noch verworfen werden.`
+          );
+          return;
+        }
+        current = feature.properties;
+      } catch (e) {
+        handleError(e);
+        if (e instanceof GraphQLRequestError && e.status === 401) return;
+      } finally {
+        hide();
+      }
+    }
+    const restored = await loadDraft(user, meta.id).catch((e) => {
+      console.warn("[LEERSTAND] draft not readable", e);
+      return undefined;
+    });
+    if (!restored) {
+      message.warning("Der Entwurf ist nicht mehr lesbar und wurde entfernt.");
+      void deleteDraft(user, meta.id);
+      return;
+    }
+    const startedFrom = restored.existing;
+    if (
+      current &&
+      startedFrom &&
+      current.letzte_aenderung_zeit !== startedFrom.letzte_aenderung_zeit
+    ) {
+      message.warning(
+        `Leerstand ${current.id} wurde seit Beginn des Entwurfs geändert. Beim Speichern gelten die Angaben aus dem Entwurf.`,
+        8
+      );
+    }
+    setSelectedFeature(undefined);
+    setTapPoint(undefined);
+    setDialog({
+      point: restored.point,
+      existing: current ?? startedFrom,
+      draftId: meta.id,
+      restored,
+    });
+  };
+
+  const discardDraft = async (meta: DraftMeta) => {
+    setDiscarding(undefined);
+    if (!user) return;
+    await deleteDraft(user, meta.id);
+    setSelectedFeature(undefined);
+  };
+
   const openEdit = async (id: number) => {
     if (!jwt) return;
+    const draft = drafts.find((d) => d.id === editDraftId(id));
+    if (draft) {
+      void resumeDraft(draft);
+      return;
+    }
     const hide = message.loading("Leerstand wird geladen …", 0);
     try {
       const feature = await loadLeerstand(jwt, id);
@@ -249,6 +375,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
       setDialog({
         point: { lngLat, utm: lngLatToUtm(lngLat) },
         existing: feature.properties,
+        draftId: editDraftId(id),
       });
     } catch (e) {
       handleError(e);
@@ -266,7 +393,7 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
     const utm = lngLatToUtm(lngLat);
     const show = (nearest: NearestAddress) => {
       const info = createFreePointInfoBoxControlObject(nearest, () => {
-        setDialog({ point: { lngLat, utm } });
+        setDialog({ point: { lngLat, utm }, draftId: newDraftId() });
       });
       setSelectedFeature({
         type: "Feature",
@@ -301,7 +428,26 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
       | undefined;
     const lngLat: LngLat = [e.latlng.lng, e.latlng.lat];
     // the merged style namespaces the source id as "<layer name>::<source>"
-    if (feature?.source.endsWith(`::${LEERSTAND_SOURCE}`)) {
+    const fromLeerstandSource = feature?.source.endsWith(
+      `::${LEERSTAND_SOURCE}`
+    );
+    const draftId = fromLeerstandSource
+      ? (feature?.properties.draftId as string | undefined)
+      : undefined;
+    const draft = draftId && drafts.find((d) => d.id === draftId);
+    if (feature && draft) {
+      const info = createDraftInfoBoxControlObject(
+        draft,
+        () => void resumeDraft(draft),
+        () => setDiscarding(draft)
+      );
+      feature.properties.info = info;
+      feature.text = info.puretitle;
+      setSelectedFeature(feature);
+      setTapPoint(undefined);
+      return;
+    }
+    if (feature && fromLeerstandSource && !draftId) {
       const properties = parseLeerstandProperties(feature.properties);
       const info = createLeerstandInfoBoxControlObject(properties, () => {
         openEdit(properties.id);
@@ -321,7 +467,10 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
         return;
       }
       const info = createBuildingInfoBoxControlObject(building, () => {
-        setDialog({ point: { lngLat, utm: lngLatToUtm(lngLat), building } });
+        setDialog({
+          point: { lngLat, utm: lngLatToUtm(lngLat), building },
+          draftId: newDraftId(),
+        });
       });
       feature.properties.info = info;
       feature.text = info.puretitle;
@@ -358,6 +507,11 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
               <Menu
                 showBaudenkmale={showBaudenkmale}
                 onShowBaudenkmaleChange={setShowBaudenkmale}
+                filter={filter}
+                onFilterChange={setFilter}
+                filtered={filtered}
+                shownCount={shownCount}
+                lookups={lookups}
               />
             }
             applicationMenuTooltipString="Einstellungen"
@@ -365,10 +519,18 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
               <div style={{ marginTop: "4px" }}>
                 <LibFuzzySearch
                   pixelwidth={
-                    responsiveState === "normal" ? "300px" : windowSize.width - gap
+                    responsiveState === "normal"
+                      ? "300px"
+                      : windowSize.width - gap
                   }
                   placeholder="Adresse | Stadtteil | POI"
-                  priorityTypes={["adressen", "streets", "pois", "bezirke", "quartiere"]}
+                  priorityTypes={[
+                    "adressen",
+                    "streets",
+                    "pois",
+                    "bezirke",
+                    "quartiere",
+                  ]}
                   typeInference={defaultTypeInference}
                 />
               </div>
@@ -394,14 +556,40 @@ export const Map = ({ jwt, user, onAuthError, onConnectionError }: MapProps) => 
         </SandboxedEvalProvider>
       </CarmaMapAPIProvider>
 
+      {jwt && <FilterTitle filter={filter} lookups={lookups} />}
+
+      {discarding && (
+        <ConfirmDialog
+          title="Entwurf verwerfen?"
+          text={
+            discarding.kind === "edit"
+              ? "Die Änderungen gehen verloren, der gespeicherte Leerstand bleibt unverändert."
+              : "Fotos und Angaben dieses Entwurfs gehen verloren."
+          }
+          confirmLabel="Verwerfen"
+          cancelLabel="Behalten"
+          onConfirm={() => void discardDraft(discarding)}
+          onCancel={() => setDiscarding(undefined)}
+        />
+      )}
+
       {jwt && user && dialog && lookups && (
         <LeerstandForm
           jwt={jwt}
           user={user}
           point={dialog.point}
           existing={dialog.existing}
+          draftId={dialog.draftId}
+          restored={dialog.restored}
           lookups={lookups}
-          onCancel={() => setDialog(undefined)}
+          onCancel={(kept) => {
+            setDialog(undefined);
+            if (kept) {
+              setSelectedFeature(undefined);
+              setTapPoint(undefined);
+              message.info("Als Entwurf auf diesem Gerät gespeichert.");
+            }
+          }}
           onSaved={(id) => {
             setDialog(undefined);
             setSelectedFeature(undefined);

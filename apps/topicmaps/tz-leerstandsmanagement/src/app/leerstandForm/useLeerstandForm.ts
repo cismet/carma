@@ -5,7 +5,12 @@ import {
   parseLink,
 } from "../helper/leerstandHelper";
 import { fetchLocationInfo } from "../helper/locationInfo";
-import type { Draft, DraftTextKey, PhotoField } from "../types/form";
+import type {
+  CapturedPhoto,
+  Draft,
+  DraftTextKey,
+  PhotoField,
+} from "../types/form";
 import type { LeerstandProperties, PlacedPoint } from "../types/leerstand";
 import type { LocationInfo } from "../types/location";
 import type { Lookups } from "../types/lookups";
@@ -17,8 +22,11 @@ import {
   emptyDraft,
   parseFlaeche,
   sameDraft,
+  trimmed,
 } from "./draft";
+import type { RestoredDraft } from "./draftStore";
 import { buildReview, missingOf } from "./review";
+import { useDraftAutosave } from "./useDraftAutosave";
 
 const useLocationInfo = (jwt: string, point: PlacedPoint) => {
   const [info, setInfo] = useState<LocationInfo>();
@@ -69,32 +77,41 @@ const useLinkCheck = (link: string | undefined) => {
 };
 
 let photoCounter = 0;
+const newPhotoId = () => `p-${Date.now().toString(36)}-${(photoCounter += 1)}`;
 
 export const useLeerstandForm = ({
   jwt,
+  user,
   point,
   lookups,
   existing,
+  draftId,
+  restored,
 }: {
   jwt: string;
+  user: string;
   point: PlacedPoint;
   lookups: Lookups;
   existing?: LeerstandProperties;
+  draftId: string;
+  restored?: RestoredDraft;
 }) => {
   const building = point.building;
   const editing = existing !== undefined;
   const steps = STEPS.filter((s) => editing || !s.editOnly);
 
-  const [initialDraft] = useState<Draft>(() =>
-    existing
-      ? draftFromExisting(existing, lookups)
-      : emptyDraft(building?.geschosseOberirdisch ?? undefined)
+  const [initialDraft] = useState<Draft>(
+    () =>
+      restored?.initial ??
+      (existing
+        ? draftFromExisting(existing, lookups)
+        : emptyDraft(building?.geschosseOberirdisch ?? undefined))
   );
-  const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [draft, setDraft] = useState<Draft>(restored?.draft ?? initialDraft);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   // photo id -> public URL, so a retry after a failed save uploads nothing twice
-  const uploaded = useRef(new Map<string, string>());
+  const uploaded = useRef(new Map<string, string>(restored?.uploaded));
   const [linkBlurred, setLinkBlurred] = useState(false);
   const location = useLocationInfo(jwt, point);
   const d = deriveDraft(draft, lookups, useLinkCheck(parseLink(draft.link)));
@@ -117,17 +134,33 @@ export const useLeerstandForm = ({
           : "",
     }));
 
-  // thumbnails are object URLs; free them when the dialog goes away
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const created = new Map<string, string>();
+    const urlOf = (photo: CapturedPhoto) => {
+      if (photo.url || !photo.file) return photo.url;
+      const url = created.get(photo.id) ?? URL.createObjectURL(photo.file);
+      created.set(photo.id, url);
+      return url;
+    };
+    setDraft((prev) => {
+      const all = Object.values(prev.photos).flat();
+      if (all.every((p) => p.url || !p.file)) return prev;
+      const photos = Object.fromEntries(
+        Object.entries(prev.photos).map(([group, list]) => [
+          group,
+          list.map((p) => ({ ...p, url: urlOf(p) })),
+        ])
+      ) as Draft["photos"];
+      return { ...prev, photos };
+    });
+    return () => {
       Object.values(draftRef.current.photos)
         .flat()
         .forEach((photo) => {
-          if (photo.file) URL.revokeObjectURL(photo.url);
+          if (photo.file && photo.url) URL.revokeObjectURL(photo.url);
         });
-    },
-    []
-  );
+    };
+  }, []);
 
   const addPhotos = (group: PhotoField, files: File[]) => {
     const max = PHOTO_GROUPS.find((g) => g.name === group)?.max ?? 0;
@@ -135,7 +168,7 @@ export const useLeerstandForm = ({
     const added = files
       .slice(0, Math.max(0, max - current.length))
       .map((file) => ({
-        id: `p${(photoCounter += 1)}`,
+        id: newPhotoId(),
         file,
         url: URL.createObjectURL(file),
       }));
@@ -190,6 +223,23 @@ export const useLeerstandForm = ({
     building,
   });
 
+  const missing = missingOf(rows, steps);
+  const dirty = !sameDraft(draft, initialDraft);
+  const autosave = useDraftAutosave({
+    user,
+    id: draftId,
+    dirty,
+    snapshot: () => ({
+      point,
+      existing,
+      initial: initialDraft,
+      draft,
+      uploaded: uploaded.current,
+      adresse: trimmed(adresse),
+      missingCount: missing.length,
+    }),
+  });
+
   return {
     draft,
     initialDraft,
@@ -209,8 +259,9 @@ export const useLeerstandForm = ({
     linkBlurred,
     setLinkBlurred,
     rows,
-    missing: missingOf(rows, steps),
-    dirty: !sameDraft(draft, initialDraft),
+    missing,
+    dirty,
+    autosave,
   };
 };
 

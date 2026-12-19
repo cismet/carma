@@ -1,18 +1,73 @@
 import { useMemo } from "react";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import type { LeerstandFeatureCollection } from "../types/leerstand";
-import { byStatus, statusSortKey } from "../helper/status";
+import type { DraftFeatureCollection } from "./useStoredDrafts";
+import {
+  byStatus,
+  DRAFT_STYLE,
+  STATUS_ORDER,
+  STATUS_STYLE,
+  statusSortKey,
+} from "../helper/status";
 
 /** vector tile source with the ALKIS buildings (source layer `building`) */
 export const ALKIS_SOURCE = "alkis_data";
-/** GeoJSON source that receives the Leerstand points via `setData` */
+/** GeoJSON source with the Leerstand points and the locally stored drafts */
 export const LEERSTAND_SOURCE = "leerstaende";
+/** name of the vector layer; the merged style prefixes source and layer ids with it */
+export const LEERSTAND_LAYER_NAME = "leerstand";
+export const LEERSTAND_CLUSTER_SOURCE = `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`;
 /** the building footprints are drawn from this zoom on; below it a tap cannot tell a building from open ground */
 export const BUILDING_MINZOOM = 15;
+
+export const CLUSTER_COLORS = [
+  ...STATUS_ORDER.map((s) => STATUS_STYLE[s].fill),
+  DRAFT_STYLE.fill,
+];
+
+const NOT_CLUSTER: ExpressionSpecification = ["!", ["has", "point_count"]];
+const IS_DRAFT: ExpressionSpecification = ["has", "draftId"];
+
+const pointFill: ExpressionSpecification = [
+  "case",
+  IS_DRAFT,
+  DRAFT_STYLE.fill,
+  byStatus((s) => s.fill),
+];
+
+const CLUSTER_RADIUS: ExpressionSpecification = [
+  "step",
+  ["get", "point_count"],
+  25,
+  10,
+  33,
+  100,
+  44,
+  1000,
+  69,
+];
 
 const EMPTY_FEATURE_COLLECTION: LeerstandFeatureCollection = {
   type: "FeatureCollection",
   features: [],
+};
+
+/** an edit draft stands in for the Leerstand it changes, so each is drawn and clustered once */
+const mergeDrafts = (
+  leerstaende: LeerstandFeatureCollection | undefined,
+  drafts: DraftFeatureCollection | undefined
+) => {
+  const draftFeatures = drafts?.features ?? [];
+  const edited = new Set(draftFeatures.map((f) => f.properties.leerstandId));
+  return {
+    type: "FeatureCollection" as const,
+    features: [
+      ...(leerstaende ?? EMPTY_FEATURE_COLLECTION).features.filter(
+        (f) => !edited.has(f.properties.id)
+      ),
+      ...draftFeatures,
+    ],
+  };
 };
 
 /** zoom-dependent point radius, scaled by the symbol size setting (35 = unscaled) */
@@ -52,7 +107,9 @@ const circleStrokeWidth = (
  */
 export const useLeerstandStyle = (
   markerSymbolSize: number,
-  leerstaende?: LeerstandFeatureCollection
+  clusteringEnabled: boolean,
+  leerstaende?: LeerstandFeatureCollection,
+  drafts?: DraftFeatureCollection
 ): StyleSpecification =>
   useMemo<StyleSpecification>(
     () => ({
@@ -66,7 +123,16 @@ export const useLeerstandStyle = (
         },
         [LEERSTAND_SOURCE]: {
           type: "geojson",
-          data: leerstaende ?? EMPTY_FEATURE_COLLECTION,
+          data: mergeDrafts(leerstaende, drafts),
+          cluster: clusteringEnabled,
+          clusterMaxZoom: 16,
+          clusterRadius: 40,
+          clusterProperties: Object.fromEntries(
+            CLUSTER_COLORS.map((color) => [
+              color,
+              ["+", ["case", ["==", pointFill, color], 1, 0]],
+            ])
+          ),
         },
       },
       layers: [
@@ -89,7 +155,15 @@ export const useLeerstandStyle = (
           minzoom: BUILDING_MINZOOM,
           paint: {
             "line-color": "#000000",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.05, 21, 2],
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              13,
+              0.05,
+              21,
+              2,
+            ],
           },
         },
         {
@@ -110,9 +184,20 @@ export const useLeerstandStyle = (
           },
         },
         {
+          id: "leerstand-clusters",
+          type: "circle",
+          source: LEERSTAND_SOURCE,
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-radius": CLUSTER_RADIUS,
+            "circle-color": "rgba(0,0,0,0)",
+          },
+        },
+        {
           id: "leerstand-dots",
           type: "circle",
           source: LEERSTAND_SOURCE,
+          filter: ["all", NOT_CLUSTER, ["!", IS_DRAFT]],
           minzoom: 0,
           maxzoom: 24,
           layout: {
@@ -131,6 +216,7 @@ export const useLeerstandStyle = (
           id: "leerstand-dots-selection",
           type: "circle",
           source: LEERSTAND_SOURCE,
+          filter: ["all", NOT_CLUSTER, ["!", IS_DRAFT]],
           minzoom: 0,
           maxzoom: 24,
           paint: {
@@ -152,7 +238,45 @@ export const useLeerstandStyle = (
             ],
           },
         },
+        {
+          id: "leerstand-draft-dots",
+          type: "circle",
+          source: LEERSTAND_SOURCE,
+          filter: IS_DRAFT,
+          paint: {
+            "circle-radius": circleRadius(markerSymbolSize),
+            "circle-color": DRAFT_STYLE.fill,
+            "circle-stroke-color": DRAFT_STYLE.stroke,
+            "circle-stroke-width": circleStrokeWidth(markerSymbolSize),
+            "circle-opacity": 0.8,
+            "circle-stroke-opacity": 1,
+          },
+        },
+        {
+          id: "leerstand-draft-dots-selection",
+          type: "circle",
+          source: LEERSTAND_SOURCE,
+          filter: IS_DRAFT,
+          paint: {
+            "circle-radius": circleRadius(markerSymbolSize),
+            "circle-color": "#3A7CEB",
+            "circle-stroke-color": "#0D6759",
+            "circle-stroke-width": circleStrokeWidth(markerSymbolSize),
+            "circle-opacity": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              0.8,
+              0,
+            ],
+            "circle-stroke-opacity": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              0.8,
+              0,
+            ],
+          },
+        },
       ],
     }),
-    [markerSymbolSize, leerstaende]
+    [markerSymbolSize, clusteringEnabled, leerstaende, drafts]
   );
