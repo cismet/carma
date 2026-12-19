@@ -63,8 +63,9 @@ export const SharedThreeTilesLayerManager = ({
 
     return () => {
       for (const { runtime, unregister } of runtimeRegistrations) {
-        unregister();
+        // out of the layer before the notification, which reads its runtimes
         lease.layer.removeRuntime(runtime.scene.id);
+        unregister();
       }
       lease.release();
     };

@@ -90,6 +90,12 @@ describe("shadow surface display settings", () => {
     ).toBeTruthy();
     expect(getByText("0%")).toBeTruthy();
     expect(getByText("100%")).toBeTruthy();
+    expect(getByText("250%")).toBeTruthy();
+    const brightness = getByRole("slider", {
+      name: "Helligkeit der Meshtextur",
+    });
+    expect(brightness.getAttribute("aria-valuemin")).toBe("0.5");
+    expect(brightness.getAttribute("aria-valuemax")).toBe("4");
     const correction = getByRole("checkbox", {
       name: "Farbkorrektur (Mesh 2024)",
     }) as HTMLInputElement;

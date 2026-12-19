@@ -1,3 +1,4 @@
+import type { ThreeTilesCutoutUniforms } from "./three-tiles-runtime-cutout";
 import type {
   MESH_ALLOCATION_RECOVERY_PHASE,
   MeshShadowReservePhase,
@@ -253,6 +254,17 @@ export interface ThreeTilesRuntimeState {
   shadowSignatureDirection: THREE.Vector3;
   shadowReceiverMatch: ShadowReceiverMatch;
   identityRotation: THREE.Quaternion;
+  cutoutUniforms: ThreeTilesCutoutUniforms;
+  /** set by the runtime; whether a tile box lies wholly on the cut side */
+  cutoutTiles: {
+    isBoxCutAway:
+      | ((key: object, box: THREE.Box3, boxToEcef: THREE.Matrix4) => boolean)
+      | null;
+    /** changes whenever earlier answers of `isBoxCutAway` may be stale */
+    getRevision: () => number;
+    /** whether a cutout mask is loaded; without one nothing is cut */
+    isActive: () => boolean;
+  };
   projectorUniforms: {
     uProjKind: { value: number };
     uProjOpacity: { value: number };
@@ -265,6 +277,7 @@ export interface ThreeTilesRuntimeState {
     uShadowUniformColor: { value: THREE.Color };
     uShadowUniformColorMix: { value: number };
     uShadowTextureSaturation: { value: number };
+    uShadowTextureBrightness: { value: number };
     uShadowTextureColorCorrection: { value: boolean };
     uShadowTextureGamma: { value: THREE.Vector3 };
     uShadowTextureBlackPoint: { value: THREE.Vector3 };

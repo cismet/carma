@@ -6,14 +6,6 @@ export const featureFlagConfig: FeatureFlagConfig = {
     default: false,
     alias: "dev",
   },
-  featureFlagObliqueMode: {
-    default: true,
-    alias: "oblq",
-  },
-  isObliqueUiEval: {
-    default: false,
-    alias: "oblqui",
-  },
   isDebugMode: {
     // general debug mode
     default: false,
@@ -69,6 +61,12 @@ export const featureFlagConfig: FeatureFlagConfig = {
   featureFlagTouchscreen: {
     default: false,
     alias: "touchscreen",
+  },
+  // the miniature (tilt-shift) look in the plain geoportal's 3D view;
+  // without it the look is not there at all, there is no button for it
+  featureFlagTiltShift: {
+    default: false,
+    alias: "tiltShift",
   },
 };
 

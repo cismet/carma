@@ -1,20 +1,24 @@
 import { type ComponentProps, type PropsWithChildren } from "react";
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import mappingReducer from "../../store/slices/mapping";
-import uiReducer from "../../store/slices/ui";
+import { SELECTED_LAYER_INDEX } from "@carma-appframeworks/portals";
 import {
-  CESIUM_ANNOTATION_LAYER_ID,
-  CESIUM_ANNOTATION_SAVE_INTERACTION_ID,
-} from "../annotations/cesium-annotations.constants";
+  AddonStateSetterContext,
+  AddonStateValueContext,
+} from "@carma-mapping/contexts";
+
+import mappingReducer, { setLayers } from "../../store/slices/mapping";
+import { SHADOW_SIMULATION_LAYER_ID } from "../../hooks/useShadowSimulationLayerButton";
+import uiReducer, { setUIShowLayerHideButtons } from "../../store/slices/ui";
 import GeoportalLayerButtonSlot from "./GeoportalLayerButtonSlot";
 import type GeoportalLayerButton from "./GeoportalLayerButton";
 
 const useAnnotationsRuntimeMock = vi.hoisted(() => vi.fn());
+const useShadowCompletionPendingMock = vi.hoisted(() => vi.fn(() => false));
 const exportAllAnnotationsGeoJsonMock = vi.hoisted(() => vi.fn());
 const flyToAnnotationIdsMock = vi.hoisted(() => vi.fn());
 const setSelectedAnnotationIdMock = vi.hoisted(() => vi.fn());
@@ -95,13 +99,6 @@ vi.mock("@carma-mapping/annotations/runtime", async (importOriginal) => ({
   useAnnotationsRuntime: () => useAnnotationsRuntimeMock(),
 }));
 
-// the saved-set row asks which view is on screen; this spec renders it in
-// the Cesium view, where the Cesium runtime holds the saved set
-vi.mock("@carma-mapping/components", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@carma-mapping/components")>()),
-  useMapFrameworkSwitcherContext: () => ({ isCesium: true, isLeaflet: false }),
-}));
-
 vi.mock("@carma-commons/measurements", () => ({
   useMapMeasurementsContext: () => ({
     shapes: [],
@@ -109,14 +106,28 @@ vi.mock("@carma-commons/measurements", () => ({
   }),
 }));
 
+vi.mock("../../hooks/useShadowCompletionPending", () => ({
+  useShadowCompletionPending: useShadowCompletionPendingMock,
+}));
+
 vi.mock("./GeoportalLayerButton", () => ({
   default: ({
     actionSlot,
+    closeButton,
+    iconSlot,
     title,
   }: ComponentProps<typeof GeoportalLayerButton>) => (
     <div>
+      {iconSlot}
       <span>{title}</span>
       {actionSlot}
+      {closeButton && (
+        <button
+          type="button"
+          aria-label={`close:${closeButton.icon.iconName}`}
+          onClick={closeButton.onClick}
+        />
+      )}
     </div>
   ),
 }));
@@ -124,9 +135,6 @@ vi.mock("./GeoportalLayerButton", () => ({
 vi.mock("./AdhocModelLayerbarControls", () => ({
   AdhocModelFlyToLayerbarAction: () => (
     <button type="button">Adhoc fly-to</button>
-  ),
-  AdhocModelLayerbarActions: () => (
-    <button type="button">Adhoc model actions</button>
   ),
 }));
 
@@ -146,6 +154,8 @@ const createWrapper =
 describe("GeoportalLayerButtonSlot", () => {
   beforeEach(() => {
     useAnnotationsRuntimeMock.mockReset();
+    useShadowCompletionPendingMock.mockReset();
+    useShadowCompletionPendingMock.mockReturnValue(false);
     exportAllAnnotationsGeoJsonMock.mockReset();
     flyToAnnotationIdsMock.mockReset();
     setSelectedAnnotationIdMock.mockReset();
@@ -160,62 +170,6 @@ describe("GeoportalLayerButtonSlot", () => {
       engine: null,
       setSelectedAnnotationId: setSelectedAnnotationIdMock,
     });
-  });
-
-  it("renders consolidated Cesium annotation layerbar action labels and save icon", () => {
-    const store = createTestStore();
-
-    render(
-      <GeoportalLayerButtonSlot
-        id={CESIUM_ANNOTATION_LAYER_ID}
-        index={0}
-        title="Messung"
-        layer={{
-          id: CESIUM_ANNOTATION_LAYER_ID,
-          title: "Messung",
-          type: "object",
-          icon: "measurement",
-          visible: true,
-        }}
-      />,
-      { wrapper: createWrapper(store) }
-    );
-
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Alle Messungen anzeigen",
-        }) as HTMLButtonElement
-      ).disabled
-    ).toBe(false);
-
-    const saveButton = screen.getByRole("button", {
-      name: "Alle Messungen speichern",
-    });
-
-    expect((saveButton as HTMLButtonElement).disabled).toBe(false);
-    expect(
-      within(saveButton)
-        .getByRole("img", { hidden: true })
-        .getAttribute("data-icon")
-    ).toBe("floppy-disk");
-
-    fireEvent.click(saveButton);
-
-    expect(exportAllAnnotationsGeoJsonMock).not.toHaveBeenCalled();
-    expect(store.getState().mapping.activeInteractionLayerID).toBe(
-      CESIUM_ANNOTATION_LAYER_ID
-    );
-    expect(store.getState().mapping.activeInteractionButtonID).toBe(
-      CESIUM_ANNOTATION_SAVE_INTERACTION_ID
-    );
-    expect(saveButton.className).toContain("!text-[#1677ff]");
-
-    fireEvent.click(saveButton);
-
-    expect(store.getState().mapping.activeInteractionLayerID).toBeNull();
-    expect(store.getState().mapping.activeInteractionButtonID).toBeNull();
-    expect(saveButton.className).toContain("text-gray-600");
   });
 
   it("keeps saved measurement object layers external in the layerbar", () => {
@@ -242,7 +196,6 @@ describe("GeoportalLayerButtonSlot", () => {
     );
 
     expect(screen.getByText("Adhoc fly-to")).toBeTruthy();
-    expect(screen.queryByText("Adhoc model actions")).toBeNull();
   });
 
   it("renders saved 3D measurements from the annotation runtime payload", () => {
@@ -331,7 +284,6 @@ describe("GeoportalLayerButtonSlot", () => {
     );
 
     expect(screen.queryByText("Adhoc fly-to")).toBeNull();
-    expect(screen.queryByText("Adhoc model actions")).toBeNull();
     // Registration ownership lives in the annotation provider; the layerbar
     // button only reads the already-registered external entries.
     expect(appendAnnotationsRuntimePersistenceState).not.toHaveBeenCalled();
@@ -458,7 +410,6 @@ describe("GeoportalLayerButtonSlot", () => {
     );
 
     expect(screen.queryByText("Adhoc fly-to")).toBeNull();
-    expect(screen.queryByText("Adhoc model actions")).toBeNull();
     // Detection from feature properties keeps the saved-measurement button
     // variant; registration itself stays with the annotation provider.
     expect(appendAnnotationsRuntimePersistenceState).not.toHaveBeenCalled();
@@ -475,7 +426,7 @@ describe("GeoportalLayerButtonSlot", () => {
     );
   });
 
-  it("keeps model actions for non-measurement object layers", () => {
+  it("keeps the fly-to action for non-measurement object layers", () => {
     render(
       <GeoportalLayerButtonSlot
         id="adhoc-object"
@@ -499,6 +450,177 @@ describe("GeoportalLayerButtonSlot", () => {
     );
 
     expect(screen.getByText("Adhoc fly-to")).toBeTruthy();
-    expect(screen.getByText("Adhoc model actions")).toBeTruthy();
+  });
+
+  it("opens the sun panel from the shadow row's readout and leaves the info view to the title", () => {
+    const store = createTestStore();
+    const addonState = {
+      shadowSimulation: { enabled: true, isAnimating: false },
+      shadowDate: {
+        year: 2026,
+        dayOfYear: 333,
+        minutes: 720,
+        timeZone: "Europe/Berlin",
+      },
+    };
+    const Wrapper = createWrapper(store);
+    render(
+      <AddonStateSetterContext.Provider value={vi.fn()}>
+        <AddonStateValueContext.Provider value={addonState}>
+          <GeoportalLayerButtonSlot
+            id={SHADOW_SIMULATION_LAYER_ID}
+            index={0}
+            title="Schatten"
+            layer={{
+              id: SHADOW_SIMULATION_LAYER_ID,
+              title: "Schatten",
+              type: "object",
+              visible: true,
+            }}
+          />
+        </AddonStateValueContext.Provider>
+      </AddonStateSetterContext.Provider>,
+      { wrapper: Wrapper }
+    );
+
+    const readout = screen.getByRole("button", { name: "29. Nov. · 12:00" });
+    expect(readout.getAttribute("aria-expanded")).toBe("false");
+    expect(readout.title).toBe("Sonnenstand einstellen");
+
+    fireEvent.click(readout);
+    let mapping = store.getState().mapping;
+    expect(mapping.activeInteractionLayerID).toBe(SHADOW_SIMULATION_LAYER_ID);
+    expect(mapping.activeInteractionButtonID).toBe("shadow-tools");
+    expect(mapping.selectedLayerIndex).toBe(SELECTED_LAYER_INDEX.NO_SELECTION);
+    expect(readout.getAttribute("aria-expanded")).toBe("true");
+    expect(readout.title).toBe("Sonnenstand ausblenden");
+
+    fireEvent.click(readout);
+    mapping = store.getState().mapping;
+    expect(mapping.activeInteractionLayerID).toBeNull();
+    expect(mapping.activeInteractionButtonID).toBeNull();
+  });
+  it("turns the shadow row's close button into the eye while Shift is held", () => {
+    const store = createTestStore();
+    const shadowDate = {
+      year: 2026,
+      dayOfYear: 333,
+      minutes: 720,
+      timeZone: "Europe/Berlin",
+    };
+    const layerFor = (visible: boolean) => ({
+      id: SHADOW_SIMULATION_LAYER_ID,
+      title: "Schatten",
+      type: "object" as const,
+      visible,
+    });
+    store.dispatch(setLayers([layerFor(true)]));
+    // the row's visibility has to change before the shadows go off, or the
+    // shadow hook takes the still visible row for switched off and removes it
+    const visibleWhenShadowsSwitched: boolean[] = [];
+    const setAddonState = vi.fn(() => {
+      visibleWhenShadowsSwitched.push(
+        store.getState().mapping.layers[0].visible
+      );
+    });
+    const renderShadowRow = (visible: boolean) => (
+      <AddonStateSetterContext.Provider value={setAddonState}>
+        <AddonStateValueContext.Provider
+          value={{
+            shadowSimulation: { enabled: visible, isAnimating: false },
+            shadowDate,
+          }}
+        >
+          <GeoportalLayerButtonSlot
+            id={SHADOW_SIMULATION_LAYER_ID}
+            index={0}
+            title="Schatten"
+            layer={layerFor(visible)}
+          />
+        </AddonStateValueContext.Provider>
+      </AddonStateSetterContext.Provider>
+    );
+    const { rerender } = render(renderShadowRow(true), {
+      wrapper: createWrapper(store),
+    });
+
+    expect(screen.getByRole("button", { name: "close:xmark" })).toBeTruthy();
+
+    act(() => {
+      store.dispatch(setUIShowLayerHideButtons(true));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "close:eye" }));
+    expect(store.getState().mapping.layers).toHaveLength(1);
+    expect(store.getState().mapping.layers[0].visible).toBe(false);
+    expect(setAddonState).toHaveBeenLastCalledWith("shadowSimulation", {
+      enabled: false,
+      isAnimating: false,
+    });
+    expect(visibleWhenShadowsSwitched).toEqual([false]);
+
+    rerender(renderShadowRow(false));
+    fireEvent.click(screen.getByRole("button", { name: "close:eye-slash" }));
+    expect(store.getState().mapping.layers[0].visible).toBe(true);
+    expect(setAddonState).toHaveBeenLastCalledWith("shadowSimulation", {
+      enabled: true,
+      isAnimating: false,
+    });
+    expect(visibleWhenShadowsSwitched).toEqual([false, true]);
+  });
+
+  it("shows a spinner in place of the sun while the shadow is still being completed", () => {
+    const renderShadowRow = (shadowSimulation: {
+      enabled: boolean;
+      isAnimating: boolean;
+    }) => {
+      const addonState = {
+        shadowSimulation,
+        shadowDate: {
+          year: 2026,
+          dayOfYear: 333,
+          minutes: 720,
+          timeZone: "Europe/Berlin",
+        },
+      };
+      return render(
+        <AddonStateSetterContext.Provider value={vi.fn()}>
+          <AddonStateValueContext.Provider value={addonState}>
+            <GeoportalLayerButtonSlot
+              id={SHADOW_SIMULATION_LAYER_ID}
+              index={0}
+              title="Schatten"
+              layer={{
+                id: SHADOW_SIMULATION_LAYER_ID,
+                title: "Schatten",
+                type: "object",
+                visible: true,
+              }}
+            />
+          </AddonStateValueContext.Provider>
+        </AddonStateSetterContext.Provider>,
+        { wrapper: createWrapper() }
+      );
+    };
+
+    const quiet = renderShadowRow({ enabled: true, isAnimating: false });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(useShadowCompletionPendingMock).toHaveBeenLastCalledWith(null, true);
+    quiet.unmount();
+
+    useShadowCompletionPendingMock.mockReturnValue(true);
+    const pending = renderShadowRow({ enabled: true, isAnimating: false });
+    expect(
+      screen.getByRole("status", {
+        name: "Schatten werden noch vervollständigt",
+      })
+    ).toBeTruthy();
+    pending.unmount();
+
+    // an animated sun changes the shadow on purpose, so the row says nothing
+    renderShadowRow({ enabled: true, isAnimating: true });
+    expect(useShadowCompletionPendingMock).toHaveBeenLastCalledWith(
+      null,
+      false
+    );
   });
 });

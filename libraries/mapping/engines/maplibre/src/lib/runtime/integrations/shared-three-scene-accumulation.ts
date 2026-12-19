@@ -35,8 +35,7 @@ export const createSharedThreeSceneAccumulation = (layerId: string) => {
     },
     setController(
       controller: SharedSceneAccumulationController | null,
-      map: MaplibreMap | null,
-      renderer: THREE.WebGLRenderer | null
+      map: MaplibreMap | null
     ) {
       if (map)
         publishMapLoadingProgress(
@@ -47,11 +46,6 @@ export const createSharedThreeSceneAccumulation = (layerId: string) => {
         );
       if (map && !controller) setSharedThreeShadedPresentation(map, false);
       accumulationController = controller;
-      if (renderer) {
-        renderer.toneMapping = controller
-          ? THREE.AgXToneMapping
-          : THREE.NoToneMapping;
-      }
       if (!controller) {
         accumulator?.dispose();
         accumulator = null;

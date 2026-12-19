@@ -3,6 +3,18 @@ import * as THREE from "three";
 
 import { getProfile } from "../profileRegistry";
 import type { Carma3dConfig, MappedFeature, FactoryStats } from "../types";
+import { randomCrownLightness, rememberCrownColors } from "./crownColors";
+import {
+  type CrownDetailView,
+  sameCrownSplit,
+  splitCrownsByWidth,
+} from "./crownDetail";
+
+export {
+  CROWN_MIN_PX,
+  type CrownDetailView,
+  FULL_CROWN_MIN_PX,
+} from "./crownDetail";
 // ─────────────────────────────────────────────────────────────
 //  Instanced mode: prototype geometry + InstancedMesh per type
 // ─────────────────────────────────────────────────────────────
@@ -10,6 +22,10 @@ import type { Carma3dConfig, MappedFeature, FactoryStats } from "../types";
 interface Prototype {
   trunk: THREE.BufferGeometry;
   crown: THREE.BufferGeometry;
+  /** the same crown in a few faces, for crowns a few pixels wide */
+  coarseCrown: THREE.BufferGeometry;
+  /** a three-sided trunk without caps, for the coarse crowns */
+  coarseTrunk: THREE.BufferGeometry;
   baseHeight: number;
   baseRadius: number;
 }
@@ -39,22 +55,199 @@ function buildPrototype(entry: {
   const trunkH = height * entry.trunkFrac;
   const crownH = height - trunkH;
 
-  const trunkTopR = 0.06 * radius;
-  const trunkBotR = 0.088 * radius;
-  const trunk = new THREE.CylinderGeometry(trunkTopR, trunkBotR, trunkH, 6);
+  const trunk = new THREE.CylinderGeometry(
+    TRUNK_TOP_RADIUS * radius,
+    TRUNK_BOTTOM_RADIUS * radius,
+    trunkH,
+    6
+  );
   trunk.translate(0, trunkH / 2, 0);
 
   const profileFn = getProfile(entry.profileName);
   const crown = makeCrown(profileFn, radius, crownH, 16, 8);
   crown.translate(0, trunkH, 0);
   crown.computeVertexNormals();
+  const coarse = buildCoarseTreeShapes(entry);
 
-  return { trunk, crown, baseHeight: height, baseRadius: radius };
+  return {
+    trunk,
+    crown,
+    coarseCrown: coarse.crown,
+    coarseTrunk: coarse.trunk,
+    baseHeight: height,
+    baseRadius: radius,
+  };
+}
+
+/** Trunk radii as a share of the crown radius. */
+const TRUNK_TOP_RADIUS = 0.06;
+const TRUNK_BOTTOM_RADIUS = 0.088;
+
+/**
+ * A tree of the entry's base size in a few faces, for crowns a few pixels
+ * wide: a crown of 3 x 5 segments (40 triangles) and a three-sided trunk
+ * without caps.
+ */
+export function buildCoarseTreeShapes(entry: {
+  profileName: string;
+  baseDims: { height: number; radius: number };
+  trunkFrac: number;
+}): { crown: THREE.BufferGeometry; trunk: THREE.BufferGeometry } {
+  const { height, radius } = entry.baseDims;
+  const trunkH = height * entry.trunkFrac;
+  const crownH = height - trunkH;
+
+  const trunk = new THREE.CylinderGeometry(
+    TRUNK_TOP_RADIUS * radius,
+    TRUNK_BOTTOM_RADIUS * radius,
+    trunkH,
+    3,
+    1,
+    true
+  );
+  trunk.translate(0, trunkH / 2, 0);
+
+  const crown = makeCrown(getProfile(entry.profileName), radius, crownH, 3, 5);
+  crown.translate(0, trunkH, 0);
+  crown.computeVertexNormals();
+  return { crown, trunk };
 }
 
 /**
- * Build instanced meshes (2 InstancedMesh per type: crown + trunk).
- * Removes previous InstancedMesh objects from the scene first.
+ * The crowns of one type. The meshes draw them in two shares: the near ones
+ * full, the far ones coarse, see `updateLatheCrownDetail`. The arrays here
+ * hold every crown in build order and are what the meshes are written from.
+ */
+interface LatheCrownGroup {
+  count: number;
+  matrices: Float32Array;
+  crownColors: Float32Array;
+  trunkColors: Float32Array;
+  sourceIndices: number[];
+  /** crown centre (scene-local metres) and horizontal radius, four per crown */
+  spheres: Float32Array;
+  full: THREE.InstancedMesh;
+  trunk: THREE.InstancedMesh;
+  coarse: THREE.InstancedMesh;
+  coarseTrunk: THREE.InstancedMesh;
+  /** crowns drawn full, then coarse, as indices into the arrays above */
+  near: Int32Array;
+  nearCount: number;
+  far: Int32Array;
+  farCount: number;
+}
+
+const groupsByScene = new WeakMap<THREE.Object3D, LatheCrownGroup[]>();
+
+const writeInstances = (
+  mesh: THREE.InstancedMesh,
+  order: Int32Array,
+  count: number,
+  group: LatheCrownGroup,
+  colors: Float32Array,
+  withMatrices: boolean
+) => {
+  const instanceColor = mesh.instanceColor!;
+  const colorArray = instanceColor.array as Float32Array;
+  for (let k = 0; k < count; k++) {
+    const i = order[k];
+    colorArray[k * 3] = colors[i * 3];
+    colorArray[k * 3 + 1] = colors[i * 3 + 1];
+    colorArray[k * 3 + 2] = colors[i * 3 + 2];
+  }
+  instanceColor.clearUpdateRanges();
+  instanceColor.addUpdateRange(0, count * 3);
+  instanceColor.needsUpdate = true;
+  if (!withMatrices) return;
+
+  const matrixArray = mesh.instanceMatrix.array as Float32Array;
+  const sourceIndices = new Array<number>(count);
+  for (let k = 0; k < count; k++) {
+    const i = order[k];
+    for (let e = 0; e < 16; e++) {
+      matrixArray[k * 16 + e] = group.matrices[i * 16 + e];
+    }
+    sourceIndices[k] = group.sourceIndices[i];
+  }
+  mesh.instanceMatrix.clearUpdateRanges();
+  mesh.instanceMatrix.addUpdateRange(0, count * 16);
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.count = count;
+  // instance id -> source feature, for picking and highlighting
+  mesh.userData.sourceIndices = sourceIndices;
+};
+
+/** Writes the group's crowns into its meshes; only colours when `colorsOnly`. */
+const writeGroup = (group: LatheCrownGroup, colorsOnly = false) => {
+  const { near, nearCount, far, farCount } = group;
+  const matrices = !colorsOnly;
+  writeInstances(group.full, near, nearCount, group, group.crownColors, matrices);
+  writeInstances(group.trunk, near, nearCount, group, group.trunkColors, matrices);
+  writeInstances(group.coarse, far, farCount, group, group.crownColors, matrices);
+  writeInstances(
+    group.coarseTrunk,
+    far,
+    farCount,
+    group,
+    group.trunkColors,
+    matrices
+  );
+};
+
+const indexTriangles = (geometry: THREE.BufferGeometry): number =>
+  (geometry.index ? geometry.index.count : geometry.attributes.position.count) /
+  3;
+
+/** What the scene's crowns draw right now. */
+const drawnStats = (
+  groups: readonly LatheCrownGroup[]
+): Pick<FactoryStats, "triangles" | "drawCalls"> => {
+  let triangles = 0;
+  let drawCalls = 0;
+  for (const group of groups) {
+    for (const mesh of [group.full, group.trunk, group.coarse, group.coarseTrunk]) {
+      if (mesh.count === 0) continue;
+      drawCalls++;
+      triangles += mesh.count * indexTriangles(mesh.geometry);
+    }
+  }
+  return { triangles, drawCalls };
+};
+
+/**
+ * Splits the scene's lathe crowns by how wide they are on screen: from
+ * `FULL_CROWN_MIN_PX` they keep their full shape, below it they are drawn
+ * coarse, below `CROWN_MIN_PX` not at all. A crown behind the camera stays
+ * coarse; its shadow can still fall into view.
+ *
+ * @returns what the crowns draw now, or null when the split did not change
+ */
+export function updateLatheCrownDetail(
+  scene: THREE.Object3D,
+  view: CrownDetailView
+): Pick<FactoryStats, "triangles" | "drawCalls"> | null {
+  const groups = groupsByScene.get(scene);
+  if (!groups || groups.length === 0) return null;
+  let changed = false;
+
+  for (const group of groups) {
+    const split = splitCrownsByWidth(group.spheres, group.count, view);
+    if (sameCrownSplit(split, group)) continue;
+    group.near = split.near;
+    group.nearCount = split.nearCount;
+    group.far = split.far;
+    group.farCount = split.farCount;
+    writeGroup(group);
+    changed = true;
+  }
+  return changed ? drawnStats(groups) : null;
+}
+
+/**
+ * Build instanced meshes per type: crown and trunk in full, and the same in a
+ * coarse shape for crowns a few pixels wide. All crowns start full; see
+ * `updateLatheCrownDetail` for the split. Removes previous InstancedMesh
+ * objects from the scene first.
  */
 export function buildLatheInstances(
   features: MappedFeature[],
@@ -78,6 +271,7 @@ export function buildLatheInstances(
     }
     scene.remove(m);
   }
+  groupsByScene.delete(scene);
 
   if (features.length === 0) {
     return { treeCount: 0, triangles: 0, drawCalls: 0 };
@@ -90,16 +284,37 @@ export function buildLatheInstances(
   }
 
   // Group features by type
-  const groups = new Map<string, MappedFeature[]>();
+  const featureGroups = new Map<string, MappedFeature[]>();
   for (const f of features) {
-    const arr = groups.get(f.type) ?? [];
+    const arr = featureGroups.get(f.type) ?? [];
     arr.push(f);
-    groups.set(f.type, arr);
+    featureGroups.set(f.type, arr);
   }
 
   const dummy = new THREE.Object3D();
+  const groups: LatheCrownGroup[] = [];
 
-  for (const [typeName, feats] of groups) {
+  const instancedMesh = (
+    name: string,
+    geometry: THREE.BufferGeometry,
+    count: number
+  ): THREE.InstancedMesh => {
+    const material = new THREE.MeshLambertMaterial({
+      color: 0xffffff,
+      flatShading: true,
+      depthWrite: true,
+    });
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    mesh.name = name;
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(
+      new Float32Array(count * 3),
+      3
+    );
+    mesh.frustumCulled = false;
+    return mesh;
+  };
+
+  for (const [typeName, feats] of featureGroups) {
     if (feats.length === 0) continue;
     const proto = prototypes.get(typeName);
     if (!proto) continue;
@@ -107,22 +322,14 @@ export function buildLatheInstances(
     if (!entry) continue;
 
     const count = feats.length;
-
-    const crownMat = new THREE.MeshLambertMaterial({
-      color: 0xffffff,
-      flatShading: true,
-      depthWrite: true,
-    });
-    const crownMesh = new THREE.InstancedMesh(proto.crown, crownMat, count);
-
-    const trunkMat = new THREE.MeshLambertMaterial({
-      color: "#ffffff",
-      flatShading: true,
-    });
-    const trunkMesh = new THREE.InstancedMesh(proto.trunk, trunkMat, count);
-
+    const matrices = new Float32Array(count * 16);
     const crownColors = new Float32Array(count * 3);
-    const trunkColorData = new Float32Array(count * 3);
+    const crownLightness = new Float32Array(count);
+    const trunkColors = new Float32Array(count * 3);
+    const spheres = new Float32Array(count * 4);
+    const crownMid =
+      proto.baseHeight * entry.trunkFrac +
+      (proto.baseHeight * (1 - entry.trunkFrac)) / 2;
 
     for (let i = 0; i < count; i++) {
       const feat = feats[i];
@@ -143,14 +350,18 @@ export function buildLatheInstances(
       dummy.scale.set(sx, sy, sz);
       dummy.rotation.set(0, feat.rotation, 0);
       dummy.updateMatrix();
+      dummy.matrix.toArray(matrices, i * 16);
 
-      crownMesh.setMatrixAt(i, dummy.matrix);
-      trunkMesh.setMatrixAt(i, dummy.matrix);
+      spheres[i * 4] = dxMeters;
+      spheres[i * 4 + 1] = dzMeters + crownMid * sy;
+      spheres[i * 4 + 2] = dyMeters;
+      spheres[i * 4 + 3] = proto.baseRadius * sx;
 
       // Crown color: use mapped color if available, else type default
       const baseColor = feat.color ?? entry.defaultColor;
       const cc = new THREE.Color(baseColor);
-      cc.offsetHSL(0, 0, Math.random() * 0.06 - 0.03);
+      crownLightness[i] = randomCrownLightness();
+      cc.offsetHSL(0, 0, crownLightness[i]);
       crownColors.set([cc.r, cc.g, cc.b], i * 3);
 
       const tc = new THREE.Color(
@@ -159,45 +370,44 @@ export function buildLatheInstances(
         ]
       );
       tc.offsetHSL(0, 0, Math.random() * 0.04 - 0.02);
-      trunkColorData.set([tc.r, tc.g, tc.b], i * 3);
+      trunkColors.set([tc.r, tc.g, tc.b], i * 3);
     }
 
-    crownMesh.instanceColor = new THREE.InstancedBufferAttribute(
+    const all = new Int32Array(count);
+    for (let i = 0; i < count; i++) all[i] = i;
+    const group: LatheCrownGroup = {
+      count,
+      matrices,
       crownColors,
-      3
-    );
-    trunkMesh.instanceColor = new THREE.InstancedBufferAttribute(
-      trunkColorData,
-      3
-    );
-    crownMesh.instanceMatrix.needsUpdate = true;
-    trunkMesh.instanceMatrix.needsUpdate = true;
+      trunkColors,
+      sourceIndices: feats.map((f) => f._sourceIndex),
+      spheres,
+      full: instancedMesh(`crown-${typeName}`, proto.crown, count),
+      trunk: instancedMesh(`trunk-${typeName}`, proto.trunk, count),
+      coarse: instancedMesh(`crown-coarse-${typeName}`, proto.coarseCrown, count),
+      coarseTrunk: instancedMesh(
+        `trunk-coarse-${typeName}`,
+        proto.coarseTrunk,
+        count
+      ),
+      near: all,
+      nearCount: count,
+      far: new Int32Array(count),
+      farCount: 0,
+    };
+    writeGroup(group);
+    rememberCrownColors(group.full, {
+      sourceIndices: group.sourceIndices,
+      defaultColors: new Array<string>(count).fill(entry.defaultColor),
+      lightness: crownLightness,
+      colors: crownColors,
+      commit: () => writeGroup(group, true),
+    });
 
-    // Store source indices for selection: instanceId -> _sourceIndex
-    const sourceIndices = feats.map((f) => f._sourceIndex);
-    crownMesh.userData.sourceIndices = sourceIndices;
-    trunkMesh.userData.sourceIndices = sourceIndices;
-
-    crownMesh.frustumCulled = false;
-    trunkMesh.frustumCulled = false;
-
-    scene.add(crownMesh);
-    scene.add(trunkMesh);
+    scene.add(group.full, group.trunk, group.coarse, group.coarseTrunk);
+    groups.push(group);
   }
+  groupsByScene.set(scene, groups);
 
-  // Collect perf stats
-  let triangles = 0;
-  let drawCalls = 0;
-  for (const child of scene.children) {
-    const im = child as THREE.InstancedMesh;
-    if (im.isInstancedMesh && im.count > 0) {
-      drawCalls++;
-      const idxCount = im.geometry.index
-        ? im.geometry.index.count
-        : im.geometry.attributes.position.count;
-      triangles += im.count * (idxCount / 3);
-    }
-  }
-
-  return { treeCount: features.length, triangles, drawCalls };
+  return { treeCount: features.length, ...drawnStats(groups) };
 }

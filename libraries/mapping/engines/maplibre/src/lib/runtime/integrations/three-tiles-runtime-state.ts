@@ -26,6 +26,7 @@ import {
 } from "./three-tiles-cache-ceiling-memory";
 import { createEffectiveErrorTargetState } from "../../core/effective-error-target";
 import { createTileBytesPredictor } from "./three-tiles-byte-prediction";
+import { createCutoutUniforms } from "./three-tiles-runtime-cutout";
 import {
   initialMeshLoadError,
   resolveExtentGeometricError,
@@ -264,6 +265,12 @@ export function createThreeTilesRuntimeState(
     lightFacing: 0,
   };
   const identityRotation = new THREE.Quaternion();
+  const cutoutUniforms = createCutoutUniforms();
+  const cutoutTiles: ThreeTilesRuntimeState["cutoutTiles"] = {
+    isBoxCutAway: null,
+    getRevision: () => 0,
+    isActive: () => false,
+  };
   const projectorUniforms = {
     uProjKind: { value: 0 },
     uProjOpacity: { value: 0 },
@@ -276,6 +283,7 @@ export function createThreeTilesRuntimeState(
     uShadowUniformColor: { value: shadowClayColor },
     uShadowUniformColorMix: { value: 0 },
     uShadowTextureSaturation: { value: 1 },
+    uShadowTextureBrightness: { value: 1 },
     uShadowTextureColorCorrection: { value: false },
     uShadowTextureGamma: {
       value: new THREE.Vector3().fromArray(
@@ -483,6 +491,8 @@ export function createThreeTilesRuntimeState(
     shadowSignatureDirection,
     shadowReceiverMatch,
     identityRotation,
+    cutoutUniforms,
+    cutoutTiles,
     projectorUniforms,
     shadowAppearanceUniforms,
     clayMaterialStates,

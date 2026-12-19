@@ -1,5 +1,3 @@
-import { clamp } from "@carma-commons/math";
-
 import { TILES_LOAD_POLICY } from "./tile-load-config";
 
 const MIB = 1024 ** 2;
@@ -10,18 +8,17 @@ export const TILE_MEMORY_ALLOCATION_ERROR =
 
 /**
  * Decision: TILES_COVERAGE.md#resident-cache-ceiling-policy.
- * Desktops start optimistically at 6 GiB (scaled down only when the browser
- * reports little memory); phones and tablets have hard caps that no consumer
- * budget can raise. Healthy, occupied desktop grants grow in bounded steps;
- * confirmed memory failures lower the limit for the current bundle.
+ * One fixed budget per window for all 3D tilesets together (see
+ * `resolveTilesPoolShare`). Desktops get 3 GiB, scaled down only when the
+ * browser reports little memory; phones and tablets keep their hard caps. No
+ * consumer budget raises these; confirmed memory failures lower them for the
+ * current bundle.
  */
 export const TILES_CACHE_CEILING_BYTES = {
-  configuredMaximum: 24 * GIB,
+  windowBudget: 3 * GIB,
   ios: 384 * MIB,
   mobile: 512 * MIB,
-  desktopDefault: 6 * GIB,
   desktopMinimum: 768 * MIB,
-  desktopMaximum: 6 * GIB,
   perDeviceMemoryGiB: 768 * MIB,
   floor: 128 * MIB,
 } as const;
@@ -50,8 +47,8 @@ const validDeviceMemory = (device: TilesDeviceProfile) =>
   Number.isFinite(device.deviceMemoryGiB) &&
   device.deviceMemoryGiB > 0;
 
-/** Browser memory hints are not an allocation grant. Larger desktops grow from
- * the normal seed; reported low-memory devices and explicit limits stay capped.
+/** The window budget: the hard cap every tileset of a window shares. Browser
+ * memory hints are not an allocation grant; they only lower it.
  */
 export const resolveTilesCacheMaximum = (
   device: TilesDeviceProfile,
@@ -62,12 +59,15 @@ export const resolveTilesCacheMaximum = (
     ? TILES_CACHE_CEILING_BYTES.ios
     : isMobileDevice(device)
     ? TILES_CACHE_CEILING_BYTES.mobile
-    : validDeviceMemory(device) && device.deviceMemoryGiB! < 8
-    ? Math.max(
-        TILES_CACHE_CEILING_BYTES.desktopMinimum,
-        device.deviceMemoryGiB! * TILES_CACHE_CEILING_BYTES.perDeviceMemoryGiB
+    : validDeviceMemory(device)
+    ? Math.min(
+        TILES_CACHE_CEILING_BYTES.windowBudget,
+        Math.max(
+          TILES_CACHE_CEILING_BYTES.desktopMinimum,
+          device.deviceMemoryGiB! * TILES_CACHE_CEILING_BYTES.perDeviceMemoryGiB
+        )
       )
-    : TILES_CACHE_CEILING_BYTES.configuredMaximum;
+    : TILES_CACHE_CEILING_BYTES.windowBudget;
   if (
     Number.isFinite(style?.cacheBudgetBytes) &&
     Number.isFinite(style?.cacheOverflowBytes ?? 0)
@@ -82,38 +82,20 @@ export const resolveTilesCacheMaximum = (
   return Math.max(TILES_CACHE_CEILING_BYTES.floor, Math.floor(maximum));
 };
 
-export const TILE_CACHE_GROWTH = {
-  residentFraction: 0.9,
-  step: 1.2,
-  cooldownMs: 10_000,
-} as const;
-
-/** Queued estimates never qualify as evidence that a larger grant is useful. */
-export const nextTilesCacheCeiling = (
-  input: Readonly<{
-    current: number;
-    maximum: number;
-    loadedResidentBytes: number;
-    workOutstanding: boolean;
-    healthy: boolean;
-    now: number;
-    lastGrowthAt: number;
-  }>
+/**
+ * One tileset's share of the window budget: what the other tilesets of the
+ * window do not hold. Each LRU keeps unused retention only up to a fraction
+ * of its own share, so a tileset that needs room finds it and the others
+ * shrink as it grows. The floor keeps a late tileset drawable next to a full
+ * one.
+ */
+export const resolveTilesPoolShare = (
+  input: Readonly<{ budgetBytes: number; othersCachedBytes: number }>
 ): number =>
-  input.healthy &&
-  input.workOutstanding &&
-  Number.isFinite(input.loadedResidentBytes) &&
-  input.loadedResidentBytes >=
-    input.current * TILE_CACHE_GROWTH.residentFraction &&
-  input.now - input.lastGrowthAt >= TILE_CACHE_GROWTH.cooldownMs
-    ? Math.max(
-        input.current,
-        Math.min(
-          input.maximum,
-          Math.floor(input.current * TILE_CACHE_GROWTH.step)
-        )
-      )
-    : input.current;
+  Math.max(
+    TILES_CACHE_CEILING_BYTES.floor,
+    Math.floor(input.budgetBytes - Math.max(0, input.othersCachedBytes))
+  );
 
 export const resolveTilesCacheCeiling = (
   device: TilesDeviceProfile,
@@ -121,20 +103,8 @@ export const resolveTilesCacheCeiling = (
   /** A ceiling learned from an earlier failure; only ever lowers the result. */
   learnedCeilingBytes?: number | null
 ): number => {
-  let ceiling: number;
   const hardCap = resolveTilesCacheMaximum(device);
-  if (isIosDevice(device) || isMobileDevice(device)) {
-    ceiling = hardCap;
-  } else if (validDeviceMemory(device)) {
-    ceiling = clamp(
-      device.deviceMemoryGiB! * TILES_CACHE_CEILING_BYTES.perDeviceMemoryGiB,
-      TILES_CACHE_CEILING_BYTES.desktopMinimum,
-      TILES_CACHE_CEILING_BYTES.desktopMaximum
-    );
-  } else {
-    ceiling = TILES_CACHE_CEILING_BYTES.desktopDefault;
-  }
-
+  let ceiling: number = hardCap;
   const budget = style?.cacheBudgetBytes;
   if (budget !== undefined && Number.isFinite(budget)) {
     const overflow = style?.cacheOverflowBytes ?? 0;

@@ -1,6 +1,6 @@
-import { MercatorCoordinate } from "maplibre-gl";
 import { projectTerrainTilePositions } from "@carma-mapping/engines/three/primitives/core";
 import type { TerrainTile } from "../../core/raster-dem-tile";
+import { mercatorFromLngLat } from "./mercator-math";
 import { createMercatorTerrainProjector } from "./mercator-terrain-projector";
 import type { CachedProjectedTerrainGeometry } from "./projected-terrain-cache-record";
 import type { TerrainEcefGeometryRecord } from "./terrain-ecef-geometry-cache.worker";
@@ -74,7 +74,7 @@ export const rebuildCachedNativeGeometry = (
   const positions = projectTerrainTilePositions(
     tile,
     createMercatorTerrainProjector(
-      MercatorCoordinate.fromLngLat([...record.origin], 0)
+      mercatorFromLngLat(record.origin[0], record.origin[1])
     )
   );
   return { positions, ...record.native };

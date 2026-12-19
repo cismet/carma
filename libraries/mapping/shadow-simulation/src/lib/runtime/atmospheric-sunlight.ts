@@ -80,7 +80,43 @@ export type AtmosphericObserver = Readonly<{
 export type AtmosphericSunlightOptions = Readonly<{
   useTransmittanceLut: boolean;
   useIrradianceLut: boolean;
+  /**
+   * Share of the atmosphere's colour in the direct sunlight: 1 keeps the
+   * physical tint (orange to red with a low sun), 0 turns it into neutral
+   * light of the same luminance. Absent means 1.
+   */
+  sunlightTint?: number;
 }>;
+
+// Rec. 709 luminance weights; the radiance is linear, so they apply directly.
+const LUMINANCE_R = 0.2126;
+const LUMINANCE_G = 0.7152;
+const LUMINANCE_B = 0.0722;
+
+/**
+ * Moves the direct sunlight of a sample towards neutral light of the same
+ * luminance, by `1 - tint`. Brightness (`relativeIntensity`, luminance of the
+ * radiance) and the sun's position stay as they are; only the colour fades.
+ */
+export const tintAtmosphericSunlightSample = (
+  sample: AtmosphericSunlightSample,
+  tint: number
+): AtmosphericSunlightSample => {
+  const share = Number.isFinite(tint) ? clamp(tint, 0, 1) : 1;
+  if (share === 1) return sample;
+  const { r, g, b } = sample.radiance;
+  const luminance = LUMINANCE_R * r + LUMINANCE_G * g + LUMINANCE_B * b;
+  const radiance = new THREE.Color(luminance, luminance, luminance).lerp(
+    sample.radiance,
+    share
+  );
+  const peak = Math.max(radiance.r, radiance.g, radiance.b);
+  const color =
+    peak > MIN_RADIANCE
+      ? radiance.clone().multiplyScalar(1 / peak)
+      : sample.color.clone();
+  return { ...sample, radiance, color };
+};
 
 const isFiniteVector3 = (value: THREE.Vector3) =>
   Number.isFinite(value.x) &&
@@ -666,12 +702,15 @@ export class AtmosphericSunlightEvaluator {
     options: AtmosphericSunlightOptions = DEFAULT_ATMOSPHERIC_SUNLIGHT_OPTIONS,
     skyReference?: AtmosphericSkyReference
   ): AtmosphericSunlightSample {
-    return evaluateAtmosphericSunlight(
-      instant,
-      observer,
-      options.useTransmittanceLut ? this.transmittanceTexture : null,
-      options.useIrradianceLut ? this.skyLightProbe : null,
-      skyReference
+    return tintAtmosphericSunlightSample(
+      evaluateAtmosphericSunlight(
+        instant,
+        observer,
+        options.useTransmittanceLut ? this.transmittanceTexture : null,
+        options.useIrradianceLut ? this.skyLightProbe : null,
+        skyReference
+      ),
+      options.sunlightTint ?? 1
     );
   }
 

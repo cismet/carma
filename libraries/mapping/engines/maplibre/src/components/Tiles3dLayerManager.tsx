@@ -31,6 +31,7 @@ import {
   TILESET_MIN_RESOLUTION_DEFAULT_PX,
 } from "../lib/runtime/integrations/three-tiles-runtime-config";
 import { DEFAULT_MESH_BASE_ERROR_PIXELS } from "../lib/core/mesh-error-policy";
+import { watchTilesetBuildingsShown } from "../lib/style-composition/tileset-ground-shadows";
 import { TILES_LOAD_POLICY } from "../lib/core/tile-load-config";
 import {
   TILES3D_BASEMAP,
@@ -40,6 +41,11 @@ import type {
   ThreeTilesRuntime,
   TilesetEntryHint,
 } from "../lib/runtime/integrations/three-tiles-runtime-types";
+import type { TilesetCutout } from "../lib/runtime/integrations/three-tiles-runtime-cutout";
+import {
+  isTilesetSourceFormatReadable,
+  type TilesetSourceFormat,
+} from "../lib/runtime/integrations/tileset-source-formats";
 
 /**
  * Far-plane floor for a standalone tileset whose ground could not be read from
@@ -61,8 +67,25 @@ const STANDALONE_MIN_ELEVATION_FALLBACK_METERS = -500;
 export interface Tiles3dConfig {
   renderMode: "tiles3d";
   colorCorrection?: TextureColorCorrection;
-  /** The tileset.json. */
+  /** The tileset.json, or the source a `format` reader understands. */
   tilesetUrl: string;
+  /**
+   * What `tilesetUrl` serves. Left out, 3D Tiles. `i3s` is an ArcGIS scene
+   * layer (`…/SceneServer/layers/<n>`), read by the caged I3S reader; without
+   * cage such a layer is not mounted.
+   */
+  format?: TilesetSourceFormat;
+  /**
+   * Metres added to every height by a `format` reader, to even out two data
+   * sets whose height references differ. Ignored for 3D Tiles.
+   */
+  heightOffset?: number;
+  /**
+   * Draw and pick only one side of a polygon, so two overlapping meshes meet
+   * along it (one keeps the inside, the other the outside). Changes apply
+   * without rebuilding the tileset.
+   */
+  cutout?: TilesetCutout;
   /** Idle refinement target in pixels; lower asks for more detail. */
   errorTarget?: number;
   /** Mesh quality in CSS pixels; explicit targets override profile defaults. */
@@ -91,6 +114,12 @@ export interface Tiles3dConfig {
    * Outlines always follow `outline`.
    */
   shadowBuildingStyle?: boolean;
+  /**
+   * The tileset's colours are precomputed light and shade. While shadows are
+   * on, its buildings are drawn as plain white lit clay instead, so the real
+   * sun is not added to a baked one. Same tiles, no second tileset needed.
+   */
+  bakedLighting?: boolean;
   /** 0 to 1. */
   opacity?: number;
   /**
@@ -146,6 +175,12 @@ export interface Tiles3dLayerManagerProps {
   config: Tiles3dConfig;
   /** The opacity the layer bar asked of this layer, 0 to 1. */
   layerOpacity?: number;
+  /**
+   * True once the tileset has drawn its buildings in the view and loading
+   * has settled, false when the tileset goes away again. What lets the
+   * style's baked ground shadows wait for the buildings.
+   */
+  onBuildingsShownChange?: (tilesetUrl: string, shown: boolean) => void;
 }
 
 export const resolveTiles3dErrorTarget = (
@@ -229,9 +264,12 @@ function mapIsUsable(map: unknown): boolean {
 export function Tiles3dLayerManager({
   config,
   layerOpacity,
+  onBuildingsShownChange,
 }: Tiles3dLayerManagerProps) {
   const { map } = useLibreContext();
   const runtimeRef = useRef<ThreeTilesRuntime | null>(null);
+  const onBuildingsShownChangeRef = useRef(onBuildingsShownChange);
+  onBuildingsShownChangeRef.current = onBuildingsShownChange;
   // Whether the terrain demand has been answered for this mount, see below.
   const terrainSettledRef = useRef(false);
   // Read while building a layer, which happens outside the effects that follow
@@ -253,6 +291,13 @@ export function Tiles3dLayerManager({
   // drop the tile cache.
   useEffect(() => {
     if (!map || !config.tilesetUrl || !mapIsUsable(map)) return;
+    if (!isTilesetSourceFormatReadable(config.format)) {
+      console.warn("[tiles3d] no reader for tileset format, not mounted", {
+        tilesetUrl: config.tilesetUrl,
+        format: config.format,
+      });
+      return;
+    }
 
     const initialConfig = configRef.current;
     console.debug("[tiles3d-debug] manager mount", {
@@ -297,11 +342,15 @@ export function Tiles3dLayerManager({
           diagnostics: initialConfig.diagnostics,
           entry: initialConfig.entry,
           hierarchyCache: initialConfig.hierarchyCache,
+          sourceFormat: config.format,
+          sourceHeightOffset: initialConfig.heightOffset,
+          cutout: initialConfig.cutout,
           persistBaseTiles:
             initialConfig.persistBaseTiles ?? initialConfig.providesTerrain,
           persistCacheCeiling: true,
           colorCorrection: initialConfig.colorCorrection,
           shadowBuildingStyle: initialConfig.shadowBuildingStyle,
+          bakedLighting: initialConfig.bakedLighting,
           onContentChanged: (changedBounds, changedRoots) =>
             notifySharedThreeSceneContentChanged(map, {
               bounds: changedBounds,
@@ -346,6 +395,20 @@ export function Tiles3dLayerManager({
       const releaseStandaloneTerrain = standalone
         ? claimStandaloneTerrain(map, runtimeId)
         : null;
+      let buildingsShown = false;
+      const stopWatchingBuildings = watchTilesetBuildingsShown({
+        isDrawn: () => runtime.scene.isMainViewReady(),
+        isSettled: () =>
+          !map.isMoving() && runtime.loading.getRequestDemand() === 0,
+        subscribe: (check) => {
+          map.on(MAPLIBRE_EVENT.RENDER, check);
+          return () => map.off(MAPLIBRE_EVENT.RENDER, check);
+        },
+        onShown: () => {
+          buildingsShown = true;
+          onBuildingsShownChangeRef.current?.(config.tilesetUrl, true);
+        },
+      });
       // Without MapLibre terrain the far plane sits one percent of the camera
       // distance below elevation zero, and this tileset's ground is anchored
       // at the DEM height of the layer origin: valleys below that plane were
@@ -372,6 +435,9 @@ export function Tiles3dLayerManager({
       }
       teardown = () => {
         runtimeRef.current = null;
+        stopWatchingBuildings();
+        if (buildingsShown)
+          onBuildingsShownChangeRef.current?.(config.tilesetUrl, false);
         unregisterPickTarget();
         unregisterTiles3dRuntimeHandle(map, runtimeId);
         if (minElevation !== null) {
@@ -385,10 +451,12 @@ export function Tiles3dLayerManager({
         }
         releaseStandaloneTerrain?.();
         remove3dPresence(map, runtimeId);
-        unregisterRuntime();
         if (lease.layer.hasRuntime(runtime.scene.id)) {
           lease.layer.removeRuntime(runtime.scene.id);
         }
+        // Unregistering notifies content listeners; they read the shared
+        // layer's runtimes too, so it has to be out of the layer by then.
+        unregisterRuntime();
       };
     };
     if (standalone) {
@@ -428,7 +496,14 @@ export function Tiles3dLayerManager({
       teardown?.();
       lease.release();
     };
-  }, [map, config.tilesetUrl, config.providesTerrain, resolved.basemap]);
+  }, [
+    map,
+    config.tilesetUrl,
+    config.format,
+    config.heightOffset,
+    config.providesTerrain,
+    resolved.basemap,
+  ]);
 
   // Terrain is only ever switched on here, never off again: the way back
   // belongs to the terrain control, and so does the setting it persists.
@@ -497,6 +572,17 @@ export function Tiles3dLayerManager({
   useEffect(() => {
     runtimeRef.current?.appearance.setOutlineVisible(config.outline ?? true);
   }, [config.outline]);
+
+  const cutoutUrl = config.cutout?.url;
+  const cutoutKeep = config.cutout?.keep;
+  const cutoutOverlap = config.cutout?.overlap;
+  useEffect(() => {
+    runtimeRef.current?.appearance.setCutout(
+      cutoutUrl && cutoutKeep
+        ? { url: cutoutUrl, keep: cutoutKeep, overlap: cutoutOverlap }
+        : null
+    );
+  }, [cutoutUrl, cutoutKeep, cutoutOverlap]);
 
   useEffect(() => {
     runtimeRef.current?.appearance.setOutlineStyle({

@@ -169,6 +169,8 @@ export type ShadowSimulationScene = {
   updateMapStyleElevationVisibility: (lines: boolean, labels: boolean) => void;
   updateSunDebugVectorVisibility: (visible: boolean) => void;
   updateAtmosphericLutUsage: (options: AtmosphericSunlightOptions) => void;
+  /** Share of the atmosphere's colour in the sunlight, 0..1 (1 = physical). */
+  updateSunlightTint: (tint: number) => void;
   dispose: () => void;
 };
 
@@ -188,6 +190,15 @@ export const buildShadowSimulationScene = (
     configuredShadowAreaMeters ?? FALLBACK_SHADOW_AREA_METERS;
   const previousLight = map.getLight();
   let mapStyleContentVisible = true;
+  // While a new DEM ground loads, the view stays as it was: MapLibre keeps
+  // drawing the map, the buildings keep their own look, and the ground is
+  // held out of the picture. Its first cut switches everything in one frame
+  // (presentShadowGround). A mesh that supplies the ground needs no wait.
+  let groundPresentationHeld =
+    Boolean(initialTerrain) &&
+    !getSharedThreeSceneRuntimes(map).some(
+      (runtime) => runtime.providesTerrain === true
+    );
   // A mesh that supplies the terrain carries its own texture: the basemap
   // pass then only contributes draped labels. Bare raster-DEM terrain, or no
   // terrain-providing content at all, keeps the opaque basemap drape.
@@ -208,7 +219,8 @@ export const buildShadowSimulationScene = (
     mapLibreTerrain ?? NRW_DGM1_DHHN2016_TERRARIUM_TERRAIN,
     () => mapStyleContentVisible,
     getMapStyleDrapeMode,
-    mobileBaseline ? SHADOW_TERRAIN_QUALITY.STANDARD : terrainQuality
+    mobileBaseline ? SHADOW_TERRAIN_QUALITY.STANDARD : terrainQuality,
+    () => !groundPresentationHeld
   );
   const syncMeshLabelStyle = () => {
     sceneLease.setMeshLabelStyle(
@@ -221,6 +233,7 @@ export const buildShadowSimulationScene = (
     uniformColor: null,
     uniformColorMix: 0,
     textureSaturation: 1,
+    textureBrightness: 1,
     textureColorCorrection: true,
   };
   let latestShadowIntensity = 1;
@@ -262,7 +275,7 @@ export const buildShadowSimulationScene = (
     restoreMapLibreStyleLayers ??= suppressMapLibreRegularStyleLayers(map);
   };
   const sceneLease = acquireSharedThreeScene(map, {
-    mapStylePresentation: true,
+    mapStylePresentation: !groundPresentationHeld,
   });
   /**
    * Sun and sky are evaluated at the shared scene's local frame, the ellipsoid
@@ -313,6 +326,7 @@ export const buildShadowSimulationScene = (
       maximumLevel,
       maxSelectionTiles,
       requestConcurrency,
+      minimumWorkerConcurrency,
       maxCacheBytes,
       maxCachedMeshes,
       maxCachedMeshBytes,
@@ -342,6 +356,7 @@ export const buildShadowSimulationScene = (
         maximumLevel,
         maxSelectionTiles,
         requestConcurrency,
+        minimumWorkerConcurrency,
         maxCacheBytes,
         maxCachedMeshes,
         maxCachedMeshBytes,
@@ -393,7 +408,14 @@ export const buildShadowSimulationScene = (
     ? null
     : buildTerrainRuntime();
   let initialTerrainStageReady = terrainRuntime === null;
-  if (terrainRuntime) sceneLease.layer.addRuntime(terrainRuntime);
+  if (terrainRuntime) {
+    sceneLease.layer.setRuntimePresentationHeld?.(terrainRuntime.id, true);
+    sceneLease.layer.addRuntime(terrainRuntime);
+  } else if (groundPresentationHeld) {
+    groundPresentationHeld = false;
+    sceneLease.setMapStylePresentation(true);
+    releaseMapLibreTerrain.refresh();
+  }
   // Light, sun vector and shadow pages live in the layer's local-frame group,
   // like the ECEF tilesets they light, and are expressed in the frame's
   // reference fit. A local-frame refit moves that group alone: tiles, light,
@@ -408,6 +430,8 @@ export const buildShadowSimulationScene = (
     initialShadowAreaMeters,
     terrainColor
   );
+  // The sky is a full-screen pass: shown early, it would cover the map.
+  sharedBinding.atmosphericSky.setHeld(groundPresentationHeld);
   const atmosphereCameraPosition = new THREE.Vector3();
   let shadowStateEpoch = 0;
   let shadowVisualEpoch = 0;
@@ -1712,9 +1736,33 @@ export const buildShadowSimulationScene = (
   map.on(MAPLIBRE_EVENT.MOVE, handleMove);
   map.on(MAPLIBRE_EVENT.MOVE_END, handleMoveEnd);
   map.on(MAPLIBRE_EVENT.RESIZE, handleResize);
+  /**
+   * The switch: the held ground with the map painted onto it, the relit
+   * buildings and the map's own relief going away, all in the same frame.
+   */
+  const presentShadowGround = () => {
+    if (disposed || !groundPresentationHeld) return;
+    groundPresentationHeld = false;
+    if (terrainRuntime) {
+      sceneLease.layer.setRuntimePresentationHeld?.(terrainRuntime.id, false);
+    }
+    sharedBinding.atmosphericSky.setHeld(false);
+    sceneLease.setMapStylePresentation(true);
+    releaseMapLibreTerrain.refresh();
+    for (const runtime of getSharedThreeSceneRuntimes(map)) {
+      runtime.setShadowSimulationStyle?.(latestBuildingAppearance);
+    }
+    invalidateShadowPresentation();
+    sharedBinding.controller.invalidate();
+    sharedBinding.dirty = true;
+    map.triggerRepaint();
+  };
   const watchTerrainRuntime = (runtime: NonNullable<typeof terrainRuntime>) => {
     void runtime.ready.then((loaded) => {
-      if (!loaded || disposed || terrainRuntime !== runtime) return;
+      if (disposed || terrainRuntime !== runtime) return;
+      // A first cut that failed ends the wait too; shadows must not hang.
+      presentShadowGround();
+      if (!loaded) return;
       initialTerrainStageReady = true;
       refreshSharedShadowCoverage();
       map.triggerRepaint();
@@ -1753,6 +1801,7 @@ export const buildShadowSimulationScene = (
       }
       cachedElevationRange = null;
       coverageNeedsCameraReevaluation = true;
+      presentShadowGround();
       return;
     }
     if (terrainRuntime) return;
@@ -1764,6 +1813,9 @@ export const buildShadowSimulationScene = (
     terrainRuntime = runtime;
     runtime.setMaterialColor(`#${terrainColor.getHexString()}`);
     runtime.setShadowView(appliedRuntimeShadowView);
+    groundPresentationHeld = true;
+    sharedBinding.atmosphericSky.setHeld(true);
+    sceneLease.layer.setRuntimePresentationHeld?.(runtime.id, true);
     sceneLease.layer.addRuntime(runtime);
     watchTerrainRuntime(runtime);
     cachedElevationRange = null;
@@ -1839,7 +1891,10 @@ export const buildShadowSimulationScene = (
           meshCacheBudgets.set(runtime, latestMeshCacheBudget);
         }
       }
-      runtime.setShadowSimulationStyle?.(latestBuildingAppearance);
+      // Held: the building keeps its look until presentShadowGround.
+      if (!groundPresentationHeld) {
+        runtime.setShadowSimulationStyle?.(latestBuildingAppearance);
+      }
       if (!preparedShadowRuntimes.has(runtime)) {
         // Enabling shadows replaces preloaded unlit materials. Prepare the
         // replacements before their first draw, without waiting for an arrival.
@@ -2084,6 +2139,8 @@ export const buildShadowSimulationScene = (
           (appearance.uniformColorMix ?? 1) &&
         (latestBuildingAppearance.textureSaturation ?? 1) ===
           (appearance.textureSaturation ?? 1) &&
+        (latestBuildingAppearance.textureBrightness ?? 1) ===
+          (appearance.textureBrightness ?? 1) &&
         (latestBuildingAppearance.textureColorCorrection ?? false) ===
           (appearance.textureColorCorrection ?? false)
       ) {
@@ -2096,7 +2153,9 @@ export const buildShadowSimulationScene = (
         bridge.updateBuildingAppearance(appearance);
       }
       for (const runtime of getSharedThreeSceneRuntimes(map)) {
-        runtime.setShadowSimulationStyle?.(appearance);
+        if (!groundPresentationHeld) {
+          runtime.setShadowSimulationStyle?.(appearance);
+        }
       }
       makeSceneMeshesShadeable(
         sceneLease.layer.getScene(),
@@ -2271,11 +2330,31 @@ export const buildShadowSimulationScene = (
         return;
       }
       invalidateShadowPresentation();
-      atmosphericSunlightOptions = options;
+      atmosphericSunlightOptions = {
+        ...atmosphericSunlightOptions,
+        ...options,
+      };
       latestAtmosphericSunlight = null;
       if (latestSolarPosition) {
         evaluateAtmosphericSunlightForMap(latestSolarPosition);
         invalidateShadowMap();
+      }
+      map.triggerRepaint();
+    },
+    updateSunlightTint(tint) {
+      const nextTint = Number.isFinite(tint) ? clamp(tint, 0, 1) : 1;
+      if ((atmosphericSunlightOptions.sunlightTint ?? 1) === nextTint) return;
+      // Only the light colour changes: the depth pages stay valid, the page
+      // revisions pick up the new light colour on their own.
+      invalidateShadowPresentation();
+      atmosphericSunlightOptions = {
+        ...atmosphericSunlightOptions,
+        sunlightTint: nextTint,
+      };
+      latestAtmosphericSunlight = null;
+      if (latestSolarPosition) {
+        const sample = evaluateAtmosphericSunlightForMap(latestSolarPosition);
+        if (sample) mapLibreLight.apply(sample);
       }
       map.triggerRepaint();
     },

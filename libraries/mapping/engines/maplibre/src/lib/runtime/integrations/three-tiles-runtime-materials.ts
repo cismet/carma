@@ -21,6 +21,9 @@ import {
   TILE_OUTLINE_FLAG,
 } from "./three-tiles-runtime-vendor";
 
+/** Clay of a baked-lighting tileset under the sun: plain white, lit. */
+const BAKED_LIGHTING_CLAY_COLOR = new THREE.Color(0xffffff);
+
 /** Owns per-material substitutions, restoration, and render flags. */
 export function createThreeTilesMaterialManagement(
   runtimeState: Pick<
@@ -51,6 +54,11 @@ export function createThreeTilesMaterialManagement(
     | "patchMaterialForProjection"
   >
 ) {
+  // Baked light and shade give way to the real sun while shadows are on.
+  const usesBakedLightingClay = () =>
+    runtimeState.options.bakedLighting === true &&
+    runtimeState.shadowSimulationStyle !== null &&
+    !runtimeState.whiteShading;
   const buildClayMaterial: ThreeTilesRuntimeServices["buildClayMaterial"] = (
     source: THREE.Material
   ) => {
@@ -59,6 +67,8 @@ export function createThreeTilesMaterialManagement(
         runtimeState.options.shadowBuildingStyle &&
         runtimeState.shadowSimulationStyle?.uniformColor
           ? runtimeState.shadowClayColor
+          : usesBakedLightingClay()
+          ? BAKED_LIGHTING_CLAY_COLOR
           : runtimeState.clayColor,
       roughness: runtimeState.clayRoughness,
       metalness: runtimeState.clayMetalness,
@@ -303,8 +313,7 @@ export function createThreeTilesMaterialManagement(
       };
       // The tiles renderer disposes a tile's materials when it unloads it,
       // and a clay or lit swap disposes the generated ones it replaces.
-      for (const source of sources)
-        source.addEventListener("dispose", release);
+      for (const source of sources) source.addEventListener("dispose", release);
       prepass = { twin, sources, release };
       depthPrepasses.set(mesh, prepass);
     }
@@ -342,8 +351,10 @@ export function createThreeTilesMaterialManagement(
     const appearance = runtimeState.options.shadowBuildingStyle
       ? runtimeState.shadowSimulationStyle
       : null;
-    const useClayShading = runtimeState.whiteShading;
-    const effectiveClayColor = runtimeState.clayColor;
+    const useClayShading = runtimeState.whiteShading || usesBakedLightingClay();
+    const effectiveClayColor = usesBakedLightingClay()
+      ? BAKED_LIGHTING_CLAY_COLOR
+      : runtimeState.clayColor;
     runtimeState.shadowAppearanceUniforms.uShadowUniformColorMix.value =
       appearance?.uniformColor
         ? clamp(appearance.uniformColorMix ?? 1, 0, 1)
@@ -365,6 +376,13 @@ export function createThreeTilesMaterialManagement(
       );
     runtimeState.shadowAppearanceUniforms.uShadowTextureColorCorrection.value =
       correctionEnabled;
+    // Not behind the style opt-in: the lit swap that darkens unlit photo
+    // textures is not either, so its counterweight follows shadow mode.
+    const brightness = runtimeState.shadowSimulationStyle?.textureBrightness;
+    runtimeState.shadowAppearanceUniforms.uShadowTextureBrightness.value =
+      brightness !== undefined && Number.isFinite(brightness)
+        ? Math.max(brightness, 0)
+        : 1;
     const forceOpaque = appearance?.fullOpacity === true;
     const translucent = runtimeState.opacity < 0.999;
     root.traverse((object) => {

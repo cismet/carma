@@ -1,5 +1,4 @@
 import { prepareCachedEqualLevelTerrainShell } from "./terrain-edge-topology-cache";
-import { MercatorCoordinate } from "maplibre-gl";
 import { BufferAttribute, BufferGeometry } from "three";
 import { partitionNoDataTerrainGeometry } from "./terrain-no-data";
 import {
@@ -315,9 +314,7 @@ export const executeTerrainWorkerTask = async (
   }
   const geometry = createProjectedTerrainTileGeometry({
     tile: task.tile,
-    projectToWorld: createMercatorTerrainProjector(
-      new MercatorCoordinate(task.origin.x, task.origin.y, task.origin.z)
-    ),
+    projectToWorld: createMercatorTerrainProjector(task.origin),
   });
   return {
     kind: TERRAIN_WORKER_TASK_KIND.PROJECT,

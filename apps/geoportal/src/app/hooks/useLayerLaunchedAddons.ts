@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useSelector } from "react-redux";
 import { createSelector } from "@reduxjs/toolkit";
 
 import {
   getLayerLaunchedAddons,
+  keepUnchangedLaunchedEntries,
   withLayerLaunchedAddons,
   type AddonEntry,
 } from "@carma-mapping/addons";
@@ -34,12 +35,19 @@ const getLaunchedAddonsKey = createSelector(
 /**
  * The route's addons with the engines a layer in the stack launches, e.g. the
  * Schwebebahn a dropped-in style declares in its metadata.
+ *
+ * The key covers all launched entries, so a style that launches a time slider
+ * changes it too. Each entry whose content stayed the same keeps its object,
+ * so the Schwebebahn does not read its config as new and rebuild its fleet.
  */
 export const useLayerLaunchedAddons = (addons?: AddonEntry[]) => {
   const launchedKey = useSelector(getLaunchedAddonsKey);
-  return useMemo(
-    () =>
-      withLayerLaunchedAddons(addons, JSON.parse(launchedKey) as AddonEntry[]),
-    [addons, launchedKey]
-  );
+  const launched = useRef<AddonEntry[]>([]);
+  return useMemo(() => {
+    launched.current = keepUnchangedLaunchedEntries(
+      launched.current,
+      JSON.parse(launchedKey) as AddonEntry[]
+    );
+    return withLayerLaunchedAddons(addons, launched.current);
+  }, [addons, launchedKey]);
 };

@@ -11,9 +11,23 @@ export type {
   CarmaMapLibreFeatureProperties,
 } from "./lib/contracts/maplibre-style.d";
 export { useMapLoadingProgress } from "./lib/runtime/hooks/use-map-loading-progress";
+export { useMapLoadingPhasesPending } from "./lib/runtime/hooks/use-map-loading-phases-pending";
+export {
+  MAP_LOADING_PHASE,
+  type MapLoadingPhase,
+} from "./lib/core/map-loading-progress";
 
 // Components
 export { LibreMap } from "./components/LibreMap";
+export {
+  registerTilesetSourceFormat,
+  isTilesetSourceFormatReadable,
+  type TilesetSourceFormat,
+  type TilesetSourcePlugin,
+  type TilesetSourcePluginContext,
+  type TilesetSourcePluginFactory,
+} from "./lib/runtime/integrations/tileset-source-formats";
+export type { TilesetCutout } from "./lib/runtime/integrations/three-tiles-runtime-cutout";
 export type {
   LibreMapProps,
   GeoJsonData,
@@ -37,9 +51,12 @@ export {
   useMapLayers,
 } from "./utils/mapLayers";
 export {
+  getMapThreeColorField,
   getMapThreeRuntimeParams,
   publishMapThreeRuntimeParams,
+  setMapThreeColorField,
   subscribeMapThreeRuntimeParams,
+  useMapThreeColorField,
   useMapThreeRuntimeParams,
   type ThreeRuntimeParams,
 } from "./utils/mapThreeParams";
@@ -270,6 +287,7 @@ export { ThreeLayerManager } from "./components/ThreeLayerManager";
 export { getGenericThreeLayers as get3dLayers } from "./lib/runtime/integrations/generic-three-layer-registry";
 export {
   add3dPresence,
+  get3dLayerIds,
   has3dLayers,
   remove3dPresence,
 } from "./utils/threeDPresence";
@@ -341,12 +359,19 @@ export {
 } from "./lib/runtime/integrations/shared-three-scene-camera-preview";
 export {
   acquireSharedThreeScene,
+  getSharedThreeSceneLayer,
   getSharedThreeSceneLayerRuntimes,
 } from "./lib/runtime/integrations/shared-three-scene-registry";
+export {
+  getSharedThreeSurfaceRuntimes,
+  isSharedThreeSurfaceLoading,
+  pickSharedThreeSurfaceAltitude,
+} from "./lib/runtime/integrations/shared-three-surface-height";
 export { createMapViewSyncGroup } from "./lib/runtime/integrations/map-view-sync";
 export {
   TERRAIN_MAP_STYLE,
   isTerrainShadingStyleLayer,
+  markBakedLightingStyle,
   prepareTerrainDrapeStyle,
 } from "./lib/core/terrain-map-style";
 export {
@@ -413,6 +438,11 @@ export {
   getMapLibreLayerOpacityProperties,
   isMapStyleContourLineLayer,
   MAPLIBRE_TERRAIN_MESH_BASE_OPACITY,
+  MESH_LINE_METADATA_KEY,
+  MESH_WALL_HEIGHT_METADATA_KEY,
+  MESH_WALL_THICKNESS_METADATA_KEY,
+  MESH_WALL_WIDTH_METADATA_KEY,
+  type MeshLineMode,
   suppressMapLibreRegularStyleLayers,
 } from "./lib/runtime/integrations/map-style-layer-suppression";
 

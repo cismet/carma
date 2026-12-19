@@ -205,6 +205,8 @@ export interface ThreeTilesRuntimeServices {
   handleTilesLoadEnd: () => void;
   syncProjector: () => void;
   applyCacheBudget: () => void;
+  /** Shares the window's 3D tile budget from now until disposal. */
+  joinWindowPool: () => void;
   reapplyCacheBoundsIfDrifted: () => void;
   sampleMemoryPressure: () => void;
   handleContextLost: () => void;
@@ -243,6 +245,7 @@ export interface ThreeTilesRuntimeServices {
       uniformColor: string | null;
       uniformColorMix?: number;
       textureSaturation?: number;
+      textureBrightness?: number;
       textureColorCorrection?: boolean;
     }> | null
   ) => void;

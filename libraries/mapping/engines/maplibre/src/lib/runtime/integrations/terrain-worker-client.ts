@@ -27,6 +27,8 @@ type Slot = {
 const slots: Slot[] = [];
 const queue: Job[] = [];
 let scaling: ReturnType<typeof createTerrainWorkerScaling> | undefined;
+/** Minimum pool sizes held by visible terrain consumers. */
+const workerFloors = new Map<symbol, number>();
 let pumping = false;
 let disposalError: Error | undefined;
 let dispatchYieldTimer: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +106,35 @@ export const disposeTerrainWorkerPool = () => {
   }
 };
 
+// A held floor overrides the throughput controller only upwards and only for
+// a visible page, bounded by the controller's probe limit (one hardware thread
+// stays free). Above the floor the pool cannot be measured, because the
+// controller compares saturated windows at its own concurrency.
+const resolvePoolSize = (
+  monitor: ReturnType<typeof createTerrainWorkerScaling>
+): number => {
+  const hidden = typeof document !== "undefined" && document.hidden;
+  if (hidden || workerFloors.size === 0) return monitor.concurrency;
+  const floor = Math.min(
+    Math.max(...workerFloors.values()),
+    monitor.state.maximum
+  );
+  return Math.max(monitor.concurrency, floor);
+};
+
+/**
+ * Keep at least `count` terrain workers while held. On tablets the controller
+ * starts at two workers and drops back to them on every late main-thread tick,
+ * while each shadow ground piece needs about 185 ms of worker time.
+ */
+export const holdTerrainWorkerFloor = (count: number): (() => void) => {
+  const key = Symbol("terrain-worker-floor");
+  workerFloors.set(key, Math.max(1, Math.floor(count)));
+  return () => {
+    if (workerFloors.delete(key)) pump();
+  };
+};
+
 const pump = () => {
   if (pumping || disposalError || dispatchYieldTimer !== undefined) return;
   pumping = true;
@@ -111,8 +142,9 @@ const pump = () => {
   const batchStartedAt = performance.now();
   try {
     scaling ??= createTerrainWorkerScaling(() => pump());
+    const poolSize = resolvePoolSize(scaling);
     for (const slot of [...slots]) {
-      if (slots.length > scaling.concurrency && !slot.job) removeSlot(slot);
+      if (slots.length > poolSize && !slot.job) removeSlot(slot);
     }
     while (queue.length) {
       let next = queue[0];
@@ -122,7 +154,7 @@ const pump = () => {
         continue;
       }
       const running = slots.filter((candidate) => candidate.job);
-      if (running.length >= scaling.concurrency) {
+      if (running.length >= poolSize) {
         const foregroundIndex = queue.findIndex(
           (job) => !isOptionalCacheTask(job.task)
         );
@@ -155,7 +187,7 @@ const pump = () => {
         queue.unshift(next);
       }
       let slot = slots.find((candidate) => !candidate.job);
-      if (!slot && slots.length < scaling.concurrency) {
+      if (!slot && slots.length < poolSize) {
         try {
           slot = {
             worker: new Worker(

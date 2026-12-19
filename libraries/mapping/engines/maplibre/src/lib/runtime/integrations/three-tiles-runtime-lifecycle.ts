@@ -26,6 +26,7 @@ import {
   type ThreeTilesFrameState,
 } from "./three-tiles-runtime-frame";
 import type { RuntimeLruCache, RuntimeTile } from "./three-tiles-runtime-types";
+import { publishShadowCasterLoading } from "./three-tiles-runtime-caster-loading";
 
 /** lifecycle responsibility of the shared 3D Tiles runtime. */
 export function createThreeTilesLifecycle(
@@ -42,6 +43,7 @@ export function createThreeTilesLifecycle(
     | "lastProgressAt"
     | "tiles"
     | "bytesPredictor"
+    | "cutoutTiles"
     | "ceilingBytes"
     | "loadedResidentBytes"
     | "payloadAwareConcurrency"
@@ -72,6 +74,7 @@ export function createThreeTilesLifecycle(
     | "materialRevision"
     | "meshAuditTimer"
     | "map"
+    | "layerId"
     | "motionCoverageTimer"
     | "meshDemandSweepPending"
     | "viewQualityAuditPasses"
@@ -159,6 +162,7 @@ export function createThreeTilesLifecycle(
     | "handleWireBytes"
     | "syncTileDebugOverlay"
     | "applyCacheBudget"
+    | "joinWindowPool"
     | "getTileCameraDemand"
     | "getTileRequestPriority"
     | "isTileNeededForMeshCoverage"
@@ -458,6 +462,8 @@ export function createThreeTilesLifecycle(
     runtimeState.orientationGroup.visible = visible;
     dependencies.notifyRequestStateChange();
     if (!visible) {
+      // A hidden tileset casts nothing, so its casters are not awaited.
+      publishShadowCasterLoading(runtimeState, 1, false);
       motionPrefetch.clear();
       clearCascadeTick();
       dependencies.clearErrorTargetTimer();

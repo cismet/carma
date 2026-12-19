@@ -43,10 +43,12 @@ import {
 import { TilesetDeferredMaterialsPlugin } from "./tileset-deferred-materials-plugin";
 import { TilesetHierarchyPlugin } from "./tileset-hierarchy-plugin";
 import { TilesetMercatorProjectionPlugin } from "./tileset-mercator-projection-plugin";
+import { getTilesetSourceReader } from "./tileset-source-formats";
 
 export type ThreeTilesRuntimeAttachmentState = Pick<
   ThreeTilesRuntimeState,
   | "bytesPredictor"
+  | "cutoutTiles"
   | "ceilingBytes"
   | "loadedResidentBytes"
   | "cameraSet"
@@ -63,6 +65,7 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
   | "mainViewProjectionChanged"
   | "mainViewSourceTiles"
   | "map"
+  | "layerId"
   | "memoryAdmissionPaused"
   | "memoryErrorTarget"
   | "loadingPaused"
@@ -113,6 +116,7 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
 export type ThreeTilesRuntimeAttachmentDependencies = Pick<
   ThreeTilesRuntimeServices,
   | "applyCacheBudget"
+  | "joinWindowPool"
   | "applyMaterialFlags"
   | "applyRequestConcurrency"
   | "applyTileDeferral"
@@ -270,10 +274,19 @@ export function createThreeTilesRuntimeAttachment(
           notifyTileResponse(runtimeState.tiles, { url, decodedBytes });
       },
     });
-    baseCache = registerMeshBaseCache(runtimeState, (url, options) =>
-      sourceFetch.fetchData(url, options)
+    // A tileset in another format is presented as 3D Tiles by its reader,
+    // which answers the root URL itself. The hierarchy cache and the persisted
+    // base both fetch that URL as tileset JSON on their own, past the reader.
+    const sourceReader = getTilesetSourceReader(
+      runtimeState.options.sourceFormat
     );
+    baseCache = sourceReader
+      ? null
+      : registerMeshBaseCache(runtimeState, (url, options) =>
+          sourceFetch.fetchData(url, options)
+        );
     if (
+      !sourceReader &&
       runtimeState.options.hierarchyCache !== false &&
       typeof Worker !== "undefined"
     ) {
@@ -295,6 +308,36 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.dracoLoader.setDecoderPath(
       "https://www.gstatic.com/draco/versioned/decoders/1.5.6/"
     );
+    if (sourceReader) {
+      const dracoLoader = runtimeState.dracoLoader;
+      runtimeState.tiles.registerPlugin(
+        sourceReader({
+          url: runtimeState.tilesetUrl,
+          decodeDraco: (buffer) =>
+            new Promise((resolve, reject) => {
+              dracoLoader.parse(
+                buffer,
+                (geometry) => {
+                  const uv = geometry.getAttribute("uv");
+                  resolve({
+                    position: geometry.getAttribute("position")
+                      .array as Float32Array,
+                    uv: uv ? (uv.array as Float32Array) : undefined,
+                    index: geometry.index?.array as
+                      | Uint16Array
+                      | Uint32Array
+                      | undefined,
+                  });
+                  geometry.dispose();
+                },
+                reject
+              );
+            }),
+          fetch: (url, init) => sourceFetch.fetchData(url, init ?? {}),
+          heightOffset: runtimeState.options.sourceHeightOffset,
+        })
+      );
+    }
     runtimeState.tiles.registerPlugin(
       new GLTFExtensionsPlugin({
         dracoLoader: runtimeState.dracoLoader,
@@ -333,6 +376,7 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.tiles.processNodeQueue.maxJobs = 4;
     // 1,000 nodes delayed input/publication; 64 advances the cut between frames.
     runtimeState.tiles.maxTilesProcessed = 64;
+    dependencies.joinWindowPool();
     dependencies.applyCacheBudget();
     runtimeState.effectiveErrorTarget =
       dependencies.initialEffectiveErrorTarget();

@@ -1,18 +1,15 @@
-import { useMemo, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useMemo, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 
 import {
-  applyAddonOverrides,
   conditionRouteOf,
   isShownByCondition,
-  resolveAddonEntries,
   useAddonState,
   useMeasurement3dRuntimeServices,
-  usePersistedAddonOverrides,
-  useRouteAddons,
 } from "@carma-mapping/addons";
 import type { LibreLayer } from "@carma-mapping/core";
+import { markBakedLightingStyle } from "@carma-mapping/engines/maplibre";
 
 import { geoportalBackgroundToLibreLayers } from "../../components/GeoportalMap/geoportalBackgroundToLibreLayers";
 import {
@@ -20,24 +17,42 @@ import {
   isAppOwnedLayer,
   layerIsStandaloneMesh,
 } from "../../components/GeoportalMap/geoportalLayersToLibreLayers";
-import { backgroundConfig } from "../../config/backgroundConfig";
-import { getBackgroundLayer, getLayers } from "../../store/slices/mapping";
+import {
+  backgroundConfig,
+  findBackgroundCategory,
+  getLibre3dOption,
+  toBackgroundLayer,
+} from "../../config/backgroundConfig";
+import {
+  getBackground3dMainOpacity,
+  getBackground3dOpacityByCategory,
+  getBackgroundLayer,
+  getLayers,
+  getSelected3dByCategory,
+} from "../../store/slices/mapping";
+import {
+  getLibre3d,
+  getLibre3dHold2dBase,
+  getLibre3dTransition,
+  setLibre3dHold2dBase,
+} from "../../store/slices/ui";
+import { handover2dBaseId, handoverCoverLayer } from "./libre3dBaseHandover";
+import { resolveBackground3dOpacity } from "./useBackground3dOpacity";
 
 export const useLibreLayers = (): LibreLayer[] => {
+  const dispatch = useDispatch();
   const geoportalLayers = useSelector(getLayers);
   const backgroundLayer = useSelector(getBackgroundLayer);
+  const libre3d = useSelector(getLibre3d);
+  const libre3dTransition = useSelector(getLibre3dTransition);
+  const hold2dBase = useSelector(getLibre3dHold2dBase);
+  const selected3dByCategory = useSelector(getSelected3dByCategory);
+  const background3dOpacityByCategory = useSelector(
+    getBackground3dOpacityByCategory
+  );
+  const background3dMainOpacity = useSelector(getBackground3dMainOpacity);
   const { namedLayers } = backgroundConfig;
   const [shadowState] = useAddonState("shadowSimulation");
-  const routeAddons = useRouteAddons();
-  const [addonOverrides] = usePersistedAddonOverrides();
-  const mapStyle3dActive = useMemo(
-    () =>
-      applyAddonOverrides(
-        resolveAddonEntries(routeAddons),
-        addonOverrides
-      ).some(({ kind }) => kind === "mapStyle3d"),
-    [routeAddons, addonOverrides]
-  );
   const { pathname, search } = useLocation();
   // Saved 3D measurement sets leave the flat map only while the 3D
   // measurement runtime draws them (a mesh is drawn); without it their flat
@@ -65,40 +80,120 @@ export const useLibreLayers = (): LibreLayer[] => {
     );
     const standaloneMeshOnly =
       userLayers.length > 0 && userLayers.every(layerIsStandaloneMesh);
-    return [
-      ...geoportalBackgroundToLibreLayers(backgroundLayer, namedLayers, {
+    // while leaving, the 3D styles and their base map stay so the camera
+    // stays free until it is flat
+    const category3d =
+      (libre3d || libre3dTransition) && backgroundLayer
+        ? findBackgroundCategory(backgroundLayer.id)
+        : undefined;
+    const option3d = getLibre3dOption(
+      category3d,
+      selected3dByCategory[backgroundLayer.id]
+    );
+    const styles3d =
+      (shadowState?.enabled === true && option3d?.shadowStyles) ||
+      option3d?.styles;
+    const opacity3d = option3d
+      ? resolveBackground3dOpacity(
+          option3d,
+          background3dOpacityByCategory[backgroundLayer.id],
+          background3dMainOpacity
+        )
+      : undefined;
+    const main3d = opacity3d?.main ?? 1;
+    const toLibre = (layer: typeof backgroundLayer) =>
+      geoportalBackgroundToLibreLayers(layer, namedLayers, {
         shadowTerrainActive: shadowState?.enabled === true,
-        mapStyle3dActive,
-        vectorBaseOverride:
-          mapStyle3dActive &&
-          shadowState?.enabled === true &&
-          shadowState?.overrideBaseMapWithVectorStyle === true,
         standaloneMeshOnly,
-      }),
-      ...geoportalLayersToLibreLayers(drawnLayers, {
-        skip3dMeasurementSets: measurement3dDrawsSavedSets,
-      }),
+      });
+    // 3D has base maps of its own, and the 2D one is never seen under the 3D
+    // styles
+    const base3d = option3d?.base && {
+      ...toBackgroundLayer(option3d.base),
+      id: backgroundLayer.id,
+      opacity: (backgroundLayer.opacity ?? 1) * main3d,
+      visible: backgroundLayer.visible,
+    };
+    // Both base maps for the switch, see libre3dBaseHandover: entering by
+    // the 3D button the 2D one stays on top until the 3D one has loaded;
+    // leaving, the 3D one stays on top until the camera is flat and the 2D
+    // one has loaded. A reload in 3D draws only the 3D one.
+    const handoverDrawn =
+      !!base3d &&
+      backgroundLayer.visible &&
+      !standaloneMeshOnly &&
+      (libre3d ? hold2dBase : true);
+    const base2dInHandover = () =>
+      toLibre({ ...backgroundLayer, id: handover2dBaseId(backgroundLayer.id) });
+    const baseMaps: LibreLayer[] = !option3d
+      ? toLibre(backgroundLayer)
+      : !base3d
+      ? []
+      : !handoverDrawn
+      ? toLibre(base3d)
+      : libre3d
+      ? [...toLibre(base3d), handoverCoverLayer, ...base2dInHandover()]
+      : [...base2dInHandover(), handoverCoverLayer, ...toLibre(base3d)];
+    const background: LibreLayer[] = [
+      ...baseMaps,
+      // the background's eye hides its models with the base map
+      ...(backgroundLayer.visible ? styles3d ?? [] : []).map(
+        (style, index): LibreLayer => ({
+          type: "vector",
+          name: `bg3d-${index}`,
+          carmaLayerId: backgroundLayer.id,
+          style,
+          // a style's tileset reads its opacity from here, see LibreMap
+          opacity: (opacity3d?.opacity ?? 1) * main3d,
+          // read once when the tileset is built, so it must not follow the
+          // shadow state: the runtime switches to clay by itself
+          ...(option3d?.bakedLighting && {
+            userStyleTransform: markBakedLightingStyle,
+            userStyleTransformKey: "baked-lighting-v1",
+          }),
+        })
+      ),
     ];
+    return {
+      handoverDrawn,
+      layers: [
+        ...background,
+        ...geoportalLayersToLibreLayers(drawnLayers, {
+          skip3dMeasurementSets: measurement3dDrawsSavedSets,
+        }),
+      ],
+    };
   }, [
     backgroundLayer,
+    libre3d,
+    libre3dTransition,
+    hold2dBase,
+    selected3dByCategory,
+    background3dOpacityByCategory,
+    background3dMainOpacity,
     namedLayers,
     drawnLayers,
-    mapStyle3dActive,
     measurement3dDrawsSavedSets,
     shadowState?.enabled,
-    shadowState?.overrideBaseMapWithVectorStyle,
   ]);
 
-  const libreLayersRef = useRef(computedLibreLayers);
+  // the 3D button asked for a switch where there is nothing to switch (no
+  // 3D base map, or no base map at all): the camera need not wait for it
+  const holdVoid = libre3d && hold2dBase && !computedLibreLayers.handoverDrawn;
+  useEffect(() => {
+    if (holdVoid) {
+      dispatch(setLibre3dHold2dBase(false));
+    }
+  }, [holdVoid, dispatch]);
+
+  const libreLayersRef = useRef(computedLibreLayers.layers);
   return useMemo(() => {
-    if (
-      JSON.stringify(libreLayersRef.current) ===
-      JSON.stringify(computedLibreLayers)
-    ) {
+    const { layers } = computedLibreLayers;
+    if (JSON.stringify(libreLayersRef.current) === JSON.stringify(layers)) {
       return libreLayersRef.current;
     }
-    libreLayersRef.current = computedLibreLayers;
-    return computedLibreLayers;
+    libreLayersRef.current = layers;
+    return layers;
   }, [computedLibreLayers]);
 };
 
