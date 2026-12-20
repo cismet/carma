@@ -4,6 +4,34 @@ import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
+// Vendor chunks by load priority for better initial load and caching.
+const vendorChunks: Record<string, string[]> = {
+  'vendor-react-core': [
+    'react',
+    'react-dom',
+    'react-redux',
+    '@reduxjs/toolkit',
+    'redux-persist',
+    'localforage',
+    'react-router-dom'
+  ],
+  'vendor-ui': ['antd', '@ant-design/icons'],
+  'vendor-ui-icons': [
+    '@fortawesome/react-fontawesome',
+    '@fortawesome/fontawesome-svg-core',
+    '@fortawesome/free-solid-svg-icons',
+    '@fortawesome/free-regular-svg-icons',
+  ],
+  'vendor-leaflet': [
+    'leaflet',
+    'react-leaflet',
+    'leaflet-draw',
+    'leaflet-editable',
+  ],
+  'vendor-cismap': ['react-cismap'],
+  'vendor-maplibre': ['maplibre-gl'],
+};
+
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -74,31 +102,17 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Optimize chunks by load priority for better initial load & caching
-        manualChunks: {
-          'vendor-react-core': [
-            'react',
-            'react-dom',
-            'react-redux',
-            '@reduxjs/toolkit',
-            'redux-persist',
-            'localforage',
-            'react-router-dom'
-          ],
-          'vendor-ui': ['antd', '@ant-design/icons'],
-          'vendor-ui-icons': [
-            '@fortawesome/react-fontawesome',
-            '@fortawesome/fontawesome-svg-core',
-            '@fortawesome/free-solid-svg-icons',
-            '@fortawesome/free-regular-svg-icons',
-          ],
-          'vendor-leaflet': [
-            'leaflet',
-            'react-leaflet',
-            'leaflet-draw',
-            'leaflet-editable',
-          ],
-          'vendor-cismap': ['react-cismap'],
-          'vendor-maplibre': ['maplibre-gl'],
+        // Rolldown has no object form of manualChunks; each vendor chunk is a
+        // codeSplitting group matching the listed packages in node_modules.
+        codeSplitting: {
+          groups: Object.entries(vendorChunks).map(([name, packages]) => ({
+            name,
+            test: new RegExp(
+              `[\\\\/]node_modules[\\\\/](${packages
+                .map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+                .join("|")})[\\\\/]`
+            ),
+          })),
         },
         // Exclude vendor chunks from sourcemaps to save memory
         sourcemapExcludeSources: true,
