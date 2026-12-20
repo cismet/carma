@@ -888,7 +888,6 @@ const LeuchteForm = ({
         };
       })
       .filter((entry): entry is BestandLeuchteEntry => entry !== null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bestandLeuchten, mastData, showCreationStandortTab]);
   // Push to the draft only when changed; an empty list clears it.
   const lastBestandSignatureRef = useRef<string | null>(null);

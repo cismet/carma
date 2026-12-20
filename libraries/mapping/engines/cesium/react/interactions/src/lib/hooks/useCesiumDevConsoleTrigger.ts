@@ -53,7 +53,7 @@ export function useCesiumDevConsoleTrigger(
 
     if (localDev && typeof triggerObj.renderErrorDebug !== "function") {
       triggerObj.renderErrorDebug = () => {
-        debugger; // eslint-disable-line no-debugger
+        debugger;
         const error = new Error("Manual debug renderError");
         window.dispatchEvent(new CustomEvent(eventName, { detail: { error } }));
       };

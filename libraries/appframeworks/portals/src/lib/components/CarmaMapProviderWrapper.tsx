@@ -93,7 +93,6 @@ const createUseHasLayerById =
     const getSnapshot = () =>
       createLayerSelectors.hasLayerById(id)(store.getState());
 
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   };
 

@@ -49,7 +49,7 @@ const overrideCesiumWidgetShowErrorPanel = (
     console.debug("[Cesium] showErrorPanel invoked");
     if (debugOnError) {
       // dev only: pause on any natural Cesium error when feature flag + local dev are active
-      debugger; // eslint-disable-line no-debugger
+      debugger;
     }
     // Normalize any input (string/object) to a real Error instance
     const base: Error =

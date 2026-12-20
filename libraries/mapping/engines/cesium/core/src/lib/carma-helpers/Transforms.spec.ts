@@ -1,4 +1,3 @@
-/* eslint-disable carma/allowlist-cesium-api-(allowlist) */
 import { describe, expect, it } from "vitest";
 import { Cartesian3, Cartographic, Ellipsoid } from "@carma-cesium";
 import {
