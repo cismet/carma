@@ -147,8 +147,9 @@ const MESH_EIGNUNG_ALLGEMEIN = `Ein 3D-Mesh wird automatisiert aus Senkrecht- un
 export const geoportalLayerMap: LayerMap = {
   luftbild: {
     title: "Luftbildkarte 03/24",
-    layers: "rvrGrundriss@100|trueOrtho2024Alternative@75|rvrSchriftNT@100",
-    description: `Luftbildkarte (aus True Orthofoto 03/24) © Stadt Wuppertal / RVR und Kooperationspartner`,
+    layers:
+      "stadtplan_ohne_schrift@100|trueOrtho2024Alternative@75|stadtplan_nur_symbole_und_text@100",
+    description: `Luftbildkarte (aus True Orthofoto 03/24) © Stadt Wuppertal, GeoBasis-DE / BKG, OpenStreetMap contributors`,
     inhalt: `<span>(1) Kartendienst (WMS) der Stadt Wuppertal. Datengrundlage:
                True Orthofoto aus Bildflügen vom 14.03. und 17.03.2024, hergestellt durch Aerowest
               GmbH/Dortmund, Bodenauflösung 3 cm.
@@ -156,17 +157,17 @@ export const geoportalLayerMap: LayerMap = {
               in einem automatisierten Bildverarbeitungsprozess
               berechnetes Bild in Parallelprojektion, also ohne Gebäudeverkippung und sichttote Bereiche.) © Stadt Wuppertal (</span>
               <a class="remove-margins" href="https://www.wuppertal.de/geoportal/Nutzungsbedingungen/NB-GDIKOM-C_Geodaten.pdf">NB-GDIKOM C</a>
-              <span>). (2) Kartendienste (WMS) des Regionalverbandes Ruhr (RVR). Datengrundlagen:
-              Stadtkarte 2.0 und Kartenschrift aus der Stadtkarte 2.0. Details s. Hintergrundkarte Stadtplan).</span>`,
+              <span>). (2) Vektorkarte Stadtplan, darunter ohne Schrift, darüber nur Schrift und Symbole, gehostet von der cismet GmbH für die Stadt Wuppertal. Details s. Hintergrundkarte Stadtplan.</span>`,
     eignung: `Luftbildkarten eignen sich wegen ihrer Anschaulichkeit und ihres Inhaltsreichtums vor allem für Detailbetrachtungen. Durch die Verwendung eines "True Orthofotos" ist die passgenaue Überlagerung mit grundrisstreuen Kartenebenen möglich. Die Luftbildkarte 03/24 basiert auf einer von der Stadt Wuppertal beauftragten Befliegung vor dem Einsetzen der Belaubung (Winterbefliegung). Die Straßenbereiche sind daher vollständig sichtbar, während die Grünbereiche nicht gut zu interpretieren sind. Aktualität: Wuppertal lässt in einem Turnus von 2 Jahren Bildflüge durchführen. Die dargestellte Situation, z. B. bezüglich des Gebäudebestandes, kann daher bis zu 2,5 Jahre alt sein.`,
   },
   luftbild25: {
     title: "Luftbildkarte 06/25",
-    layers: "rvrGrundriss@100|trueOrtho2025@75|rvrSchriftNT@100",
-    description: `Luftbildkarte (aus True Orthofoto 06/25) © Geobasis NRW  / RVR und Kooperationspartner`,
+    layers:
+      "stadtplan_ohne_schrift@100|trueOrtho2025@75|stadtplan_nur_symbole_und_text@100",
+    description: `Luftbildkarte (aus True Orthofoto 06/25) © Geobasis NRW, GeoBasis-DE / BKG, OpenStreetMap contributors, Stadt Wuppertal`,
     inhalt: `<span>(1) Kartendienst (WMS) des Landes NRW, gehostet von IT.NRW. Datengrundlage: True Orthofoto weit überwiegend aus einem Bildflug vom 20. Juni 2025, Bodenauflösung 10 cm. Der überwiegende südliche Teil von Sudberg sowie der östliche Teil von Herbringhausen wurden am 02. Juli 2025 beflogen. Beide Bildflüge wurden im Auftrag von Geobasis NRW durch die GeoFly GmbH/Magdeburg durchgeführt. In kleineren Randbereichen von Nächstebreck-Ost (Nordosten), Dönberg (Norden), Beyenburg-Mitte (Osten) und Herbringhausen (Norden) stammen die Aufnahmen aus einem Bildflug vom 08. März 2025, durchgeführt im Auftrag von Geobasis NRW durch die ILV-Fernerkundung GmbH/Berlin. (True Orthofoto: Aus Luftbildern mit hoher Längs- und Querüberdeckung in einem automatisierten Bildverarbeitungsprozess berechnetes Bild in Parallelprojektion, also ohne Gebäudeverkippung und sichttote Bereiche.) © Geobasis NRW (</span>
               <a class="remove-margins" href="https://www.govdata.de/dl-de/zero-2-0">dl-zero-de/2.0</a>
-              <span>). (2) Kartendienste (WMS) des Regionalverbandes Ruhr (RVR). Datengrundlagen: Stadtkarte 2.0 und Kartenschrift aus der Stadtkarte 2.0. Details s. Hintergrundkarte Stadtplan).</span>`,
+              <span>). (2) Vektorkarte Stadtplan, darunter ohne Schrift, darüber nur Schrift und Symbole, gehostet von der cismet GmbH für die Stadt Wuppertal. Details s. Hintergrundkarte Stadtplan.</span>`,
     eignung: `Luftbildkarten eignen sich wegen ihrer Anschaulichkeit und ihres Inhaltsreichtums vor allem für Detailbetrachtungen. Durch die Verwendung eines "True Orthofotos" ist die passgenaue Überlagerung mit grundrisstreuen Kartenebenen möglich. Die Luftbildkarte 06/25 basiert weit überwiegend auf einer vom Land NRW (Geobasis NRW) beauftragten Befliegung bei voller Belaubung (Sommerbefliegung). Lediglich einige kleine Randbereiche wurden bereits im März ohne Belaubung aufgenommen. In den Sommeraufnahmen sind Straßenbereiche teilweise durch Baumkronen verdeckt, während die Grünbereiche anschaulich und gut zu interpretieren sind. Aktualität: Geobasis NRW lässt das Stadtgebiet alle zwei Jahre befliegen, abwechselnd im Frühjahr und Sommer. Neue Sommeraufnahmen stehen somit im Regelfall alle vier Jahre zur Verfügung. Die dargestellte Situation, z. B. bezüglich des Gebäudebestandes, kann bis zur nächsten Aktualisierung daher rund 4,5 Jahre zurückliegen.`,
   },
   stadtplan: {
