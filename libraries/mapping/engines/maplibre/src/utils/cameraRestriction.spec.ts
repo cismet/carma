@@ -27,6 +27,7 @@ const createMap = (requestedCameraMaxPitch?: number, bearing = 0) => {
     setMaxPitch: vi.fn(),
     getBearing: () => bearing,
     setBearing: vi.fn(),
+    isMoving: () => false,
     _requestedCameraState: requestedCamera,
   };
   return { map: map as unknown as MaplibreMap, mocks: map, requestedCamera };
