@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plane, Quaternion, Ray, Vector3 } from "three";
 
 import { createPerspectiveViewClipPlanes3 } from "@carma-commons/camera/model";

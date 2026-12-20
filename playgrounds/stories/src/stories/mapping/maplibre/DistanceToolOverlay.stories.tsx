@@ -57,7 +57,7 @@ import {
 } from "@carma-providers/label-overlay";
 import { degToRad, formatLengthMeters } from "@carma-units";
 import type { CssPixelPosition, Degrees, Radians } from "@carma-units";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import maplibregl, {
   type CustomLayerInterface,
   type Map as MapLibreMap,

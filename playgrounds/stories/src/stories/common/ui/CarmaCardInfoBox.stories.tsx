@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { typographyDefaults } from "@carma-mapping/annotations/runtime";
 import { annotationInfoBoxVisualDefaults } from "@carma-mapping/annotations/ui";
 

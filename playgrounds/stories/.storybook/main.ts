@@ -22,7 +22,7 @@ const config: StorybookConfig = {
     "../../pointcloud-stories/src/**/*.stories.@(ts|tsx)",
     "../../pointcloud-stories/src/**/*.mdx",
   ],
-  addons: ["@storybook/addon-essentials", "@storybook/addon-interactions"],
+  addons: [],
   framework: {
     name: "@storybook/react-vite",
     options: {

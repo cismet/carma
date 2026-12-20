@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { createProjectedTerrainTileGeometry } from "../../../../../../libraries/mapping/engines/three/primitives/src/lib/common/terrain-tile-geometry";
 import {

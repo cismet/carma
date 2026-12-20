@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { TileCameraStressDemo } from "./TileCameraStressDemo";
 import { TILE_STRESS_DEFAULT_ARGS } from "./tile-stress-presets";

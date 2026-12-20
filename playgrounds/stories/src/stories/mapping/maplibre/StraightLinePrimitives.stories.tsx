@@ -7,7 +7,7 @@ import {
   getAnnotationLineComponentCssColor,
 } from "@carma-mapping/annotations/core";
 import { annotationVisualDefaults } from "@carma-mapping/annotations/runtime";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import maplibregl, {
   type CustomLayerInterface,
   type Map as MapLibreMap,

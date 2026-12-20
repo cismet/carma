@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { GeoradarVolumeExplorer } from "../components/GeoradarVolumeExplorer";
 import { investigationDataUrl } from "../components/investigation-data";

@@ -9,7 +9,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 // @ts-expect-error react-cismap does not ship TS declarations for this path.
 import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
 // @ts-expect-error react-cismap does not ship TS declarations for this path.

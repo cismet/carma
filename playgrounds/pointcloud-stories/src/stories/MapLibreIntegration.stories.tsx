@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { PointCloudPlayground } from "../../../ng-topicmap-playground/src/app/pointcloud/PointCloudPlayground";
 import { CarmaMapStoryProviders } from "../components/CarmaMapStoryProviders";

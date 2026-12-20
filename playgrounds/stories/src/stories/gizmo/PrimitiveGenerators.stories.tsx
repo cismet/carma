@@ -6,7 +6,7 @@ import {
   type MutableRefObject,
 } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { clamp, lerp } from "@carma-commons/math";
 import { ResponsiveStatusBar } from "@carma-commons/ui/components";

@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import meshStyle from "../maplibre/data/mesh2024-cesium-parity.style.json";
 
 import {

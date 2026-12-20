@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   MESH_REPROJECTION_METHODS,
   MESH_REPROJECTION_MODE,

@@ -1,5 +1,5 @@
 import type { Tile } from "3d-tiles-renderer/core";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import {
   evaluateMeshCameraObjective,

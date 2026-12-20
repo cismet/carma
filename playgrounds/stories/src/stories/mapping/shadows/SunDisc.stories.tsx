@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SHADOW_SUN_DISC_SAMPLES } from "@carma-mapping/shadow-simulation/three";
 
 import {

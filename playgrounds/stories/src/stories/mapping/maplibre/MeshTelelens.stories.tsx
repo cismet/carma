@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MapLibreThreeReferenceSurfacesDemo } from "./MapLibreThreeReferenceSurfacesDemo";
 import { REFERENCE_SURFACE_DEFAULTS } from "./reference-surface-defaults";
 import { MESH_LONG_AXIS_ENDPOINTS } from "./mesh-mount-presets";

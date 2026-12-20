@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MeshMountSharedViews } from "./MeshMountSharedViews";
 import { MESH_MOUNT_ANCHOR, MESH_MOUNT_VIEW } from "./mesh-mount-presets";
 

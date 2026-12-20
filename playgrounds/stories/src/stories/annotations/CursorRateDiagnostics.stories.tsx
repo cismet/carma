@@ -7,8 +7,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
-import { useArgs } from "@storybook/preview-api";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useArgs } from "storybook/preview-api";
 import {
   ANNOTATION_CURSOR_DEFAULT_AURA_PADDING_PX,
   ANNOTATION_CURSOR_DEFAULT_SHAPE_HALF_EXTENT_PX,

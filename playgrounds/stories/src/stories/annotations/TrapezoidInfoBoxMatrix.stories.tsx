@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Cartesian3 } from "@carma-cesium";
 import {

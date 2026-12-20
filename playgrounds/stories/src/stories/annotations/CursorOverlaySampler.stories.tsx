@@ -7,8 +7,8 @@ import {
   type CSSProperties,
 } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fireEvent, waitFor, within } from "@storybook/test";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 
 import { ResponsiveStatusBar } from "@carma-commons/ui/components";
 import {

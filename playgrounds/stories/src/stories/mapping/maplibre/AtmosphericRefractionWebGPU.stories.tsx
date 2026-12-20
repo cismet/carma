@@ -1,5 +1,5 @@
 /// <reference types="@webgpu/types" />
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { presets } from "./atmospheric-refraction-settings";
 import { RefractionExperiment } from "./AtmosphericRefractionExperiment";
 

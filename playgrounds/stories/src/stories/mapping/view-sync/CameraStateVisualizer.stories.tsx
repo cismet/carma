@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { CAMERA_TYPE } from "@carma-commons/camera/model";
 import { ResponsiveStatusBar } from "@carma-commons/ui/components";

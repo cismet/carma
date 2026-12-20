@@ -1,4 +1,4 @@
-import type { StoryContext } from "@storybook/react";
+import type { StoryContext } from "@storybook/react-vite";
 import { carma } from "@carma-api";
 import type { AnnotationToolId } from "@carma-mapping/annotations/core";
 

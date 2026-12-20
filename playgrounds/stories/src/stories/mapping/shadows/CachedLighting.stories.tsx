@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SunShadowDemo, SUN_SHADOW_STORY_DEFAULTS } from "./SunShadowDemo";
 
 // Retain the dev experiment and URL without presenting it as an addon mode.

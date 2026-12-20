@@ -13,7 +13,7 @@ const options = {
 
 const config: StorybookConfig = {
   stories: ["../src/app/**/*.stories.@(js|jsx|ts|tsx)"],
-  addons: ["@storybook/addon-essentials", "@storybook/addon-interactions"],
+  addons: [],
 
   framework: {
     name: "@storybook/react-vite",

@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { idleRingAllowedError } from "../../../../../../libraries/mapping/engines/maplibre/src/lib/core/mesh-error-policy";
 import { createMeshFamilyCoverage } from "../../../../../../libraries/mapping/engines/maplibre/src/lib/core/mesh-family-coverage";

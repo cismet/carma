@@ -6,7 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   ANNOTATION_CURSOR_DEFAULT_AURA_PADDING_PX,
   ANNOTATION_CURSOR_DEFAULT_PATH_DEFINITIONS,

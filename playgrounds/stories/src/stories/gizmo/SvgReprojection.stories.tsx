@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { ResponsiveStatusBar } from "@carma-commons/ui/components";
 import {
