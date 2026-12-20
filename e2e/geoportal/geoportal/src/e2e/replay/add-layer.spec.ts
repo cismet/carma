@@ -10,6 +10,8 @@ import {
 } from "@carma-commons/e2e";
 import { expect, test } from "@playwright/test";
 
+import { addLayerFromCatalogue, KITA } from "./catalogue";
+
 // Adds one layer through the layer catalogue, replayed from a recording
 // (see ../../../README.md).
 
@@ -22,12 +24,6 @@ const RECORDINGS = {
 const VIEW = { lat: 51.2545, lng: 7.1495, zoom: 16 };
 const VIEW_HASH = `#/?lat=${VIEW.lat}&lng=${VIEW.lng}&zoom=${VIEW.zoom}`;
 
-/** Search text in the catalogue, and the card it has to find. */
-const SEARCH = "Kita";
-const CARD_TITLE = /Kindertages\s*stätten/;
-/** The app names the layers of that entry after its config key. */
-const ADDED_LAYER_PREFIX = "wuppPOI:poi_kita-";
-const ADDED_ICON_LAYER = `${ADDED_LAYER_PREFIX}icon`;
 const BACKGROUND_LAYER_PREFIX = "bg-stadtplan_vector-";
 /** Topmost layer of the default view before anything is added. */
 const SCHWEBEBAHN_LAYER =
@@ -68,22 +64,7 @@ test.describe("geoportal replay: add a layer", () => {
     const before = await getMapState(page);
     const beforeIds = new Set(before.layers.map((layer) => layer.id));
 
-    await page.getByTestId("kartenebenen-hinzufügen-btn").click();
-    const catalogue = page.locator(".ant-modal-content");
-    await expect(catalogue).toBeVisible();
-    await page.getByPlaceholder("Suchbegriff eingeben").fill(SEARCH);
-    const cards = page.getByTestId("card-layer-prev").filter({
-      hasText: CARD_TITLE,
-    });
-    await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-    const titles = await cards.allInnerTexts();
-    await cards.first().getByTestId("apply-layer-to-map").click();
-    // The catalogue's close button: a FontAwesome X, one per screen size.
-    await catalogue
-      .locator('button:has(svg[data-icon="x"]):visible')
-      .first()
-      .click();
-    await expect(catalogue).toBeHidden();
+    const titles = await addLayerFromCatalogue(page, KITA);
 
     await waitForMapIdle(page);
     const after = await getMapState(page);
@@ -106,7 +87,7 @@ test.describe("geoportal replay: add a layer", () => {
     // Only the entry's own layers are new, all of them visible.
     expect(added.length).toBeGreaterThan(0);
     for (const layer of added) {
-      expect(layer.id.startsWith(ADDED_LAYER_PREFIX), layer.id).toBe(true);
+      expect(layer.id.startsWith(KITA.layerPrefix), layer.id).toBe(true);
       expect(layer.visibility, layer.id).toBe("visible");
     }
     // A new layer goes on top: above the base map and the default overlay.
@@ -121,7 +102,7 @@ test.describe("geoportal replay: add a layer", () => {
     expect(firstAdded).toBeGreaterThan(order.indexOf(SCHWEBEBAHN_LAYER));
     // Its data reached the screen.
     expect(
-      await countRenderedFeatures(page, { layers: [ADDED_ICON_LAYER] })
+      await countRenderedFeatures(page, { layers: [KITA.iconLayer] })
     ).toBeGreaterThan(0);
 
     if (network.mode === "replay") {
