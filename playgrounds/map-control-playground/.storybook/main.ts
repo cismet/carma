@@ -29,8 +29,7 @@ const config: StorybookConfig = {
   typescript: {
     reactDocgen: "react-docgen-typescript",
     reactDocgenTypescriptOptions: {
-      tsconfigPath:
-        "playgrounds/map-control-playground/tsconfig.storybook.json",
+      tsconfigPath: "./tsconfig.storybook.json",
     },
   },
 };

@@ -35,33 +35,6 @@
       },
       "configurations": {
         "ci": {
-          "storybook": {
-            "executor": "@nx/storybook:storybook",
-            "options": {
-              "port": 4400,
-              "configDir": "libraries/mapping/map-controls-layout/.storybook"
-            },
-            "configurations": {
-              "ci": {
-                "quiet": true
-              }
-            }
-          },
-          "build-storybook": {
-            "executor": "@nx/storybook:build",
-            "outputs": [
-              "{options.outputDir}"
-            ],
-            "options": {
-              "outputDir": "dist/storybook/map-control",
-              "configDir": "libraries/mapping/map-controls-layout/.storybook"
-            },
-            "configurations": {
-              "ci": {
-                "quiet": true
-              }
-            }
-          },
           "quiet": true
         }
       }

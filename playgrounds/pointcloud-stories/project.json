@@ -18,17 +18,16 @@
       }
     },
     "build-storybook": {
-      "executor": "@nx/storybook:build",
-      "outputs": [
-        "{options.outputDir}"
-      ],
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/storybook/pointcloud-stories"],
       "options": {
-        "outputDir": "dist/storybook/pointcloud-stories",
-        "configDir": "playgrounds/pointcloud-stories/.storybook"
+        "cwd": "playgrounds/pointcloud-stories",
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/pointcloud-stories",
+        "forwardAllArgs": false
       },
       "configurations": {
         "ci": {
-          "quiet": true
+          "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/pointcloud-stories --quiet"
         }
       }
     }

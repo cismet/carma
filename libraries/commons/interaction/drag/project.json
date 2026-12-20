@@ -19,12 +19,11 @@
       }
     },
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": [
-        "{workspaceRoot}/dist/.vite/interaction-drag"
-      ],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production", { "externalDependencies": ["vitest"] }],
       "options": {
-        "config": "libraries/commons/interaction/drag/vite.config.ts"
+        "command": "vitest run --root libraries/commons/interaction/drag --passWithNoTests"
       }
     }
   }

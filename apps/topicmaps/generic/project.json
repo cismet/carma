@@ -38,12 +38,11 @@
       }
     },
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": [
-        "{options.reportsDirectory}"
-      ],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production", { "externalDependencies": ["vitest"] }],
       "options": {
-        "reportsDirectory": "../../../coverage/apps/topicmaps/generic"
+        "command": "vitest run --root apps/topicmaps/generic --passWithNoTests"
       }
     },
     "lint": {}

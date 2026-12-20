@@ -18,17 +18,16 @@
       }
     },
     "build-storybook": {
-      "executor": "@nx/storybook:build",
-      "outputs": [
-        "{options.outputDir}"
-      ],
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/storybook/stories"],
       "options": {
-        "outputDir": "dist/storybook/stories",
-        "configDir": "playgrounds/stories/.storybook"
+        "cwd": "playgrounds/stories",
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/stories",
+        "forwardAllArgs": false
       },
       "configurations": {
         "ci": {
-          "quiet": true
+          "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/stories --quiet"
         }
       }
     },

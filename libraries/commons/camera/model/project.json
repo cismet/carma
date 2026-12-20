@@ -19,13 +19,11 @@
       }
     },
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": [
-        "{workspaceRoot}/dist/.vite/camera-model"
-      ],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production", { "externalDependencies": ["vitest"] }],
       "options": {
-        "config": "libraries/commons/camera/model/vite.config.ts",
-        "passWithNoTests": false
+        "command": "vitest run --root libraries/commons/camera/model"
       }
     }
   }

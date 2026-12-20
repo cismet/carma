@@ -37,7 +37,7 @@
       {
         "cache": true,
         "options": {
-          "loglevel": "verbose"
+          "loglevel": "debug"
         },
         "inputs": [
           "default",
@@ -95,16 +95,6 @@
         "production",
         "^production"
       ]
-    },
-    "@nx/vitest:test": {
-      "cache": true,
-      "inputs": [
-        "default",
-        "^production"
-      ],
-      "options": {
-        "passWithNoTests": true
-      }
     },
     "test": [
       {
