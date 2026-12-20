@@ -1,7 +1,5 @@
-import { lazy, Suspense } from "react";
-
-// chart.js is loaded when a chart is shown, see PieChartDoughnut
-const PieChartDoughnut = lazy(() => import("./PieChartDoughnut"));
+import { Doughnut } from "react-chartjs-2";
+import "chart.js/auto";
 
 type ChartDataItem = [string, number];
 
@@ -20,9 +18,19 @@ export const PieChart = ({
     return data[0];
   });
 
-  const values = data.map((data) => {
+  const tmpData = data.map((data) => {
     return data[1];
   });
+
+  const pieChartData = {
+    labels: labels,
+    datasets: [
+      {
+        data: tmpData,
+        backgroundColor: colors,
+      },
+    ],
+  };
 
   return (
     <td
@@ -35,14 +43,36 @@ export const PieChart = ({
       }}
     >
       <div style={{ width: "100%", maxWidth: 350 }}>
-        <Suspense fallback={null}>
-          <PieChartDoughnut
-            labels={labels}
-            values={values}
-            colors={colors}
-            title={title}
-          />
-        </Suspense>
+        <Doughnut
+          data={pieChartData}
+          options={{
+            plugins: {
+              legend: {
+                display: false,
+              },
+              tooltip: {
+                displayColors: false,
+                callbacks: {
+                  title: function () {
+                    return "";
+                  },
+                  label: function (context) {
+                    return `${context.label}: ${context.formattedValue}`;
+                  },
+                },
+              },
+              title: {
+                display: true,
+                text: title,
+                font: {
+                  weight: "bold",
+                  size: 20,
+                },
+                color: "black",
+              },
+            },
+          }}
+        />
       </div>
     </td>
   );
