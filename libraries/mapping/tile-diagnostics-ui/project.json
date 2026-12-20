@@ -18,8 +18,6 @@
         "coverage.reportsDirectory": "../../../coverage/libraries/mapping/tile-diagnostics-ui"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../../coverage/apps/topicmaps/luftmessstationen"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

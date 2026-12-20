@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/fuzzy-search-playground"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

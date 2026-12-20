@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/annotations"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

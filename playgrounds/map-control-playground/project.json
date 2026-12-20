@@ -37,9 +37,7 @@
         "production": {}
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "storybook": {
       "options": {
         "port": 4400

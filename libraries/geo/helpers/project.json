@@ -33,8 +33,6 @@
         "coverage.reportsDirectory": "../../../coverage/libraries/geo/helpers"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

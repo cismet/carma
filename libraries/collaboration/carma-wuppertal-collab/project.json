@@ -49,7 +49,6 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
       "inputs": [
         "default",
         "{projectRoot}/wuppertal-collab-submodule/src/**/*"

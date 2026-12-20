@@ -48,8 +48,6 @@
         "coverage.reportsDirectory": "../../../../../coverage/libraries/mapping/engines/cesium/api"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

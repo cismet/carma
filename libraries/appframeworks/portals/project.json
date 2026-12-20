@@ -14,8 +14,6 @@
         "outDir": "../../../dist/libraries/appframeworks/portals"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

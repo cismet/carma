@@ -40,9 +40,7 @@
         "production": {}
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "test": {
       "options": {
         "passWithNoTests": false,

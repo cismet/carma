@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/cesium"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

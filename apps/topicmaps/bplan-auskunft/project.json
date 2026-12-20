@@ -48,9 +48,7 @@
         "coverage.reportsDirectory": "../../../coverage/apps/topicmaps/bplan-auskunft"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "serve-static": {
       "executor": "@nx/web:file-server",
       "options": {

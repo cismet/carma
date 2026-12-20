@@ -33,7 +33,7 @@ const typeDeclarationsConfig = {
     parser: tseslint.parser,
     parserOptions: {
       ecmaVersion: 2022,
-      EXPERIMENTAL_useProjectService: false,
+      projectService: false,
     },
     globals: {
       ...globals.browser,

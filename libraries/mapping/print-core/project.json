@@ -14,8 +14,6 @@
         "outDir": "../../../dist/libraries/mapping/print-core"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

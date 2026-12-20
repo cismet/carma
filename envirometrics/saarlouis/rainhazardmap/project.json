@@ -47,9 +47,7 @@
         "coverage.reportsDirectory": "../../../coverage/envirometrics/saarlouis/rainhazardmap"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "container": {
       "executor": "@nx-tools/nx-container:build",
       "dependsOn": [

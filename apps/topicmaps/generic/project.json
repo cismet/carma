@@ -46,8 +46,6 @@
         "reportsDirectory": "../../../coverage/apps/topicmaps/generic"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

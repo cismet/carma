@@ -37,9 +37,7 @@
         "production": {}
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "container": {
       "executor": "@nx-tools/nx-container:build",
       "dependsOn": [

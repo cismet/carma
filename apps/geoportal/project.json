@@ -57,8 +57,6 @@
         "coverage.reportsDirectory": "../../coverage/apps/geoportal"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

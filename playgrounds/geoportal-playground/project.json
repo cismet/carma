@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/geoportal-playground"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

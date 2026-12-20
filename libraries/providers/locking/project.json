@@ -15,8 +15,6 @@
         "outDir": "../../../dist/libraries/providers/locking"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

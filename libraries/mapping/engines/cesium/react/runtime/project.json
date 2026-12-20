@@ -27,14 +27,11 @@
         "coverage.reportsDirectory": "../../../../../../coverage/libraries/mapping/engines/cesium/react/runtime"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "lint-quiet": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "quiet": true,
-        "maxWarnings": -1
+        "command": "eslint --config eslint.config.cjs --quiet libraries/mapping/engines/cesium/react/runtime"
       }
     }
   }

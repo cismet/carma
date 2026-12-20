@@ -18,8 +18,6 @@
         "coverage.reportsDirectory": "../../../coverage/libraries/mapping/shadow-simulation"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

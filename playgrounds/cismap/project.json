@@ -47,9 +47,7 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/cismap"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "serve-static": {
       "executor": "@nx/web:file-server",
       "options": {

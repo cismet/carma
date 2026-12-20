@@ -27,8 +27,6 @@
         "coverage.reportsDirectory": "../../../../coverage/libraries/mapping/engines-interop/leaflet-cesium"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

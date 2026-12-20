@@ -24,8 +24,6 @@
         "coverage.reportsDirectory": "../../../coverage/libraries/appframeworks/envirometrics"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

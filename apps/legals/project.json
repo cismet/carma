@@ -37,9 +37,7 @@
         "production": {}
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "serve-static": {
       "executor": "@nx/web:file-server",
       "dependsOn": [

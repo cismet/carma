@@ -56,10 +56,20 @@
         }
       }
     ],
-    "@nx/eslint:lint": {
+    "lint": {
+      "executor": "nx:run-commands",
       "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/eslint.config.cjs",
+        "{workspaceRoot}/scripts/eslint/**/*",
+        "{workspaceRoot}/tsconfig.eslint.json",
+        "{workspaceRoot}/tsconfig.base.json",
+        { "externalDependencies": ["eslint", "typescript-eslint"] }
+      ],
       "options": {
-        "eslintConfig": "{workspaceRoot}/eslint.config.cjs"
+        "command": "eslint --config eslint.config.cjs {projectRoot}"
       }
     },
     "@nx/esbuild:esbuild": {

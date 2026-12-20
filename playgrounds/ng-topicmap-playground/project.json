@@ -53,8 +53,6 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/ng-topicmap-playground"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

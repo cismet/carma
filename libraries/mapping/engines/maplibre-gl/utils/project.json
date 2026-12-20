@@ -36,8 +36,6 @@
         "coverage.reportsDirectory": "../../../../../coverage/libraries/mapping/engines/maplibre-gl/utils"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

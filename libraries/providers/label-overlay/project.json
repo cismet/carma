@@ -14,9 +14,7 @@
         "outDir": "../../../dist/libraries/providers/label-overlay"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "test": {
       "outputs": [
         "{projectRoot}/{options.coverage.reportsDirectory}",

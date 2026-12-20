@@ -47,9 +47,7 @@
         "coverage.reportsDirectory": "../../../coverage/apps/verdis/desktop"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "serve-static": {
       "executor": "@nx/web:file-server",
       "options": {

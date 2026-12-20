@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../../coverage/envirometrics/wuppertal/rainhazardmap"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

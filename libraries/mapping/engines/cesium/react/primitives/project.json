@@ -17,8 +17,6 @@
         "outDir": "../../../../../../dist/libraries/mapping/engines/cesium/react/primitives"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

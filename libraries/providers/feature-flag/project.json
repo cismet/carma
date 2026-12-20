@@ -15,8 +15,6 @@
         "outDir": "../../../dist/libraries/providers/feature-flag"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

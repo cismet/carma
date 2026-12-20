@@ -15,8 +15,6 @@
         "assets": ["libraries/commons/e2e/*.md"]
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

@@ -27,12 +27,8 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
       "options": {
-        "lintFilePatterns": [
-          "libraries/units/src/**/*.ts",
-          "libraries/units/src/**/*.d.ts"
-        ]
+        "command": "eslint --config eslint.config.cjs 'libraries/units/src/**/*.ts'"
       }
     }
   }

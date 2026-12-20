@@ -27,8 +27,6 @@
         "coverage.reportsDirectory": "../../../../coverage/libraries/mapping/engines-interop/navigation-controls"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

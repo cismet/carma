@@ -24,8 +24,6 @@
         "coverage.reportsDirectory": "../../../../coverage/libraries/mapping/engines/threejs"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

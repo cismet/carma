@@ -27,8 +27,6 @@
         "coverage.reportsDirectory": "../../../../coverage/libraries/mapping/engines-interop/view-state"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

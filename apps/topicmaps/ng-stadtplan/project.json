@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../../coverage/apps/topicmaps/ng-stadtplan"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

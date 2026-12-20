@@ -8,9 +8,7 @@
     "scope:geo"
   ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
       "outputs": [
         "{projectRoot}/{options.outDir}",

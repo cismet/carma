@@ -62,9 +62,7 @@
         }
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "test": {
       "options": {
         "passWithNoTests": true

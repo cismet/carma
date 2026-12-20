@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../coverage/playgrounds/measurements-playground"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

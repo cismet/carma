@@ -24,8 +24,6 @@
         "coverage.reportsDirectory": "../../../coverage/libraries/mapping/contexts"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

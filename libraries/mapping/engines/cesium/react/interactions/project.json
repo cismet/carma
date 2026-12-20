@@ -17,8 +17,6 @@
         "outDir": "../../../../../../dist/libraries/mapping/engines/cesium/react/interactions"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

@@ -5,9 +5,7 @@
   "projectType": "library",
   "tags": [],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "test": {
       "outputs": [
         "{projectRoot}/{options.coverage.reportsDirectory}",

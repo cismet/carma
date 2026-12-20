@@ -58,7 +58,6 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
       "inputs": [
         "default",
         "{projectRoot}/pecher-collab-submodule/src/**/*"

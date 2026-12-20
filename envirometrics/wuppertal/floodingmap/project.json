@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../../coverage/envirometrics/wuppertal/floodingmap"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

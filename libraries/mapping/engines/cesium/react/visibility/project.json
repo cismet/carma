@@ -17,8 +17,6 @@
         "outDir": "../../../../../../dist/libraries/mapping/engines/cesium/react/visibility"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

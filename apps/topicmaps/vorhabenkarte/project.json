@@ -47,8 +47,6 @@
         "coverage.reportsDirectory": "../../../coverage/apps/topicmaps/vorhabenkarte"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

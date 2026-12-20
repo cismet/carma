@@ -23,8 +23,6 @@
         "outDir": "../../../../../dist/libraries/mapping/engines/three/primitives"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }
