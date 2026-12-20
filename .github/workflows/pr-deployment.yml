@@ -80,10 +80,11 @@ jobs:
 
       - name: Parse PR description for deploy projects
         id: parse_deploy_projects
+        env:
+          # Passed as an environment variable, never interpolated into the
+          # script: the PR description is user input and must not run as shell.
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          # Get PR description
-          PR_BODY='${{ github.event.pull_request.body }}'
-
           echo "==================================="
           echo "PR Description:"
           echo "$PR_BODY"
