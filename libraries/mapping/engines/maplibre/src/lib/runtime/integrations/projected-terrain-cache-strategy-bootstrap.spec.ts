@@ -13,6 +13,10 @@ import {
   calibrateDerivedCacheStrategies,
 } from "./projected-terrain-cache-strategy.test-support";
 
+// Mirrors CACHE_MAX_BYTES in projected-terrain-cache-strategy.ts (64 MiB since
+// 085def8de: a dense 512-cell baseline record exceeds 32 MiB).
+const CACHE_MAX_BYTES = 64 * 1024 ** 2;
+
 describe("rejected native-hit calibration bootstrap", () => {
   it("rejects slow native, profiles from one real hit, then admits faster binary against source", async () => {
     const context = cache();
@@ -78,7 +82,7 @@ describe("rejected native-hit calibration bootstrap", () => {
       const row = context.records.state.rows[0];
       row.recomputeMs =
         mode === "unknown-source" ? undefined : mode === "beneficial" ? 100 : 9;
-      if (mode === "oversized") row.bytes = 32 * 1024 ** 2 + 1;
+      if (mode === "oversized") row.bytes = CACHE_MAX_BYTES + 1;
       await context.strategy.updateCosts("real-terrain-hit", 10);
       expect(context.records.get).not.toHaveBeenCalled();
       expect((await context.strategy.inspectProfiles()).pendingSeed).toBeNull();
@@ -95,7 +99,7 @@ describe("rejected native-hit calibration bootstrap", () => {
     context.records.state.rows[0].recomputeMs = 9;
     context.records.values.set("real-terrain-hit", {
       ...entry,
-      reliefVertexMask: new Uint8Array(32 * 1024 ** 2 + 1),
+      reliefVertexMask: new Uint8Array(CACHE_MAX_BYTES + 1),
     });
     await context.strategy.updateCosts("real-terrain-hit", 10);
     expect((await context.strategy.inspectProfiles()).pendingSeed).toBeNull();

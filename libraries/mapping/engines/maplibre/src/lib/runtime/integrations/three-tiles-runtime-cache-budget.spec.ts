@@ -23,12 +23,35 @@ vi.hoisted(() => {
   });
 });
 
+// Node 25+ ships its own global `localStorage` (undefined without
+// --localstorage-file), and Vitest's jsdom environment does not replace a key
+// the global already has. Stub an in-memory Storage so the spec does not depend
+// on the Node version running it.
+const createMemoryStorage = (): Storage => {
+  const items = new Map<string, string>();
+  return {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (key) => items.get(key) ?? null,
+    key: (index) => [...items.keys()][index] ?? null,
+    removeItem: (key) => {
+      items.delete(key);
+    },
+    setItem: (key, value) => {
+      items.set(key, String(value));
+    },
+  };
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(performance, "now").mockImplementation(() => Date.now());
-  localStorage.clear();
+  vi.stubGlobal("localStorage", createMemoryStorage());
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllTimers();
   vi.useRealTimers();
@@ -81,9 +104,13 @@ describe("allocation admission recovery", () => {
       state.displayedMeshFrontier.add(tile as never);
       state.committedMeshCasterFrontier.add(tile as never);
       failAllocation(subject);
-      vi.advanceTimersByTime(1000);
+      // The parse job must already be in flight when the retry deadline
+      // passes: the settled mesh audit (MESH_SETTLED_AUDIT_INTERVAL_MS) also
+      // re-applies request concurrency, and would start the probe on a
+      // drained runtime before this test could block it.
       const parse = state.tiles!.parseQueue as RuntimePriorityQueue;
       parse.currJobs = 1;
+      vi.advanceTimersByTime(1000);
       loading.applyRequestConcurrency();
       expect(state.memoryAdmissionPaused).toBe(true);
       parse.currJobs = 0;

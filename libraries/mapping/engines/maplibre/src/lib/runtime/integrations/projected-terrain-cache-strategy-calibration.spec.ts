@@ -18,6 +18,10 @@ import {
   type Row,
 } from "./projected-terrain-cache-strategy.test-support";
 
+// Mirrors CACHE_MAX_BYTES in projected-terrain-cache-strategy.ts (64 MiB since
+// 085def8de: a dense 512-cell baseline record exceeds 32 MiB).
+const CACHE_MAX_BYTES = 64 * 1024 ** 2;
+
 describe("bounded worker-local cache calibration", () => {
   it("trials only real reuse candidates, peeks without hits and retains one probe at a time", async () => {
     const context = cache();
@@ -29,7 +33,7 @@ describe("bounded worker-local cache calibration", () => {
     context.records.state.rows.unshift(
       { ...reusableRow(), key: "never-read", hits: 0 },
       { ...reusableRow(), key: "no-costs", restoreMs: undefined },
-      { ...reusableRow(), key: "too-large", bytes: 32 * 1024 ** 2 + 1 }
+      { ...reusableRow(), key: "too-large", bytes: CACHE_MAX_BYTES + 1 }
     );
     timing(context);
     expect(await context.strategy.calibrate()).toBe(true);

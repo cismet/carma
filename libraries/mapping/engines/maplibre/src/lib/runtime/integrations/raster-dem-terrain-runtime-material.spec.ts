@@ -34,6 +34,8 @@ describe("buildRasterDemTerrainRuntime material and local frame", () => {
       requestTile: vi.fn(async (id) => ({
         id,
         heightMeters: new Float32Array([100]),
+        byteLength: 256,
+        indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
         westIndices:
           id.x === sunTileId.x ? new Uint32Array([0, 1]) : new Uint32Array(),
         southIndices: new Uint32Array(),
@@ -317,8 +319,12 @@ describe("buildRasterDemTerrainRuntime material and local frame", () => {
       );
       expect(runtime.root.children).toHaveLength(2);
     });
-    runtime.update(frame);
-    expect(onContentChanged).toHaveBeenCalledTimes(2);
+    // The prepared node joins the scene before its background publication;
+    // only the published cut reports new content on the next frame.
+    await vi.waitFor(() => {
+      runtime.update(frame);
+      expect(onContentChanged).toHaveBeenCalledTimes(2);
+    });
     const nextPublishedBounds = onContentChanged.mock.calls[1][0];
     expect(nextPublishedBounds.length).toBeGreaterThan(0);
     expect(nextPublishedBounds.every((bounds: Box3) => !bounds.isEmpty())).toBe(
