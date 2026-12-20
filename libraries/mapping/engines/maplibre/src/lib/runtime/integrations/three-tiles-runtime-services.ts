@@ -265,6 +265,7 @@ export interface ThreeTilesRuntimeServices {
   setWireframe: (enabled: boolean) => void;
   setOutlineVisible: (visible: boolean) => void;
   setOutlineStyle: (style: OutlineStyleOptions) => void;
+  setDepthTolerance: (meters: number) => void;
   setTileBoundsVisible: (enabled: boolean) => void;
   setCacheBudget: (bytes?: number, cacheOptions?: CacheBudgetOptions) => void;
   setRequestConcurrency: (jobs: number) => void;

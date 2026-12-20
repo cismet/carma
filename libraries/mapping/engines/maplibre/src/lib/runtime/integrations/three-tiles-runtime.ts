@@ -404,6 +404,7 @@ export function buildThreeTilesRuntime(
       setWireframe: appearance.setWireframe,
       setOutlineVisible: appearance.setOutlineVisible,
       setOutlineStyle: appearance.setOutlineStyle,
+      setDepthTolerance: appearance.setDepthTolerance,
     },
     loading: {
       setErrorTarget: loading.setErrorTarget,

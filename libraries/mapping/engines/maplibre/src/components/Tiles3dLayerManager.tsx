@@ -117,6 +117,15 @@ export interface Tiles3dConfig {
   /** 0 to 1 for the edges alone. */
   outlineOpacity?: number;
   /**
+   * Metres this tileset may lie behind other 3D content and still be drawn
+   * over it ("x-ray"). Meant for overlays on a photogrammetry mesh, such as
+   * detected windows: where the mesh bulges a little in front of a pane, the
+   * pane still shows. Each vertex keeps its screen position and takes its
+   * depth from the point moved this far towards the camera. Left out or zero,
+   * the tileset is depth tested as usual.
+   */
+  depthTolerance?: number;
+  /**
    * Switch the map's terrain on when this layer arrives.
    *
    * A tileset carries absolute heights. Without terrain the reorientation is
@@ -326,6 +335,7 @@ export function Tiles3dLayerManager({
         (initialConfig.opacity ?? 1) * (layerOpacityRef.current ?? 1)
       );
       runtime.appearance.setOutlineVisible(initialConfig.outline);
+      runtime.appearance.setDepthTolerance(initialConfig.depthTolerance ?? 0);
       runtimeRef.current = runtime;
       registerTiles3dRuntimeHandle(map, runtimeId, runtime);
       lease.layer.addRuntime(runtime.scene);
@@ -504,6 +514,12 @@ export function Tiles3dLayerManager({
       opacity: config.outlineOpacity ?? 1,
     });
   }, [config.outlineColor, config.outlineOpacity]);
+
+  useEffect(() => {
+    runtimeRef.current?.appearance.setDepthTolerance(
+      config.depthTolerance ?? 0
+    );
+  }, [config.depthTolerance]);
 
   // The layer bar's slider reaches a 2D layer as paint properties, which a
   // custom layer has none of, so it is multiplied in here the way the three.js

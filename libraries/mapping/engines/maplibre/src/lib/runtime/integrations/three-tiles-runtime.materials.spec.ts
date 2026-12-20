@@ -77,6 +77,62 @@ describe("materials runtime integration", () => {
     }
   );
 
+  it("pulls depth towards the camera only while a depth tolerance is set", () => {
+    const layer = buildThreeTilesRuntime(
+      "windows",
+      "tileset.json",
+      [7.15, 51.25],
+      {}
+    );
+    const material = new THREE.MeshBasicMaterial({ color: "#00ff00" });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
+    layer.scene.root.add(mesh);
+    layer.appearance.setOpacity(1);
+    const compile = () => {
+      const shader = {
+        uniforms: {},
+        vertexShader: THREE.ShaderLib.basic.vertexShader,
+        fragmentShader: THREE.ShaderLib.basic.fragmentShader,
+      } as Parameters<typeof material.onBeforeCompile>[0];
+      material.onBeforeCompile(
+        shader,
+        {} as Parameters<typeof material.onBeforeCompile>[1]
+      );
+      return shader;
+    };
+    const plainKey = material.customProgramCacheKey();
+    const plain = compile();
+    expect(plain.vertexShader).not.toContain("uDepthTolerance");
+    // Bound even when unused: three keeps a material's latest uniforms when it
+    // goes back to a cached pulled program.
+    expect(
+      (plain.uniforms as Record<string, unknown>).uDepthTolerance
+    ).toBeDefined();
+
+    const version = material.version;
+    layer.appearance.setDepthTolerance(0.5);
+    expect(material.version).toBeGreaterThan(version);
+    expect(material.customProgramCacheKey()).not.toBe(plainKey);
+    const pulled = compile();
+    expect(pulled.vertexShader).toContain("uniform float uDepthTolerance;");
+    expect(pulled.vertexShader).toMatch(
+      /#include <project_vertex>\s*if \( uDepthTolerance > 0\.0/
+    );
+    const uniforms = pulled.uniforms as Record<string, { value: unknown }>;
+    expect(uniforms.uDepthTolerance.value).toBe(0.5);
+
+    // Another value reaches the shared uniform without a recompile.
+    const pulledVersion = material.version;
+    layer.appearance.setDepthTolerance(1.5);
+    expect(material.version).toBe(pulledVersion);
+    expect(uniforms.uDepthTolerance.value).toBe(1.5);
+
+    layer.appearance.setDepthTolerance(0);
+    expect(material.customProgramCacheKey()).toBe(plainKey);
+    expect(compile().vertexShader).not.toContain("uDepthTolerance");
+    layer.scene.dispose();
+  });
+
   it("blends only the front surface of a translucent tileset", () => {
     const layer = buildThreeTilesRuntime("lod2", "tileset.json", [7.15, 51.25]);
     const roof = new THREE.MeshStandardMaterial({ name: "roof" });
