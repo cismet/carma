@@ -26,7 +26,29 @@ type MapHandle = {
     sources?: Record<string, unknown>;
   };
   queryRenderedFeatures(options?: { layers?: string[] }): unknown[];
+  getLayersOrder(): string[];
+  getLayer(id: string): { type: string; implementation?: unknown } | undefined;
 };
+
+/**
+ * A runtime attached to a shared three.js scene layer (a MapLibre custom
+ * layer of `@carma-mapping/engines/maplibre`). 3D tileset runtimes carry the
+ * loading methods; other runtimes (local terrain) do not.
+ */
+type SceneRuntimeHandle = {
+  id: string;
+  getRequestDemand?(): number;
+  isMainViewReady?(): boolean;
+  isBaseViewReady?(): boolean;
+  hasRenderableContent?(): boolean;
+  getEcefFrame?(): SceneObjectHandle | null;
+};
+
+type SceneObjectHandle = {
+  traverse(callback: (object: { isMesh?: boolean }) => void): void;
+};
+
+type SceneLayerHandle = { getRuntimes?(): readonly SceneRuntimeHandle[] };
 
 type WindowWithMap = { __carmaMap?: MapHandle };
 
@@ -134,4 +156,141 @@ export async function countRenderedFeatures(
         : map.queryRenderedFeatures()
     ).length;
   }, options.layers);
+}
+
+export type TilesetState = {
+  /** Id of the MapLibre custom layer that draws the tileset. */
+  layerId: string;
+  /** Id of the tileset runtime inside that layer. */
+  id: string;
+  /** Tiles the runtime still wants to download or parse. */
+  requestDemand: number;
+  mainViewReady: boolean;
+  baseViewReady: boolean;
+  renderable: boolean;
+  /** three.js meshes currently in the tileset's scene group. */
+  meshes: number;
+};
+
+/**
+ * The 3D tilesets on the map, read from the shared three.js scene layers.
+ * MapLibre leaves custom layers out of `getStyle()`, so `getMapState` does not
+ * list them; this walks `getLayersOrder()` instead.
+ */
+export async function getTilesetState(page: Page): Promise<TilesetState[]> {
+  return page.evaluate(() => {
+    const map = (window as unknown as WindowWithMap).__carmaMap;
+    if (!map) throw new Error("window.__carmaMap is not set");
+    const result: TilesetState[] = [];
+    for (const layerId of map.getLayersOrder()) {
+      const layer = map.getLayer(layerId);
+      const impl = layer?.implementation as SceneLayerHandle | undefined;
+      if (layer?.type !== "custom" || typeof impl?.getRuntimes !== "function")
+        continue;
+      for (const runtime of impl.getRuntimes()) {
+        if (typeof runtime.getRequestDemand !== "function") continue;
+        let meshes = 0;
+        runtime.getEcefFrame?.()?.traverse((object) => {
+          if (object.isMesh) meshes += 1;
+        });
+        result.push({
+          layerId,
+          id: runtime.id,
+          requestDemand: runtime.getRequestDemand(),
+          mainViewReady: runtime.isMainViewReady?.() === true,
+          baseViewReady: runtime.isBaseViewReady?.() === true,
+          renderable: runtime.hasRenderableContent?.() === true,
+          meshes,
+        });
+      }
+    }
+    return result;
+  });
+}
+
+/**
+ * Waits until the map has at least `minTilesets` 3D tilesets, none of them
+ * wants more tiles, each has drawn its main view, and the map does not move,
+ * all of that without a break for `stableMs`. The app map's own `idle` does
+ * not cover the tilesets: they load through three.js, outside MapLibre's
+ * sources.
+ */
+export async function waitForTilesetsSettled(
+  page: Page,
+  {
+    timeout = 60_000,
+    minTilesets = 1,
+    stableMs = 1_000,
+  }: { timeout?: number; minTilesets?: number; stableMs?: number } = {}
+) {
+  try {
+    await waitForTilesetsSettledInPage(page, {
+      timeout,
+      minTilesets,
+      stableMs,
+    });
+  } catch (error) {
+    // Say what was still open, not just that the time ran out.
+    const tilesets = await getTilesetState(page).catch(() => "unreadable");
+    const moving = await page
+      .evaluate(() =>
+        (window as unknown as WindowWithMap).__carmaMap?.isMoving()
+      )
+      .catch(() => "unreadable");
+    throw new Error(
+      `3D tilesets did not settle: ${String(error)}\nmap moving: ${String(
+        moving
+      )}\ntilesets: ${JSON.stringify(tilesets, null, 2)}`
+    );
+  }
+}
+
+async function waitForTilesetsSettledInPage(
+  page: Page,
+  {
+    timeout,
+    minTilesets,
+    stableMs,
+  }: { timeout: number; minTilesets: number; stableMs: number }
+) {
+  await page.waitForFunction(
+    ({ minTilesets, stableMs }) => {
+      const host = window as unknown as WindowWithMap & {
+        __e2eTilesetsSettledSince?: number;
+      };
+      const map = host.__carmaMap;
+      let count = 0;
+      let settled = !!map && !map.isMoving();
+      if (map && settled) {
+        for (const layerId of map.getLayersOrder()) {
+          const layer = map.getLayer(layerId);
+          const impl = layer?.implementation as SceneLayerHandle | undefined;
+          if (
+            layer?.type !== "custom" ||
+            typeof impl?.getRuntimes !== "function"
+          )
+            continue;
+          for (const runtime of impl.getRuntimes()) {
+            if (typeof runtime.getRequestDemand !== "function") continue;
+            count += 1;
+            if (
+              runtime.getRequestDemand() !== 0 ||
+              runtime.isMainViewReady?.() !== true
+            )
+              settled = false;
+          }
+        }
+      }
+      settled = settled && count >= minTilesets;
+      const now = performance.now();
+      if (!settled) {
+        host.__e2eTilesetsSettledSince = undefined;
+        return false;
+      }
+      host.__e2eTilesetsSettledSince ??= now;
+      return now - host.__e2eTilesetsSettledSince >= stableMs;
+    },
+    { minTilesets, stableMs },
+    { timeout, polling: 250 }
+  );
 }

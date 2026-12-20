@@ -77,6 +77,9 @@ export {
   waitForMapIdle,
   getMapState,
   countRenderedFeatures,
+  getTilesetState,
+  waitForTilesetsSettled,
   type MapState,
   type MapLayerState,
+  type TilesetState,
 } from "./lib/map-state";
