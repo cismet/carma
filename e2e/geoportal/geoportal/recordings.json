@@ -2,17 +2,17 @@
   "recordings": [
     {
       "name": "default-view-deeplink",
-      "file": "geoportal-default-view-deeplink-46007a0f3c19.har.gz",
-      "sha256": "46007a0f3c19ad3e8121043e660025c72f40c78fea36dc152ae718b232ee6fd6",
-      "bytes": 9065451,
-      "recordedAt": "2026-12-16T22:47:37.847Z"
+      "file": "geoportal-default-view-deeplink-ea66fa550ce1.har.gz",
+      "sha256": "ea66fa550ce1e87aceafda778d9cffe89e21504f40bb4d69623210d83a7a2951",
+      "bytes": 4603147,
+      "recordedAt": "2026-12-20T16:07:41.106Z"
     },
     {
       "name": "default-view-start",
-      "file": "geoportal-default-view-start-c00b583acaf6.har.gz",
-      "sha256": "c00b583acaf6eae2342a7397a7662c14821776840078158ea144e68e7c0c08ae",
-      "bytes": 10990969,
-      "recordedAt": "2026-12-16T22:47:38.180Z"
+      "file": "geoportal-default-view-start-de47aebf8388.har.gz",
+      "sha256": "de47aebf8388f5eaab9ff540dac54604e5de163955c16d675e378868fc1071e6",
+      "bytes": 11865267,
+      "recordedAt": "2026-12-20T16:07:52.695Z"
     }
   ]
 }

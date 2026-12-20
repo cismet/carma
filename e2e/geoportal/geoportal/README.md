@@ -16,12 +16,14 @@ npx nx e2e e2e-geoportal --grep="replay/" --skip-nx-cache
 
 The helpers live in `@carma-commons/e2e`: `useRecordedNetwork` (record/replay), `waitForMapIdle`, `getMapState`, `countRenderedFeatures`, `ensureRecordings`.
 
+The replay specs run in their own browser project, `chrome-software` (`softwareChromeProject` from `@carma-commons/e2e`): WebGL is always drawn in software, also on a machine with a GPU, so a screenshot comes from the same renderer everywhere. All other specs stay in the `chrome` project. Software drawing is slow: a frame of the vector Stadtplan at city zoom takes seconds, which is why the screenshot comparisons get 30 s.
+
 ### Where the recordings are
 
 - One recording per test, a HAR file with the response bodies embedded.
 - Published gzipped on `https://assets.cismet.de/cache/e2e-recordings/<app>-<name>-<sha256, first 12>.har.gz`. File names carry the hash and are never overwritten, so older commits keep finding their recording.
 - `recordings.json` (committed) lists name, file, sha256, size and recording date. `src/global-setup.ts` downloads every listed file into `recordings/` (git-ignored) before the tests run and checks its sha256.
-- A recording that is not published yet is replayed from `recordings/<name>.har`.
+- A name that `recordings.json` does not list yet is replayed from `recordings/<name>.har`. Once it is listed, replay always takes the listed file, also right after a new recording run.
 
 ### What a failing replay test tells you
 
@@ -29,7 +31,7 @@ The helpers live in `@carma-commons/e2e`: `useRecordedNetwork` (record/replay), 
 - **Screenshot differs:** the map looks different. The diff image is in `test-results/`. If the change is intended, update the baseline with `--update-snapshots`.
 - **Timeout in `waitForMapIdle`:** the map never finished loading, e.g. a source whose tiles never arrive.
 
-Screenshot baselines are per platform. Only darwin baselines exist so far, and they are git-ignored until Linux baselines for CI are produced.
+Screenshot baselines are per browser project and platform (`<name>-chrome-software-darwin.png`). Only darwin baselines exist so far, and they are git-ignored until Linux baselines for CI are produced.
 
 ### Re-recording and publishing
 
@@ -39,15 +41,18 @@ Re-record only when a service or the app's configuration changed on purpose. Rec
 # 1. record (writes recordings/<name>.har for every replay test)
 E2E_RECORD=1 npx nx e2e e2e-geoportal --grep="replay/" --skip-nx-cache
 
-# 2. replay against the fresh recording, write the baselines if the map changed
-npx nx e2e e2e-geoportal --grep="replay/" --skip-nx-cache --update-snapshots
-
-# 3. gzip, hash, update recordings.json, print the scp line (does not upload)
+# 2. take cookie and credential headers out, gzip, hash, update recordings.json,
+#    print the scp line (does not upload)
 node libraries/commons/e2e/scripts/publish-recording.mjs e2e/geoportal/geoportal default-view-start
 node libraries/commons/e2e/scripts/publish-recording.mjs e2e/geoportal/geoportal default-view-deeplink
+
+# 3. replay against the new files, write the baselines if the map changed
+npx nx e2e e2e-geoportal --grep="replay/" --skip-nx-cache --update-snapshots
 ```
 
-assets.cismet.de is public. Before uploading, check the HAR for `authorization`, `cookie` and `set-cookie` headers, token or key query parameters and responses from services that are not open. Then upload with the printed `scp` line and commit `recordings.json`. Commit the manifest only after the upload, otherwise a fresh checkout cannot find the files.
+Step 2 comes before step 3: replay takes the file `recordings.json` lists, so without it a re-recorded name is still replayed from its old file.
+
+assets.cismet.de is public. The publish script removes `set-cookie`, `cookie` and `authorization` headers (servers hand cookies to anonymous visitors too, e.g. the load balancer of `sgx.geodatenzentrum.de`). Before uploading, still check the HAR for token or key query parameters and responses from services that are not open. Then upload with the printed `scp` line and commit `recordings.json`. Commit the manifest only after the upload, otherwise a fresh checkout cannot find the files.
 
 Analytics (`wupptomo.cismet.de`) is aborted in both modes and never recorded.
 

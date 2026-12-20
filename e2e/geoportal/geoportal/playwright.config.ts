@@ -1,5 +1,11 @@
 import { defineConfig } from "@playwright/test";
-import { appWebServer, chromeProject } from "@carma-commons/e2e";
+import {
+  appWebServer,
+  chromeProject,
+  softwareChromeProject,
+} from "@carma-commons/e2e";
+
+const REPLAY_SPECS = "**/replay/**/*.spec.ts";
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -28,7 +34,12 @@ export default defineConfig({
     // actionTimeout: 10_000, // Add action timeout
     testIdAttribute: "data-test-id",
   },
-  projects: [chromeProject],
+  projects: [
+    { ...chromeProject, testIgnore: REPLAY_SPECS },
+    // The replay specs compare screenshots of the map, so they always draw in
+    // software (see softwareChromeProject).
+    { ...softwareChromeProject, testMatch: REPLAY_SPECS },
+  ],
   webServer: appWebServer({
     command: "npx nx dev geoportal --port=4222",
     url: "http://localhost:4222",
