@@ -215,9 +215,15 @@ type CameraViewVariantStyle = {
 const normalizeBearing = (bearingRadians: number): number =>
   zeroToTwoPi(bearingRadians as Radians) as number;
 
+// Array.isArray narrows to any[], which a readonly array is not, so TS 5.9
+// keeps `readonly ViewState[]` in the else branch without this guard.
+const isViewStateList = (
+  viewState: ViewStateVisualizerInput
+): viewState is readonly ViewState[] => Array.isArray(viewState);
+
 const normalizeViewStateInput = (
   viewState: ViewStateVisualizerInput
-): ViewState[] => (Array.isArray(viewState) ? [...viewState] : [viewState]);
+): ViewState[] => (isViewStateList(viewState) ? [...viewState] : [viewState]);
 
 const clampActiveCameraIndex = (
   cameraIndex: number,

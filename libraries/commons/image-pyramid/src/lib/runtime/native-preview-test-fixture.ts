@@ -139,7 +139,7 @@ export const nativePreviewFixture = ({
     );
   };
   const provisional = metadata(0);
-  let bytes = concat(
+  let bytes: Uint8Array = concat(
     ftyp,
     metadata(ftyp.length + provisional.length + 8),
     box("mdat", ...payload)

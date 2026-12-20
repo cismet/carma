@@ -138,7 +138,7 @@ const contentRange = (value: string | null) => {
 /** Exact-length reads make binary payload boundaries unambiguous, even when
  * the AVIF bytes contain the MIME boundary itself or network chunks split it. */
 class BoundedReader {
-  private chunk = new Uint8Array(0);
+  private chunk: Uint8Array = new Uint8Array(0);
   private offset = 0;
   private received = 0;
   private ended = false;

@@ -30,9 +30,9 @@ const through = async (
 ): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(
     await new Response(
-      (new Response(bytes).body as ReadableStream<Uint8Array>).pipeThrough(
-        transform
-      )
+      (
+        new Response(bytes).body as ReadableStream<Uint8Array<ArrayBuffer>>
+      ).pipeThrough(transform)
     ).arrayBuffer()
   );
 
