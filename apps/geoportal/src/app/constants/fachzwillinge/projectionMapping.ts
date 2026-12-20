@@ -1,3 +1,4 @@
+import { stadtplanStyleUrl } from "../../config/stadtplanStyles";
 import { MapStyleKeys } from "../MapStyleKeys";
 import { RELAY_BASE_URL } from "../relay";
 import {
@@ -128,9 +129,10 @@ export const projectionMappingFachzwilling: FachzwillingRoute = {
       },
     },
     namedLayers: {
+      // TECH-DEBT(2027-01-20): stadtplanX trial, see stadtplanStyles.ts
       stadtplan_ohne_schrift: {
         type: "vector",
-        style: "https://tiles.cismet.de/stadtplanX/ohne_schrift.style.json",
+        style: stadtplanStyleUrl("ohne_schrift.style.json"),
       },
     },
     categories: [

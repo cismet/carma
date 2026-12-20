@@ -204,11 +204,11 @@ export const namedLayers = {
   },
   stadtplan_vector: {
     type: "vector",
-    style: "https://tiles.cismet.de/stadtplanX/style.json",
+    style: "https://tiles.cismet.de/stadtplan/style.json",
   },
   stadtplan_nacht: {
     type: "vector",
-    style: "https://tiles.cismet.de/stadtplanX/nacht_grau.style.json",
+    style: "https://tiles.cismet.de/stadtplan/nacht_grau.style.json",
   },
   stadtplan_nur_symbole_und_text: {
     type: "vector",
@@ -216,7 +216,7 @@ export const namedLayers = {
   },
   stadtplan_ohne_schrift: {
     type: "vector",
-    style: "https://tiles.cismet.de/stadtplanX/ohne_schrift.style.json",
+    style: "https://tiles.cismet.de/stadtplan/ohne_schrift.style.json",
   },
   our_basemap_grey: {
     type: "vector",
