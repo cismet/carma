@@ -1,4 +1,4 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import path from 'path';
 
 import react from '@vitejs/plugin-react';

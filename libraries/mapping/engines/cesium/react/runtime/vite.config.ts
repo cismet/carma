@@ -1,4 +1,4 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import { readFileSync, writeFileSync } from "node:fs";
 import * as path from "path";
 

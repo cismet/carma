@@ -1,4 +1,4 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import * as path from 'path';
 
 import { defineConfig } from 'vite';

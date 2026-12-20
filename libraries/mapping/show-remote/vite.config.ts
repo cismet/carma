@@ -1,4 +1,4 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import { defineConfig } from "vite";
 import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
