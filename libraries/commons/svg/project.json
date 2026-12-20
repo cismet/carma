@@ -25,7 +25,7 @@
       ],
       "options": {
         "passWithNoTests": true,
-        "config": "libraries/commons/svg/vite.config.ts"
+        "config": "libraries/commons/svg/vite.config.mts"
       }
     }
   }

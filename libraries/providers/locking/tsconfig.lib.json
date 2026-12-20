@@ -4,6 +4,6 @@
     "outDir": "../../../dist/out-tsc",
     "types": ["node", "vite/client"]
   },
-  "exclude": ["vite.config.ts", "vite.config.mts"],
+  "exclude": ["vite.config.mts"],
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

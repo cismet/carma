@@ -13,7 +13,7 @@
       ],
       "options": {
         "passWithNoTests": false,
-        "config": "libraries/mapping/show-remote/vite.config.ts"
+        "config": "libraries/mapping/show-remote/vite.config.mts"
       }
     }
   }

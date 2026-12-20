@@ -11,7 +11,7 @@
     "test": {
       "options": {
         "passWithNoTests": true,
-        "config": "./vite.config.ts"
+        "config": "./vite.config.mts"
       }
     },
     "build": {
