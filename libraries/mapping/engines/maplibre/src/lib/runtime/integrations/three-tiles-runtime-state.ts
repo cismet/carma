@@ -272,7 +272,6 @@ export function createThreeTilesRuntimeState(
     uProjMatrix: { value: new THREE.Matrix4() },
     tProj: { value: null as THREE.Texture | null },
   };
-  const depthToleranceUniforms = { uDepthTolerance: { value: 0 } };
   const shadowAppearanceUniforms = {
     uShadowUniformColor: { value: shadowClayColor },
     uShadowUniformColorMix: { value: 0 },
@@ -485,7 +484,6 @@ export function createThreeTilesRuntimeState(
     shadowReceiverMatch,
     identityRotation,
     projectorUniforms,
-    depthToleranceUniforms,
     shadowAppearanceUniforms,
     clayMaterialStates,
     litTextureMaterialStates,

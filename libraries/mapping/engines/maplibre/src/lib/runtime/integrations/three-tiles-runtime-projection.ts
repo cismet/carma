@@ -6,32 +6,11 @@ import type {
   ThreeTilesRuntimeState,
 } from "./three-tiles-runtime-context";
 
-/**
- * Depth tolerance ("x-ray") for an overlay tileset. Screen position stays;
- * only the depth is taken from the point moved `uDepthTolerance` metres along
- * the view ray towards the camera, so a surface that lies less than that far
- * behind other geometry (a window pane inside a mesh facade that bulges a
- * little) still passes the ordinary depth test. The scene is Mercator-scaled,
- * so view-space units are not metres: the model matrix of a tile maps glTF
- * metres into the scene, and the length of its axes gives the conversion. The
- * pulled point keeps at least two metres to the eye so it never crosses the
- * near plane. `polygonOffset` was tried for this and is not metric.
- */
-export const DEPTH_TOLERANCE_VERTEX_GLSL = `
-if ( uDepthTolerance > 0.0 && gl_Position.w > 0.0 ) {
-  float depthTolUnits = ( length( modelViewMatrix[ 0 ].xyz ) + length( modelViewMatrix[ 1 ].xyz ) + length( modelViewMatrix[ 2 ].xyz ) ) / 3.0;
-  float depthTolLen = length( mvPosition.xyz );
-  float depthTolDist = max( depthTolLen - uDepthTolerance * depthTolUnits, min( depthTolLen, 2.0 * depthTolUnits ) );
-  vec4 depthTolClip = projectionMatrix * vec4( mvPosition.xyz * ( depthTolDist / depthTolLen ), 1.0 );
-  if ( depthTolClip.w > 0.0 ) gl_Position.z = max( depthTolClip.z / depthTolClip.w, -1.0 ) * gl_Position.w;
-}`;
-
 /** projection responsibility of the shared 3D Tiles runtime. */
 export function createThreeTilesProjection(
   runtimeState: Pick<
     ThreeTilesRuntimeState,
     | "projectorUniforms"
-    | "depthToleranceUniforms"
     | "shadowAppearanceUniforms"
     | "activeProjector"
     | "placementMatrix"
@@ -45,22 +24,11 @@ export function createThreeTilesProjection(
     (material: THREE.Material) => {
       if ((material as { __projPatched?: boolean }).__projPatched) return;
       (material as { __projPatched?: boolean }).__projPatched = true;
-      // Read at compile time: a tileset without tolerance keeps its shader as
-      // it was. Switching the tolerance on or off recompiles through
-      // `needsUpdate`; the key below keeps the two programs apart.
-      const depthPull = () =>
-        runtimeState.depthToleranceUniforms.uDepthTolerance.value > 0;
       material.onBeforeCompile = (shader) => {
-        // The tolerance uniform goes in whether or not the shader uses it:
-        // three keeps the uniforms of a material's latest compile and does not
-        // swap them when it switches back to a program it cached earlier, so
-        // a plain compile between two pulled ones would otherwise leave the
-        // pulled program without its value. An unused entry is never uploaded.
         Object.assign(
           shader.uniforms,
           runtimeState.projectorUniforms,
-          runtimeState.shadowAppearanceUniforms,
-          runtimeState.depthToleranceUniforms
+          runtimeState.shadowAppearanceUniforms
         );
         shader.vertexShader = shader.vertexShader
           .replace(
@@ -71,17 +39,6 @@ export function createThreeTilesProjection(
             "#include <worldpos_vertex>",
             "#include <worldpos_vertex>\nvProjWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;"
           );
-        if (depthPull()) {
-          shader.vertexShader = shader.vertexShader
-            .replace(
-              "#include <common>",
-              "#include <common>\nuniform float uDepthTolerance;"
-            )
-            .replace(
-              "#include <project_vertex>",
-              `#include <project_vertex>${DEPTH_TOLERANCE_VERTEX_GLSL}`
-            );
-        }
         shader.fragmentShader = shader.fragmentShader
           .replace(
             "#include <common>",
@@ -132,9 +89,6 @@ if (uProjKind > 0.5 && uProjOpacity > 0.001) {
 }`
           );
       };
-      const projectionKey = material.onBeforeCompile.toString();
-      material.customProgramCacheKey = () =>
-        depthPull() ? `${projectionKey}|depth-tolerance` : projectionKey;
       material.needsUpdate = true;
     };
 
