@@ -47,9 +47,22 @@ export type MapState = {
 };
 
 /**
+ * Container of the boot map, the bare map an app shows while its own bundle
+ * still loads (`@carma-mapping/engines/maplibre/boot`).
+ */
+const BOOT_MAP_CONTAINER_ID = "carma-boot-map";
+
+/**
  * Waits until `window.__carmaMap` exists, its style and tiles are loaded and
  * it does not move, then for one more `idle` event (a repaint is triggered so
- * it fires even when the map is already idle).
+ * it fires even when the map is already idle), then until the boot map is
+ * gone.
+ *
+ * `__carmaMap` is the app's map, never the boot map. An app with a boot map
+ * imports its bundle only after the boot map has drawn, so the page's load
+ * event fires before the app exists; the timeout covers that start as well.
+ * The app map takes over at its idle and can fade in over the boot map for
+ * 400 ms; the boot map's container is removed when that is done.
  */
 export async function waitForMapIdle(page: Page, timeout = 60_000) {
   await page.waitForFunction(
@@ -73,6 +86,11 @@ export async function waitForMapIdle(page: Page, timeout = 60_000) {
         map.once("idle", () => resolve());
         map.triggerRepaint();
       })
+  );
+  await page.waitForFunction(
+    (id) => !document.getElementById(id),
+    BOOT_MAP_CONTAINER_ID,
+    { timeout }
   );
 }
 
