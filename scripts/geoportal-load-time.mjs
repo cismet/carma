@@ -10,7 +10,8 @@
 //                  e.g. a PR preview)
 //   --runs <n>     loads per variant, default 5
 //   --ff <flags>   one variant per --ff, flags as in the url (`a.b`); `none`
-//                  is the plain url. Default: --ff none --ff noStyleOptimization
+//                  is the plain url. Default: --ff none --ff noStyleOptimization.
+//                  `-tracking` is always added, so no variant sends page views
 //   --net <p>      none | cable (50/10 Mbit/s, 20 ms) | 4g (10/3 Mbit/s, 60 ms);
 //                  throttles the page only, not the tile requests of
 //                  MapLibre's web workers
@@ -73,12 +74,16 @@ const MARKS = [
 ];
 const LOAD_TIMEOUT = 90_000;
 
-/** the url with `ff=<flags>` in its hash (`#/?ff=...`), as the app reads it */
+/**
+ * the url with `ff=<flags>` in its hash (`#/?ff=...`), as the app reads it.
+ * Every variant gets `-tracking` too, so test loads send no page views to
+ * the Matomo instance.
+ */
 const withFlags = (base, flags) => {
-  if (flags === "none") return base;
+  const ff = flags === "none" ? "-tracking" : `${flags}.-tracking`;
   const [path, hash = "/"] = base.split("#");
   const joiner = hash.includes("?") ? "&" : "?";
-  return `${path}#${hash}${joiner}ff=${flags}`;
+  return `${path}#${hash}${joiner}ff=${ff}`;
 };
 
 /**
