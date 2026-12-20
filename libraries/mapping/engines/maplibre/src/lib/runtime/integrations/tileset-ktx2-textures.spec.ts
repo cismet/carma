@@ -1,6 +1,8 @@
 import type { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { KTX2_TRANSCODER_PATH } from "./three-wasm-decoders";
+
 import {
   acquireTilesetKtx2Loader,
   readCanvasGlContext,
@@ -23,7 +25,7 @@ describe("tileset KTX2 loader registry", () => {
     const source = vi.fn(() => lease);
     registerTilesetKtx2Loader(source);
     expect(acquireTilesetKtx2Loader(() => gl)).toBe(lease);
-    expect(source).toHaveBeenCalledWith(gl);
+    expect(source).toHaveBeenCalledWith(gl, KTX2_TRANSCODER_PATH);
   });
 
   it("does not ask the source without a context", () => {

@@ -15,6 +15,7 @@ import { degToRadNumeric } from "@carma-units";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
 import { Gltf1UpgradePlugin } from "./gltf1-upgrade-plugin";
 import { createThreeTilesDracoLoader } from "./three-tiles-draco-loader";
+import { DRACO_DECODER_PATH } from "./three-wasm-decoders";
 import {
   acquireTilesetKtx2Loader,
   readCanvasGlContext,
@@ -310,9 +311,7 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.tiles.registerPlugin(sourceFetch);
     // Draco-compressed glTF payloads need an explicit decoder
     runtimeState.dracoLoader = createThreeTilesDracoLoader();
-    runtimeState.dracoLoader.setDecoderPath(
-      "https://www.gstatic.com/draco/versioned/decoders/1.5.6/"
-    );
+    runtimeState.dracoLoader.setDecoderPath(DRACO_DECODER_PATH);
     // KTX2 / Basis textures (glTF KHR_texture_basisu) are transcoded on the
     // loader the host registered. Without one such tiles fail like any other
     // unreadable payload.

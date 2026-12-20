@@ -1,5 +1,7 @@
 import type { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 
+import { KTX2_TRANSCODER_PATH } from "./three-wasm-decoders";
+
 /**
  * KTX2 / Basis Universal tile textures (glTF `KHR_texture_basisu`).
  *
@@ -18,8 +20,10 @@ export type TilesetKtx2Lease = {
   release: () => void;
 };
 
+/** `transcoderPath` is the folder the Basis transcoder (JS + wasm) loads from. */
 export type TilesetKtx2LoaderSource = (
-  gl: GlContext | null
+  gl: GlContext | null,
+  transcoderPath: string
 ) => TilesetKtx2Lease | null;
 
 let source: TilesetKtx2LoaderSource | undefined;
@@ -41,7 +45,7 @@ export const acquireTilesetKtx2Loader = (
 ): TilesetKtx2Lease | null => {
   if (!source) return null;
   const gl = readGl();
-  return gl ? source(gl) : null;
+  return gl ? source(gl, KTX2_TRANSCODER_PATH) : null;
 };
 
 /**
