@@ -276,6 +276,14 @@ export interface ThreeTilesRuntimeState {
     uProjMatrix: { value: THREE.Matrix4 };
     tProj: { value: THREE.Texture | null };
   };
+  /**
+   * Metres by which this tileset's surfaces may lie behind other geometry and
+   * still win the depth test; zero leaves the shaders untouched. One object
+   * shared by every material of the runtime, see `setDepthTolerance`.
+   */
+  depthToleranceUniforms: {
+    uDepthTolerance: { value: number };
+  };
   shadowAppearanceUniforms: {
     uShadowUniformColor: { value: THREE.Color };
     uShadowUniformColorMix: { value: number };

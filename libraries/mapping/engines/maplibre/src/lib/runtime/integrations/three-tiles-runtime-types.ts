@@ -207,6 +207,11 @@ export interface ThreeTilesRuntime {
     setOutlineVisible: (visible: boolean) => void;
     /** Restyle loaded outlines and the ones parsed from now on. */
     setOutlineStyle: (style: OutlineStyleOptions) => void;
+    /**
+     * Let this tileset show through other geometry that lies up to `meters`
+     * in front of it along the view ray; zero (the default) switches it off.
+     */
+    setDepthTolerance: (meters: number) => void;
     setProjector: (projector: ImageProjector | null) => void;
     /** Draw and pick only one side of a polygon; null draws everything. */
     setCutout: (cutout: TilesetCutout | null | undefined) => void;

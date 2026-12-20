@@ -109,6 +109,7 @@ const buildFakeRuntime = (id: string) => ({
     setOutlineVisible: vi.fn(),
     setOutlineStyle: vi.fn(),
     setCutout: vi.fn(),
+    setDepthTolerance: vi.fn(),
   },
   loading: {
     setErrorTarget: vi.fn(),

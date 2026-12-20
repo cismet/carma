@@ -34,6 +34,7 @@ export function createThreeTilesAppearance(
     | "outlineVisible"
     | "opacity"
     | "wireframe"
+    | "depthToleranceUniforms"
     | "mapStyleProjectionVersion"
     | "materialRevision"
     | "tiles"
@@ -211,6 +212,19 @@ export function createThreeTilesAppearance(
     applyOutlineStyle(runtimeState.orientationGroup);
     runtimeState.map?.triggerRepaint();
   };
+  const setDepthTolerance: ThreeTilesRuntimeServices["setDepthTolerance"] = (
+    meters: number
+  ) => {
+    const next = Number.isFinite(meters) && meters > 0 ? meters : 0;
+    const uniform = runtimeState.depthToleranceUniforms.uDepthTolerance;
+    if (uniform.value === next) return;
+    const switched = uniform.value > 0 !== next > 0;
+    uniform.value = next;
+    // On and off change the shader; a new value only the uniform.
+    if (switched) refreshRenderedMaterials(runtimeState.orientationGroup);
+    runtimeState.map?.triggerRepaint();
+  };
+
   const mapStyleProjectionVersion: ThreeTilesRuntimeServices["mapStyleProjectionVersion"] =
     () => runtimeState.mapStyleProjectionVersion;
 
@@ -237,5 +251,6 @@ export function createThreeTilesAppearance(
     setWireframe,
     setOutlineVisible,
     setOutlineStyle,
+    setDepthTolerance,
   };
 }
