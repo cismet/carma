@@ -35,16 +35,6 @@ export default defineConfig(() => ({
     },
     optimizeDeps: {
       include: ["maplibre-gl"],
-      esbuildOptions: {
-        target: "es2022",
-      },
-    },
-
-    esbuild: {
-      supported: {
-        "class-field": true,
-        "class-static-field": true,
-      },
     },
 
     build: {
