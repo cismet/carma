@@ -4,7 +4,8 @@
 //   node libraries/commons/e2e/scripts/publish-recording.mjs <e2e project dir> <name>
 //   e.g. ... e2e/geoportal/geoportal default-view-start
 //
-// Gzips <project>/recordings/<name>.har into
+// Takes cookie and credential headers out of <project>/recordings/<name>.har,
+// gzips the result into
 // <project>/recordings/<app>-<name>-<sha256 of the gz, first 12>.har.gz,
 // writes the entry into <project>/recordings.json and prints the scp line.
 // It never uploads.
@@ -36,8 +37,30 @@ if (!existsSync(source)) {
   process.exit(1);
 }
 
+// The published file is public. Servers hand out cookies to anonymous visitors
+// as well (e.g. the load balancer cookie of sgx.geodatenzentrum.de); those and
+// any credential header are taken out. Replay does not need them.
+const PRIVATE_HEADERS = new Set([
+  "set-cookie",
+  "cookie",
+  "authorization",
+  "proxy-authorization",
+]);
+const har = JSON.parse(readFileSync(source, "utf8"));
+let removedHeaders = 0;
+for (const entry of har.log.entries) {
+  for (const message of [entry.request, entry.response]) {
+    const kept = (message.headers ?? []).filter(
+      (header) => !PRIVATE_HEADERS.has(header.name.toLowerCase())
+    );
+    removedHeaders += (message.headers ?? []).length - kept.length;
+    message.headers = kept;
+    if (message.cookies) message.cookies = [];
+  }
+}
+
 // zlib writes no file name and mtime 0 into the header: same HAR, same hash.
-const gz = gzipSync(readFileSync(source), { level: 9 });
+const gz = gzipSync(Buffer.from(JSON.stringify(har)), { level: 9 });
 const sha256 = createHash("sha256").update(gz).digest("hex");
 const file = `${app}-${name}-${sha256.slice(0, 12)}.har.gz`;
 const bytes = gz.length;
@@ -59,6 +82,7 @@ manifest.recordings = [
 ].sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
+console.log(`cookie and credential headers removed: ${removedHeaders}`);
 console.log(`manifest: ${manifestPath}`);
 console.log(JSON.stringify(entry, null, 2));
 console.log("\nupload (needs a go, the host is public):");
