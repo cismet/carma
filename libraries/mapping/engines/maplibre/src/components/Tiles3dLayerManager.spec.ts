@@ -2,7 +2,15 @@
 
 import { cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { TextureColorCorrection } from "@carma-commons/resources";
 
 import {
@@ -13,6 +21,7 @@ import {
 } from "./Tiles3dLayerManager";
 import type { Tiles3dConfig } from "./Tiles3dLayerManager";
 import { getTiles3dPickTargets } from "../lib/runtime/integrations/tiles3d-pick-registry";
+import { threeTilesRuntimeModule } from "../lib/runtime/integrations/tiles-runtime-loaders";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -264,6 +273,11 @@ describe("resolveTiles3dConfig", () => {
 });
 
 describe("Tiles3dLayerManager", () => {
+  // The manager waits for the lazily loaded runtime module. Load the mocked
+  // module once up front so every render finds it resident and mounts at once.
+  beforeAll(async () => {
+    await threeTilesRuntimeModule.load();
+  });
   beforeEach(() => {
     mocks.buildRuntime.mockReset();
     mocks.addRuntime.mockReset();
