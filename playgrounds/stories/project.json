@@ -15,7 +15,8 @@
     },
     "build": {
       "options": {
-        "output-dir": "../../dist/playgrounds/stories"
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/playgrounds/stories",
+        "forwardAllArgs": false
       }
     },
     "build-storybook": {

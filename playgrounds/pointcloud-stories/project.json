@@ -15,7 +15,8 @@
     },
     "build": {
       "options": {
-        "output-dir": "../../dist/playgrounds/pointcloud-stories"
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/playgrounds/pointcloud-stories",
+        "forwardAllArgs": false
       }
     },
     "build-storybook": {
