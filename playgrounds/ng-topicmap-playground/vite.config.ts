@@ -3,6 +3,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig(() => ({
   resolve: {
@@ -25,12 +26,12 @@ export default defineConfig(() => ({
       host: "localhost",
     },
 
-    plugins: [react(), nxReadySignal()],
+    plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
     base: process.env.BASE_URL || "/",
     worker: {
       // The terrain worker graph code-splits; iife workers cannot.
       format: "es" as const,
-      plugins: () => [],
+      plugins: () => [rootTsconfigPaths()],
     },
     optimizeDeps: {
       include: ["maplibre-gl"],

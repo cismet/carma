@@ -6,6 +6,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 
 import { serveRangeDataFile } from "./vite-range-data";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 const COPC_FILES = new Map<string, string>([
   [
@@ -195,7 +196,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [react(), localInvestigationData(mode), nxReadySignal()],
+    plugins: [rootTsconfigPaths(), react(), localInvestigationData(mode), nxReadySignal()],
     // The COPC decode worker (copc-stream.worker.ts) is bundled in a separate
     // Rollup pass that does not inherit the top-level `plugins`. Without
     // nxViteTsPaths here, workspace aliases the worker pulls in transitively
@@ -204,7 +205,7 @@ export default defineConfig(({ mode }) => {
     // { type: "module" }, so emit an ES worker bundle.
     worker: {
       format: "es",
-      plugins: () => [],
+      plugins: () => [rootTsconfigPaths()],
     },
     build: {
       commonjsOptions: {

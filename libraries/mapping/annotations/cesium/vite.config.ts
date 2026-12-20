@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import { defineConfig } from "vite";
+import { rootTsconfigPaths } from "../../../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
   resolve: {
@@ -8,7 +9,7 @@ export default defineConfig({
   root: __dirname,
   cacheDir:
     "../../../../node_modules/.vite/libraries/mapping/annotations/cesium",
-  plugins: [],
+  plugins: [rootTsconfigPaths()],
   build: {
     lib: {
       entry: "src/index.ts",

@@ -3,6 +3,7 @@ import * as path from 'path';
 
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
+import { rootTsconfigPaths } from '../../../../scripts/vite/root-tsconfig-paths';
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -10,7 +11,7 @@ export default defineConfig({
   root: __dirname,
   cacheDir: '../../../../node_modules/.vite/libraries/mapping/engines/maplibre',
 
-  plugins: [dts({
+  plugins: [rootTsconfigPaths(), dts({
       entryRoot: 'src',
       tsconfigPath: path.join(__dirname, 'tsconfig.lib.json'),
     })],
@@ -20,7 +21,7 @@ export default defineConfig({
     // code-split, which rules out the default iife output. The geoportal and
     // stories configs already set this for the same reason.
     format: "es",
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   // Only Vitest starts a server for this library. It inlines meshoptimizer's

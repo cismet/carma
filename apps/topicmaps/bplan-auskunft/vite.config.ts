@@ -4,6 +4,7 @@ import dts from "vite-plugin-dts";
 import react from '@vitejs/plugin-react'
 import * as path from "path";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 
 export default defineConfig({
@@ -27,7 +28,7 @@ export default defineConfig({
   },
   logLevel: "info",
 
-  plugins: [react(), dts({
+  plugins: [rootTsconfigPaths(), react(), dts({
       entryRoot: "src",
       tsconfigPath: path.join(__dirname, "tsconfig.json"),
     }), nxReadySignal()],

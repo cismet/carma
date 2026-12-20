@@ -3,13 +3,14 @@ import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { defineConfig } from 'vite';
 import path from 'path';
+import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/libraries/providers/hash-state',
-  plugins: [react(), dts({
+  plugins: [rootTsconfigPaths(), react(), dts({
       entryRoot: 'src',
       tsconfigPath: path.join(__dirname, 'tsconfig.lib.json'),
     }), nxCopyAssetsPlugin(['*.md'])],

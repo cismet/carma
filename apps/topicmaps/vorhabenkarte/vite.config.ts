@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
 
 export default defineConfig({
   resolve: {
@@ -26,7 +27,7 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [react(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   // MapLibre builds its worker by stringifying its own chunk functions. With
   // the default esbuild target the dep pre-bundle injects a `__publicField`
@@ -51,7 +52,7 @@ export default defineConfig({
   // workspace libs; same setup as the geoportal.
   worker: {
     format: 'es',
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   build: {

@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
   resolve: {
@@ -45,7 +46,7 @@ export default defineConfig({
     host: process.env.CARMA_DEV_HOST || "localhost",
   },
 
-  plugins: [react(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   build: {
     outDir: "../../dist/apps/pm-remote",

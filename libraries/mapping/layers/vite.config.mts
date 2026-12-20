@@ -1,6 +1,7 @@
 /// <reference types='vitest' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
   resolve: {
@@ -9,7 +10,7 @@ export default defineConfig({
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/libraries/mapping/layers",
 
-  plugins: [react()],
+  plugins: [rootTsconfigPaths(), react()],
 
   test: {
     globals: true,

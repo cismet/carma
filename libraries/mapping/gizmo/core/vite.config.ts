@@ -1,11 +1,12 @@
 import { defineConfig } from "vite";
+import { rootTsconfigPaths } from "../../../../scripts/vite/root-tsconfig-paths";
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
   root: __dirname,
   cacheDir: "../../../../node_modules/.vite/libraries/mapping/gizmo/core",
-  plugins: [],
+  plugins: [rootTsconfigPaths()],
   build: {
     lib: {
       entry: "src/index.ts",

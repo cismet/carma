@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { comlink } from 'vite-plugin-comlink';
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
 
 export default defineConfig({
   resolve: {
@@ -26,7 +27,7 @@ export default defineConfig({
   },
 
 
-  plugins: [react(), comlink(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), comlink(), nxReadySignal()],
 
   // plugins: [
   //   react(), 
@@ -51,7 +52,7 @@ export default defineConfig({
 
   // Uncomment this if you are using workers.
   worker: {
-    plugins: () => [comlink()],
+    plugins: () => [rootTsconfigPaths(), comlink()],
   },
 
   build: {

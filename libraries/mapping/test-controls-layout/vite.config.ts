@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import * as path from 'path';
+import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
 
 export default defineConfig({
   resolve: {
@@ -12,7 +13,7 @@ export default defineConfig({
   cacheDir:
     '../../../node_modules/.vite/libraries/mapping/test-controls-layout',
 
-  plugins: [react(), dts({
+  plugins: [rootTsconfigPaths(), react(), dts({
       entryRoot: 'src',
       tsconfigPath: path.join(__dirname, 'tsconfig.lib.json'),
     })],

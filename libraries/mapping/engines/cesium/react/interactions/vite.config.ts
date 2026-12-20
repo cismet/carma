@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { rootTsconfigPaths } from "../../../../../../scripts/vite/root-tsconfig-paths";
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -7,7 +8,7 @@ export default defineConfig({
   root: __dirname,
   cacheDir:
     "../../../../../../node_modules/.vite/libraries/mapping/engines/cesium/react/interactions",
-  plugins: [react()],
+  plugins: [rootTsconfigPaths(), react()],
   build: {
     lib: {
       entry: "src/index.ts",

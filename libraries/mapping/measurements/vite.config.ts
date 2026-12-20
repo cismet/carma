@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import * as path from "path";
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
   resolve: {
@@ -10,7 +11,7 @@ export default defineConfig({
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/libraries/mapping/measurements",
 
-  plugins: [dts({
+  plugins: [rootTsconfigPaths(), dts({
       entryRoot: "src",
       tsconfigPath: path.join(__dirname, "tsconfig.lib.json"),
     })],
@@ -19,7 +20,7 @@ export default defineConfig({
     // This project bundles the maplibre engine source, whose module workers
     // code-split; the default iife worker output cannot express that.
     format: "es",
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   build: {

@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 const base = process.env.BASE_URL || "/";
 
@@ -26,12 +27,12 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
   base: base,
   worker: {
     // Module workers need ES output for their dynamically imported chunks.
     format: "es",
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   optimizeDeps: {

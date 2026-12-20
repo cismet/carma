@@ -2,13 +2,14 @@
 import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/libraries/providers/label-overlay',
-  plugins: [react(), nxCopyAssetsPlugin(['*.md'])],
+  plugins: [rootTsconfigPaths(), react(), nxCopyAssetsPlugin(['*.md'])],
   build: {
     lib: {
       entry: 'src/index.ts',

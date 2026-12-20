@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
   resolve: {
@@ -24,13 +25,13 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   // The maplibre engine spawns module workers (tileset hierarchy); their
   // bundles need the tsconfig path aliases and ES output too.
   worker: {
     format: "es",
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   // maplibre-gl stringifies functions to build its workers; esbuild's

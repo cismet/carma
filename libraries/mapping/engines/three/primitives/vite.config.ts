@@ -3,6 +3,7 @@ import * as path from "path";
 
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
+import { rootTsconfigPaths } from "../../../../../scripts/vite/root-tsconfig-paths";
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -11,7 +12,7 @@ export default defineConfig({
   cacheDir:
     "../../../../../node_modules/.vite/libraries/mapping/engines/three/primitives",
 
-  plugins: [dts({
+  plugins: [rootTsconfigPaths(), dts({
       entryRoot: "src",
       tsconfigPath: path.join(__dirname, "tsconfig.lib.json"),
     })],

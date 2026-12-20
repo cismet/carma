@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
   resolve: {
@@ -31,12 +32,12 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [react(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   worker: {
     // Module workers need ES output for their dynamically imported chunks.
     format: "es",
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   // Terra-draw (used by @carma-mapping/measurements) ships class field

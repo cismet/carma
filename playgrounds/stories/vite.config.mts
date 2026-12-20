@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { localInvestigationData } from "../pointcloud-stories/vite.config.mts";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 const CESIUM_PATHNAME = "__cesium__";
 const THREE_DRACO_PATHNAME = "__three_draco__";
 
@@ -34,7 +35,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  plugins: [react(), nxCopyAssetsPlugin(["*.md"]), localInvestigationData(mode), viteStaticCopy({
+  plugins: [rootTsconfigPaths(), react(), nxCopyAssetsPlugin(["*.md"]), localInvestigationData(mode), viteStaticCopy({
       targets: [
         {
           src: "../../node_modules/cesium/Build/Cesium/*",
@@ -49,7 +50,7 @@ export default defineConfig(({ mode }) => ({
     }), nxReadySignal()],
   worker: {
     format: "es",
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
   build: {
     commonjsOptions: {

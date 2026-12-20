@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 // Use an environment variable to set the base URL
 const base = process.env.BASE_URL || "/";
@@ -26,7 +27,7 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxReadySignal()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
   base: base,
   // Uncomment this if you are using workers.
   // worker: {

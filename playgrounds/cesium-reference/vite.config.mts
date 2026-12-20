@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 const CESIUM_PATHNAME = "__cesium__";
 
@@ -27,7 +28,7 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [react(), viteStaticCopy({
+  plugins: [rootTsconfigPaths(), react(), viteStaticCopy({
       targets: [
         {
           src: "../../node_modules/cesium/Build/Cesium/*",
@@ -38,7 +39,7 @@ export default defineConfig({
     }), nxReadySignal()],
 
   worker: {
-    plugins: () => [],
+    plugins: () => [rootTsconfigPaths()],
   },
 
   build: {
