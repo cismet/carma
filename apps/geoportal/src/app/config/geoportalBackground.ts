@@ -6,6 +6,7 @@ import type {
 import type { Availability } from "@carma-commons/utils";
 
 import { MapStyleKeys } from "../constants/MapStyleKeys";
+import { stadtplanStyleUrl } from "./stadtplanStyles";
 
 /*
  * The background as declared: types and the plain geoportal's own categories,
@@ -240,6 +241,20 @@ export const geoportalBackgroundConfig: BackgroundConfig = {
   defaultCategory: MapStyleKeys.TOPO,
   layerMap: geoportalLayerMap,
   namedLayers: {
+    // TECH-DEBT(2027-01-20): the three stadtplan_* entries belong to the
+    // stadtplanX trial, see stadtplanStyles.ts
+    stadtplan_vector: {
+      type: "vector",
+      style: stadtplanStyleUrl("style.json"),
+    },
+    stadtplan_nacht: {
+      type: "vector",
+      style: stadtplanStyleUrl("nacht_grau.style.json"),
+    },
+    stadtplan_ohne_schrift: {
+      type: "vector",
+      style: stadtplanStyleUrl("ohne_schrift.style.json"),
+    },
     grundkarte_hell: {
       type: "vector",
       style: "https://tiles.cismet.de/grundkarte_hell/style.json",

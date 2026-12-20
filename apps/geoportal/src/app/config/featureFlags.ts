@@ -68,6 +68,14 @@ export const featureFlagConfig: FeatureFlagConfig = {
     default: false,
     alias: "tiltShift",
   },
+  // the Stadtplan styles as published (`stadtplan/`) instead of the variants
+  // on the lean ALKIS test tileset (`stadtplanX/`); read once at load, see
+  // stadtplanStyles.ts. TECH-DEBT(2027-01-20): goes with the stadtplanX trial,
+  // see there
+  featureFlagNoStyleOptimization: {
+    default: false,
+    alias: "noStyleOptimization",
+  },
 };
 
 type FeatureFlagConfigEntry = FeatureFlagConfig[string];
