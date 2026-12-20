@@ -87,7 +87,9 @@ const baseConfig = {
     ...a11y.configs.recommended.rules,
     ...importPlugin.configs.recommended.rules,
     "@typescript-eslint/no-explicit-any": "warn",
-    "@typescript-eslint/no-unused-vars": "warn",
+    // typescript-eslint 8 changed the caughtErrors default to "all";
+    // "none" keeps the behaviour of v7.
+    "@typescript-eslint/no-unused-vars": ["warn", { caughtErrors: "none" }],
     "jsx-a11y/anchor-is-valid": "warn",
     "jsx-a11y/alt-text": "warn",
     "jsx-a11y/aria-role": ["warn",
@@ -128,6 +130,8 @@ const baseConfig = {
           "@carma/types",
           "@carma/geo/types",
           "@carma/units/types",
+          // shared Vite plugin, imported relatively by every vite config
+          "../**/scripts/vite/root-tsconfig-paths",
         ],
         depConstraints: [
           {
