@@ -6,13 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "dependsOn": ["^build"],
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/playgrounds/annotations"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "buildLibsFromSource": true,
-        "outputPath": "dist/playgrounds/annotations"
+        "outDir": "../../dist/playgrounds/annotations"
       },
       "configurations": {
         "development": {
@@ -24,43 +24,27 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "annotations:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "annotations:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "annotations:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "annotations:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "annotations:build:development"
-        },
-        "production": {
-          "buildTarget": "annotations:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/playgrounds/annotations"
+      ],
       "options": {
-        "reportsDirectory": "../../coverage/playgrounds/annotations"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../coverage/playgrounds/annotations"
       }
     },
     "lint": {

@@ -1,9 +1,12 @@
 /// <reference types='vitest' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/envirometrics/tholey/rainhazardmap",
 
@@ -20,7 +23,7 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
 
   // Uncomment this if you are using workers.
   // worker: {

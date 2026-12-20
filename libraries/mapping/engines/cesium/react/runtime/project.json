@@ -3,20 +3,28 @@
   "$schema": "../../../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/engines/cesium/react/runtime/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:cesium"],
+  "tags": [
+    "type:library",
+    "scope:cesium"
+  ],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/engines/cesium/react/runtime"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/engines/cesium/react/runtime"
+        "outDir": "../../../../../../dist/libraries/mapping/engines/cesium/react/runtime"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/engines/cesium/react/runtime"
+      ],
       "options": {
-        "reportsDirectory": "../../../../../../coverage/libraries/mapping/engines/cesium/react/runtime"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../../../../coverage/libraries/mapping/engines/cesium/react/runtime"
       }
     },
     "lint": {

@@ -1,11 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/libraries/providers/locking",
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react()],
   build: {
     lib: {
       entry: "src/index.ts",
@@ -15,7 +17,7 @@ export default defineConfig({
     },
     outDir: "../../../dist/libraries/providers/locking",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       external: [
         /^react(\/.*)?$/,
         /^react-dom(\/.*)?$/,

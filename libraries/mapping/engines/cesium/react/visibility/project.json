@@ -3,13 +3,18 @@
   "$schema": "../../../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/engines/cesium/react/visibility/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:cesium"],
+  "tags": [
+    "type:library",
+    "scope:cesium"
+  ],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/engines/cesium/react/visibility"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/engines/cesium/react/visibility"
+        "outDir": "../../../../../../dist/libraries/mapping/engines/cesium/react/visibility"
       }
     },
     "lint": {

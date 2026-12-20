@@ -15,27 +15,37 @@
   },
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
       "inputs": [
         "production",
         "^production",
         "{projectRoot}/wuppertal-collab-submodule/src/**/*"
       ],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/collaboration/carma-wuppertal-collab"
+      ],
       "options": {
-        "outputPath": "dist/libraries/collaboration/carma-wuppertal-collab"
+        "outDir": "../../../dist/libraries/collaboration/carma-wuppertal-collab"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
       "inputs": [
         "default",
         "^production",
-        "{projectRoot}/wuppertal-collab-submodule/src/**/*"
+        "{projectRoot}/wuppertal-collab-submodule/src/**/*",
+        {
+          "externalDependencies": [
+            "vitest"
+          ]
+        }
+      ],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/collaboration/carma-wuppertal-collab"
       ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/collaboration/carma-wuppertal-collab"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/collaboration/carma-wuppertal-collab"
       }
     },
     "lint": {
@@ -54,7 +64,9 @@
     },
     "build-storybook": {
       "executor": "nx:run-commands",
-      "outputs": ["libraries/collaboration/carma-wuppertal-collab/wuppertal-collab-submodule/storybook-static"],
+      "outputs": [
+        "libraries/collaboration/carma-wuppertal-collab/wuppertal-collab-submodule/storybook-static"
+      ],
       "inputs": [
         "default",
         "^production",

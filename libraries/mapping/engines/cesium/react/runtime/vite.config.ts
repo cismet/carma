@@ -2,21 +2,20 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import * as path from "path";
 
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir:
     "../../../../../../node_modules/.vite/libraries/mapping/engines/cesium/react/runtime",
 
-  plugins: [
-    nxViteTsPaths(),
-    dts({
+  plugins: [dts({
       entryRoot: "src",
       tsconfigPath: path.join(__dirname, "tsconfig.lib.json"),
-    }),
-    {
+    }), {
       name: "restore-runtime-lib-index-types",
       closeBundle() {
         const sourceIndexPath = path.join(__dirname, "src/lib/index.ts");
@@ -27,8 +26,7 @@ export default defineConfig({
 
         writeFileSync(distIndexPath, readFileSync(sourceIndexPath, "utf8"));
       },
-    },
-  ],
+    }],
 
   // Uncomment this if you are using workers.
   // worker: {
@@ -53,7 +51,7 @@ export default defineConfig({
       // Don't forget to update your package.json as well.
       formats: ["es", "cjs"],
     },
-    rollupOptions: {
+    rolldownOptions: {
       // External packages that should not be bundled into your library.
       external: [],
     },

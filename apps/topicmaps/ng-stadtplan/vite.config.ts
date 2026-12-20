@@ -1,11 +1,14 @@
 /// <reference types='vitest' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const base = process.env.BASE_URL || "/";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/apps/topicmaps/ng-stadtplan",
 
@@ -23,12 +26,12 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
   base: base,
   worker: {
     // Module workers need ES output for their dynamically imported chunks.
     format: "es",
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
 
   optimizeDeps: {

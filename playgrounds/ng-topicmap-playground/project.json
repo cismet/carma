@@ -6,19 +6,19 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": [
-        "{workspaceRoot}/dist/playgrounds/ng-topicmap-playground/!(runtime-data)/**/*",
-        "{workspaceRoot}/dist/playgrounds/ng-topicmap-playground/*.*"
-      ],
       "inputs": [
         "production",
         "^production",
         "!{projectRoot}/.data/**/*"
       ],
+      "outputs": [
+        "{workspaceRoot}/dist/playgrounds/ng-topicmap-playground/!(runtime-data)/**/*",
+        "{workspaceRoot}/dist/playgrounds/ng-topicmap-playground/*.*",
+        "{workspaceRoot}/dist/playgrounds/ng-topicmap-playground"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/playgrounds/ng-topicmap-playground"
+        "outDir": "../../dist/playgrounds/ng-topicmap-playground"
       },
       "configurations": {
         "development": {
@@ -30,43 +30,27 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "ng-topicmap-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "ng-topicmap-playground:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "ng-topicmap-playground:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "ng-topicmap-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "ng-topicmap-playground:build:development"
-        },
-        "production": {
-          "buildTarget": "ng-topicmap-playground:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/playgrounds/ng-topicmap-playground"
+      ],
       "options": {
-        "reportsDirectory": "../../coverage/playgrounds/ng-topicmap-playground"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../coverage/playgrounds/ng-topicmap-playground"
       }
     },
     "lint": {

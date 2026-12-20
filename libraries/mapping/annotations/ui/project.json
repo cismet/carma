@@ -13,12 +13,12 @@
       "executor": "@nx/eslint:lint"
     },
     "build": {
-      "executor": "@nx/vite:build",
-      "dependsOn": ["^build"],
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/annotations/ui"
+      ],
       "options": {
-        "buildLibsFromSource": false,
-        "outputPath": "dist/libraries/mapping/annotations/ui"
+        "outDir": "../../../../dist/libraries/mapping/annotations/ui"
       }
     }
   }

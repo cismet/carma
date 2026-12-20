@@ -1,11 +1,13 @@
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir:
     "../../../../../../node_modules/.vite/libraries/mapping/engines/cesium/react/visibility",
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react()],
   build: {
     lib: {
       entry: "src/index.ts",
@@ -16,7 +18,7 @@ export default defineConfig({
     outDir:
       "../../../../../../dist/libraries/mapping/engines/cesium/react/visibility",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       external: [
         /^react(\/.*)?$/,
         /^react-dom(\/.*)?$/,

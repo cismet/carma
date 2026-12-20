@@ -1,9 +1,12 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../node_modules/.vite/apps/cage-showcase",
   server: {
@@ -17,7 +20,7 @@ export default defineConfig({
     port: 4791,
     host: "localhost",
   },
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
   build: {
     outDir: "../../dist/apps/cage-showcase",
     emptyOutDir: true,

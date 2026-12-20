@@ -6,22 +6,25 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/providers/syncing"
+      ],
       "options": {
-        "outputPath": "dist/libraries/providers/syncing"
+        "outDir": "../../../dist/libraries/providers/syncing"
       }
     },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
-      "executor": "@nx/vite:test",
       "outputs": [
-        "{options.reportsDirectory}"
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/providers/syncing"
       ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/providers/syncing"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/providers/syncing"
       }
     }
   }

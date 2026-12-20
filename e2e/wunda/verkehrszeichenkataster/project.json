@@ -4,19 +4,17 @@
   "sourceRoot": "e2e/wunda/verkehrszeichenkataster/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["verkehrszeichenkataster"],
+  "implicitDependencies": [
+    "verkehrszeichenkataster"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/wunda/verkehrszeichenkataster/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "verkehrszeichenkataster:serve:production"
+          "dev-server-target": "verkehrszeichenkataster:serve:production"
         },
         "ci": {
-          "devServerTarget": "verkehrszeichenkataster:serve-static"
+          "dev-server-target": "verkehrszeichenkataster:serve-static"
         }
       }
     },

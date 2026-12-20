@@ -1,12 +1,15 @@
 /// <reference types='vitest' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 // Use an environment variable to set the base URL
 const base = process.env.BASE_URL || "/";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../node_modules/.vite/playgrounds/measurements-playground",
 
@@ -23,12 +26,12 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
   base: base,
   worker: {
     // Worker chunks code-split through the MapLibre engine; iife workers cannot.
     format: "es" as const,
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
   optimizeDeps: {
     include: ["maplibre-gl"],

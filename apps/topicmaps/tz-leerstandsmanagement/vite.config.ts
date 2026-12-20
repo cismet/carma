@@ -1,9 +1,12 @@
 /// <reference types='vitest' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/apps/topicmaps/tz-leerstandsmanagement",
 
@@ -21,13 +24,13 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
 
   // The maplibre engine spawns module workers (tileset hierarchy); their
   // bundles need the tsconfig path aliases and ES output too.
   worker: {
     format: "es",
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
 
   // maplibre-gl stringifies functions to build its workers; esbuild's

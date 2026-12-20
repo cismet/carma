@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/topicmaps/vorhabenkarte/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["vorhabenkarte"],
-"targets": {
+  "implicitDependencies": [
+    "vorhabenkarte"
+  ],
+  "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/vorhabenkarte/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "vorhabenkarte:serve:production"
+          "dev-server-target": "vorhabenkarte:serve:production"
         }
       }
     },

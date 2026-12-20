@@ -1,11 +1,14 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { comlink } from 'vite-plugin-comlink';
 import { viteStaticCopy } from 'vite-plugin-static-copy'
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/apps/belis/online',
 
@@ -23,7 +26,7 @@ export default defineConfig({
   },
 
 
-  plugins: [react(), nxViteTsPaths(), comlink()],
+  plugins: [react(), comlink(), nxReadySignal()],
 
   // plugins: [
   //   react(), 

@@ -1,12 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/libraries/providers/syncing',
-  plugins: [react(), nxViteTsPaths(), nxCopyAssetsPlugin(['*.md'])],
+  plugins: [react(), nxCopyAssetsPlugin(['*.md'])],
   build: {
     lib: {
       entry: 'src/index.ts',
@@ -16,7 +18,7 @@ export default defineConfig({
     },
     outDir: '../../../dist/libraries/providers/syncing',
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       external: [
         /^react(\/.*)?$/,
         /^react-dom(\/.*)?$/,

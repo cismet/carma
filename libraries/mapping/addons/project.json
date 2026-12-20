@@ -6,10 +6,13 @@
   "tags": [],
   "targets": {
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/addons"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/mapping/addons"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/mapping/addons"
       }
     },
     "lint": {

@@ -1,9 +1,12 @@
 /// <reference types='vitest' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../node_modules/.vite/apps/geoportal",
 
@@ -28,12 +31,12 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
 
   worker: {
     // Module workers need ES output for their dynamically imported chunks.
     format: "es",
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
 
   // Terra-draw (used by @carma-mapping/measurements) ships class field
@@ -67,7 +70,7 @@ export default defineConfig({
     minify: process.env.NODE_ENV === 'production' ? 'esbuild' : false,
     // Reduce memory pressure during build
     chunkSizeWarningLimit: 1000,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Optimize chunks by load priority for better initial load & caching
         manualChunks: {

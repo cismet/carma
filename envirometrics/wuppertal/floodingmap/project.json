@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/envirometrics/wuppertal/floodingmap"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/envirometrics/wuppertal/floodingmap"
+        "outDir": "../../../dist/envirometrics/wuppertal/floodingmap"
       },
       "configurations": {
         "development": {
@@ -22,43 +24,27 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "floodingmap-wuppertal:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "floodingmap-wuppertal:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "floodingmap-wuppertal:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "floodingmap-wuppertal:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "floodingmap-wuppertal:build:development"
-        },
-        "production": {
-          "buildTarget": "floodingmap-wuppertal:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/envirometrics/wuppertal/floodingmap"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/envirometrics/wuppertal/floodingmap"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/envirometrics/wuppertal/floodingmap"
       }
     },
     "lint": {

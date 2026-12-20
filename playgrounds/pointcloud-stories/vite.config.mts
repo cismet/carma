@@ -1,11 +1,11 @@
 /// <reference types="vitest" />
 import { basename, resolve } from "node:path";
 
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
 import { serveRangeDataFile } from "./vite-range-data";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const COPC_FILES = new Map<string, string>([
   [
@@ -178,6 +178,9 @@ export const localInvestigationData = (mode: string): Plugin => {
 
 export default defineConfig(({ mode }) => {
   return {
+  resolve: {
+    tsconfigPaths: true,
+  },
     root: __dirname,
     cacheDir: "../../node_modules/.vite/playgrounds/pointcloud-stories",
     base: process.env.BASE_URL || "/",
@@ -192,11 +195,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [
-      react(),
-      nxViteTsPaths(),
-      localInvestigationData(mode),
-    ],
+    plugins: [react(), localInvestigationData(mode), nxReadySignal()],
     // The COPC decode worker (copc-stream.worker.ts) is bundled in a separate
     // Rollup pass that does not inherit the top-level `plugins`. Without
     // nxViteTsPaths here, workspace aliases the worker pulls in transitively
@@ -205,7 +204,7 @@ export default defineConfig(({ mode }) => {
     // { type: "module" }, so emit an ES worker bundle.
     worker: {
       format: "es",
-      plugins: () => [nxViteTsPaths()],
+      plugins: () => [],
     },
     build: {
       commonjsOptions: {

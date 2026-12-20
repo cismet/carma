@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/playgrounds/map-control-playground"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/playgrounds/map-control-playground"
+        "outDir": "../../dist/playgrounds/map-control-playground"
       },
       "configurations": {
         "development": {
@@ -22,59 +24,30 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "map-control-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "map-control-playground:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "map-control-playground:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "map-control-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "map-control-playground:build:development"
-        },
-        "production": {
-          "buildTarget": "map-control-playground:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "storybook": {
-      "executor": "@nx/storybook:storybook",
       "options": {
-        "port": 4400,
-        "configDir": "playgrounds/map-control-playground/.storybook"
-      },
-      "configurations": {
-        "ci": {
-          "quiet": true
-        }
+        "port": 4400
       }
     },
     "build-storybook": {
-      "executor": "@nx/storybook:build",
-      "outputs": ["{options.outputDir}"],
       "options": {
-        "outputDir": "dist/storybook/map-control-playground",
-        "configDir": "playgrounds/map-control-playground/.storybook"
+        "output-dir": "../../dist/storybook/map-control-playground"
       },
       "configurations": {
         "ci": {

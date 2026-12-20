@@ -3,18 +3,22 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/annotations/core/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:mapping", "scope:annotations-core"],
+  "tags": [
+    "type:library",
+    "scope:mapping",
+    "scope:annotations-core"
+  ],
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "build": {
-      "executor": "@nx/vite:build",
-      "dependsOn": ["^build"],
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/annotations/core"
+      ],
       "options": {
-        "buildLibsFromSource": false,
-        "outputPath": "dist/libraries/mapping/annotations/core"
+        "outDir": "../../../../dist/libraries/mapping/annotations/core"
       }
     }
   }

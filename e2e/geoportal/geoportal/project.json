@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/geoportal/geoportal/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["geoportal"],
+  "implicitDependencies": [
+    "geoportal"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/geoportal/geoportal/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "geoportal:serve:production"
+          "dev-server-target": "geoportal:serve:production"
         }
       }
     },

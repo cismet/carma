@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/topicmaps/kulturstadtplan/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["kulturstadtplan"],
+  "implicitDependencies": [
+    "kulturstadtplan"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/kulturstadtplan/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "kulturstadtplan:serve:production"
+          "dev-server-target": "kulturstadtplan:serve:production"
         }
       }
     },

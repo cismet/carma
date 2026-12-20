@@ -1,9 +1,11 @@
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import { defineConfig } from "vite";
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../../node_modules/.vite/libraries/mapping/gizmo/core",
-  plugins: [nxViteTsPaths()],
+  plugins: [],
   build: {
     lib: {
       entry: "src/index.ts",

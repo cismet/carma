@@ -3,14 +3,16 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/providers/locking/src",
   "projectType": "library",
-  "tags": [],
   "private": true,
+  "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/providers/locking"
+      ],
       "options": {
-        "outputPath": "dist/libraries/providers/locking"
+        "outDir": "../../../dist/libraries/providers/locking"
       }
     },
     "lint": {

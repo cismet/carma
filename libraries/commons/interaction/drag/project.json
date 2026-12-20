@@ -3,21 +3,28 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/commons/interaction/drag/src",
   "projectType": "library",
-  "tags": ["type:util", "scope:commons"],
+  "tags": [
+    "type:util",
+    "scope:commons"
+  ],
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/interaction/drag"
+      ],
       "options": {
-        "outputPath": "dist/libraries/commons/interaction/drag"
+        "outDir": "../../../../dist/libraries/commons/interaction/drag"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{workspaceRoot}/dist/.vite/interaction-drag"],
+      "executor": "@nx/vitest:test",
+      "outputs": [
+        "{workspaceRoot}/dist/.vite/interaction-drag"
+      ],
       "options": {
         "config": "libraries/commons/interaction/drag/vite.config.ts"
       }

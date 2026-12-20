@@ -3,21 +3,26 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/providers/hash-state/src",
   "projectType": "library",
-  "tags": [],
   "private": true,
+  "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/providers/hash-state"
+      ],
       "options": {
-        "outputPath": "dist/libraries/providers/hash-state"
+        "outDir": "../../../dist/libraries/providers/hash-state"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/providers/hash-state"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/providers/hash-state"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/providers/hash-state"
       }
     },
     "lint": {

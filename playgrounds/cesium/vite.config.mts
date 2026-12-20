@@ -1,8 +1,8 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 /* 
 
@@ -31,6 +31,9 @@ https://github.com/s3xysteak/vite-plugin-cesium-build/
 const CESIUM_PATHNAME = '__cesium__'; // also set in config of cesium eventually share via env var?
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../node_modules/.vite/playgrounds/cesium',
 
@@ -47,12 +50,7 @@ export default defineConfig({
     host: 'localhost',
   },
 
-  plugins: [
-    //cesium(), vite-plugins-cesium is your best chance but not working with nx setup
-    react(),
-    nxViteTsPaths(),
-    // manually copy cesium assets to dist
-    viteStaticCopy({
+  plugins: [react(), viteStaticCopy({
       targets: [
         {
           src: '../../node_modules/cesium/Build/Cesium/*', // dont use @cesium module folder
@@ -60,13 +58,12 @@ export default defineConfig({
         },
       ],
       silent: false,
-    }),
-  ],
+    }), nxReadySignal()],
 
   // Uncomment this if you are using workers.
 
   worker: {
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
 
   build: {
@@ -74,7 +71,7 @@ export default defineConfig({
     reportCompressedSize: true,
     sourcemap: false,
     commonjsOptions: { transformMixedEsModules: true },
-    rollupOptions: {
+    rolldownOptions: {
       onwarn: (warning, warn) => {
         // supress source map warnings on build
         if (

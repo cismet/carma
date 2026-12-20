@@ -3,21 +3,28 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/commons/interaction/rotation/src",
   "projectType": "library",
-  "tags": ["type:util", "scope:commons"],
+  "tags": [
+    "type:util",
+    "scope:commons"
+  ],
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/interaction/rotation"
+      ],
       "options": {
-        "outputPath": "dist/libraries/commons/interaction/rotation"
+        "outDir": "../../../../dist/libraries/commons/interaction/rotation"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{workspaceRoot}/dist/.vite/interaction-rotation"],
+      "executor": "@nx/vitest:test",
+      "outputs": [
+        "{workspaceRoot}/dist/.vite/interaction-rotation"
+      ],
       "options": {
         "config": "libraries/commons/interaction/rotation/vite.config.ts",
         "passWithNoTests": false

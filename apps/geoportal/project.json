@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/geoportal"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/apps/geoportal"
+        "outDir": "../../dist/apps/geoportal"
       },
       "configurations": {
         "development": {
@@ -22,50 +24,37 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "geoportal:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "geoportal:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "geoportal:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "geoportal:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "geoportal:build:development"
-        },
-        "production": {
-          "buildTarget": "geoportal:build:production"
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview:direct": {
       "executor": "nx:run-commands",
+      "dependsOn": [
+        "build"
+      ],
       "options": {
         "command": "NODE_OPTIONS='--max-old-space-size=16384' vite preview --host localhost --port 4300",
         "cwd": "apps/geoportal"
-      },
-      "dependsOn": ["build"]
+      }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/apps/geoportal"
+      ],
       "options": {
-        "reportsDirectory": "../../coverage/apps/geoportal"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../coverage/apps/geoportal"
       }
     },
     "lint": {

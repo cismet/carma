@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/topicmaps/e-auto-ladestation/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["e-auto-ladestation"],
+  "implicitDependencies": [
+    "e-auto-ladestation"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/e-auto-ladestation/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "e-auto-ladestation:serve:production"
+          "dev-server-target": "e-auto-ladestation:serve:production"
         }
       }
     },

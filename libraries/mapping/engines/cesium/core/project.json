@@ -3,16 +3,19 @@
   "$schema": "../../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/engines/cesium/core/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:cesium"],
+  "tags": [
+    "type:library",
+    "scope:cesium"
+  ],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
       "outputs": [
-        "{options.outputPath}"
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/engines/cesium/core"
       ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/mapping/engines/cesium/core"
+        "outDir": "../../../../../dist/libraries/mapping/engines/cesium/core"
       },
       "configurations": {
         "development": {
@@ -24,12 +27,13 @@
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
       "outputs": [
-        "{options.reportsDirectory}"
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/engines/cesium/core"
       ],
       "options": {
-        "reportsDirectory": "../../../../../coverage/libraries/mapping/engines/cesium/core"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../../../coverage/libraries/mapping/engines/cesium/core"
       }
     },
     "lint": {

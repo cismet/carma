@@ -1,6 +1,6 @@
 {
   "name": "image-pyramid",
-  "root": "libraries/commons/image-pyramid",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/commons/image-pyramid/src",
   "projectType": "library",
   "tags": [
@@ -9,14 +9,14 @@
   ],
   "targets": {
     "test": {
-      "executor": "@nx/vite:test",
       "outputs": [
-        "{options.reportsDirectory}"
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/commons/image-pyramid"
       ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/commons/image-pyramid"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/commons/image-pyramid"
       }
     }
-  },
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json"
+  }
 }

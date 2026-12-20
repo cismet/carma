@@ -3,14 +3,19 @@
   "$schema": "../../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/engines/maplibre-gl/utils/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:maplibre"],
+  "tags": [
+    "type:library",
+    "scope:maplibre"
+  ],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/engines/maplibre-gl/utils"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/mapping/engines/maplibre-gl/utils"
+        "outDir": "../../../../../dist/libraries/mapping/engines/maplibre-gl/utils"
       },
       "configurations": {
         "development": {
@@ -22,10 +27,13 @@
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/engines/maplibre-gl/utils"
+      ],
       "options": {
-        "reportsDirectory": "../../../../../coverage/libraries/mapping/engines/maplibre-gl/utils"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../../../coverage/libraries/mapping/engines/maplibre-gl/utils"
       }
     },
     "lint": {

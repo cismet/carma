@@ -3,10 +3,13 @@ import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import react from '@vitejs/plugin-react'
 import * as path from "path";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/apps/topicmaps/bplan-auskunft",
 
@@ -24,14 +27,10 @@ export default defineConfig({
   },
   logLevel: "info",
 
-  plugins: [
-    nxViteTsPaths(),
-    react(),
-    dts({
+  plugins: [react(), dts({
       entryRoot: "src",
       tsconfigPath: path.join(__dirname, "tsconfig.json"),
-    }),
-  ],
+    }), nxReadySignal()],
   // Uncomment this if you are using workers.
   // worker: {
   //  plugins: [ nxViteTsPaths() ],
@@ -41,7 +40,7 @@ export default defineConfig({
     outDir: "../../../dist/apps/topicmaps/bplan-auskunft",
     reportCompressedSize: true,
     commonjsOptions: {   },
-    rollupOptions: {
+    rolldownOptions: {
       logLevel: "info",
       // preserveSymlinks: true,
       //external: ["@carma-collab/wuppertal/bplan-auskunft"],

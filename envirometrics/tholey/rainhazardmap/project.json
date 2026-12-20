@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/envirometrics/tholey/rainhazardmap"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/envirometrics/tholey/rainhazardmap"
+        "outDir": "../../../dist/envirometrics/tholey/rainhazardmap"
       },
       "configurations": {
         "development": {
@@ -22,43 +24,27 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "rainhazardmap-tholey:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "rainhazardmap-tholey:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "rainhazardmap-tholey:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "rainhazardmap-tholey:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "rainhazardmap-tholey:build:development"
-        },
-        "production": {
-          "buildTarget": "rainhazardmap-tholey:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/envirometrics/tholey/rainhazardmap"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/envirometrics/tholey/rainhazardmap"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/envirometrics/tholey/rainhazardmap"
       }
     },
     "lint": {
@@ -66,12 +52,19 @@
     },
     "container": {
       "executor": "@nx-tools/nx-container:build",
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "build"
+      ],
       "options": {
         "engine": "docker",
-        "platforms": ["linux/amd64", "linux/arm64"],
+        "platforms": [
+          "linux/amd64",
+          "linux/arm64"
+        ],
         "push": true,
-        "tags": ["cismet/carma-ais-tholey:latest"]
+        "tags": [
+          "cismet/carma-ais-tholey:latest"
+        ]
       }
     }
   }

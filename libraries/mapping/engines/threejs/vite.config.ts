@@ -1,20 +1,19 @@
 /// <reference types='vitest' />
 import * as path from "path";
 
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../../node_modules/.vite/libraries/mapping/engines/threejs",
 
-  plugins: [
-    nxViteTsPaths(),
-    dts({
+  plugins: [dts({
       entryRoot: "src",
       tsconfigPath: path.join(__dirname, "tsconfig.lib.json"),
-    }),
-  ],
+    })],
 
   build: {
     outDir: "../../../../dist/libraries/mapping/engines/threejs",
@@ -28,7 +27,7 @@ export default defineConfig({
       fileName: "index",
       formats: ["es", "cjs"],
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: ["three", "maplibre-gl"],
     },
   },

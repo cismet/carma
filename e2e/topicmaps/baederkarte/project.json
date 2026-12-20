@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/topicmaps/baederkarte/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["baederkarte"],
-"targets": {
+  "implicitDependencies": [
+    "baederkarte"
+  ],
+  "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/baederkarte/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "baederkarte:serve:production"
+          "dev-server-target": "baederkarte:serve:production"
         }
       }
     },

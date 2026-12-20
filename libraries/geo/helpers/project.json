@@ -6,13 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
       "outputs": [
-        "{options.outputPath}"
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/geo/helpers"
       ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/geo/helpers"
+        "outDir": "../../../dist/libraries/geo/helpers"
       },
       "configurations": {
         "development": {
@@ -24,12 +24,13 @@
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
       "outputs": [
-        "{options.reportsDirectory}"
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/geo/helpers"
       ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/geo/helpers"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/geo/helpers"
       }
     },
     "lint": {

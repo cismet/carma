@@ -1,11 +1,13 @@
 /// <reference types="vitest" />
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../../node_modules/.vite/libraries/mapping/annotations/ui",
-  plugins: [nxViteTsPaths()],
+  plugins: [],
   build: {
     lib: {
       entry: "src/index.ts",
@@ -15,7 +17,7 @@ export default defineConfig({
     },
     outDir: "../../../../dist/libraries/mapping/annotations/ui",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       external: [/^react(\/.*)?$/, /^react-dom(\/.*)?$/, /^@carma.*/],
     },
   },

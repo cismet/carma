@@ -4,7 +4,6 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import * as path from 'path';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 
 const secondaryEntryPoints = [
     {
@@ -39,17 +38,16 @@ const secondaryEntryPoints = [
 ] as const;
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/libraries/commons/utils',
 
-  plugins: [
-    react(),
-    nxViteTsPaths(),
-    dts({
+  plugins: [react(), dts({
       entryRoot: 'src',
       tsconfigPath: path.join(__dirname, 'tsconfig.lib.json'),
-    }),
-    {
+    }), {
       name: 'write-secondary-entrypoint-shims',
       closeBundle() {
         const outDir = path.resolve(__dirname, '../../../dist/libraries/commons/utils');
@@ -59,8 +57,7 @@ export default defineConfig({
           writeFileSync(path.join(outDir, `${entryName}.d.ts`), typesShim);
         }
       },
-    },
-  ],
+    }],
 
   // Uncomment this if you are using workers.
   // worker: {
@@ -95,7 +92,7 @@ export default defineConfig({
       // Don't forget to update your package.json as well.
       formats: ['es', 'cjs'],
     },
-    rollupOptions: {
+    rolldownOptions: {
       // External packages that should not be bundled into your library.
       external: ['react', 'react-dom', 'react/jsx-runtime'],
     },

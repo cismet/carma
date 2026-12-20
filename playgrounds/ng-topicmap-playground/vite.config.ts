@@ -2,9 +2,12 @@
 
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig(() => ({
+  resolve: {
+    tsconfigPaths: true,
+  },
     root: __dirname,
     cacheDir: "../../node_modules/.vite/playgrounds/ng-topicmap-playground",
 
@@ -22,12 +25,12 @@ export default defineConfig(() => ({
       host: "localhost",
     },
 
-    plugins: [react(), nxViteTsPaths()],
+    plugins: [react(), nxReadySignal()],
     base: process.env.BASE_URL || "/",
     worker: {
       // The terrain worker graph code-splits; iife workers cannot.
       format: "es" as const,
-      plugins: () => [nxViteTsPaths()],
+      plugins: () => [],
     },
     optimizeDeps: {
       include: ["maplibre-gl"],

@@ -6,17 +6,22 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/utils"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/utils"
+        "outDir": "../../../dist/libraries/mapping/utils"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/utils"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/mapping/utils"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/mapping/utils"
       }
     },
     "lint": {

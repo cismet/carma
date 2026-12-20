@@ -1,10 +1,10 @@
 /// <reference types='vitest' />
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const CESIUM_PATHNAME = "__cesium__";
 const require = createRequire(import.meta.url);
@@ -18,6 +18,9 @@ const cesiumBuildPath = join(
 );
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: join(workspaceNodeModulesPath, ".vite", "playgrounds", "annotations"),
 
@@ -35,10 +38,7 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [
-    react(),
-    nxViteTsPaths(),
-    viteStaticCopy({
+  plugins: [react(), viteStaticCopy({
       targets: [
         {
           src: cesiumBuildPath,
@@ -46,11 +46,10 @@ export default defineConfig({
         },
       ],
       silent: false,
-    }),
-  ],
+    }), nxReadySignal()],
 
   worker: {
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
 
   build: {

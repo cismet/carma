@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/topicmaps/stadtplan/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["stadtplan"],
+  "implicitDependencies": [
+    "stadtplan"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/stadtplan/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "stadtplan:serve:production"
+          "dev-server-target": "stadtplan:serve:production"
         }
       }
     },

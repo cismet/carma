@@ -3,20 +3,28 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/engines-interop/navigation-controls/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:mapping"],
+  "tags": [
+    "type:library",
+    "scope:mapping"
+  ],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/engines-interop/navigation-controls"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/engines-interop/navigation-controls"
+        "outDir": "../../../../dist/libraries/mapping/engines-interop/navigation-controls"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/engines-interop/navigation-controls"
+      ],
       "options": {
-        "reportsDirectory": "../../../../coverage/libraries/mapping/engines-interop/navigation-controls"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../../coverage/libraries/mapping/engines-interop/navigation-controls"
       }
     },
     "lint": {

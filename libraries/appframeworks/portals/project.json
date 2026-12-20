@@ -5,11 +5,13 @@
   "projectType": "library",
   "tags": [],
   "targets": {
-    "build":   {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+    "build": {
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/appframeworks/portals"
+      ],
       "options": {
-        "outputPath": "dist/libraries/appframeworks/portals"
+        "outDir": "../../../dist/libraries/appframeworks/portals"
       }
     },
     "lint": {

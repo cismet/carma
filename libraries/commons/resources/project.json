@@ -9,11 +9,13 @@
       "executor": "@nx/eslint:lint"
     },
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/resources"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/commons/resources"
+        "outDir": "../../../dist/libraries/commons/resources"
       },
       "configurations": {
         "development": {

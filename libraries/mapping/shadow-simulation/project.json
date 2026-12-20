@@ -3,13 +3,19 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/shadow-simulation/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:mapping"],
+  "tags": [
+    "type:library",
+    "scope:mapping"
+  ],
   "targets": {
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/shadow-simulation"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/mapping/shadow-simulation"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/mapping/shadow-simulation"
       }
     },
     "lint": {

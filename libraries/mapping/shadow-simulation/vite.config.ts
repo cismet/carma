@@ -1,13 +1,15 @@
 /// <reference types="vitest" />
 
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/libraries/mapping/shadow-simulation",
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react()],
   test: {
     watch: false,
     globals: true,

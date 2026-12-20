@@ -1,9 +1,12 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/apps/topicmaps/vorhabenkarte',
 
@@ -23,7 +26,7 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [react(), nxReadySignal()],
 
   // MapLibre builds its worker by stringifying its own chunk functions. With
   // the default esbuild target the dep pre-bundle injects a `__publicField`
@@ -48,7 +51,7 @@ export default defineConfig({
   // workspace libs; same setup as the geoportal.
   worker: {
     format: 'es',
-    plugins: () => [nxViteTsPaths()],
+    plugins: () => [],
   },
 
   build: {

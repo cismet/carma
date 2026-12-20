@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/pm-remote"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/apps/pm-remote"
+        "outDir": "../../dist/apps/pm-remote"
       },
       "configurations": {
         "development": {
@@ -22,52 +24,29 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "pm-remote:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "pm-remote:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "pm-remote:build:production",
-          "hmr": false
-        },
+        "development": {},
+        "production": {},
         "flexo": {
-          "buildTarget": "pm-remote:build:development",
-          "hmr": true,
           "port": 4201
         }
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "pm-remote:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "pm-remote:build:development"
-        },
-        "production": {
-          "buildTarget": "pm-remote:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "lint": {
       "executor": "@nx/eslint:lint"
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {
-        "config": "apps/pm-remote/vite.config.mts",
-        "passWithNoTests": false
+        "passWithNoTests": false,
+        "config": "apps/pm-remote/vite.config.mts"
       }
     }
   }

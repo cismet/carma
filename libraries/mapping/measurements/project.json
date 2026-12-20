@@ -6,10 +6,12 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/measurements"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/measurements"
+        "outDir": "../../../dist/libraries/mapping/measurements"
       }
     },
     "lint": {

@@ -6,11 +6,21 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
-      "options": { "outputPath": "dist/libraries/commons/worker-scaling" }
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/worker-scaling"
+      ],
+      "options": {
+        "outDir": "../../../dist/libraries/commons/worker-scaling"
+      }
     },
-    "test": { "executor": "@nx/vite:test" },
-    "lint": { "executor": "@nx/eslint:lint" }
+    "test": {
+      "options": {
+        "passWithNoTests": true
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    }
   }
 }

@@ -4,19 +4,17 @@
   "sourceRoot": "e2e/verdis/verdis-desktop/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["verdis-desktop"],
+  "implicitDependencies": [
+    "verdis-desktop"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/verdis/verdis-desktop/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "verdis-desktop:serve:production"
+          "dev-server-target": "verdis-desktop:serve:production"
         },
         "ci": {
-          "devServerTarget": "verdis-desktop:serve-static"
+          "dev-server-target": "verdis-desktop:serve-static"
         }
       }
     },

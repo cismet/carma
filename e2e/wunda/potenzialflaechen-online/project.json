@@ -4,16 +4,14 @@
   "sourceRoot": "e2e/wunda/potenzialflaechen-online/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["potenzialflaechen-online"],
+  "implicitDependencies": [
+    "potenzialflaechen-online"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/wunda/potenzialflaechen-online/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "potenzialflaechen-online:serve:production"
+          "dev-server-target": "potenzialflaechen-online:serve:production"
         }
       }
     },

@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/playgrounds/catalog-filter-playground"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/playgrounds/catalog-filter-playground"
+        "outDir": "../../dist/playgrounds/catalog-filter-playground"
       },
       "configurations": {
         "development": {
@@ -22,41 +24,24 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "catalog-filter-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "catalog-filter-playground:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "catalog-filter-playground:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "catalog-filter-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "catalog-filter-playground:build:development"
-        },
-        "production": {
-          "buildTarget": "catalog-filter-playground:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "lint": {
       "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "outputs": [
+        "{options.outputFile}"
+      ]
     }
   }
 }

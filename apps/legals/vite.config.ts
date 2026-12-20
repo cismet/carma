@@ -1,10 +1,13 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../node_modules/.vite/apps/legals',
   server:{
@@ -15,7 +18,7 @@ export default defineConfig({
     port: 4300,
     host: 'localhost',
   },
-  plugins: [react(), nxViteTsPaths(), nxCopyAssetsPlugin(['*.md']), {
+  plugins: [react(), nxCopyAssetsPlugin(['*.md']), {
     name: "markdown-loader",
     transform(code, id) {
       if (id.slice(-3) === ".md") {
@@ -23,7 +26,7 @@ export default defineConfig({
         return `export default ${JSON.stringify(code)};`;
       }
     },
-  },],
+  }, nxReadySignal()],
   // Uncomment this if you are using workers.
   // worker: {
   //  plugins: [ nxViteTsPaths() ],
