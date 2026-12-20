@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
 
 export default defineConfig({
@@ -9,7 +8,7 @@ export default defineConfig({
   },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/libraries/providers/syncing',
-  plugins: [rootTsconfigPaths(), react(), nxCopyAssetsPlugin(['*.md'])],
+  plugins: [rootTsconfigPaths(), react()],
   build: {
     lib: {
       entry: 'src/index.ts',

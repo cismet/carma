@@ -1,7 +1,6 @@
 /// <reference types='vitest/config' />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import { rootTsconfigPaths } from '../../scripts/vite/root-tsconfig-paths';
 
@@ -19,7 +18,7 @@ export default defineConfig({
     port: 4300,
     host: 'localhost',
   },
-  plugins: [rootTsconfigPaths(), react(), nxCopyAssetsPlugin(['*.md']), {
+  plugins: [rootTsconfigPaths(), react(), {
     name: "markdown-loader",
     transform(code, id) {
       if (id.slice(-3) === ".md") {

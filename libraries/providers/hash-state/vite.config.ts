@@ -1,4 +1,3 @@
-import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { defineConfig } from 'vite';
@@ -13,7 +12,7 @@ export default defineConfig({
   plugins: [rootTsconfigPaths(), react(), dts({
       entryRoot: 'src',
       tsconfigPath: path.join(__dirname, 'tsconfig.lib.json'),
-    }), nxCopyAssetsPlugin(['*.md'])],
+    })],
   build: {
     lib: {
       entry: 'src/index.ts',

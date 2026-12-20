@@ -1,5 +1,4 @@
 /// <reference types='vitest/config' />
-import { nxCopyAssetsPlugin } from "@nx/vite/plugins/nx-copy-assets.plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
@@ -35,7 +34,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  plugins: [rootTsconfigPaths(), react(), nxCopyAssetsPlugin(["*.md"]), localInvestigationData(mode), viteStaticCopy({
+  plugins: [rootTsconfigPaths(), react(), localInvestigationData(mode), viteStaticCopy({
       targets: [
         {
           src: "../../node_modules/cesium/Build/Cesium/*",
