@@ -26,7 +26,9 @@ export const lazyAddon = <P extends object>(
     createElement(
       Suspense,
       { fallback: null },
-      createElement(Lazy as ComponentType<P>, props)
+      // lazy() types its result with ref-aware props, which a generic P does
+      // not overlap under strict settings; it renders the same component.
+      createElement(Lazy as unknown as ComponentType<P>, props)
     );
   return LazyAddon;
 };
