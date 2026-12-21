@@ -36,7 +36,7 @@ export const PreviewMap = () => {
     if (map && mapStyle) map.setStyle(mapStyle);
   }, [map, mapStyle]);
 
-  useClusterPies(map, LEERSTAND_CLUSTER_SOURCE);
+  useClusterPies(map, LEERSTAND_CLUSTER_SOURCE, false);
 
   return <div ref={container} style={{ width: "100%", height: 300 }} />;
 };
