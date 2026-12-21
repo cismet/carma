@@ -69,8 +69,14 @@ export const Fact = ({
 const LEGALS = "https://digital-twin-wuppertal-live.github.io/legals/#/";
 
 /** texts and links of the collab datasheet footer, spread over the full width */
-export const WideFooter = ({ version }: { version: string }) => (
-  <footer className="ls-wf">
+export const WideFooter = ({
+  version,
+  className,
+}: {
+  version: string;
+  className?: string;
+}) => (
+  <footer className={className ? `ls-wf ${className}` : "ls-wf"}>
     <a
       href="https://smart.wuppertal.de/projekte/digital-zwilling.php"
       target="_blank"

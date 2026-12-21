@@ -1026,6 +1026,33 @@ textarea.ls-inp {
 .ls-wf-sep {
   margin: 0 6px;
 }
+.ls-menu-x {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+}
+.modal-footer td:has(> #cmdCloseModalApplicationMenu) {
+  display: none;
+}
+.modal-footer td:has(> .ls-wf-menu) {
+  padding-right: 0 !important;
+}
+.ls-wf.ls-wf-menu {
+  padding: 0;
+  border-top: none;
+  background: transparent;
+}
+@media (max-width: 576px) {
+  .ls-wf.ls-wf-menu {
+    flex-wrap: wrap;
+  }
+  .ls-wf-menu .ls-wf-legal {
+    flex-basis: 100%;
+    padding-left: 0;
+    border-left: none;
+    text-align: left;
+  }
+}
 
 .ls-ds-phone .ls-ds-dialog {
   width: 100%;
@@ -1934,6 +1961,13 @@ textarea.ls-inp {
 }
 .ls-pslot-empty {
   border: 1.5px dashed var(--ls-hair);
+}
+
+.ls-confirm-layer {
+  position: fixed;
+  inset: 0;
+  font-family: var(--ls-font);
+  color: var(--ls-ink);
 }
 
 .ls-wizc .ls-wiz-confirm {

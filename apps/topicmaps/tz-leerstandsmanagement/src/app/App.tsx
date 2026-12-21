@@ -42,6 +42,16 @@ const antdTheme = {
   },
 };
 
+// MapLibre resolves layer keys from @carma-mapping/utils namedLayers, which has
+// no fasttrueOrtho2024; trueOrtho2024Alternative is the same geoserver-cloud layer
+const backgroundConfigurations = {
+  ...backgroundConfWithFastOrtho2024,
+  lbk: {
+    ...backgroundConfWithFastOrtho2024.lbk,
+    layerkey: "rvrGrundriss@100|trueOrtho2024Alternative@75|rvrSchriftNT@100",
+  },
+};
+
 const backgroundModes = [
   { title: "Stadtplan (Tag)", mode: "default", layerKey: "stadtplan" },
   { title: "Stadtplan (Nacht)", mode: "night", layerKey: "stadtplan" },
@@ -78,7 +88,9 @@ const App = () => {
   // token, any other failure keeps it and only flags the connection.
   useEffect(() => {
     (async () => {
-      const stored = await localforage.getItem<string>(APP_CONFIG.jwtStorageKey);
+      const stored = await localforage.getItem<string>(
+        APP_CONFIG.jwtStorageKey
+      );
       if (!stored) {
         setAuth({ checked: true });
         return;
@@ -115,7 +127,7 @@ const App = () => {
     <ConfigProvider theme={antdTheme} locale={deDE}>
       <TopicMapContextProvider
         appKey={APP_CONFIG.appKey}
-        backgroundConfigurations={backgroundConfWithFastOrtho2024}
+        backgroundConfigurations={backgroundConfigurations}
         backgroundModes={backgroundModes}
         baseLayerConf={defaultLayerConf}
       >
@@ -126,7 +138,11 @@ const App = () => {
             setLoginInfo={setLoginInfo}
           />
         )}
-        <TitleControl user={user} onLogout={logout} connectionError={connectionError} />
+        <TitleControl
+          user={user}
+          onLogout={logout}
+          connectionError={connectionError}
+        />
         <LibreContextProvider>
           <CarmaLightBox reactModalStyleOverride={LIGHTBOX_STYLE}>
             <Map
@@ -134,7 +150,10 @@ const App = () => {
               user={user}
               onAuthError={() => {
                 logout();
-                setLoginInfo({ color: "#F9D423", text: "Bitte melden Sie sich erneut an." });
+                setLoginInfo({
+                  color: "#F9D423",
+                  text: "Bitte melden Sie sich erneut an.",
+                });
                 setTimeout(() => setLoginInfo(undefined), 2500);
               }}
               onConnectionError={setConnectionError}
