@@ -353,6 +353,14 @@ jobs:
           $TIME_CMD npx nx run ${{ matrix.project }}:build --configuration=production --base="${{ env.BASE_URL }}" --output-style=stream-without-prefixes
         shell: bash
 
+      # A failing smoke spec stops the job here, before anything is published.
+      - name: Smoke test the build
+        uses: ./.github/actions/smoke-test-build
+        with:
+          project: ${{ matrix.project }}
+          dist-dir: ${{ env.PROJECT_PATH }}
+          base-url: ${{ env.BASE_URL }}
+
       # The preview repository holds this one build: a single orphan commit replaces the previous one,
       # so neither the branch history nor the Pages site grows with every push.
       - name: Deploy to PR preview repository

@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { chromeProject } from "@carma-commons/e2e";
+import { appWebServer, chromeProject } from "@carma-commons/e2e";
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -19,10 +19,10 @@ export default defineConfig({
     testIdAttribute: "data-test-id",
   },
   projects: [chromeProject],
-  webServer: {
+  webServer: appWebServer({
     command: "npx nx serve klimaorte --port=4222",
     url: "http://localhost:4222",
     reuseExistingServer: false,
     timeout: 60_000,
-  },
+  }),
 });
