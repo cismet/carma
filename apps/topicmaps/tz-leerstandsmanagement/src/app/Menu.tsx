@@ -1,16 +1,20 @@
 import { useContext } from "react";
 import CustomizationContextProvider from "react-cismap/contexts/CustomizationContextProvider";
 import { FeatureCollectionContext } from "react-cismap/contexts/FeatureCollectionContextProvider";
+import { UIDispatchContext } from "react-cismap/contexts/UIContextProvider";
 import DefaultSettingsPanel from "react-cismap/topicmaps/menu/DefaultSettingsPanel";
 import ModalApplicationMenu from "react-cismap/topicmaps/menu/ModalApplicationMenu";
 import Section from "react-cismap/topicmaps/menu/Section";
 import { Form } from "react-bootstrap";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { getApplicationVersion } from "@carma-commons/utils";
 import versionData from "../version.json";
 import type { LeerstandStatus } from "./helper/status";
 import { STATUS_STYLE } from "./helper/status";
 import { FilterUI } from "./components/FilterUI";
 import { PreviewMap } from "./components/PreviewMap";
+import { WideFooter } from "./components/datasheetParts";
 import type { LeerstandFilter } from "./helper/filter";
 import type { LeerstandFeatureCollection } from "./types/leerstand";
 import type { Lookups } from "./types/lookups";
@@ -63,6 +67,9 @@ export const Menu = ({
   const featureCollectionContext = useContext(FeatureCollectionContext) as
     | Record<string, unknown>
     | undefined;
+  const { setAppMenuVisible } = useContext(UIDispatchContext) as {
+    setAppMenuVisible: (visible: boolean) => void;
+  };
   const settingsFeatureCollectionContext = {
     ...featureCollectionContext,
     filterFunction: () => filtered?.features ?? [],
@@ -72,7 +79,19 @@ export const Menu = ({
     <CustomizationContextProvider customizations={{}}>
       <ModalApplicationMenu
         menuIcon="bars"
-        menuTitle="Einstellungen"
+        menuTitle={
+          <>
+            Einstellungen
+            <button
+              type="button"
+              className="ls-ds-x ls-menu-x"
+              onClick={() => setAppMenuVisible(false)}
+              aria-label="Menü schließen"
+            >
+              <FontAwesomeIcon icon={faXmark} />
+            </button>
+          </>
+        }
         menuIntroduction={
           <p>
             Mit dieser Anwendung werden leerstehende Ladenlokale erfasst. Ein
@@ -84,10 +103,10 @@ export const Menu = ({
           </p>
         }
         menuFooter={
-          <div style={{ fontSize: 12, color: "#777" }}>
-            Teilzwilling Leerstandsmanagement, Version{" "}
-            {getApplicationVersion(versionData)}
-          </div>
+          <WideFooter
+            version={getApplicationVersion(versionData)}
+            className="ls-wf-menu"
+          />
         }
         menuSections={[
           <Section
