@@ -6,13 +6,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import type { LayerSpecification, Map as MaplibreMap } from "maplibre-gl";
-import { useLibreContext } from "@carma-mapping/contexts";
+import { useLibreContext, useMapSelection } from "@carma-mapping/contexts";
 import {
   acquireSharedThreeScene,
   getSharedThreeSceneLayerRuntimes,
   getSharedThreeSurfaceRuntimes,
 } from "@carma-mapping/engines/maplibre";
 
+import { polygonTargets } from "./polygonSelection";
 import { getLayers } from "../store/slices/mapping";
 import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
 import {
@@ -85,6 +86,8 @@ const firstWithMode = (
 export const Layer3dPresentation = () => {
   const { map } = useLibreContext();
   const layers = useSelector(getLayers);
+  const { selectedFeatureId, selectionVersion } = useMapSelection();
+  const picturesRef = useRef<ReturnType<typeof createFootprintPicture>[]>([]);
   const [base, setBase] = useState<BaseMode | null>(null);
 
   const presentations = useMemo(() => {
@@ -189,11 +192,13 @@ export const Layer3dPresentation = () => {
             }),
           ]
         : [createFootprintPicture(map, { includeLayer })];
+    picturesRef.current = pictures;
     for (const picture of pictures) picture.setActive(true);
     const drape = readDrape();
     if (drape) drape.fullColour.value = 1;
     map.triggerRepaint();
     return () => {
+      picturesRef.current = [];
       for (const picture of pictures) picture.dispose();
       const current = readDrape();
       if (current) current.fullColour.value = 0;
@@ -236,6 +241,16 @@ export const Layer3dPresentation = () => {
     // glassKey stands for the settings' content
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [glassKey, hasGlass, base]);
+
+  useEffect(() => {
+    if (!map || !base || (!hasColour && !hasGlass)) return;
+    const frame = requestAnimationFrame(() => {
+      const selection = polygonTargets(map, selectedFeatureId);
+      for (const picture of picturesRef.current) picture.setSelection(selection);
+      glassRef.current?.setSelection(selection);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [map, base, hasColour, hasGlass, selectedFeatureId, selectionVersion]);
 
   // LoD2 + Glaskörper: the glass layers' own flat paint leaves the map while
   // the bodies stand; each layer gets its own visibility back afterwards

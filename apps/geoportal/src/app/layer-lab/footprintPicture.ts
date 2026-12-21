@@ -16,6 +16,8 @@ import type {
   StyleSpecification,
 } from "maplibre-gl";
 
+import { selectionLayers, type PolygonSelection } from "./polygonSelection";
+
 const PICTURE_CSS_PX = 2048;
 const PICTURE_PIXEL_RATIO = 2;
 const MAX_REACH_M = 2000;
@@ -274,6 +276,7 @@ export const createFootprintPicture = (
     return hidden;
   };
 
+  let selection: PolygonSelection = [];
   const refresh = () => {
     if (!active) return;
     if (rendering) {
@@ -290,6 +293,9 @@ export const createFootprintPicture = (
         options.ignoreZoomRange === true
       );
     if (!wanted || !style) return;
+    if (!options.style && selection.length) {
+      style.layers.push(...selectionLayers(style.layers, selection));
+    }
     const fresh = !hidden;
     const picture = ensureHidden(style);
     const key = JSON.stringify(style);
@@ -368,6 +374,10 @@ export const createFootprintPicture = (
   if (options.refreshWhileMoving) map.on("move", onMove);
 
   return {
+    setSelection(next: PolygonSelection) {
+      selection = next;
+      refresh();
+    },
     /** features of the picture's own copy of a source (loaded tiles only) */
     queryFeatures(source: string, sourceLayer: string) {
       try {

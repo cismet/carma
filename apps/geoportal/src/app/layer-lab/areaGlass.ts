@@ -15,7 +15,17 @@
  * all layers at once.
  */
 import * as THREE from "three";
-import type { Map as MaplibreMap } from "maplibre-gl";
+import type { Map as MaplibreMap, MapGeoJSONFeature } from "maplibre-gl";
+import { isSelectableHit, registerClickHitProvider } from "@carma-mapping/engines/maplibre";
+import { pickGlass, type GlassPart } from "./glassPicking";
+import {
+  isSelected,
+  POLYGON_SELECTION,
+  SELECTION_BLUE,
+  selectionStrokes,
+  tintsFill,
+  type PolygonSelection,
+} from "./polygonSelection";
 import {
   Color,
   expression as styleExpression,
@@ -40,6 +50,7 @@ type LngLatPair = [number, number];
 type LocalPoint = { x: number; z: number; g: number };
 
 export type GlassArea = {
+  feature: MapGeoJSONFeature;
   /** catalog id of the layer the area comes from */
   layerId: string;
   /** the colour the layer's own style paints the area with, `#rrggbb` */
@@ -168,7 +179,7 @@ const paintOf = (
   painters: Painter[],
   feature: { id?: unknown; properties: Record<string, unknown> },
   zoom: number
-): { colour: string; catalogId: string } | null => {
+): { colour: string; catalogId: string; layerId: string } | null => {
   const subject = { type: 3 as const, id: feature.id, properties: feature.properties };
   const globals = { zoom };
   for (const painter of painters) {
@@ -178,7 +189,7 @@ const paintOf = (
       if (!(opacity > 0)) continue;
       const colour = painter.colour.evaluate(globals, subject, {}) as unknown;
       if (!(colour instanceof Color) || colour.a <= 0) continue;
-      return { colour: toHex(colour.rgb), catalogId: painter.catalogId };
+      return { colour: toHex(colour.rgb), catalogId: painter.catalogId, layerId: painter.layerId };
     } catch {
       // an expression this feature cannot satisfy: next painter
     }
@@ -192,8 +203,13 @@ type Collected = { areas: GlassArea[]; signature: string };
 const collectAreas = (map: MaplibreMap, feeds: Feed[]): Collected => {
   const groups = new Map<
     string,
-    { layerId: string; colour: string; pieces: Feature<Polygon | MultiPolygon>[] }
+    Omit<GlassArea, "polygons"> & { pieces: Feature<Polygon | MultiPolygon>[] }
   >();
+  const fills = new Map(
+    (map.getStyle()?.layers ?? [])
+      .filter((layer) => layer.type === "fill")
+      .map((layer) => [layer.id, layer])
+  );
   let coordinates = 0;
   const zoom = Math.floor(map.getZoom());
   for (const feed of feeds) {
@@ -218,7 +234,21 @@ const collectAreas = (map: MaplibreMap, feeds: Feed[]): Collected => {
       const key = `${feed.key}|${identity}|${paint.colour}`;
       let group = groups.get(key);
       if (!group) {
-        group = { layerId: paint.catalogId, colour: paint.colour, pieces: [] };
+        const layer = fills.get(paint.layerId);
+        if (!layer) continue;
+        // querySourceFeatures has no style layer. Restore the original fill
+        // and its metadata for the normal selection and info box path.
+        group = {
+          layerId: paint.catalogId,
+          colour: paint.colour,
+          feature: Object.assign(feature, {
+            layer,
+            source: feed.source,
+            sourceLayer: feed.sourceLayer,
+            state: {},
+          }),
+          pieces: [],
+        };
         groups.set(key, group);
       }
       group.pieces.push({ type: "Feature", properties: {}, geometry });
@@ -245,7 +275,9 @@ const collectAreas = (map: MaplibreMap, feeds: Feed[]): Collected => {
       }
     }
     if (!geometry) continue;
+    group.feature.geometry = geometry;
     areas.push({
+      feature: group.feature,
       layerId: group.layerId,
       colour: group.colour,
       polygons: (geometry.type === "Polygon"
@@ -253,8 +285,8 @@ const collectAreas = (map: MaplibreMap, feeds: Feed[]): Collected => {
         : geometry.coordinates) as LngLatPair[][][],
     });
   }
-  const colours = [...new Set(areas.map((area) => area.colour))].sort().join(",");
-  return { areas, signature: `${groups.size}:${pieces}:${coordinates}:${colours}` };
+  const identities = [...groups.keys()].sort().join(",");
+  return { areas, signature: `${pieces}:${coordinates}:${identities}` };
 };
 
 /**
@@ -646,16 +678,66 @@ export const createAreaGlass = (
   };
 
   const resolution = new THREE.Vector2();
+  const batches = new Map<THREE.Mesh, GlassPart[]>();
+  let selection: PolygonSelection = [];
+  let pickCamera: THREE.Camera | undefined;
+  const outlines: LineSegments2[] = [];
+
+  const clearOutlines = () => {
+    for (const line of outlines) {
+      root.remove(line);
+      disposeTree(line);
+    }
+    outlines.length = 0;
+  };
+
+  const drawSelection = () => {
+    clearOutlines();
+    for (const parts of batches.values()) {
+      for (const part of parts) {
+        if (!isSelected(selection, part.feature) || !part.outline.length) continue;
+        for (const stroke of selectionStrokes(POLYGON_SELECTION.glass)) {
+          const material = lineMaterial(SELECTION_BLUE, stroke.width);
+          material.opacity = stroke.opacity;
+          const line = new LineSegments2(
+            new LineSegmentsGeometry().setPositions(part.outline),
+            material
+          );
+          line.frustumCulled = false;
+          root.add(line);
+          line.updateWorldMatrix(true, false);
+          outlines.push(line);
+        }
+      }
+    }
+  };
+
+  const unregisterPick = registerClickHitProvider(map, (point) => {
+    if (!active || !settings.opacity || !pickCamera || !root.parent) return null;
+    const lidVisible = settings.roof > 0 || settings.opacity > DEFAULT_GLASS.opacity;
+    const feature = pickGlass(batches, pickCamera, point, map.getCanvas(), lidVisible);
+    if (!feature || !map.getLayer(feature.layer.id) || !isSelectableHit(feature)) return null;
+    // Keep selectable labels and POIs in front of the glass.
+    const symbols = map.queryRenderedFeatures(point).filter(
+      (hit) => hit.layer.type === "symbol" && isSelectableHit(hit)
+    );
+    return [...symbols, feature];
+  });
 
   const overlay = createLabOverlay(map, "carma-lab-area-glass", (renderer, frame) => {
     if (!active || settings.opacity === 0) return;
     const camera = frame.renderCamera;
+    pickCamera = camera;
     resolution.set(frame.viewport.x, frame.viewport.y);
     for (const body of bodies) {
       if (body.visible) renderer.render(body, camera);
     }
     for (const line of lines) {
       (line.material as LineMaterial).resolution.copy(resolution);
+      renderer.render(line, camera);
+    }
+    for (const line of outlines) {
+      line.material.resolution.copy(resolution);
       renderer.render(line, camera);
     }
     if (settings.peaks === true) {
@@ -768,6 +850,9 @@ export const createAreaGlass = (
   };
 
   const clear = () => {
+    pickCamera = undefined;
+    batches.clear();
+    clearOutlines();
     for (const object of [...bodies, ...lines, ...markers]) {
       root.remove(object);
       disposeTree(object);
@@ -926,9 +1011,12 @@ export const createAreaGlass = (
       }
       if (top.spot) spots.push(top.spot);
       const { topAt } = top;
-      const list = groups.get(area.colour);
+      const fill = tintsFill(POLYGON_SELECTION.glass) && isSelected(selection, area.feature)
+        ? "#" + new THREE.Color(area.colour).lerp(new THREE.Color(SELECTION_BLUE), 0.55).getHexString()
+        : area.colour;
+      const list = groups.get(fill);
       if (list) list.push({ area, topAt });
-      else groups.set(area.colour, [{ area, topAt }]);
+      else groups.set(fill, [{ area, topAt }]);
     }
     addPeakMarkers(spots);
 
@@ -936,7 +1024,10 @@ export const createAreaGlass = (
       const colours = glassColours(fill);
       const body = newBuffers();
       const edges: number[] = [];
+      const parts: GlassPart[] = [];
       for (const { area, topAt } of list) {
+        const firstEdge = edges.length;
+        const roof: number[] = [];
         for (const polygon of area.polygons) {
           const rings = polygon.map((ring) =>
             densify(openRing(ring)).map(([lng, lat]) => local(lng, lat))
@@ -948,6 +1039,7 @@ export const createAreaGlass = (
               const q = ring[(i + 1) % ring.length];
               edges.push(p.x, p.g + 0.3, p.z, q.x, q.g + 0.3, q.z);
               edges.push(p.x, topAt(p), p.z, q.x, topAt(q), q.z);
+              roof.push(p.x, topAt(p), p.z, q.x, topAt(q), q.z);
             }
           }
           // vertical glow at the real corners (not at densified points)
@@ -966,6 +1058,11 @@ export const createAreaGlass = (
             }
           }
         }
+        parts.push({
+          feature: area.feature,
+          endFace: body.indices.length / 3,
+          outline: POLYGON_SELECTION.roofOnly ? roof : edges.slice(firstEdge),
+        });
       }
 
       if (body.indices.length) {
@@ -975,6 +1072,7 @@ export const createAreaGlass = (
           geometry,
           glassMaterial(colours, 0.3, THREE.DoubleSide, THREE.GreaterDepth)
         );
+        batches.set(xray, parts);
         const back = new THREE.Mesh(
           geometry,
           glassMaterial(colours, 0.8, THREE.BackSide)
@@ -1006,6 +1104,7 @@ export const createAreaGlass = (
       }
     }
     syncMaterials();
+    drawSelection();
     const step = Math.max(1, Math.floor(allPoints.length / GROUND_SAMPLES));
     groundSamples = allPoints.filter((_, index) => index % step === 0);
     publishMask([...groups.values()].flat().map(({ area }) => area));
@@ -1013,7 +1112,7 @@ export const createAreaGlass = (
       areas: collected.areas.length,
       waiting,
       heightMode: settings.heightMode,
-      signature: collected.signature,
+      signature: collected.signature.split(":", 2).join(":"),
       missingGround,
     });
     report();
@@ -1112,6 +1211,12 @@ export const createAreaGlass = (
       refresh();
       map.triggerRepaint();
     },
+    setSelection(next: PolygonSelection) {
+      selection = next;
+      if (tintsFill(POLYGON_SELECTION.glass)) build();
+      else drawSelection();
+      map.triggerRepaint();
+    },
     setSettings(next: AreaGlassSettings) {
       const rebuild =
         next.height !== settings.height ||
@@ -1128,6 +1233,7 @@ export const createAreaGlass = (
       map.triggerRepaint();
     },
     dispose() {
+      unregisterPick();
       active = false;
       window.clearTimeout(heightTimer);
       map.off("idle", onIdle);
