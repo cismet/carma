@@ -209,7 +209,7 @@
     "typegpu": "0.12.5",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.76.0",
-    "vite": "8.4.4",
+    "vite": "8.4.5",
     "vite-plugin-comlink": "^5.1.0",
     "vite-plugin-dts": "4.5.4",
     "vite-plugin-static-copy": "^4.1.1",
