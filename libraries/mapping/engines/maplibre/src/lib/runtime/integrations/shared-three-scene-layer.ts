@@ -18,6 +18,7 @@ import type {
 } from "../../core/shared-three-scene-types";
 import { createSharedThreeSceneAccumulation } from "./shared-three-scene-accumulation";
 import { createSharedThreeMapStyleProjection } from "./shared-three-map-style-projection";
+import { updateLabFootprintMatrix } from "./shared-three-map-style-material";
 import {
   configureSharedRenderCamera,
   syncSharedCanvasViewport,
@@ -368,6 +369,12 @@ export const buildSharedThreeSceneLayer = (
           .multiply(rotationX)
           .scale(new THREE.Vector3(1 / radius, 1 / radius, 1 / radius));
       }
+      // LAYER LAB: the top-down picture is mercator; the globe mount is not
+      updateLabFootprintMatrix(
+        options.defaultProjectionData.projectionTransition > 0
+          ? null
+          : localFromScene
+      );
       const sceneToClipMatrix = mainMatrix.multiply(localFromScene);
 
       syncSharedCanvasViewport(

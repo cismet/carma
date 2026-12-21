@@ -184,6 +184,14 @@ export type ImageProjector =
       viewProj: THREE.Matrix4;
       texture: THREE.Texture;
       opacity: number;
+    }
+  // LAYER LAB (throwaway branch): viewProj maps scene world space straight
+  // to the image, kept by reference so its owner can move it every frame
+  | {
+      kind: "world";
+      viewProj: THREE.Matrix4;
+      texture: THREE.Texture;
+      opacity: number;
     };
 
 export interface ThreeTilesRuntime {

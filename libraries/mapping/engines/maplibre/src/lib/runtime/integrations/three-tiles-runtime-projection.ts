@@ -2,6 +2,11 @@ import * as THREE from "three";
 
 import { MESH_SURFACE_ALBEDO_GLSL } from "../../core/mesh-surface-shader";
 import {
+  LAB_BUILDING_FRAGMENT_BODY,
+  LAB_BUILDING_FRAGMENT_HEADER,
+} from "../../core/shared-three-map-style-shaders";
+import { labBuildingShaderUniforms } from "./shared-three-map-style-material";
+import {
   CUTOUT_FRAGMENT_GLSL,
   CUTOUT_FRAGMENT_PARS_GLSL,
 } from "./three-tiles-runtime-cutout";
@@ -44,8 +49,12 @@ export function createThreeTilesProjection(
     | "identityRotation"
     | "inversePlacementMatrix"
     | "map"
+    | "options"
   >
 ) {
+  // LAYER LAB (throwaway branch): tiles standing on the ground (LoD2) carry
+  // the lab's Einfärbung and "Gebäude grau" step from their first frame
+  const LAB_BUILDING_CACHE_KEY = "|carma-lab-building-v1";
   const patchMaterialForProjection: ThreeTilesRuntimeServices["patchMaterialForProjection"] =
     (material: THREE.Material) => {
       if ((material as { __projPatched?: boolean }).__projPatched) return;
@@ -55,6 +64,7 @@ export function createThreeTilesProjection(
       // `needsUpdate`; the key below keeps the two programs apart.
       const depthPull = () =>
         runtimeState.depthToleranceUniforms.uDepthTolerance.value > 0;
+      const labBuilding = runtimeState.options.providesTerrain !== true;
       material.onBeforeCompile = (shader) => {
         // The tolerance uniform goes in whether or not the shader uses it:
         // three keeps the uniforms of a material's latest compile and does not
@@ -68,6 +78,7 @@ export function createThreeTilesProjection(
           runtimeState.cutoutUniforms,
           runtimeState.depthToleranceUniforms
         );
+        if (labBuilding) Object.assign(shader.uniforms, labBuildingShaderUniforms());
         shader.vertexShader = shader.vertexShader
           .replace(
             "#include <common>",
@@ -107,7 +118,8 @@ uniform bool uShadowTextureColorCorrection;
 uniform vec3 uShadowTextureGamma;
 uniform vec3 uShadowTextureBlackPoint;
 uniform vec3 uShadowTextureWhitePoint;
-${CUTOUT_FRAGMENT_PARS_GLSL}`
+${CUTOUT_FRAGMENT_PARS_GLSL}
+${labBuilding ? LAB_BUILDING_FRAGMENT_HEADER : ""}`
           )
           .replace(
             "#include <clipping_planes_fragment>",
@@ -116,6 +128,12 @@ ${CUTOUT_FRAGMENT_PARS_GLSL}`
           .replace(
             "#include <color_fragment>",
             `#include <color_fragment>\n${MESH_SURFACE_ALBEDO_GLSL}`
+          )
+          .replace(
+            "#include <alphamap_fragment>",
+            labBuilding
+              ? `${LAB_BUILDING_FRAGMENT_BODY}\n#include <alphamap_fragment>`
+              : "#include <alphamap_fragment>"
           )
           .replace(
             "#include <dithering_fragment>",
@@ -135,8 +153,9 @@ if (uProjKind > 0.5 && uProjOpacity > 0.001) {
     if (clipPos.w > 0.0) {
       vec2 uv = clipPos.xy / clipPos.w * 0.5 + 0.5;
       if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-        projColor = texture2D(tProj, uv).rgb;
-        mask = 1.0;
+        vec4 projSample = texture2D(tProj, uv);
+        projColor = projSample.rgb;
+        mask = projSample.a;
       }
     }
   }
@@ -144,7 +163,9 @@ if (uProjKind > 0.5 && uProjOpacity > 0.001) {
 }`
           );
       };
-      const projectionKey = material.onBeforeCompile.toString();
+      const projectionKey = `${material.onBeforeCompile.toString()}${
+        labBuilding ? LAB_BUILDING_CACHE_KEY : ""
+      }`;
       material.customProgramCacheKey = () =>
         depthPull() ? `${projectionKey}|depth-tolerance` : projectionKey;
       material.needsUpdate = true;
@@ -170,6 +191,10 @@ if (uProjKind > 0.5 && uProjOpacity > 0.001) {
       projector.kind === "pano" ? 1 : 2;
     runtimeState.projectorUniforms.uProjOpacity.value = projector.opacity;
     runtimeState.projectorUniforms.tProj.value = projector.texture;
+    if (projector.kind === "world") {
+      runtimeState.projectorUniforms.uProjMatrix.value = projector.viewProj;
+      return;
+    }
     if (projector.kind === "pano") {
       runtimeState.projectorUniforms.uProjPos.value
         .copy(projector.position)

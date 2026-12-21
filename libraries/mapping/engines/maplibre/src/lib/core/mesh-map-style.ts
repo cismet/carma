@@ -45,6 +45,16 @@ export const isMeshMapStyleLayerHidden = (
     isThreeDimensionalStandInLayer(layer)
   )
     return false;
+  // LAYER LAB (throwaway branch): the lab decides per layer whether the mesh
+  // hides it (the lab draws it itself) or keeps it in the drape
+  const labOverride = (
+    globalThis as {
+      __carmaLayerLab?: {
+        meshHidden?: (layer: RuntimeStyleLayer) => boolean | undefined;
+      };
+    }
+  ).__carmaLayerLab?.meshHidden?.(layer);
+  if (labOverride !== undefined) return labOverride;
   if (
     isTerrainMapStyleLayerHidden(layer, showElevationLines, showElevationLabels)
   )

@@ -735,6 +735,12 @@ const configureEnsureLayer = (
   map: MaplibreMap,
   entry: SharedSceneEntry
 ): void => {
+  // LAYER LAB (throwaway branch): re-run the drape policy at once
+  (map as unknown as { __carmaLabEnsure?: () => void }).__carmaLabEnsure =
+    () => {
+      entry.styleLayersCache = null;
+      entry.ensureLayerNow();
+    };
   entry.ensureLayerNow = () => {
     if (entry.disposed) return;
     clearLabelMaintenanceTimer(entry);
