@@ -92,6 +92,11 @@ export default defineConfig({
             ),
           })),
         },
+        // Run module bodies in source import order. Without it Rolldown runs
+        // leaflet-draw (a plain script that reads the global L) at the top of
+        // vendor-leaflet, before the lazily wrapped CommonJS leaflet has set
+        // window.L: "L is not defined" and the whole UI fails to mount.
+        strictExecutionOrder: true,
         // Exclude vendor chunks from sourcemaps to save memory
         sourcemapExcludeSources: true,
         sourcemapIgnoreList: (relativeSourcePath) => {
