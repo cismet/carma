@@ -137,6 +137,7 @@ import { TILESET_COLOR_CORRECTIONS } from "../../config/tilesetColorCorrections"
 
 import "../leaflet.css";
 import AdhocSelectionSync from "../feature-info/AdhocSelectionSync.tsx";
+import Layer3dPresentation from "../../layer-lab/Layer3dPresentation";
 import { selectionPadding } from "../../constants/selection.ts";
 
 const TileLoadingDebugHost = lazy(() =>
@@ -921,6 +922,7 @@ const LibreGeoportalMap = () => {
             <FeatureInfoBox pos={pos ?? undefined} />
           ))}
         <LibrePrintPreview />
+        <Layer3dPresentation />
         {isDebugMode && (
           <Suspense fallback={null}>
             <TileLoadingDebugHost map={libreMap} />

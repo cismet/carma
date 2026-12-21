@@ -1,0 +1,292 @@
+// Polygon layers in the 3D views, as each style declares it in
+// `carmaConf["3d"].polygons` (see layer3dConf.ts). Without a declaration the
+// mesh takes the layer colours (Einfärben, monochrome) and over LoD2 the
+// layers stay on the ground under the buildings. Glass bodies only for styles
+// that ask for them. Replaces the Layer Lab panel; the engine side is the same.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import type { LayerSpecification, Map as MaplibreMap } from "maplibre-gl";
+import { useLibreContext } from "@carma-mapping/contexts";
+import {
+  acquireSharedThreeScene,
+  getSharedThreeSceneLayerRuntimes,
+  getSharedThreeSurfaceRuntimes,
+} from "@carma-mapping/engines/maplibre";
+
+import { getLayers } from "../store/slices/mapping";
+import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
+import {
+  createFootprintPicture,
+  isCatalogPictureLayer,
+} from "./footprintPicture";
+import {
+  readPolygonPresentation,
+  type BaseMode,
+  type PolygonMode,
+  type PolygonPresentation,
+} from "./layer3dConf";
+
+type MeshHiddenHook = {
+  meshHidden: (layer: {
+    type?: string;
+    metadata?: Record<string, unknown>;
+    paint?: Record<string, unknown>;
+  }) => boolean | undefined;
+};
+
+type DrapeUniforms = {
+  fullColour: { value: number };
+  fullColourShading: { value: number };
+  fullColourMono: { value: number };
+};
+
+const readDrape = (): DrapeUniforms | undefined =>
+  (globalThis as { __carmaLabDrape?: DrapeUniforms }).__carmaLabDrape;
+
+// re-runs the mesh drape policy (meshHidden) on the current style
+const ensureMeshPolicy = (map: MaplibreMap) => {
+  (map as unknown as { __carmaLabEnsure?: () => void }).__carmaLabEnsure?.();
+  map.triggerRepaint();
+};
+
+// LoD2: how far out the coarse far picture reaches from below the camera
+const LOD2_FAR_REACH_M = 12000;
+
+const layerIdOf = (layer: { metadata?: unknown }): string | undefined => {
+  const id = (layer.metadata as Record<string, unknown> | undefined)?.[
+    "carma-layer-id"
+  ];
+  return typeof id === "string" ? id : undefined;
+};
+
+/** mesh while a tileset provides the ground, LoD2 while buildings stand on the map */
+const baseModeOf = (map: MaplibreMap): BaseMode | null => {
+  if (
+    (getSharedThreeSceneLayerRuntimes(map) ?? []).some(
+      (runtime) => runtime.providesTerrain === true
+    )
+  ) {
+    return "mesh";
+  }
+  return getSharedThreeSurfaceRuntimes(map).some(
+    (runtime) =>
+      runtime.providesTerrain !== true &&
+      typeof runtime.getActiveTileVolumes === "function"
+  )
+    ? "lod2"
+    : null;
+};
+
+const firstWithMode = (
+  presentations: Map<string, PolygonPresentation>,
+  mode: PolygonMode
+) => [...presentations.values()].find((entry) => entry.mode === mode);
+
+export const Layer3dPresentation = () => {
+  const { map } = useLibreContext();
+  const layers = useSelector(getLayers);
+  const [base, setBase] = useState<BaseMode | null>(null);
+
+  const presentations = useMemo(() => {
+    const result = new Map<string, PolygonPresentation>();
+    if (!base) return result;
+    for (const layer of layers) {
+      result.set(layer.id, readPolygonPresentation(layer.conf, base));
+    }
+    return result;
+  }, [layers, base]);
+  const presentationsRef = useRef(presentations);
+  presentationsRef.current = presentations;
+
+  const modeOf = (id: string | undefined): PolygonMode | undefined =>
+    id === undefined ? undefined : presentationsRef.current.get(id)?.mode;
+
+  const colour = firstWithMode(presentations, "colour")?.colour;
+  const glass = firstWithMode(presentations, "glass")?.glass;
+  const hasColour = colour !== undefined;
+  const hasGlass = glass !== undefined;
+  const glassKey = glass ? JSON.stringify(glass) : "";
+
+  // base mode, and the MapLibre pass painted onto the mesh whenever a mesh
+  // provides the ground (opt-in in the engine)
+  useEffect(() => {
+    if (!map) return;
+    let lease: ReturnType<typeof acquireSharedThreeScene> | null = null;
+    const sync = () => {
+      const next = baseModeOf(map);
+      setBase(next);
+      const want = next === "mesh";
+      if (want && !lease) {
+        lease = acquireSharedThreeScene(map, { mapStylePresentation: true });
+        lease.setPointLabelOverlayVisible(true);
+      } else if (!want && lease) {
+        lease.release();
+        lease = null;
+      }
+    };
+    sync();
+    map.on("styledata", sync);
+    map.on("idle", sync);
+    return () => {
+      map.off("styledata", sync);
+      map.off("idle", sync);
+      lease?.release();
+    };
+  }, [map]);
+
+  // which layers the mesh drape keeps: glass layers leave it, labels included
+  useEffect(() => {
+    if (!map) return;
+    const hook: MeshHiddenHook = {
+      // undefined: the mesh's own policy; false: keep it in the drape
+      meshHidden: (layer) => {
+        // the glass bodies' transparent feed layer stays, so its tiles load
+        if (layer.metadata?.[LAB_FEED_METADATA_KEY]) return false;
+        const mode = modeOf(layerIdOf(layer));
+        if (mode === undefined) return undefined;
+        if (layer.type === "symbol") return mode === "glass" ? true : undefined;
+        return mode === "glass";
+      },
+    };
+    const global = globalThis as { __carmaLayerLab?: MeshHiddenHook };
+    global.__carmaLayerLab = hook;
+    ensureMeshPolicy(map);
+    return () => {
+      if (global.__carmaLayerLab === hook) delete global.__carmaLayerLab;
+      ensureMeshPolicy(map);
+    };
+    // modeOf reads the ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map]);
+
+  useEffect(() => {
+    if (map) ensureMeshPolicy(map);
+  }, [map, presentations]);
+
+  // Einfärben: top-down pictures of the colour layers, so colour reaches past
+  // the screen edges; over LoD2 a second, coarse one reaches the far city
+  useEffect(() => {
+    if (!map || !base || !hasColour) return;
+    const includeLayer = (layer: LayerSpecification) =>
+      isCatalogPictureLayer(layer) && modeOf(layerIdOf(layer)) === "colour";
+    const pictures =
+      base === "lod2"
+        ? [
+            createFootprintPicture(map, {
+              includeLayer,
+              margin: 1.4,
+              refreshWhileMoving: true,
+            }),
+            createFootprintPicture(map, {
+              includeLayer,
+              slot: "footprintFar",
+              maxReachM: LOD2_FAR_REACH_M,
+              sizeCssPx: 4096,
+              pixelRatio: 1,
+              ignoreZoomRange: true,
+              margin: 1.3,
+              refreshWhileMoving: true,
+            }),
+          ]
+        : [createFootprintPicture(map, { includeLayer })];
+    for (const picture of pictures) picture.setActive(true);
+    const drape = readDrape();
+    if (drape) drape.fullColour.value = 1;
+    map.triggerRepaint();
+    return () => {
+      for (const picture of pictures) picture.dispose();
+      const current = readDrape();
+      if (current) current.fullColour.value = 0;
+      map.triggerRepaint();
+    };
+    // modeOf reads the ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, base, hasColour]);
+
+  useEffect(() => {
+    const drape = readDrape();
+    if (!map || !drape || !colour) return;
+    drape.fullColourShading.value = colour.shading;
+    drape.fullColourMono.value = colour.monochrome ? 1 : 0;
+    map.triggerRepaint();
+  }, [map, colour?.shading, colour?.monochrome]);
+
+  // Glaskörper: every area of the glass layers stands as a glass body in the
+  // colour its own style paints it with
+  const glassRef = useRef<ReturnType<typeof createAreaGlass> | null>(null);
+  useEffect(() => {
+    if (!map || !base || !hasGlass) return;
+    const bodies = createAreaGlass(map, {
+      isCatalogLayer: (id) => modeOf(id) === "glass",
+    });
+    glassRef.current = bodies;
+    bodies.setActive(true);
+    ensureMeshPolicy(map);
+    return () => {
+      bodies.dispose();
+      glassRef.current = null;
+      ensureMeshPolicy(map);
+    };
+    // modeOf reads the ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, base, hasGlass]);
+
+  useEffect(() => {
+    if (glass) glassRef.current?.setSettings(glass);
+    // glassKey stands for the settings' content
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [glassKey, hasGlass, base]);
+
+  // LoD2 + Glaskörper: the glass layers' own flat paint leaves the map while
+  // the bodies stand; each layer gets its own visibility back afterwards
+  useEffect(() => {
+    if (!map || base !== "lod2" || !hasGlass) return;
+    const saved = new Map<string, unknown>();
+    const isHidden = (layer: { id: string; metadata?: unknown }) => {
+      if (layer.id.startsWith("carma-")) return false;
+      const metadata = layer.metadata as Record<string, unknown> | undefined;
+      if (metadata?.[LAB_FEED_METADATA_KEY]) return false;
+      // stand-ins of 3D layers (tree dots) switch the 3D objects too
+      const carmaConf = metadata?.["carmaConf"] as
+        | { "3d"?: { skipIn2D?: unknown } }
+        | undefined;
+      if (carmaConf?.["3d"]?.skipIn2D === true) return false;
+      return modeOf(layerIdOf(layer)) === "glass";
+    };
+    const restore = () => {
+      for (const [id, visibility] of saved) {
+        if (!map.getLayer(id)) continue;
+        // only when it differs: every change fires styledata again
+        if (map.getLayoutProperty(id, "visibility") !== visibility) {
+          map.setLayoutProperty(id, "visibility", visibility ?? null);
+        }
+      }
+      saved.clear();
+    };
+    const sync = () => {
+      for (const layer of map.getStyle()?.layers ?? []) {
+        if (!isHidden(layer)) continue;
+        const visibility: unknown = map.getLayoutProperty(
+          layer.id,
+          "visibility"
+        );
+        if (!saved.has(layer.id)) saved.set(layer.id, visibility);
+        if (visibility !== "none") {
+          map.setLayoutProperty(layer.id, "visibility", "none");
+        }
+      }
+    };
+    sync();
+    map.on("styledata", sync);
+    return () => {
+      map.off("styledata", sync);
+      restore();
+    };
+    // modeOf reads the ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, base, hasGlass, presentations]);
+
+  return null;
+};
+
+export default Layer3dPresentation;
