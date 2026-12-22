@@ -90,6 +90,16 @@ describe("readPointPresentation", () => {
         lift: 10,
         height: 30,
         labels: "auto",
+        occlusion: "hidden",
+      });
+    }
+  );
+  it.each(["mesh", "lod2"] as const)(
+    "applies a shared cube mode and explicit ghost occlusion in %s",
+    (base) => {
+      const conf = { "3d": { points: { mode: "cube", occlusion: "ghost" } } };
+      expect(readPointPresentation(conf, base)).toMatchObject({
+        form: "cube",
         occlusion: "ghost",
       });
     }

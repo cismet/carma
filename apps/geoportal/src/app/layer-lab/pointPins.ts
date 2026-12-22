@@ -29,7 +29,12 @@
  * Names hang below the icon or appear on the street sign itself.
  */
 import * as THREE from "three";
-import type { Map as MaplibreMap } from "maplibre-gl";
+import type {
+  Map as MaplibreMap,
+  MapGeoJSONFeature,
+  Point,
+  SymbolLayerSpecification,
+} from "maplibre-gl";
 import {
   Color,
   expression as styleExpression,
@@ -43,13 +48,18 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import {
+  isSelectableHit,
   getSharedThreeSceneLayer,
+  getSharedThreeSurfaceRuntimes,
   notifySharedThreeSceneContentChanged,
   registerSharedThreeSceneRuntime,
   type SharedThreeSceneLayer,
   type SharedThreeSceneRuntime,
 } from "@carma-mapping/engines/maplibre";
-import { createLabOverlay, disposeTree } from "./labOverlay";
+import { createLabOverlay, disposeTree, srgbVec } from "./labOverlay";
+import { pickPin, type PinTargets } from "./pointPicking";
+import { createPinOutline, markSelectedPins } from "./pointSelection";
+import { SELECTION_BLUE, type PolygonSelection } from "./polygonSelection";
 import { createMeshPeaks } from "./meshPeaks";
 import { createGroundSampler } from "./groundSampler";
 import {
@@ -196,7 +206,7 @@ export const DEFAULT_PIN_SETTINGS: PointPinSettings = {
   // Thorsten 19.12.: Über Dach with 10 m Aufschlag is the standard
   lift: 10,
   height: 30,
-  occlusion: "ghost",
+  occlusion: "hidden",
   form: "none",
   labels: "auto",
   nameStyle: "board",
@@ -235,7 +245,7 @@ type Expression = StylePropertyExpression;
 
 /** one symbol layer of the style that can draw a point */
 type Painter = {
-  layerId: string;
+  layer: SymbolLayerSpecification;
   catalogId: string;
   filter: FeatureFilter;
   minzoom: number;
@@ -316,6 +326,7 @@ type PinLabel = {
 
 /** one pin: where, what it shows, which layer it belongs to */
 type Pin = {
+  feature: MapGeoJSONFeature;
   catalogId: string;
   lng: number;
   lat: number;
@@ -530,6 +541,7 @@ const anchorShift = (
  * a tilted view (`symbol_icon.vertex.glsl`).
  */
 const BILLBOARD_VERTEX = /* glsl */ `
+attribute float aSelected;
 attribute vec2 aCorner;
 attribute vec2 aSize;
 attribute vec2 aOffset;
@@ -537,22 +549,40 @@ uniform vec2 uViewport;
 uniform float uPixelRatio;
 uniform float uCenterW;
 varying vec2 vUv;
+varying vec2 vHalfSize;
+varying float vSelected;
 void main() {
   vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   float ratio = clamp(0.5 + 0.5 * uCenterW / max(clip.w, 1e-6), 0.0, 4.0);
-  vec2 px = (aOffset + aCorner * aSize) * ratio * uPixelRatio;
+  vec2 size = aSize * ratio;
+  vSelected = min(size.x, size.y) > 0.0 ? aSelected : 0.0;
+  vHalfSize = 0.5 * size;
+  vec2 local = aCorner * (size + 8.0 * vSelected);
+  vec2 px = (aOffset * ratio + local) * uPixelRatio;
   clip.xy += px * 2.0 / uViewport * clip.w;
   gl_Position = clip;
-  vUv = aCorner + 0.5;
+  vUv = local / max(size, vec2(0.001)) + 0.5;
 }`;
 
 const BILLBOARD_FRAGMENT = /* glsl */ `
 uniform sampler2D uMap;
+uniform vec3 uSelectionBlue;
 uniform float uOpacity;
 uniform float uDaylight;
 varying vec2 vUv;
+varying vec2 vHalfSize;
+varying float vSelected;
 void main() {
   vec4 colour = texture2D(uMap, vUv);
+  if (vSelected > 0.5) {
+    // Rounded frame for the flat symbol and text-only pins.
+    vec2 edge = abs(2.0 * vUv - 1.0) * vHalfSize - vHalfSize;
+    float d = length(max(edge, 0.0));
+    vec3 frame = mix(vec3(1.0), uSelectionBlue, smoothstep(1.0, 1.75, d));
+    vec3 ink = mix(frame, colour.rgb * uDaylight, d > 0.0 ? 0.0 : colour.a);
+    gl_FragColor = vec4(ink, uOpacity * (1.0 - smoothstep(3.0, 4.0, d)));
+    return;
+  }
   float alpha = colour.a * uOpacity;
   if (alpha < 0.02) discard;
   gl_FragColor = vec4(colour.rgb * uDaylight, alpha);
@@ -560,6 +590,7 @@ void main() {
 
 /** uniforms every billboard shares, set once per frame */
 type SharedUniforms = {
+  uSelectionBlue: { value: THREE.Vector3 };
   uViewport: { value: THREE.Vector2 };
   uPixelRatio: { value: number };
   uCenterW: { value: number };
@@ -752,6 +783,10 @@ const billboardGeometry = (anchors: number[]) => {
   offsets.setUsage(THREE.DynamicDrawUsage);
   return new THREE.BufferGeometry()
     .setAttribute("position", new THREE.BufferAttribute(positions, 3))
+    .setAttribute(
+      "aSelected",
+      new THREE.BufferAttribute(new Uint8Array(count * 4), 1)
+    )
     .setAttribute("aCorner", new THREE.BufferAttribute(corners, 2))
     .setAttribute("aSize", sizes)
     .setAttribute("aOffset", offsets)
@@ -844,6 +879,7 @@ export const createPointPins = (
   };
 
   const shared: SharedUniforms = {
+    uSelectionBlue: { value: srgbVec(SELECTION_BLUE) },
     uViewport: { value: new THREE.Vector2(1, 1) },
     uPixelRatio: { value: 1 },
     uCenterW: { value: 1 },
@@ -870,6 +906,17 @@ export const createPointPins = (
   const kit = createSolidKit();
   const solidRoot = new THREE.Group();
   const solidPins: SolidPin[] = [];
+  const targets: PinTargets = { solids: new Map(), billboards: new Map() };
+  let selection: PolygonSelection = [];
+  let outline: ReturnType<typeof createPinOutline> = null;
+  const syncSelection = () => {
+    outline?.dispose();
+    outline = createPinOutline(
+      markSelectedPins(targets, selection),
+      shared.uSelectionBlue.value
+    );
+  };
+  let pickCamera: THREE.Camera | undefined;
   let solidPasses: SolidPass[] = [];
   // the icon as a 3D head needs it, per icon name and colour
   const solidIcons = new Map<string, { icon: SolidIcon; cssHeight: number }>();
@@ -880,6 +927,7 @@ export const createPointPins = (
   const overlay = createLabOverlay(map, id, (renderer, frame) => {
     if (!active || !drawn.length) return;
     const camera = frame.renderCamera;
+    pickCamera = camera;
     resolution.set(frame.viewport.x, frame.viewport.y);
     shared.uViewport.value.copy(resolution);
     shared.uPixelRatio.value =
@@ -929,10 +977,14 @@ export const createPointPins = (
       // looked at, in quarter turns (a cube top looks the same each way);
       // unturned its top edge points to compass -CUBE_YAW, switches at 45°
       kit.setCubeTopTurn((map.getBearing() + (CUBE_YAW * 180) / Math.PI) / 90);
+      if (settings.occlusion === "front") {
+        outline?.prepareFrontDepth(renderer, camera, frame.cssViewport);
+      }
       solidPasses.forEach((pass, index) => {
         kit.usePass(index, pass);
         renderer.render(solidRoot, camera);
       });
+      outline?.render(renderer, camera, frame.cssViewport);
     }
   });
   const { root } = overlay;
@@ -1079,7 +1131,7 @@ export const createPointPins = (
   };
 
   const toPainter = (
-    layer: { id: string; filter?: unknown; minzoom?: number; maxzoom?: number },
+    layer: SymbolLayerSpecification,
     catalogId: string,
     layout: Record<string, unknown>
   ): Painter | null => {
@@ -1095,7 +1147,7 @@ export const createPointPins = (
           layoutSpec[property]
         );
       return {
-        layerId: layer.id,
+        layer,
         catalogId,
         filter: featureFilter(
           layer.filter as Parameters<typeof featureFilter>[0]
@@ -1169,7 +1221,7 @@ export const createPointPins = (
       .map(
         (feed) =>
           `${feed.key}:${feed.painters
-            .map((painter) => painter.layerId)
+            .map((painter) => painter.layer.id)
             .join("+")}`
       )
       .join(",");
@@ -1180,7 +1232,9 @@ export const createPointPins = (
     const keep = new Set<string>();
     for (const feed of feeds) {
       if (!pointFeeds.has(feed.key)) continue;
-      for (const { layerId } of feed.painters) {
+      for (const {
+        layer: { id: layerId },
+      } of feed.painters) {
         if (!map.getLayer(layerId)) continue;
         keep.add(layerId);
         const saved = savedPaint.get(layerId) ?? new Map<string, unknown>();
@@ -1247,7 +1301,7 @@ export const createPointPins = (
           unknown
         >;
         const subject: Subject = { type: 1, id: feature.id, properties };
-        let catalogId: string | null = null;
+        let painterHit: Painter | undefined;
         let icon: PinIcon | null = null;
         let label: PinLabel | null = null;
         // "An": names also where the style hides them (zoom range, opacity)
@@ -1261,7 +1315,6 @@ export const createPointPins = (
           } catch {
             continue;
           }
-          catalogId ??= painter.catalogId;
           if (
             !icon &&
             inRange &&
@@ -1269,7 +1322,10 @@ export const createPointPins = (
             numberOr(evaluate(painter.iconOpacity, zoom, subject), 1) > 0
           ) {
             const name = imageNameOf(evaluate(painter.icon, zoom, subject));
-            if (name) icon = { name, size: painter.iconSize };
+            if (name) {
+              icon = { name, size: painter.iconSize };
+              painterHit = painter;
+            }
           }
           if (
             !label &&
@@ -1281,6 +1337,7 @@ export const createPointPins = (
             const text = textOf(evaluate(painter.text, zoom, subject));
             const font = evaluate(painter.textFont, zoom, subject);
             if (text) {
+              painterHit ??= painter;
               label = {
                 text,
                 colour:
@@ -1313,7 +1370,15 @@ export const createPointPins = (
             }
           }
         }
-        if (!catalogId || (!icon && !label)) continue;
+        if (!painterHit) continue;
+        // Source queries lack the symbol layer and its catalog metadata.
+        const { catalogId, layer } = painterHit;
+        const hit = Object.assign(feature, {
+          layer,
+          source: feed.source,
+          sourceLayer: feed.sourceLayer,
+          state: {},
+        });
         const identity =
           feature.id !== undefined && feature.id !== null
             ? `${feed.key}|id:${String(feature.id)}`
@@ -1333,6 +1398,7 @@ export const createPointPins = (
             continue;
           }
           list.push({
+            feature: hit,
             catalogId,
             lng: point[0],
             lat: point[1],
@@ -1353,7 +1419,9 @@ export const createPointPins = (
     pinsSignature = pins
       .map(
         (pin) =>
-          `${pin.lng.toFixed(6)},${pin.lat.toFixed(6)}|${
+          `${pin.feature.layer.id}|${pin.feature.id}|${JSON.stringify(
+            pin.subject.properties
+          )}|${pin.lng.toFixed(6)},${pin.lat.toFixed(6)}|${
             pin.icon?.name ?? ""
           }|${pin.label?.text ?? ""}|${pin.colour}`
       )
@@ -1385,6 +1453,8 @@ export const createPointPins = (
   };
 
   const clear = () => {
+    outline?.dispose();
+    outline = null;
     for (const object of drawn) {
       root.remove(object);
       disposeTree(object);
@@ -1401,6 +1471,9 @@ export const createPointPins = (
     casterPins.length = 0;
     solidRoot.clear();
     solidPins.length = 0;
+    targets.solids.clear();
+    targets.billboards.clear();
+    pickCamera = undefined;
     kit.dispose();
     window.clearTimeout(meshTimer);
   };
@@ -1717,9 +1790,15 @@ export const createPointPins = (
     const rings = new Map<string, { positions: number[]; indices: number[] }>();
     const heads = new Map<
       string,
-      { sprite: Sprite; anchors: number[]; layouts: QuadLayout[] }
+      {
+        sprite: Sprite;
+        anchors: number[];
+        layouts: QuadLayout[];
+        features: MapGeoJSONFeature[];
+      }
     >();
     const labels: Array<{
+      feature: MapGeoJSONFeature;
       texture: THREE.Texture;
       anchor: number[];
       layout: QuadLayout;
@@ -1824,6 +1903,7 @@ export const createPointPins = (
           drop: dropOf(bottom, 1),
         };
         solidPins.push(solidPin);
+        targets.solids.set(solidPin.holder, pin.feature);
         if (settings.shadows) addCaster(solidPin);
         if (pending) pending.solid = solidPin;
         continue;
@@ -1832,7 +1912,13 @@ export const createPointPins = (
         const sprite = iconFor(icon.name);
         if (sprite) {
           const key = `icon:${icon.name}`;
-          const entry = heads.get(key) ?? { sprite, anchors: [], layouts: [] };
+          const entry = heads.get(key) ?? {
+            sprite,
+            anchors: [],
+            layouts: [],
+            features: [],
+          };
+          entry.features.push(pin.feature);
           pending?.heads.push([key, entry.anchors.length / 3]);
           entry.anchors.push(x, head, z);
           entry.layouts.push(() => {
@@ -1854,6 +1940,7 @@ export const createPointPins = (
         buildTextures.push(sprite.texture);
         pending?.labels.push(labels.length);
         labels.push({
+          feature: pin.feature,
           texture: sprite.texture,
           anchor: [x, head, z],
           layout: () => {
@@ -1987,11 +2074,15 @@ export const createPointPins = (
         );
       }
     }
-    for (const [key, { sprite, anchors, layouts }] of heads) {
-      headGeometries.set(key, addBillboards(sprite.texture, anchors, layouts));
+    for (const [key, { sprite, anchors, layouts, features }] of heads) {
+      const geometry = addBillboards(sprite.texture, anchors, layouts);
+      headGeometries.set(key, geometry);
+      targets.billboards.set(geometry, features);
     }
-    for (const { texture, anchor, layout } of labels) {
-      labelGeometries.push(addBillboards(texture, anchor, [layout]));
+    for (const { texture, anchor, layout, feature } of labels) {
+      const geometry = addBillboards(texture, anchor, [layout]);
+      labelGeometries.push(geometry);
+      targets.billboards.set(geometry, [feature]);
     }
     const quadOf = (
       geometry: THREE.BufferGeometry | undefined,
@@ -2040,6 +2131,7 @@ export const createPointPins = (
     }
     if (casterPins.length) castersDirty = true;
     syncCasterHost();
+    syncSelection();
     report();
     map.triggerRepaint();
   };
@@ -2115,6 +2207,31 @@ export const createPointPins = (
   };
 
   return {
+    setSelection(next: PolygonSelection) {
+      selection = next;
+      syncSelection();
+      map.triggerRepaint();
+    },
+    pick(point: Point) {
+      if (!active || !pickCamera || !root.parent) return;
+      const hit = pickPin(
+        targets,
+        pickCamera,
+        root.matrixWorld,
+        shared.uCenterW.value,
+        point,
+        map.getCanvas(),
+        settings.occlusion === "hidden"
+          ? () => getSharedThreeSurfaceRuntimes(map)
+          : undefined
+      );
+      if (
+        hit &&
+        map.getLayer(hit.feature.layer.id) &&
+        isSelectableHit(hit.feature)
+      )
+        return hit;
+    },
     setActive(next: boolean) {
       if (next === active) return;
       active = next;

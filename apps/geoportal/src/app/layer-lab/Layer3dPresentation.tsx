@@ -7,12 +7,14 @@ import type { LayerSpecification, Map as MaplibreMap } from "maplibre-gl";
 import { useLibreContext, useMapSelection } from "@carma-mapping/contexts";
 import {
   acquireSharedThreeScene,
+  registerClickHitProvider,
   getSharedThreeSceneLayerRuntimes,
   getSharedThreeSurfaceRuntimes,
 } from "@carma-mapping/engines/maplibre";
 
 import { useCatalogDataOptional } from "@carma-mapping/layers";
 import { createPointPins, DEFAULT_PIN_SETTINGS } from "./pointPins";
+import type { PinHit } from "./pointPicking";
 import { polygonTargets } from "./polygonSelection";
 import { getLayers } from "../store/slices/mapping";
 import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
@@ -190,6 +192,20 @@ export const Layer3dPresentation = () => {
     }
     return [...groups.values()];
   }, [base, layers, catalog?.catalogItems, presentations]);
+  // Register before glass and keep that order when pin groups change.
+  const pinOverlays = useRef<ReturnType<typeof createPointPins>[]>([]);
+  useEffect(() => {
+    if (!map || !base) return;
+    return registerClickHitProvider(map, (point) => {
+      let nearest: PinHit | undefined;
+      for (const pins of pinOverlays.current) {
+        const hit = pins.pick(point);
+        if (hit && (!nearest || hit.depth < nearest.depth)) nearest = hit;
+      }
+      return nearest ? [nearest.feature] : null;
+    });
+  }, [map, base]);
+
   const pointKey = JSON.stringify(pointGroups);
   useEffect(() => {
     if (!map || !base) return;
@@ -203,12 +219,20 @@ export const Layer3dPresentation = () => {
       pins.setActive(true);
       return pins;
     });
+    pinOverlays.current = overlays;
     return () => {
+      pinOverlays.current = [];
       for (const pins of overlays) pins.dispose();
     };
     // pointKey represents the layer ids and resolved settings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, base, pointKey]);
+
+  useEffect(() => {
+    for (const pins of pinOverlays.current) {
+      pins.setSelection(selectedFeatureId ? [selectedFeatureId] : []);
+    }
+  }, [map, base, pointKey, selectedFeatureId, selectionVersion]);
 
   // Einfärben: top-down pictures of the colour layers, so colour reaches past
   // the screen edges; over LoD2 a second, coarse one reaches the far city

@@ -8,7 +8,7 @@
 //     "heightMode": "roof" | "fixed",
 //     "lift": 10, "height": 30,
 //     "labels": "auto" | "on" | "off",
-//     "occlusion": "ghost" | "hidden" | "front"
+//     "occlusion": "hidden" | "ghost" | "front"
 //   },
 //   "polygons": {
 //     "mode": "colour" | "glass" | "ground"
@@ -201,8 +201,8 @@ export const readPointPresentation = (
         ? points.labels
         : "auto",
     occlusion:
-      points.occlusion === "front" || points.occlusion === "hidden"
+      points.occlusion === "front" || points.occlusion === "ghost"
         ? points.occlusion
-        : "ghost",
+        : "hidden",
   };
 };
