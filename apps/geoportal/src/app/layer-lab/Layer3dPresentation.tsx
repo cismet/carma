@@ -1,8 +1,6 @@
-// Polygon layers in the 3D views, as each style declares it in
-// `carmaConf["3d"].polygons` (see layer3dConf.ts). Without a declaration the
-// mesh takes the layer colours (Einfärben, monochrome) and over LoD2 the
-// layers stay on the ground under the buildings. Glass bodies only for styles
-// that ask for them. Replaces the Layer Lab panel; the engine side is the same.
+// Style settings under carmaConf["3d"] choose how each catalog layer appears.
+// Point icons default to raised street signs. Polygon colours cover the mesh
+// and stay on the ground in LoD2 unless the style requests another mode.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import type { LayerSpecification, Map as MaplibreMap } from "maplibre-gl";
@@ -13,6 +11,8 @@ import {
   getSharedThreeSurfaceRuntimes,
 } from "@carma-mapping/engines/maplibre";
 
+import { useCatalogDataOptional } from "@carma-mapping/layers";
+import { createPointPins, DEFAULT_PIN_SETTINGS } from "./pointPins";
 import { polygonTargets } from "./polygonSelection";
 import { getLayers } from "../store/slices/mapping";
 import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
@@ -22,6 +22,8 @@ import {
 } from "./footprintPicture";
 import {
   readPolygonPresentation,
+  readPointPresentation,
+  type PointPresentation,
   type BaseMode,
   type PolygonMode,
   type PolygonPresentation,
@@ -86,6 +88,7 @@ const firstWithMode = (
 export const Layer3dPresentation = () => {
   const { map } = useLibreContext();
   const layers = useSelector(getLayers);
+  const catalog = useCatalogDataOptional();
   const { selectedFeatureId, selectionVersion } = useMapSelection();
   const picturesRef = useRef<ReturnType<typeof createFootprintPicture>[]>([]);
   const [base, setBase] = useState<BaseMode | null>(null);
@@ -165,6 +168,47 @@ export const Layer3dPresentation = () => {
   useEffect(() => {
     if (map) ensureMeshPolicy(map);
   }, [map, presentations]);
+
+  // Share an overlay between catalog layers with identical presentation.
+  // Keep the key stable across unrelated Redux and catalog updates.
+  const pointGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { settings: PointPresentation; ids: string[] }
+    >();
+    if (!base) return [];
+    for (const layer of layers) {
+      if (layer.visible === false || !catalog?.catalogItems.has(layer.id))
+        continue;
+      if (presentations.get(layer.id)?.mode === "glass") continue;
+      const settings = readPointPresentation(layer.conf, base);
+      if (!settings) continue;
+      const key = JSON.stringify(settings);
+      const group = groups.get(key) ?? { settings, ids: [] };
+      group.ids.push(layer.id);
+      groups.set(key, group);
+    }
+    return [...groups.values()];
+  }, [base, layers, catalog?.catalogItems, presentations]);
+  const pointKey = JSON.stringify(pointGroups);
+  useEffect(() => {
+    if (!map || !base) return;
+    const overlays = pointGroups.map(({ settings, ids }, index) => {
+      const included = new Set(ids);
+      const pins = createPointPins(map, {
+        id: `carma-point-pins-${index}`,
+        isCatalogLayer: (id) => included.has(id),
+      });
+      pins.setSettings({ ...DEFAULT_PIN_SETTINGS, ...settings });
+      pins.setActive(true);
+      return pins;
+    });
+    return () => {
+      for (const pins of overlays) pins.dispose();
+    };
+    // pointKey represents the layer ids and resolved settings.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, base, pointKey]);
 
   // Einfärben: top-down pictures of the colour layers, so colour reaches past
   // the screen edges; over LoD2 a second, coarse one reaches the far city
@@ -246,7 +290,8 @@ export const Layer3dPresentation = () => {
     if (!map || !base || (!hasColour && !hasGlass)) return;
     const frame = requestAnimationFrame(() => {
       const selection = polygonTargets(map, selectedFeatureId);
-      for (const picture of picturesRef.current) picture.setSelection(selection);
+      for (const picture of picturesRef.current)
+        picture.setSelection(selection);
       glassRef.current?.setSelection(selection);
     });
     return () => cancelAnimationFrame(frame);

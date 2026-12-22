@@ -1,9 +1,15 @@
-// How polygon layers show in the 3D views, as a style declares it in
-// `metadata.carmaConf["3d"].polygons` (layerUtils merges the style's carmaConf
-// into the layer's `conf`). Every key is optional; what a style leaves out
-// comes from the defaults below.
+// Point and polygon settings under metadata.carmaConf["3d"]. layerUtils
+// merges the style's carmaConf into the layer's conf. All keys are optional.
 //
 // {
+//   "points": {
+//     "mode": "sign" | "cube" | "plate" | "tipPlate" | "flag" | "drop3d"
+//           | "original" | "ground" | { "mesh": <mode>, "lod2": <mode> },
+//     "heightMode": "roof" | "fixed",
+//     "lift": 10, "height": 30,
+//     "labels": "auto" | "on" | "off",
+//     "occlusion": "ghost" | "hidden" | "front"
+//   },
 //   "polygons": {
 //     "mode": "colour" | "glass" | "ground"
 //           | { "mesh": <mode>, "lod2": <mode> },
@@ -21,6 +27,7 @@
 // }
 // Opacity can also be one number for both views. 0 hides the glass,
 // 0.25 preserves the original glass shading, and 1 is fully opaque.
+import type { PointPinSettings } from "./pointPins";
 import type { AreaGlassSettings, GlassHeightMode } from "./areaGlass";
 
 /** colour: painted onto mesh or buildings; glass: glass bodies; ground: lies on the ground */
@@ -93,7 +100,9 @@ const HEIGHT_MODES: GlassHeightMode[] = ["follow", "fixed", "flat"];
 const readGlass = (glass: unknown, base: BaseMode): AreaGlassSettings => {
   if (!isRecord(glass)) return { ...DEFAULT_GLASS };
   const opacity = glass["opacity"];
-  const heightMode = HEIGHT_MODES.includes(glass["heightMode"] as GlassHeightMode)
+  const heightMode = HEIGHT_MODES.includes(
+    glass["heightMode"] as GlassHeightMode
+  )
     ? (glass["heightMode"] as GlassHeightMode)
     : DEFAULT_GLASS.heightMode;
   return {
@@ -149,5 +158,51 @@ export const readPolygonPresentation = (
       ),
     },
     glass: readGlass(polygons["glass"], base),
+  };
+};
+
+export type PointPresentation = Pick<
+  PointPinSettings,
+  "form" | "heightMode" | "height" | "lift" | "labels" | "occlusion"
+>;
+
+/**
+ * metadata.carmaConf["3d"].points, for example
+ * { "mode": { "mesh": "sign", "lod2": "cube" }, "lift": 10 }.
+ * "ground" keeps the ordinary map symbols. "original" raises the icon
+ * on a stem without adding a solid head.
+ */
+export const readPointPresentation = (
+  conf: unknown,
+  base: BaseMode
+): PointPresentation | null => {
+  const threeD = isRecord(conf) ? conf["3d"] : undefined;
+  const raw = isRecord(threeD) ? threeD["points"] : undefined;
+  const points = isRecord(raw) ? raw : {};
+  const mode = isRecord(points.mode) ? points.mode[base] : points.mode;
+  if (mode === "ground" || mode === "off") return null;
+  const form =
+    mode === "original"
+      ? "none"
+      : mode === "plate" ||
+        mode === "flag" ||
+        mode === "cube" ||
+        mode === "drop3d" ||
+        mode === "tipPlate"
+      ? mode
+      : "bubble"; // street sign
+  return {
+    form,
+    heightMode: points.heightMode === "fixed" ? "fixed" : "roof",
+    height: numberIn(points.height, 5, 100, 30),
+    lift: numberIn(points.lift, 0, 40, 10),
+    labels:
+      points.labels === "on" || points.labels === "off"
+        ? points.labels
+        : "auto",
+    occlusion:
+      points.occlusion === "front" || points.occlusion === "hidden"
+        ? points.occlusion
+        : "ghost",
   };
 };

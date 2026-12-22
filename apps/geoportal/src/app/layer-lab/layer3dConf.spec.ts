@@ -4,6 +4,7 @@ import {
   DEFAULT_COLOUR,
   DEFAULT_GLASS,
   readPolygonPresentation,
+  readPointPresentation,
 } from "./layer3dConf";
 
 describe("readPolygonPresentation", () => {
@@ -32,7 +33,12 @@ describe("readPolygonPresentation", () => {
       "3d": {
         polygons: {
           colour: { lod2: { shading: 2 } },
-          glass: { heightMode: "flat", lid: 0.8, offset: -50, greyInside: true },
+          glass: {
+            heightMode: "flat",
+            lid: 0.8,
+            offset: -50,
+            greyInside: true,
+          },
         },
       },
     };
@@ -71,5 +77,55 @@ describe("readPolygonPresentation", () => {
     const result = readPolygonPresentation(conf, "mesh");
     expect(result.mode).toBe("colour");
     expect(result.glass.height).toBe(DEFAULT_GLASS.height);
+  });
+});
+
+describe("readPointPresentation", () => {
+  it.each(["mesh", "lod2"] as const)(
+    "uses a roof-relative street sign in %s",
+    (base) => {
+      expect(readPointPresentation(undefined, base)).toEqual({
+        form: "bubble",
+        heightMode: "roof",
+        lift: 10,
+        height: 30,
+        labels: "auto",
+        occlusion: "ghost",
+      });
+    }
+  );
+  it("chooses each view independently, including leaving the icons on the map", () => {
+    const conf = {
+      "3d": { points: { mode: { mesh: "cube", lod2: "ground" } } },
+    };
+    expect(readPointPresentation(conf, "mesh")?.form).toBe("cube");
+    expect(readPointPresentation(conf, "lod2")).toBeNull();
+  });
+  it("keeps a raised original icon distinct from ground mode and bounds heights", () => {
+    const conf = {
+      "3d": {
+        points: {
+          mode: "original",
+          heightMode: "fixed",
+          height: 500,
+          lift: -1,
+          labels: "off",
+          occlusion: "front",
+        },
+      },
+    };
+    expect(readPointPresentation(conf, "mesh")).toEqual({
+      form: "none",
+      heightMode: "fixed",
+      height: 100,
+      lift: 0,
+      labels: "off",
+      occlusion: "front",
+    });
+  });
+  it("uses the street sign for an explicit sign or an invalid mode", () => {
+    const conf = { "3d": { points: { mode: { mesh: "sign", lod2: 99 } } } };
+    expect(readPointPresentation(conf, "mesh")?.form).toBe("bubble");
+    expect(readPointPresentation(conf, "lod2")?.form).toBe("bubble");
   });
 });
