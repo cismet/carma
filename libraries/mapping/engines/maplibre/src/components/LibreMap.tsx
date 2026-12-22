@@ -6,11 +6,14 @@ import {
   RETRY_TILE_PROTOCOL,
   retryTileProtocol,
 } from "../utils/retryTileProtocol";
+import { installTerrainNoDataFill } from "../utils/terrainNoDataFill";
 
 // Register COG protocol once
 maplibregl.addProtocol("cog", cogProtocol as any);
 // Tiles that must not stay missing after a dropped transfer (terrain DEM)
 maplibregl.addProtocol(RETRY_TILE_PROTOCOL, retryTileProtocol);
+// Terrain without data counts as 0 m, not as a pit of -9999 m
+installTerrainNoDataFill();
 import {
   useCallback,
   useContext,
