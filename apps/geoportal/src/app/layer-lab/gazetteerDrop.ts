@@ -25,7 +25,8 @@ const dropIcon = ({ icon }: IconDefinition): SolidIcon | null => {
 export const renderGazetteerDrop = (
   map: MaplibreMap,
   marker: Marker,
-  glyph: IconDefinition
+  glyph: IconDefinition,
+  shadows: boolean
 ) => {
   const icon = dropIcon(glyph);
   if (!icon) return () => {};
@@ -41,7 +42,7 @@ export const renderGazetteerDrop = (
       element.style.display = pins ? "none" : display;
     },
   });
-  pins.setSettings({ ...DEFAULT_PIN_SETTINGS, form: "drop3d" });
+  pins.setSettings({ ...DEFAULT_PIN_SETTINGS, form: "drop3d", shadows });
   pins.setActive(true);
   return () => {
     element.style.display = display;

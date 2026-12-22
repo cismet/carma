@@ -199,9 +199,9 @@ export const Layer3dPresentation = () => {
   useEffect(() => {
     if (!map || !base) return;
     return registerGazetteerMarkerRenderer(map, (marker, glyph) =>
-      renderGazetteerDrop(map, marker, glyph)
+      renderGazetteerDrop(map, marker, glyph, shadowsEnabled)
     );
-  }, [map, base]);
+  }, [map, base, shadowsEnabled]);
 
   const pointKey = JSON.stringify(pointGroups);
   useEffect(() => {
