@@ -113,6 +113,13 @@ const InfoModal = (props: any) => {
 
 const GLYPHS_URL = "https://tiles.cismet.de/fonts/{fontstack}/{range}.pbf";
 
+/** the night mode only darkens raster backgrounds, the vector one has its own style */
+const STADTPLAN_NIGHT_LAYERS = "stadtplan_nacht@100";
+
+/** LibreMap names the vector background "bg-<layer>"; its features are no tap targets */
+const isBackgroundHit = (hit: maplibregl.MapGeoJSONFeature) =>
+  hit.source.startsWith("bg-");
+
 /** source layer of the Baudenkmäler points in their vector tiles */
 const BAUDENKMALE_SOURCE_LAYER = "baudenkmale";
 
@@ -153,9 +160,13 @@ export const Map = ({
   onAuthError,
   onConnectionError,
 }: MapProps) => {
-  const { markerSymbolSize, selectedBackground } = useContext(
+  const { markerSymbolSize, selectedBackground, namedMapStyle } = useContext(
     TopicMapStylingContext
-  ) as { markerSymbolSize: number; selectedBackground: string };
+  ) as {
+    markerSymbolSize: number;
+    selectedBackground: string;
+    namedMapStyle?: string;
+  };
   const { clusteringEnabled } = useContext(FeatureCollectionContext) as {
     clusteringEnabled: boolean;
   };
@@ -461,10 +472,9 @@ export const Map = ({
     selectionSeq.current += 1;
     // Baudenkmäler points lie above the buildings; a tap on one means the
     // building (or ground) below it
-    const hit =
-      e.hit?.sourceLayer === BAUDENKMALE_SOURCE_LAYER
-        ? e.hits?.find((h) => h.sourceLayer !== BAUDENKMALE_SOURCE_LAYER)
-        : e.hit;
+    const hit = e.hits?.find(
+      (h) => h.sourceLayer !== BAUDENKMALE_SOURCE_LAYER && !isBackgroundHit(h)
+    );
     const feature = hit as
       | (maplibregl.MapGeoJSONFeature & InfoboxFeature)
       | undefined;
@@ -538,6 +548,9 @@ export const Map = ({
     setTapPoint(undefined);
   };
 
+  const isStadtplanNight =
+    selectedBackground === "stadtplan" && namedMapStyle === "night";
+
   return (
     <>
       <CarmaMapAPIProvider addLayerById={addLayerById} store={layerStateStore}>
@@ -548,7 +561,13 @@ export const Map = ({
             overrideGlyphs={GLYPHS_URL}
             // in 3D the 3D layers replace the 2D background; undefined keeps
             // the selected one
-            backgroundLayers={is3d && !tilting ? null : undefined}
+            backgroundLayers={
+              is3d && !tilting
+                ? null
+                : isStadtplanNight
+                ? STADTPLAN_NIGHT_LAYERS
+                : undefined
+            }
             backgroundColor={is3d ? BACKGROUND_COLOR_3D : undefined}
             // the mesh hides the background layer while it loads
             canvasColor={is3d ? BACKGROUND_COLOR_3D : undefined}

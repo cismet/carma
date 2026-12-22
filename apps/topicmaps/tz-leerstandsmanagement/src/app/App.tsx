@@ -46,6 +46,10 @@ const antdTheme = {
 // no fasttrueOrtho2024; trueOrtho2024Alternative is the same geoserver-cloud layer
 const backgroundConfigurations = {
   ...backgroundConfWithFastOrtho2024,
+  stadtplan: {
+    ...backgroundConfWithFastOrtho2024.stadtplan,
+    layerkey: "stadtplan_vector@100",
+  },
   lbk: {
     ...backgroundConfWithFastOrtho2024.lbk,
     layerkey: "rvrGrundriss@100|trueOrtho2024Alternative@75|rvrSchriftNT@100",
