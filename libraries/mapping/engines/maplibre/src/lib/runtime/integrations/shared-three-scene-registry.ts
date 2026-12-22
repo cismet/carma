@@ -7,8 +7,10 @@ import {
   MESH_MAP_STYLE,
   type MeshLabelPaintProperty,
 } from "../../core/mesh-map-style";
+import { isMeshGroundLayer } from "../../core/mesh-ground-style";
 import { isTerrainMapStyleLayerHidden } from "../../core/terrain-map-style";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
+import { MESH_GROUND_CAPTURE_LAYER_ID } from "./mesh-ground-underlay";
 import { buildSharedThreeSceneLayer } from "./shared-three-scene-layer";
 import { subscribeSharedThreeSceneContent } from "./shared-three-scene-content-registry";
 import {
@@ -23,7 +25,7 @@ import {
 } from "./map-style-layer-suppression";
 
 export const SHARED_SCENE_LAYER_ID = "carma-shared-three-scene";
-const SHARED_SCENE_ENTRY_VERSION = 20;
+const SHARED_SCENE_ENTRY_VERSION = 21;
 /**
  * Label maintenance walks every style layer and may write visibility and
  * paint. MapLibre schedules a repaint per write and that repaint's `idle`
@@ -333,6 +335,47 @@ const hasTerrainProvider = (entry: SharedSceneEntry): boolean =>
   (entry.layer.getRuntimes?.() ?? []).some(
     (runtime) => runtime.providesTerrain === true
   );
+
+/**
+ * A terrain that wears the map as its own surface (the shadow simulation's)
+ * wants the ground layers in that picture; every other scene gets them
+ * underneath.
+ */
+const wearsGroundOnTerrain = (entry: SharedSceneEntry): boolean =>
+  (entry.layer.getRuntimes?.() ?? []).some(
+    (runtime) =>
+      runtime.providesTerrain === true &&
+      runtime.mapStyleProjectionBlend !== MAP_STYLE_PROJECTION_BLEND.OVERLAY
+  );
+
+/** Keep the ground capture right above the last ground layer, or away. */
+const ensureMeshGroundCapture = (
+  map: MaplibreMap,
+  entry: SharedSceneEntry
+): void => {
+  const captureLayer = entry.layer.getMeshGroundCaptureLayer?.();
+  if (!captureLayer) return;
+  const order = map.getLayersOrder();
+  const mountedIndex = order.indexOf(MESH_GROUND_CAPTURE_LAYER_ID);
+  const groundIds = new Set(
+    getCachedStyleLayers(map, entry, order)
+      .filter(isMeshGroundLayer)
+      .map(({ id }) => id)
+  );
+  const lastGroundIndex = wearsGroundOnTerrain(entry)
+    ? -1
+    : order.reduce((last, id, index) => (groundIds.has(id) ? index : last), -1);
+  if (lastGroundIndex < 0 || !order.includes(SHARED_SCENE_LAYER_ID)) {
+    if (mountedIndex >= 0) map.removeLayer(MESH_GROUND_CAPTURE_LAYER_ID);
+    return;
+  }
+  if (mountedIndex === lastGroundIndex + 1) return;
+  const beforeId = order
+    .slice(lastGroundIndex + 1)
+    .find((id) => id !== MESH_GROUND_CAPTURE_LAYER_ID);
+  if (mountedIndex >= 0) map.moveLayer(MESH_GROUND_CAPTURE_LAYER_ID, beforeId);
+  else map.addLayer(captureLayer, beforeId);
+};
 
 const restoreTerrainFrame = (entry: SharedSceneEntry): void => {
   const patch = entry.terrainFramePatch;
@@ -668,6 +711,7 @@ const ensureSharedLayerOrder = (
     layerOrder
   );
   ensureSharedCaptureOrder(map, layerOrder, locationLabelLayers);
+  ensureMeshGroundCapture(map, entry);
   const presentationEnabled = entry.mapStylePresentationRequests.size > 0;
   sceneLayer.setMapStylePresentationEnabled?.(presentationEnabled);
   if (!presentationEnabled) {
@@ -784,6 +828,7 @@ const configureEnsureLayer = (
         layerOrder,
         getMapStylePointLabelLayers(map, entry, layerOrder)
       );
+      ensureMeshGroundCapture(map, entry);
     } catch {
       // A style replacement or map teardown can race this callback.
     }
@@ -1028,6 +1073,9 @@ export const acquireSharedThreeScene = (
       try {
         if (getMountedSharedThreeSceneLayer(map) === current.layer) {
           map.removeLayer(current.layer.id);
+          if (map.getLayersOrder().includes(MESH_GROUND_CAPTURE_LAYER_ID)) {
+            map.removeLayer(MESH_GROUND_CAPTURE_LAYER_ID);
+          }
         }
       } catch {
         // The host may already have disposed or replaced its style.

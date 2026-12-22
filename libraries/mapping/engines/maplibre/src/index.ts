@@ -381,6 +381,10 @@ export {
 } from "./lib/runtime/integrations/shared-three-surface-height";
 export { createMapViewSyncGroup } from "./lib/runtime/integrations/map-view-sync";
 export {
+  getMeshGroundStyleUrl,
+  markMeshGroundStyle,
+} from "./lib/core/mesh-ground-style";
+export {
   TERRAIN_MAP_STYLE,
   isTerrainShadingStyleLayer,
   markBakedLightingStyle,

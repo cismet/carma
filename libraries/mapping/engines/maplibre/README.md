@@ -35,6 +35,7 @@ the way a fully declared one does:
 | `hierarchyCache` | true | Worker-built static hierarchy index instead of native tileset JSON paging. `false` loads pages natively; kept after measurement, see TILES_COVERAGE.md, tileset hierarchy cache kept. |
 | `persistBaseTiles` | true for terrain-providing host layers | Optional local render-record cache of the complete resident base. Uses the hierarchy cache's validated source root. Shadows use the same source records. |
 | `basemap` | `labels` | Allow map-label draping with MapStyle3d or shadow simulation and keep MapLibre terrain; `none` shows the tileset alone. |
+| `ground` | none | Url of a flat map style that shows wherever the mesh has no surface: at its edge, in a gap between two meshes, before its tiles arrive. Never drawn on the mesh. Hidden by the sky while the shadow simulation is on. The host adds it below the meshes (`getMeshGroundStyleUrl`, `markMeshGroundStyle`). |
 | `outline` | on | `CESIUM_primitive_outline` edges. |
 | `diagnostics` | off | Never ship it on; the stories switch it on themselves. |
 | `shadowBuildingStyle` | off | Let the shadow simulation restyle the tileset as a building layer while shadows are on. Off keeps the declared appearance; outlines always follow `outline`. |

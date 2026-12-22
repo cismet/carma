@@ -7,6 +7,7 @@ import {
   isMapStyleWaterLabelLayer,
   type RuntimeStyleLayer,
 } from "../runtime/integrations/map-style-layer-suppression";
+import { isMeshGroundLayer } from "./mesh-ground-style";
 import { isTerrainMapStyleLayerHidden } from "./terrain-map-style";
 
 /**
@@ -42,7 +43,8 @@ export const isMeshMapStyleLayerHidden = (
   if (
     layer.type === "custom" ||
     layer.id.startsWith("carma-") ||
-    isThreeDimensionalStandInLayer(layer)
+    isThreeDimensionalStandInLayer(layer) ||
+    isMeshGroundLayer(layer)
   )
     return false;
   // LAYER LAB (throwaway branch): the lab decides per layer whether the mesh

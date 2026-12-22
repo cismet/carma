@@ -337,6 +337,12 @@ export interface SharedThreeSceneLayer extends CustomLayerInterface {
   /** Suspend shared scene updates and drawing without releasing resident data. */
   setRenderingPaused: (paused: boolean) => void;
   isRenderingPaused: () => boolean;
+  /**
+   * Custom layer to mount right above the ground layers (see
+   * `isMeshGroundLayer`); it lifts them out of the frame and this layer draws
+   * them back beneath the meshes.
+   */
+  getMeshGroundCaptureLayer?: () => CustomLayerInterface;
   /** Upsert by ID; mutable camera poses are sampled before each scene update. */
   setTileCameraView: (view: TileCameraView) => void;
   /** Remove only this source's demand, never another camera's residency. */

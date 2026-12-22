@@ -18,6 +18,7 @@ import type {
 } from "../../core/shared-three-scene-types";
 import { createSharedThreeSceneAccumulation } from "./shared-three-scene-accumulation";
 import { createSharedThreeMapStyleProjection } from "./shared-three-map-style-projection";
+import { createMeshGroundUnderlay } from "./mesh-ground-underlay";
 import {
   gazetteerAreaRevision,
   updateLabFootprintMatrix,
@@ -94,6 +95,7 @@ export const buildSharedThreeSceneLayer = (
   const localFrameState = createSharedSceneLocalFrame(localFrameGroup);
 
   let renderingPaused = false;
+  const meshGround = createMeshGroundUnderlay(() => renderingPaused);
   const screenRenderPasses = new Set<() => void>();
   const renderScreenPasses = () => {
     if (!renderer || disposed || renderingPaused) return;
@@ -141,6 +143,7 @@ export const buildSharedThreeSceneLayer = (
       if (!paused) map?.triggerRepaint();
     },
     isRenderingPaused: () => renderingPaused,
+    getMeshGroundCaptureLayer: () => meshGround.captureLayer,
 
     setTileCameraView(view) {
       if (disposed) return;
@@ -307,6 +310,7 @@ export const buildSharedThreeSceneLayer = (
       if (map)
         publishMapLoadingProgress(map, MAP_LOADING_PHASE.SHADOW, layerId, 1);
       mapStyleProjection.dispose();
+      meshGround.detach();
       for (const runtime of runtimes.values()) runtime.root.removeFromParent();
       depthRangeBridge?.dispose();
       depthRangeBridge = null;
@@ -333,6 +337,7 @@ export const buildSharedThreeSceneLayer = (
         context: gl,
       });
       mapStyleProjection.attach(mapInstance, renderer);
+      meshGround.attach(renderer);
       depthRangeBridge = installRenderTargetDepthRangeBridge(renderer, gl);
       renderer.autoClear = false;
       syncToneMapping();
@@ -505,6 +510,7 @@ export const buildSharedThreeSceneLayer = (
       } finally {
         for (const root of heldRoots) root.visible = true;
       }
+      if (depthRangeBridge) meshGround.draw(depthRangeBridge, savedDepthRange);
       clearDepthForMapStyleOverlays(gl, savedDepthRange);
     },
 
@@ -521,6 +527,7 @@ export const buildSharedThreeSceneLayer = (
           false
         );
       mapStyleProjection.dispose();
+      meshGround.detach();
       if (map) setSharedThreeShadedPresentation(map, false);
       depthRangeBridge?.dispose();
       depthRangeBridge = null;
@@ -544,6 +551,7 @@ export const buildSharedThreeSceneLayer = (
           false
         );
       mapStyleProjection.dispose();
+      meshGround.dispose();
       if (map) setSharedThreeShadedPresentation(map, false);
       disposed = true;
       for (const runtime of runtimes.values()) runtime.dispose();

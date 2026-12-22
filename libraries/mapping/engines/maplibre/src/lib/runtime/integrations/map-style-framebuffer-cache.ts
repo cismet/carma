@@ -1,5 +1,6 @@
 import type { Map as MaplibreMap } from "maplibre-gl";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
+import { MESH_GROUND_CAPTURE_LAYER_ID } from "./mesh-ground-underlay";
 import {
   matchesMapStyleImageRevision,
   snapshotMapStyleImageRevision,
@@ -82,7 +83,12 @@ export const createMapStyleFramebufferCache = (
     if (
       layerOrder
         .slice(0, receiverIndex)
-        .some((id) => map.getLayer(id)?.type === "custom")
+        // the ground capture only takes away what lies below it
+        .some(
+          (id) =>
+            id !== MESH_GROUND_CAPTURE_LAYER_ID &&
+            map.getLayer(id)?.type === "custom"
+        )
     )
       return false;
     if (
