@@ -16,10 +16,6 @@ import {
 } from "@carma-commons/utils";
 import { suppressReactCismapErrors } from "@carma-commons/utils";
 import {
-  CARMA_MAP_FRAMEWORKS,
-  MapFrameworkSwitcherProvider,
-} from "@carma-mapping/components";
-import {
   LibreContextProvider,
   MapSelectionProvider,
 } from "@carma-mapping/contexts";
@@ -85,22 +81,16 @@ const appWithContext = (
           // baseLayerConf={wuppertalConfig.overridingBaseLayerConf}
           infoBoxPixelWidth={370}
         >
-          {/* the 2D/3D button reads this provider; the map itself is one
-              MapLibre map in both modes */}
-          <MapFrameworkSwitcherProvider
-            initialFramework={CARMA_MAP_FRAMEWORKS.LEAFLET}
-          >
-            <LibreContextProvider>
-              <MapSelectionProvider>
-                <Envirometrics3dProvider
-                  initial3d={initial3d}
-                  tiltRamp={LIBRE_TILT_RAMP}
-                >
-                  {enableSync ? syncedApp : <App is3dSupported={hasWebGL} />}
-                </Envirometrics3dProvider>
-              </MapSelectionProvider>
-            </LibreContextProvider>
-          </MapFrameworkSwitcherProvider>
+          <LibreContextProvider>
+            <MapSelectionProvider>
+              <Envirometrics3dProvider
+                initial3d={initial3d}
+                tiltRamp={LIBRE_TILT_RAMP}
+              >
+                {enableSync ? syncedApp : <App is3dSupported={hasWebGL} />}
+              </Envirometrics3dProvider>
+            </MapSelectionProvider>
+          </LibreContextProvider>
         </TopicMapContextProvider>
       </SelectionProvider>
     </GazDataProvider>

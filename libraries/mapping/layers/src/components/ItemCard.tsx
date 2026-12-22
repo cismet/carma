@@ -17,7 +17,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, message, Spin } from "antd";
 
 import type { Item } from "../lib/contracts/carma-layers.d";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import { DeleteConfirmationModal } from "@carma-commons/ui/components";
 import { extractCarmaConfig, resolveLayerTitle } from "@carma-commons/utils";
 import {
@@ -35,7 +34,10 @@ import {
 } from "../context/LayerCatalogProvider";
 import { useCatalogInteraction } from "../context/CatalogInteractionContext";
 import { useCatalogItemAvailability } from "../context/CatalogItemAvailabilityContext";
-import { useCatalogViewSwitch } from "../context/CatalogViewSwitchContext";
+import {
+  useCatalogIs3d,
+  useCatalogViewSwitch,
+} from "../context/CatalogViewSwitchContext";
 import { useLayerCatalogConfig } from "../config/LayerCatalogConfigContext";
 import { deleteDiscoverItem } from "../helper/discover";
 import {
@@ -67,8 +69,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
   } = useCatalogInteraction();
   const { selectItem } = useCatalogSelectionActions();
   const { requestDiscoverRefetch } = useDiscoverRefetch();
-  const { isCesium, requestTransitionToCesium, requestTransitionToLeaflet } =
-    useMapFrameworkSwitcherContext();
+  const is3d = useCatalogIs3d();
   const isAvailableInView = useCatalogItemAvailability();
   const switchView = useCatalogViewSwitch();
   const [messageApi, contextHolder] = message.useMessage();
@@ -175,7 +176,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
   }, [layer, carmaConf]);
 
   const layerMapMode = layer?.mapMode;
-  const currentMapMode = isCesium ? MAP_MODE_3D : MAP_MODE_2D;
+  const currentMapMode = is3d ? MAP_MODE_3D : MAP_MODE_2D;
   const hasMapModeMismatch =
     layerMapMode !== undefined &&
     layerMapMode !== currentMapMode &&
@@ -224,13 +225,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
             className="!px-0"
             onClick={async () => {
               messageApi.destroy();
-              if (switchView) {
-                await switchView(targetIs3d ? MAP_MODE_3D : MAP_MODE_2D);
-              } else if (targetIs3d) {
-                await requestTransitionToCesium();
-              } else {
-                await requestTransitionToLeaflet();
-              }
+              await switchView?.(targetIs3d ? MAP_MODE_3D : MAP_MODE_2D);
               addLayer();
             }}
           >

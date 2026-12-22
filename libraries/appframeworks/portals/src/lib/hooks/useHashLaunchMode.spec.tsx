@@ -5,17 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HASH_LAUNCH_MODE } from "@carma-commons/utils";
 
-const frameworkSwitcherMock = vi.hoisted(() => ({
-  setActiveFrameworkCesium: vi.fn(),
-  setActiveFrameworkLeaflet: vi.fn(),
-}));
-
 const hashStateMock = vi.hoisted(() => ({
   updateHashState: vi.fn(),
-}));
-
-vi.mock("@carma-mapping/components", () => ({
-  useMapFrameworkSwitcherContext: () => frameworkSwitcherMock,
 }));
 
 vi.mock("@carma-providers/hash-state", () => ({
@@ -25,17 +16,11 @@ vi.mock("@carma-providers/hash-state", () => ({
 import { useHashLaunchMode } from "./useHashLaunchMode";
 
 const setHash = (query: string) => {
-  window.history.replaceState(
-    {},
-    "",
-    `#/geoportal${query ? `?${query}` : ""}`
-  );
+  window.history.replaceState({}, "", `#/geoportal${query ? `?${query}` : ""}`);
 };
 
 describe("useHashLaunchMode", () => {
   beforeEach(() => {
-    frameworkSwitcherMock.setActiveFrameworkCesium.mockReset();
-    frameworkSwitcherMock.setActiveFrameworkLeaflet.mockReset();
     hashStateMock.updateHashState.mockReset();
   });
 
@@ -43,22 +28,7 @@ describe("useHashLaunchMode", () => {
     window.history.replaceState({}, "", "#/geoportal");
   });
 
-  it("starts Cesium from 3d scene hash params without writing launch flags", async () => {
-    setHash("lat=51&lng=7&h=190&p=45&b=60");
-
-    renderHook(() => useHashLaunchMode());
-
-    await waitFor(() => {
-      expect(frameworkSwitcherMock.setActiveFrameworkCesium).toHaveBeenCalled();
-    });
-
-    expect(
-      frameworkSwitcherMock.setActiveFrameworkLeaflet
-    ).not.toHaveBeenCalled();
-    expect(hashStateMock.updateHashState).not.toHaveBeenCalled();
-  });
-
-  it("hands a 3d launch to onLaunch3d and stays on the 2d framework", async () => {
+  it("launches 3d from scene hash params without writing launch flags", async () => {
     setHash("lat=51&lng=7&h=190&p=45&b=60");
     const onLaunch3d = vi.fn();
 
@@ -68,19 +38,30 @@ describe("useHashLaunchMode", () => {
       expect(onLaunch3d).toHaveBeenCalledTimes(1);
     });
 
-    expect(frameworkSwitcherMock.setActiveFrameworkLeaflet).toHaveBeenCalled();
-    expect(
-      frameworkSwitcherMock.setActiveFrameworkCesium
-    ).not.toHaveBeenCalled();
+    expect(hashStateMock.updateHashState).not.toHaveBeenCalled();
+  });
+
+  it("does not launch 3d from a 2d link", async () => {
+    setHash("lat=51&lng=7&2d=1");
+    const onLaunch3d = vi.fn();
+
+    renderHook(() => useHashLaunchMode({ onLaunch3d }));
+
+    await waitFor(() => {
+      expect(hashStateMock.updateHashState).toHaveBeenCalled();
+    });
+
+    expect(onLaunch3d).not.toHaveBeenCalled();
   });
 
   it("clears explicit launch flags after consuming them", async () => {
     setHash("lat=51&lng=7&3d=1");
+    const onLaunch3d = vi.fn();
 
-    renderHook(() => useHashLaunchMode());
+    renderHook(() => useHashLaunchMode({ onLaunch3d }));
 
     await waitFor(() => {
-      expect(frameworkSwitcherMock.setActiveFrameworkCesium).toHaveBeenCalled();
+      expect(onLaunch3d).toHaveBeenCalledTimes(1);
     });
 
     expect(hashStateMock.updateHashState).toHaveBeenCalledWith(
@@ -99,13 +80,14 @@ describe("useHashLaunchMode", () => {
 
   it("uses the configured default mode without writing when no launch flag exists", async () => {
     setHash("");
+    const onLaunch3d = vi.fn();
 
     renderHook(() =>
-      useHashLaunchMode({ defaultMode: HASH_LAUNCH_MODE.THREE_D })
+      useHashLaunchMode({ defaultMode: HASH_LAUNCH_MODE.THREE_D, onLaunch3d })
     );
 
     await waitFor(() => {
-      expect(frameworkSwitcherMock.setActiveFrameworkCesium).toHaveBeenCalled();
+      expect(onLaunch3d).toHaveBeenCalledTimes(1);
     });
 
     expect(hashStateMock.updateHashState).not.toHaveBeenCalled();

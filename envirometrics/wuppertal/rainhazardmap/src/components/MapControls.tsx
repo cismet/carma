@@ -124,7 +124,7 @@ export const MapControls = ({
             <MapFrameworkSwitcher
               className="!rounded-t-none !border-t-[1px]"
               useDisabledStyle={false}
-              onToggleOverride={view3d.toggle3d}
+              onToggle={view3d.toggle3d}
               is3d={is3d}
             />
           </div>

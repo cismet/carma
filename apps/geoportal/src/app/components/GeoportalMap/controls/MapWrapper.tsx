@@ -31,7 +31,6 @@ import {
   LibreMapLocateControl,
   LibrePitchingCompass,
   RoutedMapLocateControl,
-  useMapFrameworkSwitcherContext,
   ZoomControl,
 } from "@carma-mapping/components";
 import {
@@ -162,8 +161,6 @@ const MapWrapper = () => {
     }
   }, [showLibreMap, shadowEnabled, libre3d, toggleLibre3d]);
 
-  const { isLeaflet } = useMapFrameworkSwitcherContext();
-
   const uiMode = useSelector(getUIMode);
   const isModeMeasurement = uiMode === UIMode.MEASUREMENT;
   const isModeFeatureInfo = uiMode === UIMode.FEATURE_INFO;
@@ -269,9 +266,7 @@ const MapWrapper = () => {
     }
     const selectionMetaData: SelectionMetaData = {
       selectedFrom: "gazetteer",
-      selectedFromMapMode: isLeaflet
-        ? SelectionMapMode.MODE_2D
-        : SelectionMapMode.MODE_3D,
+      selectedFromMapMode: SelectionMapMode.MODE_2D,
       selectionTimestamp: skipMapMovement ? null : Date.now(),
       isAreaSelection: isAreaType(selection.type as ENDPOINT),
     };
@@ -364,7 +359,7 @@ const MapWrapper = () => {
                   ref={tourRefLabels.toggle2d3d}
                   useDisabledStyle={false}
                   // nativeTooltip={true}
-                  onToggleOverride={toggleLibre3d}
+                  onToggle={toggleLibre3d}
                   is3d={libre3d}
                 />
               </div>
@@ -385,14 +380,14 @@ const MapWrapper = () => {
             </Control>
           )}
           {showLocatorButton && !showLibreMap && isMobile && (
-              <Control position="topleft" order={30}>
-                <RoutedMapLocateControl
-                  tourRefLabels={tourRefLabels}
-                  disabled={false}
-                  nativeTooltip={true}
-                />
-              </Control>
-            )}
+            <Control position="topleft" order={30}>
+              <RoutedMapLocateControl
+                tourRefLabels={tourRefLabels}
+                disabled={false}
+                nativeTooltip={true}
+              />
+            </Control>
+          )}
           {visibleControls.home && (
             <Control position="topleft" order={40}>
               <Tooltip
@@ -406,7 +401,9 @@ const MapWrapper = () => {
                       libreMap?.flyTo({
                         center: [homeCenter[1], homeCenter[0]],
                         zoom: homeMaplibreZoom,
-                        pitch: libre3d ? homeMaplibre3dPitch : homeMaplibrePitch,
+                        pitch: libre3d
+                          ? homeMaplibre3dPitch
+                          : homeMaplibrePitch,
                         bearing: libre3d
                           ? homeMaplibre3dBearing
                           : homeMaplibreBearing,
@@ -426,22 +423,24 @@ const MapWrapper = () => {
               </Tooltip>
             </Control>
           )}
-          {// touch measuring broke on leaflet only; maplibre gets it back
-          (!isMobileDevice || showLibreMap) &&
-            visibleControls.measurement && (
-              <MeasurementControl
-                position="topleft"
-                order={60}
-                tooltip={
-                  isModeMeasurement
-                    ? "Messungsmodus ausschalten"
-                    : "Messungsmodus einschalten"
-                }
-                tooltipPlacement="right"
-                showInfoBox={false}
-                ref={tourRefLabels.measurement}
-              />
-            )}
+          {
+            // touch measuring broke on leaflet only; maplibre gets it back
+            (!isMobileDevice || showLibreMap) &&
+              visibleControls.measurement && (
+                <MeasurementControl
+                  position="topleft"
+                  order={60}
+                  tooltip={
+                    isModeMeasurement
+                      ? "Messungsmodus ausschalten"
+                      : "Messungsmodus einschalten"
+                  }
+                  tooltipPlacement="right"
+                  showInfoBox={false}
+                  ref={tourRefLabels.measurement}
+                />
+              )
+          }
           {visibleControls.featureInfo && (
             <Control position="topleft" order={50}>
               <Tooltip
@@ -453,8 +452,6 @@ const MapWrapper = () => {
                 placement="right"
               >
                 <ControlButtonStyler
-                  disabled={!isLeaflet}
-                  useDisabledStyle={!isLeaflet}
                   onClick={() => {
                     handleToggleFeatureInfo();
                     dispatch(setSelectedFeature(null));

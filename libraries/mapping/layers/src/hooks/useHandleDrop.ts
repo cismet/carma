@@ -7,7 +7,7 @@ import type {
   Layer,
   SetAdditionalLayers,
 } from "../lib/contracts/carma-layers.d";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
+import { useCatalogIs3d } from "../context/CatalogViewSwitchContext";
 import { wmsCapabilitiesToCustomItems } from "../helper/buildCatalog";
 import type { CatalogDrop } from "../helper/buildCatalog";
 import {
@@ -57,10 +57,10 @@ export const useHandleDrop = ({
   setAdditionalLayers,
   vectorTileServerUrl,
 }: UseHandleDropProps) => {
-  const { isCesium } = useMapFrameworkSwitcherContext();
+  const is3d = useCatalogIs3d();
   const isLiveDeployment = useLiveDeployment();
   const openModal = (index?: number) => {
-    if (!isCesium) {
+    if (!is3d) {
       setOpen(true);
       setSelectedNavItemIndex(index ?? 3);
     }
@@ -334,7 +334,7 @@ export const useHandleDrop = ({
     activeLayers,
     updateActiveLayer,
     setAdditionalLayers,
-    isCesium,
+    is3d,
     isLiveDeployment,
   ]);
 };

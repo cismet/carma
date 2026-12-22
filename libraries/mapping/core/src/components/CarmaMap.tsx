@@ -10,7 +10,6 @@ import {
   LibreMapLocateControl,
   LibrePitchingCompass,
   LibreTerrainControl,
-  MapFrameworkSwitcherProvider,
   RoutedMapLocateControl,
   ZoomControl,
 } from "@carma-mapping/components";
@@ -51,7 +50,7 @@ export type { VectorStyle, LibreLayer };
 const NIGHT_CANVAS_COLOR = "#424242";
 
 interface CarmaMapProps extends LibreMapProps {
-  mapEngine?: "leaflet" | "maplibre" | "cesium";
+  mapEngine?: "leaflet" | "maplibre";
   /**
    * Application key used to scope localStorage keys (e.g. terrain setting).
    * Without this, settings leak across apps on the same origin.
@@ -219,212 +218,210 @@ const CarmaMapContent = (props: CarmaMapProps) => {
 
   return (
     <HashStateProvider>
-      <MapFrameworkSwitcherProvider>
-        <div
-          className={
-            embedded
-              ? "relative flex flex-col w-full h-full"
-              : TAILWIND_CLASSNAMES_FULLSCREEN_FIXED
-          }
-        >
-          <ControlLayout ifStorybook={false}>
-            {zoomControls && (
-              <Control position="topleft" order={10}>
-                <ZoomControl mapEngine={mapEngine} libreMap={libreMap} />
-              </Control>
-            )}
-
-            {mapEngine === "maplibre" && compassControl && (
-              <Control position="topleft" order={20}>
-                <ControlButtonStyler
-                  useDisabledStyle={false}
-                  dataTestId="compass-control"
-                  disabled={cameraRestricted}
-                >
-                  <LibrePitchingCompass map={libreMap} />
-                </ControlButtonStyler>
-              </Control>
-            )}
-
-            {mapEngine === "maplibre" && terrainControl && (
-              <Control position="topleft" order={30}>
-                <LibreTerrainControl
-                  map={libreMap}
-                  appKey={appKey}
-                  source={WUPPERTAL_TERRAIN_SOURCE_ID}
-                />
-              </Control>
-            )}
-
-            {fullScreenControl && (
-              <Control position="topleft" order={50}>
-                <FullscreenControl />
-              </Control>
-            )}
-
-            {locatorControl && mapEngine === "leaflet" && (
-              <Control position="topleft" order={60}>
-                <RoutedMapLocateControl
-                  tourRefLabels={null}
-                  disabled={false}
-                  nativeTooltip={true}
-                />
-              </Control>
-            )}
-
-            {locatorControl && mapEngine === "maplibre" && (
-              <Control position="topleft" order={60}>
-                <LibreMapLocateControl nativeTooltip={true} />
-              </Control>
-            )}
-
-            {props.modalMenu && modalMenuControl && (
-              <Control position="topright" order={10}>
-                <ControlButtonStyler
-                  id="cmdShowModalApplicationMenu"
-                  useDisabledStyle={false}
-                  title={props.applicationMenuTooltipString}
-                  onClick={() => {
-                    setAppMenuVisible(true);
-                  }}
-                >
-                  <FontAwesomeIcon icon={faBars} className="text-base" />
-                </ControlButtonStyler>
-              </Control>
-            )}
-
-            {gazetteerSearchControl && (
-              <Control position="bottomleft" order={10}>
-                {gazetteerSearchComponent ? (
-                  gazetteerSearchComponent
-                ) : (
-                  <div style={{ marginTop: "4px" }}>
-                    <LibFuzzySearch
-                      pixelwidth={
-                        responsiveState === "normal"
-                          ? "300px"
-                          : windowSize.width - gap
-                      }
-                      placeholder={gazetteerSearchPlaceholder}
-                      priorityTypes={[
-                        "bezirke",
-                        "quartiere",
-                        "adressen",
-                        "pois",
-                        "poisAlternativeNames",
-                        "streets",
-                        "schulen",
-                        "kitas",
-                      ]}
-                      typeInference={defaultTypeInference}
-                    />
-                  </div>
-                )}
-              </Control>
-            )}
-
-            {extraControls}
-
-            {mapEngine === "leaflet" && (
-              <TopicMapComponent
-                {...props}
-                locatorControl={false}
-                fullScreenControl={false}
-                zoomControls={false}
-                gazetteerSearchControl={false}
-              >
-                {children}
-              </TopicMapComponent>
-            )}
-            {mapEngine === "maplibre" && (
-              <LibreMap
-                backgroundLayers={effectiveBackgroundLayers}
-                setLibreMap={handleLibreMapReady}
-                layers={libreLayers}
-                layerMode={props.layerMode}
-                onProgressUpdate={props.onProgressUpdate}
-                filterFunction={props.filterFunction}
-                geoJsonFeatureFilter={props.geoJsonFeatureFilter}
-                useRouting={miniMap ? false : props.useRouting}
-                onFeatureSelect={miniMap ? undefined : props.onFeatureSelect}
-                onSelectionChanged={
-                  miniMap ? undefined : props.onSelectionChanged
-                }
-                overrideGlyphs={props.overrideGlyphs}
-                markerSymbolSize={props.markerSymbolSize}
-                selectionEnabled={miniMap ? false : props.selectionEnabled}
-                preserveDrawingBuffer={props.preserveDrawingBuffer}
-                maxCanvasSize={props.maxCanvasSize}
-                deferInitialStyle={props.deferInitialStyle}
-                backgroundColor={props.backgroundColor}
-                canvasColor={effectiveCanvasColor}
-                interactive={miniMap ? false : props.interactive}
-                debugLog={props.debugLog}
-                logErrors={props.logErrors}
-                exposeMapToWindow={props.exposeMapToWindow}
-                bootMapHintKey={miniMap ? undefined : props.bootMapHintKey}
-                hashWriteEnabled={miniMap ? false : props.hashWriteEnabled}
-                hashKeepLaunchFlag3d={props.hashKeepLaunchFlag3d}
-                refreshExpiredTiles={props.refreshExpiredTiles}
-                selectFromHits={miniMap ? undefined : props.selectFromHits}
-                overrideSelectedFeature={
-                  miniMap ? undefined : props.overrideSelectedFeature
-                }
-                gazetteerInfoOnClick={
-                  miniMap ? false : props.gazetteerInfoOnClick
-                }
-                zoomOnSelectedFeatureClick={
-                  miniMap ? false : props.zoomOnSelectedFeatureClick
-                }
-                disableInternalSelection={
-                  miniMap ? false : props.disableInternalSelection
-                }
-                backgroundRasterPaint={effectiveRasterPaint}
-                threeRuntimeParams={props.threeRuntimeParams}
-                tilesDiagnosticsEnabled={props.tilesDiagnosticsEnabled}
-                tilesetColorCorrections={props.tilesetColorCorrections}
-                threePerfRef={props.threePerfRef}
-                maxPitch={props.maxPitch}
-                minZoom={props.minZoom}
-                maxZoom={props.maxZoom}
-                restrictCamera={props.restrictCamera}
-                forceRestrictCamera={props.forceRestrictCamera}
-              />
-            )}
-            {modalMenu}
-          </ControlLayout>
-
-          {clickCrosshairDebugMode && crosshairScreen && (
-            <>
-              {/* Red crosshair: actual click position (terrain-aware) */}
-              <div
-                style={{
-                  position: "fixed",
-                  left: `${crosshairScreen.x}px`,
-                  top: 0,
-                  width: 1,
-                  height: "100vh",
-                  background: "rgba(255,0,0,0.6)",
-                  pointerEvents: "none",
-                  zIndex: 999999,
-                }}
-              />
-              <div
-                style={{
-                  position: "fixed",
-                  left: 0,
-                  top: `${crosshairScreen.y}px`,
-                  height: 1,
-                  width: "100vw",
-                  background: "rgba(255,0,0,0.6)",
-                  pointerEvents: "none",
-                  zIndex: 999999,
-                }}
-              />
-            </>
+      <div
+        className={
+          embedded
+            ? "relative flex flex-col w-full h-full"
+            : TAILWIND_CLASSNAMES_FULLSCREEN_FIXED
+        }
+      >
+        <ControlLayout ifStorybook={false}>
+          {zoomControls && (
+            <Control position="topleft" order={10}>
+              <ZoomControl mapEngine={mapEngine} libreMap={libreMap} />
+            </Control>
           )}
-        </div>
-      </MapFrameworkSwitcherProvider>
+
+          {mapEngine === "maplibre" && compassControl && (
+            <Control position="topleft" order={20}>
+              <ControlButtonStyler
+                useDisabledStyle={false}
+                dataTestId="compass-control"
+                disabled={cameraRestricted}
+              >
+                <LibrePitchingCompass map={libreMap} />
+              </ControlButtonStyler>
+            </Control>
+          )}
+
+          {mapEngine === "maplibre" && terrainControl && (
+            <Control position="topleft" order={30}>
+              <LibreTerrainControl
+                map={libreMap}
+                appKey={appKey}
+                source={WUPPERTAL_TERRAIN_SOURCE_ID}
+              />
+            </Control>
+          )}
+
+          {fullScreenControl && (
+            <Control position="topleft" order={50}>
+              <FullscreenControl />
+            </Control>
+          )}
+
+          {locatorControl && mapEngine === "leaflet" && (
+            <Control position="topleft" order={60}>
+              <RoutedMapLocateControl
+                tourRefLabels={null}
+                disabled={false}
+                nativeTooltip={true}
+              />
+            </Control>
+          )}
+
+          {locatorControl && mapEngine === "maplibre" && (
+            <Control position="topleft" order={60}>
+              <LibreMapLocateControl nativeTooltip={true} />
+            </Control>
+          )}
+
+          {props.modalMenu && modalMenuControl && (
+            <Control position="topright" order={10}>
+              <ControlButtonStyler
+                id="cmdShowModalApplicationMenu"
+                useDisabledStyle={false}
+                title={props.applicationMenuTooltipString}
+                onClick={() => {
+                  setAppMenuVisible(true);
+                }}
+              >
+                <FontAwesomeIcon icon={faBars} className="text-base" />
+              </ControlButtonStyler>
+            </Control>
+          )}
+
+          {gazetteerSearchControl && (
+            <Control position="bottomleft" order={10}>
+              {gazetteerSearchComponent ? (
+                gazetteerSearchComponent
+              ) : (
+                <div style={{ marginTop: "4px" }}>
+                  <LibFuzzySearch
+                    pixelwidth={
+                      responsiveState === "normal"
+                        ? "300px"
+                        : windowSize.width - gap
+                    }
+                    placeholder={gazetteerSearchPlaceholder}
+                    priorityTypes={[
+                      "bezirke",
+                      "quartiere",
+                      "adressen",
+                      "pois",
+                      "poisAlternativeNames",
+                      "streets",
+                      "schulen",
+                      "kitas",
+                    ]}
+                    typeInference={defaultTypeInference}
+                  />
+                </div>
+              )}
+            </Control>
+          )}
+
+          {extraControls}
+
+          {mapEngine === "leaflet" && (
+            <TopicMapComponent
+              {...props}
+              locatorControl={false}
+              fullScreenControl={false}
+              zoomControls={false}
+              gazetteerSearchControl={false}
+            >
+              {children}
+            </TopicMapComponent>
+          )}
+          {mapEngine === "maplibre" && (
+            <LibreMap
+              backgroundLayers={effectiveBackgroundLayers}
+              setLibreMap={handleLibreMapReady}
+              layers={libreLayers}
+              layerMode={props.layerMode}
+              onProgressUpdate={props.onProgressUpdate}
+              filterFunction={props.filterFunction}
+              geoJsonFeatureFilter={props.geoJsonFeatureFilter}
+              useRouting={miniMap ? false : props.useRouting}
+              onFeatureSelect={miniMap ? undefined : props.onFeatureSelect}
+              onSelectionChanged={
+                miniMap ? undefined : props.onSelectionChanged
+              }
+              overrideGlyphs={props.overrideGlyphs}
+              markerSymbolSize={props.markerSymbolSize}
+              selectionEnabled={miniMap ? false : props.selectionEnabled}
+              preserveDrawingBuffer={props.preserveDrawingBuffer}
+              maxCanvasSize={props.maxCanvasSize}
+              deferInitialStyle={props.deferInitialStyle}
+              backgroundColor={props.backgroundColor}
+              canvasColor={effectiveCanvasColor}
+              interactive={miniMap ? false : props.interactive}
+              debugLog={props.debugLog}
+              logErrors={props.logErrors}
+              exposeMapToWindow={props.exposeMapToWindow}
+              bootMapHintKey={miniMap ? undefined : props.bootMapHintKey}
+              hashWriteEnabled={miniMap ? false : props.hashWriteEnabled}
+              hashKeepLaunchFlag3d={props.hashKeepLaunchFlag3d}
+              refreshExpiredTiles={props.refreshExpiredTiles}
+              selectFromHits={miniMap ? undefined : props.selectFromHits}
+              overrideSelectedFeature={
+                miniMap ? undefined : props.overrideSelectedFeature
+              }
+              gazetteerInfoOnClick={
+                miniMap ? false : props.gazetteerInfoOnClick
+              }
+              zoomOnSelectedFeatureClick={
+                miniMap ? false : props.zoomOnSelectedFeatureClick
+              }
+              disableInternalSelection={
+                miniMap ? false : props.disableInternalSelection
+              }
+              backgroundRasterPaint={effectiveRasterPaint}
+              threeRuntimeParams={props.threeRuntimeParams}
+              tilesDiagnosticsEnabled={props.tilesDiagnosticsEnabled}
+              tilesetColorCorrections={props.tilesetColorCorrections}
+              threePerfRef={props.threePerfRef}
+              maxPitch={props.maxPitch}
+              minZoom={props.minZoom}
+              maxZoom={props.maxZoom}
+              restrictCamera={props.restrictCamera}
+              forceRestrictCamera={props.forceRestrictCamera}
+            />
+          )}
+          {modalMenu}
+        </ControlLayout>
+
+        {clickCrosshairDebugMode && crosshairScreen && (
+          <>
+            {/* Red crosshair: actual click position (terrain-aware) */}
+            <div
+              style={{
+                position: "fixed",
+                left: `${crosshairScreen.x}px`,
+                top: 0,
+                width: 1,
+                height: "100vh",
+                background: "rgba(255,0,0,0.6)",
+                pointerEvents: "none",
+                zIndex: 999999,
+              }}
+            />
+            <div
+              style={{
+                position: "fixed",
+                left: 0,
+                top: `${crosshairScreen.y}px`,
+                height: 1,
+                width: "100vw",
+                background: "rgba(255,0,0,0.6)",
+                pointerEvents: "none",
+                zIndex: 999999,
+              }}
+            />
+          </>
+        )}
+      </div>
     </HashStateProvider>
   );
 };

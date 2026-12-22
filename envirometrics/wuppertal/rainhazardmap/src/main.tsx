@@ -22,10 +22,6 @@ import {
   suppressReactCismapErrors,
 } from "@carma-commons/utils";
 import {
-  CARMA_MAP_FRAMEWORKS,
-  MapFrameworkSwitcherProvider,
-} from "@carma-mapping/components";
-import {
   LibreContextProvider,
   MapSelectionProvider,
 } from "@carma-mapping/contexts";
@@ -69,22 +65,16 @@ const appWithContext = (
             appKey={"cismetRainhazardMap.Wuppertal"}
             infoBoxPixelWidth={370}
           >
-            {/* the 2D/3D button reads this provider; the map itself is one
-                MapLibre map in both modes */}
-            <MapFrameworkSwitcherProvider
-              initialFramework={CARMA_MAP_FRAMEWORKS.LEAFLET}
-            >
-              <LibreContextProvider>
-                <MapSelectionProvider>
-                  <Envirometrics3dProvider
-                    initial3d={initial3d}
-                    tiltRamp={WUPPERTAL_3D_TILT_RAMP}
-                  >
-                    <App is3dSupported={hasWebGL} />
-                  </Envirometrics3dProvider>
-                </MapSelectionProvider>
-              </LibreContextProvider>
-            </MapFrameworkSwitcherProvider>
+            <LibreContextProvider>
+              <MapSelectionProvider>
+                <Envirometrics3dProvider
+                  initial3d={initial3d}
+                  tiltRamp={WUPPERTAL_3D_TILT_RAMP}
+                >
+                  <App is3dSupported={hasWebGL} />
+                </Envirometrics3dProvider>
+              </MapSelectionProvider>
+            </LibreContextProvider>
           </TopicMapContextProvider>
         </CrossTabCommunicationContextProvider>
       </SelectionProvider>

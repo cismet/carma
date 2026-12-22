@@ -8,8 +8,6 @@ const routing = vi.hoisted(() => ({
   listeners: new Set<(event: HashStateChangeEvent) => void>(),
   updateHashState: vi.fn(),
   getHashStateValues: vi.fn(() => ({})),
-  getIsLeaflet: () => true,
-  getIsTransitioning: () => false,
 }));
 
 vi.mock("@carma-providers/hash-state", () => ({
@@ -21,13 +19,6 @@ vi.mock("@carma-providers/hash-state", () => ({
       routing.listeners.add(listener);
       return () => routing.listeners.delete(listener);
     },
-  }),
-}));
-vi.mock("@carma-mapping/components", () => ({
-  useMapFrameworkSwitcherContext: () => ({
-    getIsLeaflet: routing.getIsLeaflet,
-    getIsTransitioning: routing.getIsTransitioning,
-    activeFramework: "leaflet",
   }),
 }));
 vi.mock("./useRegisterDefaultMapHashClearStateKeySets", () => ({

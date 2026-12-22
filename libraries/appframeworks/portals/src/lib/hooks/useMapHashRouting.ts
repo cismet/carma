@@ -1,15 +1,12 @@
 // TODO: This hook uses Leaflet-specific naming ("getLeafletMap", "getLeafletZoom",
 // "LeafletLikeMap") but is also consumed by LibreMap (MapLibre), which wraps its
-// map instance in a Leaflet-shaped adapter. The framework switcher context similarly
-// labels the 2D slot "leaflet" regardless of the actual engine.
+// map instance in a Leaflet-shaped adapter.
 //
 // Refactor plan:
 // 1. Rename the interface to engine-agnostic names (e.g., "Map2D", "get2DMap",
 //    "get2DZoom") in this hook and in UseMapHashRoutingOptions.
-// 2. Update MapFrameworkSwitcherContext to use "2d" / "3d" (or "maplibre" / "cesium")
-//    instead of "leaflet" / "cesium".
-// 3. Update all consumers (LibreMap, GeoportalMap, floodingmap, etc.).
-// 4. Keep the actual adapter pattern (MapLibre -> simple {setView, getCenter, ...})
+// 2. Update all consumers (LibreMap, GeoportalMap, floodingmap, etc.).
+// 3. Keep the actual adapter pattern (MapLibre -> simple {setView, getCenter, ...})
 //    since the hash-routing logic only needs center + zoom.
 
 import { useCallback, useEffect, useRef } from "react";
@@ -19,7 +16,6 @@ import {
   useHashState,
   type HashStateChangeEvent,
 } from "@carma-providers/hash-state";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import { isMapCenterZoomEquivalent } from "@carma-geo/utils";
 import { Degrees } from "@carma-units";
 import { useRegisterDefaultMapHashClearStateKeySets } from "./useRegisterDefaultMapHashClearStateKeySets";
@@ -137,9 +133,7 @@ const hashRoutingDebug = (...args: unknown[]) => {
 };
 
 type Labels = {
-  writeLeafletLike?: string;
   topicMapLocation?: string;
-  cesiumScene?: string;
 };
 
 type LeafletLikeMap = {
@@ -174,15 +168,13 @@ export function useMapHashRouting({
   useRegisterDefaultMapHashClearStateKeySets();
   const { updateHashState, registerOnPopState, getHashStateValues } =
     useHashState();
-  const { getIsLeaflet, getIsTransitioning, activeFramework } =
-    useMapFrameworkSwitcherContext();
 
   // Skip leaflet writes when the map move was initiated by a navigation (popstate)
   const navMoveInProgressRef = useRef(false);
   // Remember the popstate target to avoid immediate re-pushing nearly identical coords
   const popstateTargetRef = useRef<Map2DView | null>(null);
-  // Debounce timer for framework switch hash updates
-  const frameworkSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+  // Debounce timer for the first write, once the map is there
+  const initialWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
 
@@ -195,12 +187,6 @@ export function useMapHashRouting({
       if (isHashWriteEnabled && !isHashWriteEnabled()) {
         hashRoutingDebug(
           "[Routing][hash] (Leaflet) suppress push: hash writes disabled by guard"
-        );
-        return;
-      }
-      if (!getIsLeaflet() || getIsTransitioning()) {
-        hashRoutingDebug(
-          "[Routing][hash] (Leaflet) suppress push: not in Leaflet mode or transitioning"
         );
         return;
       }
@@ -232,7 +218,10 @@ export function useMapHashRouting({
             zoom: target.zoom,
           }
         );
-        if (eq && (!hasOrientation || isOrientationEquivalent(orientation, target))) {
+        if (
+          eq &&
+          (!hasOrientation || isOrientationEquivalent(orientation, target))
+        ) {
           hashRoutingDebug(
             "[Routing][hash] (Leaflet) skip push: equals popstate target within tolerance",
             { lat, lng, zoom, orientation, target }
@@ -273,26 +262,30 @@ export function useMapHashRouting({
           ) {
             hashRoutingDebug(
               "[Routing][hash] (LeafletLike) skip push: equals current hash within tolerance",
-              { lat, lng, zoom, orientation, hLat, hLng, hZoom, hashOrientation }
+              {
+                lat,
+                lng,
+                zoom,
+                orientation,
+                hLat,
+                hLng,
+                hZoom,
+                hashOrientation,
+              }
             );
             return;
           }
         }
       } catch {}
-      updateHashState(
-        buildViewHashParams(view),
-        {
-          ...(keepLaunchFlag3d?.()
-            ? { clearStateKeys: [DEFAULT_HASH_LAUNCH_FLAG_2D_KEY] }
-            : { clearStateKeySetIds: [HASH_CLEAR_STATE_KEY_SET.LAUNCH_MODE] }),
-          label: labels?.topicMapLocation ?? "Map:2D:location",
-          replace: false,
-        }
-      );
+      updateHashState(buildViewHashParams(view), {
+        ...(keepLaunchFlag3d?.()
+          ? { clearStateKeys: [DEFAULT_HASH_LAUNCH_FLAG_2D_KEY] }
+          : { clearStateKeySetIds: [HASH_CLEAR_STATE_KEY_SET.LAUNCH_MODE] }),
+        label: labels?.topicMapLocation ?? "Map:2D:location",
+        replace: false,
+      });
     },
     [
-      getIsLeaflet,
-      getIsTransitioning,
       updateHashState,
       getHashStateValues,
       labels?.topicMapLocation,
@@ -320,69 +313,25 @@ export function useMapHashRouting({
     };
   }, [getLeafletMap, getLeafletZoom]);
 
-  const prevIsModeLeafletLikeRef = useRef<boolean>(getIsLeaflet());
+  // Write the view the map starts with, debounced so the map has settled
   useEffect(() => {
-    const wasLeafletLike = prevIsModeLeafletLikeRef.current;
-    const isLeafletLike = getIsLeaflet();
-    // Only update hash when transitioning TO Leaflet AND not currently transitioning
-    if (!wasLeafletLike && isLeafletLike && !getIsTransitioning()) {
-      if (isHashWriteEnabled && !isHashWriteEnabled()) {
-        prevIsModeLeafletLikeRef.current = isLeafletLike;
-        return;
-      }
-      // Write the current 2D location. The cesium writer drops its own 3D-only
-      // keys on handover (neutralize), so the routing leaves them alone here.
+    if (initialWriteTimerRef.current) {
+      clearTimeout(initialWriteTimerRef.current);
+    }
+
+    initialWriteTimerRef.current = setTimeout(() => {
       const view = readCurrent2DView();
       if (view) {
-        updateHashState(buildViewHashParams(view), {
-          label: labels?.writeLeafletLike ?? "Map:2D:writeLocation",
-        });
+        handleTopicMapLocationChange(view);
       }
-    }
-    prevIsModeLeafletLikeRef.current = isLeafletLike;
-  }, [
-    getIsLeaflet,
-    getIsTransitioning,
-    updateHashState,
-    readCurrent2DView,
-    labels?.writeLeafletLike,
-    isHashWriteEnabled,
-  ]);
-
-  // Trigger hash update when framework switch completes (debounced)
-  useEffect(() => {
-    // Clear any pending timer
-    if (frameworkSwitchTimerRef.current) {
-      clearTimeout(frameworkSwitchTimerRef.current);
-    }
-
-    if (getIsTransitioning()) {
-      return;
-    }
-
-    // Debounce hash update by 200ms to ensure map has settled
-    frameworkSwitchTimerRef.current = setTimeout(() => {
-      if (getIsLeaflet()) {
-        const view = readCurrent2DView();
-        if (view) {
-          handleTopicMapLocationChange(view);
-        }
-      }
-      // Note: Cesium updates should be handled via setting camera position already
     }, 200);
 
     return () => {
-      if (frameworkSwitchTimerRef.current) {
-        clearTimeout(frameworkSwitchTimerRef.current);
+      if (initialWriteTimerRef.current) {
+        clearTimeout(initialWriteTimerRef.current);
       }
     };
-  }, [
-    activeFramework,
-    getIsTransitioning,
-    getIsLeaflet,
-    readCurrent2DView,
-    handleTopicMapLocationChange,
-  ]);
+  }, [readCurrent2DView, handleTopicMapLocationChange]);
 
   // Back/forward navigation: move the leaflet map to the historical location without writing a new hash
   useEffect(() => {
@@ -390,7 +339,6 @@ export function useMapHashRouting({
 
     const handlePopState = (e: HashStateChangeEvent) => {
       if (e.source !== "popstate") return;
-      if (!getIsLeaflet()) return;
       // Addon-only history changes must not interrupt a moving camera by
       // replaying its older URL position (for example when toggling shadows).
       const cameraKeys = ["lat", "lng", "zoom", "bearing", "pitch"];
@@ -441,7 +389,7 @@ export function useMapHashRouting({
     };
 
     return registerOnPopState(handlePopState);
-  }, [registerOnPopState, getIsLeaflet, getLeafletMap, getLeafletZoom]);
+  }, [registerOnPopState, getLeafletMap, getLeafletZoom]);
 
   return { handleTopicMapLocationChange };
 }

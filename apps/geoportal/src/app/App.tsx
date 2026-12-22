@@ -22,11 +22,7 @@ import {
   isHttpCacheForced,
   useDeployment,
 } from "@carma-commons/utils";
-import {
-  CARMA_MAP_FRAMEWORKS,
-  MapFrameworkSwitcherProvider,
-  MobileWarningMessage,
-} from "@carma-mapping/components";
+import { MobileWarningMessage } from "@carma-mapping/components";
 import {
   HASH_ZOOM_CONVENTION,
   type ShareableViewStateHashCodecOptions,
@@ -287,96 +283,82 @@ function App({
           legacyFavoritesKey={`persist:@${APP_KEY}.${STORAGE_PREFIX}.app.layers`}
         >
           <MatomoTracker>
-            {/* the 2D slot is the only one; 3D is the maplibre 3D view */}
-            <MapFrameworkSwitcherProvider
-              initialFramework={CARMA_MAP_FRAMEWORKS.LEAFLET}
+            <CarmaMapProviderWrapper
+              overlayOptions={MAP_OVERLAY_OPTIONS}
+              mapStyleConfig={geoportalMapStyleConfig}
+              store={store}
+              gazDataLoadAfter={GAZ_DATA_LOAD_AFTER}
+              topicMapConfig={{ appKey: APP_KEY }}
+              addons={mergedAddons}
+              addonScope={routePath}
             >
-              <CarmaMapProviderWrapper
-                overlayOptions={MAP_OVERLAY_OPTIONS}
-                mapStyleConfig={geoportalMapStyleConfig}
-                store={store}
-                gazDataLoadAfter={GAZ_DATA_LOAD_AFTER}
-                topicMapConfig={{ appKey: APP_KEY }}
-                addons={mergedAddons}
-                addonScope={routePath}
+              <GeoportalAppSearchParamsIntegration />
+              <MapModeTracking />
+              <LayerUsageTracking />
+              <MeasurementsWrapper
+                externalMode={mode}
+                setModeExternal={handleSetMode}
+                baseConfig={MEASUREMENTS_BASE_CONFIG}
               >
-                  <GeoportalAppSearchParamsIntegration />
-                  <MapModeTracking />
-                  <LayerUsageTracking />
-                  <MeasurementsWrapper
-                    externalMode={mode}
-                    setModeExternal={handleSetMode}
-                    baseConfig={MEASUREMENTS_BASE_CONFIG}
-                  >
-                    <AnnotationProvider>
-                      <MeasurementLayerSyncInner />
-                      <ShadowSimulationLayerSyncInner />
-                      <ErrorBoundary FallbackComponent={AppErrorFallback}>
-                        <AdhocFeatureRehydration />
-                        <CatalogLayersLoader
-                          ids={pendingCatalogLayerIds}
-                          onDone={clearPendingCatalogLayerIds}
-                        />
-                        <div className={TAILWIND_CLASSNAMES_FULLSCREEN_FIXED}>
-                          {isLoadingConfig && (
-                            <div
-                              id="loading"
-                              className="absolute flex flex-col items-center text-white justify-center h-screen w-full bg-black/50 z-[9999999999999]"
-                            >
-                              <h2>Lade Konfiguration</h2>
-                              <FontAwesomeIcon
-                                size="2x"
-                                icon={faSpinner}
-                                spin
-                              />
-                            </div>
-                          )}
-                          {!published && <TopNavbar />}
-                          <ViewStateProvider>
-                            <ViewStateNavigationManagerProvider
-                              shareableHashOptions={
-                                VIEW_STATE_HASH_CODEC_OPTIONS
-                              }
-                              replace={true}
-                            >
-                              <MapWrapper />
-                            </ViewStateNavigationManagerProvider>
-                          </ViewStateProvider>
-                          <MobileWarningMessage
-                            headerText={mobileInfo.headerText}
-                            bodyText={mobileInfo.bodyText}
-                            confirmButtonText={mobileInfo.confirmButtonText}
-                          />
-
-                          <Modal
-                            open={showLoginModal}
-                            closable={false}
-                            footer={null}
-                            styles={{
-                              content: {
-                                padding: "0px",
-                                width:
-                                  window.innerWidth < 600 ? "100%" : "450px",
-                              },
-                            }}
-                          >
-                            <LoginForm
-                              onSuccess={() =>
-                                dispatch(setShowLoginModal(false))
-                              }
-                              closeLoginForm={() =>
-                                dispatch(setShowLoginModal(false))
-                              }
-                              showHelpText={false}
-                              style={{ padding: "20px" }}
-                            />
-                          </Modal>
+                <AnnotationProvider>
+                  <MeasurementLayerSyncInner />
+                  <ShadowSimulationLayerSyncInner />
+                  <ErrorBoundary FallbackComponent={AppErrorFallback}>
+                    <AdhocFeatureRehydration />
+                    <CatalogLayersLoader
+                      ids={pendingCatalogLayerIds}
+                      onDone={clearPendingCatalogLayerIds}
+                    />
+                    <div className={TAILWIND_CLASSNAMES_FULLSCREEN_FIXED}>
+                      {isLoadingConfig && (
+                        <div
+                          id="loading"
+                          className="absolute flex flex-col items-center text-white justify-center h-screen w-full bg-black/50 z-[9999999999999]"
+                        >
+                          <h2>Lade Konfiguration</h2>
+                          <FontAwesomeIcon size="2x" icon={faSpinner} spin />
                         </div>
-                      </ErrorBoundary>
-                    </AnnotationProvider>
-                  </MeasurementsWrapper>
-              </CarmaMapProviderWrapper>
-            </MapFrameworkSwitcherProvider>
+                      )}
+                      {!published && <TopNavbar />}
+                      <ViewStateProvider>
+                        <ViewStateNavigationManagerProvider
+                          shareableHashOptions={VIEW_STATE_HASH_CODEC_OPTIONS}
+                          replace={true}
+                        >
+                          <MapWrapper />
+                        </ViewStateNavigationManagerProvider>
+                      </ViewStateProvider>
+                      <MobileWarningMessage
+                        headerText={mobileInfo.headerText}
+                        bodyText={mobileInfo.bodyText}
+                        confirmButtonText={mobileInfo.confirmButtonText}
+                      />
+
+                      <Modal
+                        open={showLoginModal}
+                        closable={false}
+                        footer={null}
+                        styles={{
+                          content: {
+                            padding: "0px",
+                            width: window.innerWidth < 600 ? "100%" : "450px",
+                          },
+                        }}
+                      >
+                        <LoginForm
+                          onSuccess={() => dispatch(setShowLoginModal(false))}
+                          closeLoginForm={() =>
+                            dispatch(setShowLoginModal(false))
+                          }
+                          showHelpText={false}
+                          style={{ padding: "20px" }}
+                        />
+                      </Modal>
+                    </div>
+                  </ErrorBoundary>
+                </AnnotationProvider>
+              </MeasurementsWrapper>
+            </CarmaMapProviderWrapper>
           </MatomoTracker>
         </LayerCatalogProvider>
       </FeatureFlagProvider>

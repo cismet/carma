@@ -2605,7 +2605,6 @@ export const LibreMap = ({
 
   const hashRoutingLabels = useMemo(
     () => ({
-      writeLeafletLike: "LGM:2D:writeLocation",
       topicMapLocation: "LGM:2D:location",
     }),
     []

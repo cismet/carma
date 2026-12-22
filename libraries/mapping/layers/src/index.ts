@@ -33,7 +33,9 @@ export {
   type CatalogItemAvailability,
 } from "./context/CatalogItemAvailabilityContext";
 export {
+  CatalogIs3dProvider,
   CatalogViewSwitchProvider,
+  useCatalogIs3d,
   useCatalogViewSwitch,
   type CatalogViewSwitch,
 } from "./context/CatalogViewSwitchContext";

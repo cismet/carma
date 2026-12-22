@@ -72,15 +72,7 @@ export {
 
 export {
   MapFrameworkSwitcher,
-  MapFrameworkSwitcherProvider,
-  useMapFrameworkSwitcherContext,
-  useRegisterMapFramework,
-  CARMA_MAP_FRAMEWORKS,
-  type CarmaMapFramework,
-  type MapFrameworkSwitcherState,
-  type MapFrameworkSwitcherRefs,
-  type MapFrameworkSwitcherContextValue,
-  type EngineState,
+  type MapFrameworkSwitcherProps,
 } from "./lib/components/MapFrameworkSwitcher";
 
 export { RoutedMapLocateControl } from "./lib/components/RoutedMapLocateControl/RoutedMapLocateControl";

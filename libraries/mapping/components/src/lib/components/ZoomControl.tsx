@@ -9,7 +9,7 @@ import {
 } from "@carma-mapping/utils";
 
 interface ZoomControlProps {
-  mapEngine?: "leaflet" | "maplibre" | "cesium";
+  mapEngine?: "leaflet" | "maplibre";
   libreMap?: maplibregl.Map | null;
   /** replaces the engine's default zoom in, for hosts with their own logic */
   onZoomIn?: MouseEventHandler<HTMLButtonElement>;
@@ -29,7 +29,8 @@ export const ZoomControl = forwardRef<HTMLDivElement, ZoomControlProps>(
         <Tooltip title="Maßstab vergrößern (Zoom in)" placement="right">
           <ControlButtonStyler
             onClick={
-              onZoomIn ?? (mapEngine === "leaflet" ? zoomInLeaflet : zoomInLibre)
+              onZoomIn ??
+              (mapEngine === "leaflet" ? zoomInLeaflet : zoomInLibre)
             }
             className="!border-b-0 !rounded-b-none font-bold !z-[9999999]"
             dataTestId="zoom-in-control"

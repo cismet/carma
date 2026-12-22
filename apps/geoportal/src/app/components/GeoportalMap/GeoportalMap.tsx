@@ -51,7 +51,6 @@ import {
 import { getApplicationVersion } from "@carma-commons/utils";
 
 import { useMaplibreRuntimeBridge } from "@carma-mapping/engines-interop/view-state";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import { EmptySearchComponent } from "@carma-mapping/fuzzy-search";
 import { useAuth } from "@carma-providers/auth";
 import { useLibreMapEnabled } from "../../hooks/useLibreMapEnabled";
@@ -193,7 +192,6 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
 
   // State and Selectors
   const backgroundLayer = useSelector(getBackgroundLayer);
-  const { getIsLeaflet, getIsTransitioning } = useMapFrameworkSwitcherContext();
 
   const layers = useSelector(getLayers);
   const [maplibreMaps, setMaplibreMaps] = useState<MaplibreMap[]>([]);
@@ -290,24 +288,13 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
           return false;
         }
 
-        if (getIsTransitioning()) {
-          return false;
-        }
-
         return isInitialCameraResolved;
       },
       labels: {
-        writeLeafletLike: "GPM:2D:writeLocation",
         topicMapLocation: "GPM:TopicMap:locationChangedHandler",
       },
     }),
-    [
-      getLeafletMap,
-      getLeafletZoom,
-      getIsTransitioning,
-      hashWriteEnabled,
-      isInitialCameraResolved,
-    ]
+    [getLeafletMap, getLeafletZoom, hashWriteEnabled, isInitialCameraResolved]
   );
 
   const { handleTopicMapLocationChange } = useMapHashRouting(routingOptions);
@@ -321,8 +308,6 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
       if (layers.filter((l) => l.layerType === "vector").length === 0) return;
       selectionSemanticIdentifierRef.current =
         selection.semanticIdentifier ?? undefined;
-      // Note: This callback is only called from useSelectionTopicMap for Leaflet selections
-      // No need to check getIsLeaflet() here - it's redundant and causes stale closure issues
       if (
         (uiMode === UIMode.DEFAULT || uiMode === UIMode.FEATURE_INFO) &&
         !isAreaType(selection.type as ENDPOINT)
@@ -476,10 +461,6 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
       return <div></div>;
     }
 
-    if (!getIsLeaflet()) {
-      return <div></div>;
-    }
-
     if (isModeMeasurement) {
       return <InfoBoxMeasurement key={uiMode} />;
     }
@@ -490,7 +471,6 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
 
     return <div></div>;
   }, [
-    getIsLeaflet,
     isModeMeasurement,
     uiMode,
     selectedFeature,
@@ -508,23 +488,10 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
 
   const topicMapLocationChangedHandler = useCallback(
     (p: { lat: number; lng: number; zoom: number }) => {
-      // During transitions, don't update hash - let transition handle it
-      // This prevents TopicMapContextProvider from reading and re-applying the hash
-      if (getIsTransitioning()) {
-        return;
-      }
-      if (!getIsLeaflet()) {
-        return;
-      }
       handleTopicMapLocationChange(p);
       updateLayersIdleState();
     },
-    [
-      getIsLeaflet,
-      getIsTransitioning,
-      handleTopicMapLocationChange,
-      updateLayersIdleState,
-    ]
+    [handleTopicMapLocationChange, updateLayersIdleState]
   );
 
   const createLayerOptions = useMemo(
