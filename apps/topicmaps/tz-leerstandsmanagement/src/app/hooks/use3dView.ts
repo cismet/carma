@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type maplibregl from "maplibre-gl";
 import type { LibreLayer } from "@carma-mapping/engines/maplibre";
 import { WUPPERTAL_TERRAIN_SOURCE_ID } from "@carma-mapping/engines/maplibre";
@@ -8,6 +8,12 @@ const AERIAL_BACKGROUND = "lbk";
 
 /** the tilt the 3D view eases to, as in the geoportal */
 const ENTRY_PITCH = 60;
+
+/** tilt after this long even if a tile server hangs and the map never loads */
+const MAX_LOAD_WAIT_MS = 4000;
+
+/** colour of the map in 3D where nothing has drawn yet, as in the geoportal */
+export const BACKGROUND_COLOR_3D = "#d8dde3";
 
 /** the light base map the LoD2 buildings stand on in the geoportal */
 const GRUNDKARTE_HELL_LAYER: LibreLayer = {
@@ -40,38 +46,138 @@ export const get3dLayers = (selectedBackground: string): LibreLayer[] =>
     ? [MESH_2024_LAYER]
     : [GRUNDKARTE_HELL_LAYER, LOD2_LAYER];
 
+/** MapLibre reports exactly 0 until the terrain tile under the center is there */
+const getKnownGround = (map: maplibregl.Map): number | undefined =>
+  map.queryTerrainElevation(map.getCenter()) || undefined;
+
+/**
+ * MapLibre 5 stops putting the center on the ground after any easeTo over
+ * terrain, even once the terrain is off and on again. The public way back,
+ * `freezeElevation`, changes the zoom while terrain tiles are still loading.
+ */
+const followGround = (map: maplibregl.Map) => {
+  (map as maplibregl.Map & { _elevationFreeze?: boolean })._elevationFreeze =
+    false;
+};
+
+/**
+ * Turns the terrain on and tilts the camera once the ground is loaded. Tilting
+ * around a center at sea level would put a close camera inside the hill, where
+ * nothing is drawn. Returns the cleanup.
+ */
+const enter3d = (map: maplibregl.Map, onDone: () => void) => {
+  if (!map.getTerrain() && map.getSource(WUPPERTAL_TERRAIN_SOURCE_ID)) {
+    map.setTerrain({ source: WUPPERTAL_TERRAIN_SOURCE_ID, exaggeration: 1 });
+  }
+  followGround(map);
+
+  let overdue = false;
+  const timer = window.setTimeout(() => {
+    overdue = true;
+    map.triggerRepaint();
+  }, MAX_LOAD_WAIT_MS);
+  const stopWaiting = () => {
+    window.clearTimeout(timer);
+    map.off("render", tryTilt);
+    map.off("idle", tryTilt);
+  };
+  const onTilted = () => {
+    followGround(map);
+    map.once("idle", onDone);
+  };
+  const tryTilt = (event: { type: string }) => {
+    if (map.isMoving() || (!map.loaded() && !overdue)) return;
+    const ground = getKnownGround(map);
+    // idle without a ground: the terrain did not load, tilt anyway
+    if (ground === undefined && event.type !== "idle" && !overdue) return;
+    stopWaiting();
+    if (ground !== undefined) map.setCenterElevation(ground);
+    map.once("moveend", onTilted);
+    map.easeTo({ pitch: ENTRY_PITCH });
+  };
+  map.on("render", tryTilt);
+  map.on("idle", tryTilt);
+  map.triggerRepaint();
+
+  return () => {
+    stopWaiting();
+    map.off("moveend", onTilted);
+    map.off("idle", onDone);
+  };
+};
+
+/**
+ * Flattens the camera and waits until the 2D background under the 3D layers is
+ * drawn, so removing them does not uncover an empty map. Returns the cleanup.
+ */
+const leave3d = (map: maplibregl.Map, onDone: () => void) => {
+  // easeTo would end a running move itself, and its moveend would count as ours
+  map.stop();
+  // Left before the tilt began. An easeTo while the terrain is still loading
+  // would push the camera out of the ground and change the zoom.
+  if (map.getPitch() === 0 && map.getBearing() === 0) {
+    onDone();
+    return;
+  }
+  let timer: number | undefined;
+  const onFlat = () => {
+    timer = window.setTimeout(onDone, MAX_LOAD_WAIT_MS);
+    map.once("idle", onDone);
+  };
+  map.once("moveend", onFlat);
+  map.easeTo({ pitch: 0, bearing: 0 });
+
+  return () => {
+    window.clearTimeout(timer);
+    map.off("moveend", onFlat);
+    map.off("idle", onDone);
+  };
+};
+
+/**
+ * Turns the terrain off once the 2D layers are drawn: without it the camera
+ * drops to sea level, into the 3D data still on the map. Returns the cleanup.
+ */
+const dropTerrain = (map: maplibregl.Map) => {
+  if (!map.getTerrain()) return;
+  const drop = () => {
+    map.setTerrain(null);
+  };
+  map.once("idle", drop);
+  return () => {
+    map.off("idle", drop);
+  };
+};
+
 /**
  * The 3D view: terrain on and the camera tilted. The 3D data has heights above
  * sea level, so without terrain it would float about 200 m over Wuppertal.
- * While the camera tilts in or out, `tilting` is set: the 2D background then
- * stays under the 3D layers so the map never goes blank.
+ * While the view changes, `tilting` is set: the 2D background then stays under
+ * the 3D layers so the map never goes blank.
  */
 export const use3dView = (map: maplibregl.Map | null) => {
-  const [is3d, setIs3d] = useState(false);
-  const [tilting, setTilting] = useState(false);
+  const [phase, setPhase] = useState<"2d" | "entering" | "3d" | "leaving">(
+    "2d"
+  );
+
+  useEffect(() => {
+    if (!map) return;
+    if (phase === "entering") return enter3d(map, () => setPhase("3d"));
+    if (phase === "leaving") return leave3d(map, () => setPhase("2d"));
+    if (phase === "2d") return dropTerrain(map);
+  }, [map, phase]);
 
   const toggle3d = useCallback(() => {
-    if (!map || tilting) return;
-    setTilting(true);
-    if (!is3d) {
-      if (map.getSource(WUPPERTAL_TERRAIN_SOURCE_ID)) {
-        map.setTerrain({
-          source: WUPPERTAL_TERRAIN_SOURCE_ID,
-          exaggeration: 1,
-        });
-      }
-      setIs3d(true);
-      map.once("moveend", () => setTilting(false));
-      map.easeTo({ pitch: ENTRY_PITCH });
-      return;
-    }
-    map.once("moveend", () => {
-      map.setTerrain(null);
-      setIs3d(false);
-      setTilting(false);
+    if (!map) return;
+    setPhase((current) => {
+      if (current === "leaving") return current;
+      return current === "2d" ? "entering" : "leaving";
     });
-    map.easeTo({ pitch: 0, bearing: 0 });
-  }, [map, is3d, tilting]);
+  }, [map]);
 
-  return { is3d, tilting, toggle3d };
+  return {
+    is3d: phase !== "2d",
+    tilting: phase === "entering" || phase === "leaving",
+    toggle3d,
+  };
 };

@@ -54,7 +54,7 @@ import {
 import { useTapMarker } from "./hooks/useTapMarker";
 import { useClusterPies } from "./hooks/useClusterPies";
 import { useStoredDrafts } from "./hooks/useStoredDrafts";
-import { get3dLayers, use3dView } from "./hooks/use3dView";
+import { BACKGROUND_COLOR_3D, get3dLayers, use3dView } from "./hooks/use3dView";
 import {
   findFootprint,
   isLod2Hit,
@@ -549,6 +549,9 @@ export const Map = ({
             // in 3D the 3D layers replace the 2D background; undefined keeps
             // the selected one
             backgroundLayers={is3d && !tilting ? null : undefined}
+            backgroundColor={is3d ? BACKGROUND_COLOR_3D : undefined}
+            // the mesh hides the background layer while it loads
+            canvasColor={is3d ? BACKGROUND_COLOR_3D : undefined}
             libreLayers={libreLayers}
             setLibreMap={setLibreMap}
             modalMenu={
