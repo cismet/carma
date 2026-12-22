@@ -184,6 +184,21 @@ bool carmaLabFootprintUv( out vec2 footUv ) {
   return true;
 }
 
+// Whether this mesh point lies on MapLibre's ground, whose depth at the same
+// pixel is groundZ.
+bool carmaMapStyleLiesOnGround( float groundZ ) {
+  float fragmentZ = vCarmaMapStyleClip.z / vCarmaMapStyleClip.w;
+  float groundDistance = carmaMapStyleLinearDepth( groundZ );
+  float fragmentDistance = carmaMapStyleLinearDepth( fragmentZ );
+  // LAYER LAB: 2 m and 0.005 along the ray reproduce the shipped
+  // max( 2.0, 0.005 * distance ); vertical mode compares metres straight up
+  if ( carmaLabVertical > 0.5 ) {
+    return abs( carmaLabHeightAboveGround( groundDistance, fragmentDistance ) )
+      <= carmaLabVerticalTolerance( groundDistance, fragmentDistance );
+  }
+  return abs( fragmentDistance - groundDistance ) <= carmaLabTolerance( groundDistance );
+}
+
 bool carmaMapStyleMatchesReceiver( vec2 uv ) {
   if ( carmaMapStyleDepthEnabled < 0.5 ) return true;
   float groundZ = carmaMapStyleUnpackDepth( texture2D( carmaMapStyleDepthTexture, uv ) );
@@ -197,16 +212,7 @@ bool carmaMapStyleMatchesReceiver( vec2 uv ) {
   // but reserve surface-depth matching for labels projected onto meshes.
   return true;
 #else
-  float fragmentZ = vCarmaMapStyleClip.z / vCarmaMapStyleClip.w;
-  float groundDistance = carmaMapStyleLinearDepth( groundZ );
-  float fragmentDistance = carmaMapStyleLinearDepth( fragmentZ );
-  // LAYER LAB: 2 m and 0.005 along the ray reproduce the shipped
-  // max( 2.0, 0.005 * distance ); vertical mode compares metres straight up
-  if ( carmaLabVertical > 0.5 ) {
-    return abs( carmaLabHeightAboveGround( groundDistance, fragmentDistance ) )
-      <= carmaLabVerticalTolerance( groundDistance, fragmentDistance );
-  }
-  return abs( fragmentDistance - groundDistance ) <= carmaLabTolerance( groundDistance );
+  return carmaMapStyleLiesOnGround( groundZ );
 #endif
 }
 
@@ -394,6 +400,33 @@ if ( carmaMapStyleEnabled > 0.5 && vCarmaMapStyleClip.w > 0.0 ) {
           diffuseColor.rgb,
           vec3( carmaLabPhotoLuma ),
           carmaLabFullColourMono * clamp( carmaMapStyleSample.a / 0.05, 0.0, 1.0 )
+        );
+      }
+    }
+    // LAYER LAB: the layer colour comes from the top-down picture, which holds
+    // areas only. Street names, symbols and line layers come from the screen
+    // and go on the ground on top of it, wherever the screen is more opaque
+    // than the picture; an area alone is equally opaque in both.
+    if ( carmaLabFullColour > 0.5 && carmaMapStyleDepthEnabled > 0.5 ) {
+      vec4 carmaLabDrawn = texture2D( carmaMapStyleTexture, carmaMapStyleUv );
+      float carmaLabOnTop = smoothstep(
+        0.1, 0.4, carmaLabDrawn.a - carmaMapStyleSample.a
+      );
+      float carmaLabGroundZ = carmaMapStyleUnpackDepth(
+        texture2D( carmaMapStyleDepthTexture, carmaMapStyleUv )
+      );
+      if (
+        carmaLabOnTop > 0.0 && carmaLabGroundZ > 0.0 &&
+        carmaMapStyleLiesOnGround( carmaLabGroundZ )
+      ) {
+        vec3 carmaLabDrawnColor = carmaMapStyleSRGBToLinear(
+          clamp( carmaLabDrawn.rgb / carmaLabDrawn.a, 0.0, 1.0 )
+        );
+        carmaMapStyleLabelColor = carmaMapStyleSample.a > 0.0
+          ? mix( carmaMapStyleLabelColor, carmaLabDrawnColor, carmaLabOnTop )
+          : carmaLabDrawnColor;
+        carmaMapStyleLabelCoverage = mix(
+          carmaMapStyleLabelCoverage, carmaLabDrawn.a, carmaLabOnTop
         );
       }
     }

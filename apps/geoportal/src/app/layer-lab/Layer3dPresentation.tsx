@@ -66,6 +66,18 @@ const layerIdOf = (layer: { metadata?: unknown }): string | undefined => {
   return typeof id === "string" ? id : undefined;
 };
 
+// catalog layers that paint areas, as one comparable string
+const areaLayerIds = (map: MaplibreMap): string => {
+  const ids = new Set<string>();
+  for (const styleId of map.getLayersOrder()) {
+    const layer = map.getLayer(styleId);
+    if (layer?.type !== "fill" && layer?.type !== "raster") continue;
+    const id = layerIdOf(layer);
+    if (id !== undefined) ids.add(id);
+  }
+  return JSON.stringify([...ids].sort());
+};
+
 const firstWithMode = (
   presentations: Map<string, PolygonPresentation>,
   mode: PolygonMode
@@ -80,15 +92,23 @@ export const Layer3dPresentation = () => {
   const { selectedFeatureId, selectionVersion } = useMapSelection();
   const picturesRef = useRef<ReturnType<typeof createFootprintPicture>[]>([]);
   const [base, setBase] = useState<BaseMode | null>(null);
+  const [areaKey, setAreaKey] = useState("[]");
 
   const presentations = useMemo(() => {
     const result = new Map<string, PolygonPresentation>();
     if (!base) return result;
+    const withAreas = new Set(JSON.parse(areaKey) as string[]);
     for (const layer of layers) {
-      result.set(layer.id, readPolygonPresentation(layer.conf, base));
+      const presentation = readPolygonPresentation(layer.conf, base);
+      // Colour is for areas. Lines and symbols lie on the ground as the map
+      // draws them, with arrows, labels and selection.
+      if (presentation.mode === "colour" && !withAreas.has(layer.id)) {
+        presentation.mode = "ground";
+      }
+      result.set(layer.id, presentation);
     }
     return result;
-  }, [layers, base]);
+  }, [layers, base, areaKey]);
   const presentationsRef = useRef(presentations);
   presentationsRef.current = presentations;
 
@@ -109,6 +129,7 @@ export const Layer3dPresentation = () => {
     const sync = () => {
       const next = getSharedThreeBaseMode(map);
       setBase(next);
+      setAreaKey(areaLayerIds(map));
       const want = next === "mesh";
       if (want && !lease) {
         lease = acquireSharedThreeScene(map, { mapStylePresentation: true });
