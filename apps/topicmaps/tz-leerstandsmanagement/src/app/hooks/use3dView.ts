@@ -46,6 +46,41 @@ export const get3dLayers = (selectedBackground: string): LibreLayer[] =>
     ? [MESH_2024_LAYER]
     : [GRUNDKARTE_HELL_LAYER, LOD2_LAYER];
 
+/** LibreMap names the sources of a vector background "bg-<layer>::<source>" */
+export const isBackgroundSource = (source: string) => source.startsWith("bg-");
+
+/**
+ * Hides the labels and icons of the 2D background, which MapLibre would draw
+ * over the 3D buildings. Returns the cleanup that shows them again.
+ */
+const hideBackgroundLabels = (map: maplibregl.Map) => {
+  const hidden = new Set<string>();
+  const hide = () => {
+    for (const id of map.getLayersOrder()) {
+      const layer = map.getLayer(id);
+      if (
+        layer?.type !== "symbol" ||
+        !isBackgroundSource(layer.source) ||
+        map.getLayoutProperty(id, "visibility") === "none"
+      )
+        continue;
+      map.setLayoutProperty(id, "visibility", "none");
+      hidden.add(id);
+    }
+  };
+  hide();
+  // LibreMap sets a new style for the 3D layers, with the labels visible.
+  // style.load fires within that call, so they are not drawn in between.
+  map.on("style.load", hide);
+
+  return () => {
+    map.off("style.load", hide);
+    for (const id of hidden) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+    }
+  };
+};
+
 /** MapLibre reports exactly 0 until the terrain tile under the center is there */
 const getKnownGround = (map: maplibregl.Map): number | undefined =>
   map.queryTerrainElevation(map.getCenter()) || undefined;
@@ -167,6 +202,11 @@ export const use3dView = (map: maplibregl.Map | null) => {
     if (phase === "2d") return dropTerrain(map);
   }, [map, phase]);
 
+  const is3d = phase !== "2d";
+  useEffect(() => {
+    if (map && is3d) return hideBackgroundLabels(map);
+  }, [map, is3d]);
+
   const toggle3d = useCallback(() => {
     if (!map) return;
     setPhase((current) => {
@@ -176,7 +216,7 @@ export const use3dView = (map: maplibregl.Map | null) => {
   }, [map]);
 
   return {
-    is3d: phase !== "2d",
+    is3d,
     tilting: phase === "entering" || phase === "leaving",
     toggle3d,
   };

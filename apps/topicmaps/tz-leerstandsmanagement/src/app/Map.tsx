@@ -54,7 +54,12 @@ import {
 import { useTapMarker } from "./hooks/useTapMarker";
 import { useClusterPies } from "./hooks/useClusterPies";
 import { useStoredDrafts } from "./hooks/useStoredDrafts";
-import { BACKGROUND_COLOR_3D, get3dLayers, use3dView } from "./hooks/use3dView";
+import {
+  BACKGROUND_COLOR_3D,
+  get3dLayers,
+  isBackgroundSource,
+  use3dView,
+} from "./hooks/use3dView";
 import {
   findFootprint,
   isLod2Hit,
@@ -115,10 +120,6 @@ const GLYPHS_URL = "https://tiles.cismet.de/fonts/{fontstack}/{range}.pbf";
 
 /** the night mode only darkens raster backgrounds, the vector one has its own style */
 const STADTPLAN_NIGHT_LAYERS = "stadtplan_nacht@100";
-
-/** LibreMap names the vector background "bg-<layer>"; its features are no tap targets */
-const isBackgroundHit = (hit: maplibregl.MapGeoJSONFeature) =>
-  hit.source.startsWith("bg-");
 
 /** source layer of the Baudenkmäler points in their vector tiles */
 const BAUDENKMALE_SOURCE_LAYER = "baudenkmale";
@@ -473,7 +474,9 @@ export const Map = ({
     // Baudenkmäler points lie above the buildings; a tap on one means the
     // building (or ground) below it
     const hit = e.hits?.find(
-      (h) => h.sourceLayer !== BAUDENKMALE_SOURCE_LAYER && !isBackgroundHit(h)
+      (h) =>
+        h.sourceLayer !== BAUDENKMALE_SOURCE_LAYER &&
+        !isBackgroundSource(h.source)
     );
     const feature = hit as
       | (maplibregl.MapGeoJSONFeature & InfoboxFeature)
