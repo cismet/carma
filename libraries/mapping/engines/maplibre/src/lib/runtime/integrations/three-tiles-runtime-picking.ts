@@ -343,6 +343,9 @@ export function createThreeTilesPicking(
     );
     highlightMesh = new THREE.Mesh(geometry, highlightMaterial);
     highlightMesh.userData[TILE_HIGHLIGHT_FLAG] = true;
+    // Tile materials can be transparent too, and the overlay writes depth. Drawn
+    // before them it would hide the building it tints, shadows included.
+    highlightMesh.renderOrder = 1;
     highlightMesh.castShadow = false;
     highlightMesh.receiveShadow = false;
     parent.add(highlightMesh);
