@@ -1,6 +1,13 @@
 {
   "recordings": [
     {
+      "name": "add-layer",
+      "file": "geoportal-add-layer-67ff75a2e485.har.gz",
+      "sha256": "67ff75a2e4852aa2b12139e8b1c2ab8c9f5e8048532651cf55ab7705fa1015bb",
+      "bytes": 27172448,
+      "recordedAt": "2026-12-20T16:46:12.932Z"
+    },
+    {
       "name": "default-view-deeplink",
       "file": "geoportal-default-view-deeplink-ea66fa550ce1.har.gz",
       "sha256": "ea66fa550ce1e87aceafda778d9cffe89e21504f40bb4d69623210d83a7a2951",
@@ -13,6 +20,27 @@
       "sha256": "de47aebf8388f5eaab9ff540dac54604e5de163955c16d675e378868fc1071e6",
       "bytes": 11865267,
       "recordedAt": "2026-12-20T16:07:52.695Z"
+    },
+    {
+      "name": "measurement",
+      "file": "geoportal-measurement-d688fc087f8e.har.gz",
+      "sha256": "d688fc087f8e5e3027f9471d7cf6946fd4e036da7eb05ff07e91b0c93c7713ca",
+      "bytes": 9576619,
+      "recordedAt": "2026-12-20T17:10:41.306Z"
+    },
+    {
+      "name": "share-link-source",
+      "file": "geoportal-share-link-source-a249320d84c4.har.gz",
+      "sha256": "a249320d84c41226039a709e10e1559059a6c68388d5676ceaf8f5eecb0a8408",
+      "bytes": 26518202,
+      "recordedAt": "2026-12-20T16:53:15.663Z"
+    },
+    {
+      "name": "share-link-target",
+      "file": "geoportal-share-link-target-35aa7d31cfac.har.gz",
+      "sha256": "35aa7d31cfac9b777cbd37e9361e32d1fa4e76205ec800cb6bd6593023ca88cd",
+      "bytes": 7583078,
+      "recordedAt": "2026-12-20T16:53:13.761Z"
     }
   ]
 }
