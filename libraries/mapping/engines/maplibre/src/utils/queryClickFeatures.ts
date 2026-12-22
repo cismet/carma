@@ -131,3 +131,34 @@ export const queryClickFeatures = (
     ...queryExtrusionsOnFlatGround(map, point, extrusions),
   ].sort((a, b) => rankOf(b) - rankOf(a));
 };
+
+/** How far beside a line a click still takes it, in screen pixels, nearest first. */
+const LINE_REACH_PX = [2, 4, 6, 8];
+
+/**
+ * The nearest line beside a clicked pixel, for clicks that hit nothing. On a
+ * tilted map a distant line, its wide invisible click line included, is only
+ * a few pixels high on screen.
+ */
+export const queryNearbyLines = (
+  map: MaplibreMap,
+  { x, y }: Point,
+  accepts: (hit: MapGeoJSONFeature) => boolean
+): MapGeoJSONFeature[] => {
+  const layers = map
+    .getLayersOrder()
+    .filter((id) => map.getLayer(id)?.type === "line");
+  for (const reach of LINE_REACH_PX) {
+    const hits = map
+      .queryRenderedFeatures(
+        [
+          new maplibregl.Point(x - reach, y - reach),
+          new maplibregl.Point(x + reach, y + reach),
+        ],
+        { layers }
+      )
+      .filter(accepts);
+    if (hits.length > 0) return hits;
+  }
+  return [];
+};

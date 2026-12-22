@@ -67,6 +67,7 @@ import { resolveProvidedClickHits } from "../utils/clickHitProviders";
 import {
   queryClickFeatures,
   queryDrawnFeatures,
+  queryNearbyLines,
 } from "../utils/queryClickFeatures";
 import { isSelectableHit } from "../utils/selectableHits";
 import { zoom256as512, zoom512as256 } from "../utils/zoomUtils";
@@ -1645,7 +1646,11 @@ export const LibreMap = ({
           ? new maplibregl.Point(e.point.x, e.point.y)
           : e.point;
 
-        const filteredHits = hits.filter(isSelectableHit);
+        const directHits = hits.filter(isSelectableHit);
+        const filteredHits =
+          directHits.length > 0 || providedHits
+            ? directHits
+            : queryNearbyLines(mapInstance, e.point, isSelectableHit);
 
         const clusterHit = hits.find((hit) => hit.properties?.cluster === true);
         if (

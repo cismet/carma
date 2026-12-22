@@ -9,7 +9,11 @@ vi.mock("maplibre-gl", () => ({
   },
 }));
 
-import { queryClickFeatures, queryDrawnFeatures } from "./queryClickFeatures";
+import {
+  queryClickFeatures,
+  queryDrawnFeatures,
+  queryNearbyLines,
+} from "./queryClickFeatures";
 
 const click = { x: 100, y: 200 } as Point;
 const MOVED = { x: 100, y: 80 };
@@ -143,5 +147,45 @@ describe("queryDrawnFeatures", () => {
     const { query } = collisionIndex.grid;
     expect(() => queryDrawnFeatures(map, click)).toThrow("query failed");
     expect(collisionIndex.grid.query).toBe(query);
+  });
+});
+
+describe("queryNearbyLines", () => {
+  // lines running straight down the map at these x positions
+  const createLineMap = (lines: Record<string, number>) => {
+    const types: Record<string, string> = { area: "fill" };
+    for (const id of Object.keys(lines)) types[id] = "line";
+    const map = {
+      getLayersOrder: () => Object.keys(types),
+      getLayer: (id: string) => ({ id, type: types[id] }),
+      queryRenderedFeatures: (
+        [from, to]: [Point, Point],
+        { layers }: { layers: string[] }
+      ) =>
+        layers
+          .filter((id) => lines[id] >= from.x && lines[id] <= to.x)
+          .map((id) => hitOf(id, types[id])),
+    };
+    return map as unknown as MaplibreMap;
+  };
+  const near = (
+    lines: Record<string, number>,
+    accepts: (hit: MapGeoJSONFeature) => boolean = () => true
+  ) =>
+    queryNearbyLines(createLineMap(lines), click, accepts).map((hit) => hit.id);
+
+  it("takes the nearest line within reach", () => {
+    expect(near({ far: 107, near: 97 })).toEqual(["near"]);
+  });
+
+  it("finds nothing beyond 8 pixels", () => {
+    expect(near({ line: 109 })).toEqual([]);
+  });
+
+  it("goes past lines that cannot be selected", () => {
+    const accepts = (hit: MapGeoJSONFeature) => hit.id !== "base map road";
+    expect(near({ "base map road": 101, line: 106 }, accepts)).toEqual([
+      "line",
+    ]);
   });
 });
