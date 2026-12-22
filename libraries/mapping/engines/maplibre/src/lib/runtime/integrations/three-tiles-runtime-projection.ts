@@ -5,7 +5,10 @@ import {
   LAB_BUILDING_FRAGMENT_BODY,
   LAB_BUILDING_FRAGMENT_HEADER,
 } from "../../core/shared-three-map-style-shaders";
-import { labBuildingShaderUniforms } from "./shared-three-map-style-material";
+import {
+  getGazetteerArea,
+  labBuildingShaderUniforms,
+} from "./shared-three-map-style-material";
 import {
   CUTOUT_FRAGMENT_GLSL,
   CUTOUT_FRAGMENT_PARS_GLSL,
@@ -78,6 +81,12 @@ export function createThreeTilesProjection(
           runtimeState.cutoutUniforms,
           runtimeState.depthToleranceUniforms
         );
+        if (runtimeState.map) {
+          Object.assign(
+            shader.uniforms,
+            getGazetteerArea(runtimeState.map).uniforms
+          );
+        }
         if (labBuilding) Object.assign(shader.uniforms, labBuildingShaderUniforms());
         shader.vertexShader = shader.vertexShader
           .replace(
@@ -110,6 +119,10 @@ uniform vec3 uProjPos;
 uniform float uProjHeading;
 uniform mat4 uProjMatrix;
 uniform sampler2D tProj;
+uniform sampler2D gazetteerAreaTexture;
+uniform float gazetteerAreaEnabled;
+uniform float gazetteerAreaPixelRatio;
+uniform mat4 sceneToGazetteerArea;
 uniform vec3 uShadowUniformColor;
 uniform float uShadowUniformColorMix;
 uniform float uShadowTextureSaturation;
@@ -160,6 +173,25 @@ if (uProjKind > 0.5 && uProjOpacity > 0.001) {
     }
   }
   gl_FragColor.rgb = mix(gl_FragColor.rgb, projColor, uProjOpacity * mask);
+}
+// Composite in display colours, after surface shading and catalog colours.
+// The mask has a transparent border, so clamped samples outside stay dark.
+if (gazetteerAreaEnabled > 0.5) {
+  vec2 uv = (sceneToGazetteerArea * vec4(vProjWorld, 1.0)).xy;
+  float inside = texture2D(gazetteerAreaTexture, uv).a;
+  vec2 dx = 1.5 * gazetteerAreaPixelRatio * dFdx(uv);
+  vec2 dy = 1.5 * gazetteerAreaPixelRatio * dFdy(uv);
+  float edge = max(
+    abs(texture2D(gazetteerAreaTexture, uv + dx).a - texture2D(gazetteerAreaTexture, uv - dx).a),
+    abs(texture2D(gazetteerAreaTexture, uv + dy).a - texture2D(gazetteerAreaTexture, uv - dy).a)
+  );
+  // Sun samples are linear HDR. Compensate for the final AgX display
+  // transform to approximate the same 35% dimming and #3388ff outline.
+  const bool hdr = ${shader.outputColorSpace === THREE.LinearSRGBColorSpace};
+  float outside = hdr ? 0.20 : 0.65;
+  vec3 outline = hdr ? vec3(0.0, 0.12, 1.3) : vec3(0.2, 0.533333, 1.0);
+  gl_FragColor.rgb *= mix(outside, 1.0, inside);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, outline, edge);
 }`
           );
       };

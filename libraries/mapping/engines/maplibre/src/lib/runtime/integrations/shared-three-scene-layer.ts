@@ -18,7 +18,10 @@ import type {
 } from "../../core/shared-three-scene-types";
 import { createSharedThreeSceneAccumulation } from "./shared-three-scene-accumulation";
 import { createSharedThreeMapStyleProjection } from "./shared-three-map-style-projection";
-import { updateLabFootprintMatrix } from "./shared-three-map-style-material";
+import {
+  gazetteerAreaRevision,
+  updateLabFootprintMatrix,
+} from "./shared-three-map-style-material";
 import {
   configureSharedRenderCamera,
   syncSharedCanvasViewport,
@@ -371,6 +374,7 @@ export const buildSharedThreeSceneLayer = (
       }
       // LAYER LAB: the top-down picture is mercator; the globe mount is not
       updateLabFootprintMatrix(
+        map,
         options.defaultProjectionData.projectionTransition > 0
           ? null
           : localFromScene
@@ -482,6 +486,7 @@ export const buildSharedThreeSceneLayer = (
               .map((runtime) => [runtime.root, runtime.renderOverlay!])
           ),
           presentationRevision: [
+            ...gazetteerAreaRevision(map),
             ...runtimeUpdateOrder
               .filter(
                 (runtime) =>

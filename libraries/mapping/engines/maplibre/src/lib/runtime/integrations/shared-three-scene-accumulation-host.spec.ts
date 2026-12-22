@@ -3,9 +3,37 @@ import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSharedSceneAccumulator } from "@carma-mapping/engines/three/primitives/rendering";
 import { synthesizeLodCamera } from "@carma-mapping/engines/threejs";
+import { getGazetteerArea } from "./shared-three-map-style-material";
 import { getMapLoadingProgress } from "./map-loading-progress";
 
 describe("progressive strategy host", () => {
+  it("refreshes cached sun frames when an area is selected or cleared", () => {
+    const host = createProgressiveHost();
+    Object.assign(host.map, { getPixelRatio: () => 2 });
+    const mask = getGazetteerArea(host.map as never);
+    const revisions: (string | undefined)[] = [];
+    host.controller.renderProgressive = vi.fn((_camera, frame) => {
+      revisions.push(frame.presentationRevision);
+      return { progress: 1, settled: true, needsRepaint: false };
+    });
+    try {
+      host.render();
+      mask.publish({ width: 8, height: 8 } as HTMLCanvasElement, [0, 0, 1, 1]);
+      host.render();
+      host.render();
+      mask.clear();
+      host.render();
+      expect(revisions).toEqual([
+        "",
+        expect.stringContaining("gazetteer:"),
+        revisions[1],
+        "",
+      ]);
+    } finally {
+      host.layer.dispose();
+    }
+  });
+
   it("passes runtime presentation changes without changing the camera or shadow epoch", () => {
     const host = createProgressiveHost();
     let revision = 0;

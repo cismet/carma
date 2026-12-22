@@ -1,3 +1,4 @@
+import type { Map as MaplibreMap } from "maplibre-gl";
 import * as THREE from "three";
 import type {
   MapStyleProjectionUniforms,
@@ -138,6 +139,43 @@ const createLabPictureSlot = ({
   };
 };
 
+// Keep each map's search result separate, even when several share a page.
+// Compiled materials keep these uniform objects across selection changes.
+const createGazetteerArea = () => {
+  const uniforms = {
+    gazetteerAreaTexture: { value: null as THREE.Texture | null },
+    gazetteerAreaEnabled: { value: 0 },
+    gazetteerAreaPixelRatio: { value: 1 },
+    sceneToGazetteerArea: { value: new THREE.Matrix4() },
+  };
+  const slot = createLabPictureSlot({
+    texture: uniforms.gazetteerAreaTexture,
+    enabled: uniforms.gazetteerAreaEnabled,
+    sceneToPicture: uniforms.sceneToGazetteerArea,
+  });
+  return { uniforms, ...slot };
+};
+
+const gazetteerAreas = new WeakMap<
+  MaplibreMap,
+  ReturnType<typeof createGazetteerArea>
+>();
+
+export const getGazetteerArea = (map: MaplibreMap) => {
+  let area = gazetteerAreas.get(map);
+  if (!area) {
+    area = createGazetteerArea();
+    gazetteerAreas.set(map, area);
+  }
+  return area;
+};
+
+// Include the mask in cached sun frames even if the camera never moves.
+export const gazetteerAreaRevision = (map: MaplibreMap): string[] => {
+  const texture = gazetteerAreas.get(map)?.uniforms.gazetteerAreaTexture.value;
+  return texture ? [`gazetteer:${texture.id}:${texture.version}`] : [];
+};
+
 const labFootSlot = createLabPictureSlot({
   texture: LAB_DRAPE_UNIFORMS.footTexture,
   enabled: LAB_DRAPE_UNIFORMS.footEnabled,
@@ -201,11 +239,19 @@ const labGlassSlot = createLabPictureSlot({
  * picture switches the pictures off.
  */
 export const updateLabFootprintMatrix = (
+  map: MaplibreMap,
   localFromScene: THREE.Matrix4 | null
 ): void => {
   labFootSlot.update(localFromScene);
   labFootFarSlot.update(localFromScene);
   labGlassSlot.update(localFromScene);
+  const area = gazetteerAreas.get(map);
+  if (area) {
+    area.update(localFromScene);
+    if (area.uniforms.gazetteerAreaEnabled.value) {
+      area.uniforms.gazetteerAreaPixelRatio.value = map.getPixelRatio();
+    }
+  }
 };
 
 /**
