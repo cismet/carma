@@ -10,8 +10,7 @@ import {
   acquireSharedThreeScene,
   registerClickHitProvider,
   registerGazetteerMarkerRenderer,
-  getSharedThreeSceneLayerRuntimes,
-  getSharedThreeSurfaceRuntimes,
+  getSharedThreeBaseMode,
 } from "@carma-mapping/engines/maplibre";
 
 import { useCatalogDataOptional } from "@carma-mapping/layers";
@@ -67,24 +66,6 @@ const layerIdOf = (layer: { metadata?: unknown }): string | undefined => {
   return typeof id === "string" ? id : undefined;
 };
 
-/** mesh while a tileset provides the ground, LoD2 while buildings stand on the map */
-const baseModeOf = (map: MaplibreMap): BaseMode | null => {
-  if (
-    (getSharedThreeSceneLayerRuntimes(map) ?? []).some(
-      (runtime) => runtime.providesTerrain === true
-    )
-  ) {
-    return "mesh";
-  }
-  return getSharedThreeSurfaceRuntimes(map).some(
-    (runtime) =>
-      runtime.providesTerrain !== true &&
-      typeof runtime.getActiveTileVolumes === "function"
-  )
-    ? "lod2"
-    : null;
-};
-
 const firstWithMode = (
   presentations: Map<string, PolygonPresentation>,
   mode: PolygonMode
@@ -126,7 +107,7 @@ export const Layer3dPresentation = () => {
     if (!map) return;
     let lease: ReturnType<typeof acquireSharedThreeScene> | null = null;
     const sync = () => {
-      const next = baseModeOf(map);
+      const next = getSharedThreeBaseMode(map);
       setBase(next);
       const want = next === "mesh";
       if (want && !lease) {

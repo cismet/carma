@@ -370,6 +370,7 @@ export {
   getSharedThreeSceneLayerRuntimes,
 } from "./lib/runtime/integrations/shared-three-scene-registry";
 export {
+  getSharedThreeBaseMode,
   getSharedThreeSurfaceRuntimes,
   isSharedThreeSurfaceLoading,
   pickSharedThreeSurfaceAltitude,

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { BoxGeometry, Group, Mesh, Vector3 } from "three";
 
 import type { SharedThreeSceneRuntime } from "../../core/shared-three-scene-types";
-import { pickTopSurfaceAltitude } from "./shared-three-surface-height";
+import {
+  pickTopSurfaceAltitude,
+  surfaceBaseMode,
+} from "./shared-three-surface-height";
 
 const METERS_PER_DEGREE = 111_320;
 
@@ -37,6 +40,23 @@ const buildingRuntime = (
     update: () => undefined,
   };
 };
+
+describe("surfaceBaseMode", () => {
+  const lod2 = { ...buildingRuntime(0, 10, 20), getEcefFrame: () => null };
+  const dem = { ...buildingRuntime(0, 10, 1), providesTerrain: true };
+
+  it("ignores the shadow simulation terrain in LoD2 and without tiles", () => {
+    expect(surfaceBaseMode([lod2])).toBe("lod2");
+    expect(surfaceBaseMode([dem, lod2])).toBe("lod2");
+    expect(surfaceBaseMode([dem])).toBeNull();
+  });
+
+  it("recognises terrain-providing tiles even alongside buildings", () => {
+    expect(surfaceBaseMode([lod2, { ...lod2, providesTerrain: true }])).toBe(
+      "mesh"
+    );
+  });
+});
 
 describe("pickTopSurfaceAltitude", () => {
   it("returns the roof of a building under the point", () => {

@@ -51,6 +51,23 @@ export const getSharedThreeSurfaceRuntimes = (
     (runtime) => isSurfaceRuntime(runtime) && isVisibleRoot(runtime.root)
   );
 
+// A shadow simulation can add a raster DEM that also supplies terrain and
+// tile volumes. Only 3D Tiles have a tileset frame, even before tiles load.
+export const surfaceBaseMode = (
+  surfaces: readonly SharedThreeSceneRuntime[]
+): "mesh" | "lod2" | null => {
+  let buildings = false;
+  for (const surface of surfaces) {
+    if (!surface.getEcefFrame) continue;
+    if (surface.providesTerrain) return "mesh";
+    buildings = true;
+  }
+  return buildings ? "lod2" : null;
+};
+
+export const getSharedThreeBaseMode = (map: MaplibreMap) =>
+  surfaceBaseMode(getSharedThreeSurfaceRuntimes(map));
+
 /** Whether any drawn 3D surface still has tiles to load for the current view. */
 export const isSharedThreeSurfaceLoading = (map: MaplibreMap): boolean =>
   getSharedThreeSurfaceRuntimes(map).some(
