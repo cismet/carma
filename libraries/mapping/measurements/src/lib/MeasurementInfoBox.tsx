@@ -38,6 +38,8 @@ const MEASUREMENT_HELP_TEXT: Record<Exclude<DrawMode, "none">, string[]> = {
   ],
 };
 
+const NO_MEASUREMENTS_TEXT = "Aktuell sind keine Messungen vorhanden.";
+
 export interface MeasurementInfoBoxProps {
   /** Padding (in pixels) used when zooming to a single measurement via the
    *  zoom button. Forwarded to `utils.zoomToFeature`. Defaults to `[0, 0]`. */
@@ -120,6 +122,10 @@ export const MeasurementInfoBox = ({
     if (!helpLines) {
       return null;
     }
+    const hasNoMeasurements = features.length === 0;
+    // the select help asks for a click on a measurement, there is none yet
+    const shownHelpLines =
+      hasNoMeasurements && mode === "select" ? [] : helpLines;
     return (
       <ResponsiveInfoBox
         pixelwidth={350}
@@ -140,7 +146,12 @@ export const MeasurementInfoBox = ({
                 lineHeight: "normal",
               }}
             >
-              {helpLines.map((line) => (
+              {hasNoMeasurements && (
+                <p data-test-id="empty-measurement-info">
+                  {NO_MEASUREMENTS_TEXT}
+                </p>
+              )}
+              {shownHelpLines.map((line) => (
                 <p key={line}>{line}</p>
               ))}
             </div>
