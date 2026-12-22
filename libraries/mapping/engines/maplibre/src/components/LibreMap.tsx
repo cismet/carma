@@ -64,6 +64,7 @@ import {
 import type { FeatureIdentifier } from "../lib/selectionTypes";
 import { isClickClaimed } from "../utils/clickClaims";
 import { resolveProvidedClickHits } from "../utils/clickHitProviders";
+import { queryClickFeatures } from "../utils/queryClickFeatures";
 import { isSelectableHit } from "../utils/selectableHits";
 import { zoom256as512, zoom512as256 } from "../utils/zoomUtils";
 import { LibreMapSelectionContent } from "./LibreMapSelectionContent";
@@ -478,72 +479,6 @@ const unhighlightAll3d = (map: maplibregl.Map) => {
   get3dLayers(map).forEach((l) => l.unhighlight());
   getTiles3dPickTargets(map).forEach((l) => l.unhighlight());
 };
-
-/**
- * Query rendered features with a terrain workaround.
- * When terrain is active, MapLibre's queryRenderedFeatures fails for fill-extrusion
- * layers because internal matrices are terrain-biased. This helper temporarily
- * suppresses terrain state, re-projects the click point, queries, then restores.
- */
-function queryFeaturesWithTerrainFix(
-  map: maplibregl.Map,
-  clickPoint: maplibregl.Point
-): maplibregl.MapGeoJSONFeature[] {
-  const mapTerrain = (map as any).terrain;
-  if (!mapTerrain) {
-    return map.queryRenderedFeatures(clickPoint);
-  }
-
-  const transform = (map as any).transform;
-  type TerrainRef = { terrain: unknown };
-
-  // Step 1: Get terrain-aware lnglat BEFORE suppression
-  const clickLngLat = map.unproject(clickPoint);
-
-  // Step 2: Suppress terrain state
-  const savedElevation: number = transform._helper._elevation;
-  const savedScreenPointToMerc = transform.screenPointToMercatorCoordinate;
-  const savedTileManagers: TerrainRef[] = [];
-
-  try {
-    transform._helper._elevation = 0;
-    transform._calcMatrices();
-
-    (map as any).terrain = null;
-
-    const style = (map as any).style;
-    if (style?.tileManagers) {
-      for (const id in style.tileManagers) {
-        const tm = style.tileManagers[id];
-        if (tm.terrain) {
-          savedTileManagers.push(tm);
-          tm.terrain = null;
-        }
-      }
-    }
-
-    transform.screenPointToMercatorCoordinate = function (
-      p: unknown,
-      _terrain?: unknown
-    ) {
-      return this.screenPointToMercatorCoordinateAtZ(p);
-    };
-
-    // Step 3: Re-project and query
-    const projected = map.project(clickLngLat);
-    const queryPoint = new maplibregl.Point(projected.x, projected.y);
-    return map.queryRenderedFeatures(queryPoint);
-  } finally {
-    // Restore all terrain state
-    transform.screenPointToMercatorCoordinate = savedScreenPointToMerc;
-    (map as any).terrain = mapTerrain;
-    for (const tm of savedTileManagers) {
-      tm.terrain = mapTerrain;
-    }
-    transform._helper._elevation = savedElevation;
-    transform._calcMatrices();
-  }
-}
 
 /**
  * Calls back once the current style is on screen: the map idles, or its
@@ -1701,11 +1636,8 @@ export const LibreMap = ({
         unhighlightAll3d(mapInstance);
         picked3dRef.current = null;
 
-        // Query with terrain fix (suppresses terrain state so fill-extrusion features
-        // are returned correctly, then restores)
         const hasTerrain = !!(mapInstance as any).terrain;
-        const hits =
-          providedHits ?? queryFeaturesWithTerrainFix(mapInstance, e.point);
+        const hits = providedHits ?? queryClickFeatures(mapInstance, e.point);
         const queryPoint = hasTerrain
           ? new maplibregl.Point(e.point.x, e.point.y)
           : e.point;
