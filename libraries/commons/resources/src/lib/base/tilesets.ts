@@ -1,6 +1,4 @@
-import type { TilesetConfig } from "@carma-mapping/engines/cesium/core";
-
-export type { TilesetConfig };
+import type { MetricVector3 } from "@carma-units";
 
 export const TilesetType = {
   MESH: "mesh",
@@ -19,6 +17,16 @@ export const ContentType = {
   TREES: "trees",
 } as const;
 export type ContentType = (typeof ContentType)[keyof typeof ContentType];
+
+export type TilesetConfig = {
+  url: string;
+  key: string;
+  type: TilesetType;
+  contentTypes?: ContentType[];
+  translation?: MetricVector3;
+  idProperty?: string;
+  disableSelection?: boolean;
+};
 
 /** Linear-RGB display correction, applied before current scene lighting. */
 export type TextureColorCorrection = {

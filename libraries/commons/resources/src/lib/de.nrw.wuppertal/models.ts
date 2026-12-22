@@ -1,4 +1,14 @@
-import type { ModelConfig } from "@carma-mapping/engines/cesium/core";
+import type { FeatureInfoProperties } from "@carma-mapping/utils";
+
+type ModelConfig = {
+  /** degrees, altitude in meters */
+  position: { longitude: number; latitude: number; altitude: number };
+  /** degrees */
+  orientation?: { heading?: number; pitch?: number; roll?: number };
+  model: { uri: string; scale?: number; show?: boolean };
+  name?: string;
+  properties: FeatureInfoProperties;
+};
 
 export const BRUECKENENTWURF_GLB: ModelConfig = {
   position: {

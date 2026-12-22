@@ -280,7 +280,6 @@
         "libraries/geo/proj/**/*",
         "libraries/geo/utils/**/*",
         "libraries/mapping/annotations/builtin-tools/**/*",
-        "libraries/mapping/annotations/cesium/**/*",
         "libraries/mapping/annotations/core/**/*",
         "libraries/mapping/annotations/maplibre/**/*",
         "libraries/mapping/annotations/runtime/**/*",
@@ -288,21 +287,13 @@
         "libraries/mapping/components/**/*",
         "libraries/mapping/contexts/**/*",
         "libraries/mapping/core/**/*",
-        "libraries/mapping/engines/cesium/api/**/*",
-        "libraries/mapping/engines/cesium/core/**/*",
-        "libraries/mapping/engines/cesium/react/interactions/**/*",
-        "libraries/mapping/engines/cesium/react/primitives/**/*",
-        "libraries/mapping/engines/cesium/react/runtime/**/*",
-        "libraries/mapping/engines/cesium/react/visibility/**/*",
         "libraries/mapping/engines/leaflet/**/*",
         "libraries/mapping/engines/maplibre/**/*",
         "libraries/mapping/engines/maplibre-gl/utils/**/*",
         "libraries/mapping/engines/three/primitives/**/*",
         "libraries/mapping/engines/threejs/**/*",
-        "libraries/mapping/engines-interop/leaflet-cesium/**/*",
         "libraries/mapping/engines-interop/navigation-controls/**/*",
         "libraries/mapping/engines-interop/view-state/**/*",
-        "libraries/mapping/gizmo/cesium/**/*",
         "libraries/mapping/gizmo/core/**/*",
         "libraries/mapping/lightbox/**/*",
         "libraries/mapping/map-controls-layout/**/*",
@@ -319,10 +310,7 @@
         "libraries/providers/syncing/**/*",
         "libraries/units/**/*",
         "playgrounds/alkis-renderer-playground/**/*",
-        "playgrounds/annotations/**/*",
         "playgrounds/catalog-filter-playground/**/*",
-        "playgrounds/cesium/**/*",
-        "playgrounds/cesium-reference/**/*",
         "playgrounds/cismap/**/*",
         "playgrounds/corona-praeventation/**/*",
         "playgrounds/docviewer/**/*",
@@ -397,15 +385,11 @@
         "libraries/mapping/components/**/*",
         "libraries/mapping/contexts/**/*",
         "libraries/mapping/core/**/*",
-        "libraries/mapping/engines/cesium/api/**/*",
-        "libraries/mapping/engines/cesium/core/**/*",
-        "libraries/mapping/engines/cesium/react/runtime/**/*",
         "libraries/mapping/engines/leaflet/**/*",
         "libraries/mapping/engines/maplibre/**/*",
         "libraries/mapping/engines/maplibre-gl/utils/**/*",
         "libraries/mapping/engines/three/primitives/**/*",
         "libraries/mapping/engines/threejs/**/*",
-        "libraries/mapping/engines-interop/leaflet-cesium/**/*",
         "libraries/mapping/engines-interop/navigation-controls/**/*",
         "libraries/mapping/engines-interop/view-state/**/*",
         "libraries/mapping/layers/**/*",
@@ -418,9 +402,6 @@
         "libraries/providers/hash-state/**/*",
         "libraries/providers/label-overlay/**/*",
         "libraries/providers/syncing/**/*",
-        "playgrounds/annotations/**/*",
-        "playgrounds/cesium/**/*",
-        "playgrounds/cesium-reference/**/*",
         "playgrounds/cismap/**/*",
         "playgrounds/feature-info-playground/**/*",
         "playgrounds/fuzzy-search-playground/**/*",
@@ -459,19 +440,6 @@
       "include": [
         "libraries/mapping/map-controls-layout/**/*",
         "playgrounds/map-control-playground/**/*"
-      ]
-    },
-    {
-      "plugin": "@nx/storybook/plugin",
-      "options": {
-        "buildStorybookTargetName": "build",
-        "serveStorybookTargetName": "storybook",
-        "staticStorybookTargetName": "static-storybook",
-        "testStorybookTargetName": "test-storybook"
-      },
-      "include": [
-        "playgrounds/pointcloud-stories/**/*",
-        "playgrounds/stories/**/*"
       ]
     }
   ]

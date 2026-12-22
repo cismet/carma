@@ -6,7 +6,7 @@ const fs = require("fs");
  * Factory to create ESLint rules that restrict imports to specific paths.
  *
  * @param {Object} config - Rule configuration
- * @param {string} config.packageName - Package to restrict (e.g., 'proj4', 'cesium')
+ * @param {string} config.packageName - Package to restrict (e.g., 'proj4', 'leaflet')
  * @param {string[]} [config.allowedPaths] - Glob patterns for allowed file paths (rule doesn't apply here)
  * @param {string[]} [config.includePaths] - Glob patterns for included file paths (rule ONLY applies here)
  * @param {string} [config.wrapperPackage] - Single wrapper package name (e.g., '@carma/geo/proj')
@@ -102,7 +102,7 @@ module.exports = function createRestrictedImportRule(config) {
           return false;
         }
 
-        // Match exact package name OR subpaths (e.g., 'cesium' or 'cesium/Source/...')
+        // Match exact package name OR subpaths (e.g., 'three' or 'three/addons/...')
         return (
           importPath === packageName || importPath.startsWith(`${packageName}/`)
         );

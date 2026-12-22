@@ -55,12 +55,6 @@
       "@carma-mapping/annotations/builtin-tools/annotation-mode-text": [
         "libraries/mapping/annotations/builtin-tools/src/lib/annotation-mode-text.ts"
       ],
-      "@carma-appframeworks/portals/cesium": [
-        "libraries/appframeworks/portals/src/cesium.ts"
-      ],
-      "@carma-mapping/engines-interop/view-state/cesium": [
-        "libraries/mapping/engines-interop/view-state/src/cesium.ts"
-      ],
       "@carma-mapping/print-core/ui": [
         "libraries/mapping/print-core/src/lib/ui/index.ts"
       ],
@@ -82,7 +76,6 @@
       "@carma-collab/wuppertal/*": ["libraries/collaboration/carma-wuppertal-collab/src/*/index.ts"],
       "@carma-cage/*": ["cage/cage-submodule/src/*/index.ts"],
       // legacy aliases to carma-commons/math, to be removed after collaboration code is migrated to use carma-commons/math instead of carma/math
-      "@carma-cesium": ["libraries/mapping/engines/cesium/api/src/index.ts"], // curated low level API for Cesium replacing direct imports from cesium
      }
   }
 }
