@@ -13,6 +13,7 @@ const useAppSearchParamsMock = vi.hoisted(() => vi.fn());
 const shadowHashMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@carma-mapping/addons", () => ({
+  ADDON_MAP_VIEW: { FLAT: "2d", THREE_D: "3d" },
   RELAY_PARAM: "relay",
   normalizeAddonEntries: (entries: unknown[]) => entries,
   resolveAddonEntries: (entries: unknown[]) => entries,
