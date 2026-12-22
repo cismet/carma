@@ -6,7 +6,19 @@ type WebServer = {
   url: string;
   reuseExistingServer: boolean;
   timeout: number;
+  gracefulShutdown?: { signal: "SIGINT" | "SIGTERM"; timeout: number };
 };
+
+/**
+ * How a local run ends the dev server.
+ *
+ * Playwright's default is a `SIGKILL` to the process group of the command.
+ * Since Nx 24 `nx serve` runs Vite in a process group of its own, so that kill
+ * ends nx but not Vite: Vite stays on the port, and the next run stops with
+ * "http://localhost:<port> is already used". A `SIGTERM` first lets nx end its
+ * task; the `SIGKILL` follows only if nx has not left within the timeout.
+ */
+const DEV_SERVER_SHUTDOWN = { signal: "SIGTERM", timeout: 10_000 } as const;
 
 const findWorkspaceRoot = (from: string): string => {
   let dir = resolve(from);
@@ -29,11 +41,16 @@ const findWorkspaceRoot = (from: string): string => {
  * same port. The dev server never bundles, so production-only failures (chunk
  * order, minification) only show up this way. `E2E_BASE_URL` passes the
  * absolute `--base` of the build so the server can map it back to "/".
+ *
+ * Outside CI the dev server is ended with `DEV_SERVER_SHUTDOWN`. In CI the
+ * runner ends with the job, so nothing changes there.
  */
 export const appWebServer = (devServer: WebServer): WebServer => {
   const distDir = process.env["E2E_DIST_DIR"];
   if (!distDir) {
-    return devServer;
+    return process.env["CI"]
+      ? devServer
+      : { gracefulShutdown: DEV_SERVER_SHUTDOWN, ...devServer };
   }
   const port = new URL(devServer.url).port;
   const root = findWorkspaceRoot(process.cwd());
