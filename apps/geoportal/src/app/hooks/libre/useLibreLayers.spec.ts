@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   // the base maps draw one marker layer each, to see their order
   baseMarkers: false,
   dispatched: [] as unknown[],
+  meshGround: undefined as string | undefined,
+  groundAskedFor: [] as unknown[],
 }));
 
 const category3d = {
@@ -41,6 +43,12 @@ vi.mock("react-redux", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-redux")>()),
   useSelector: (select: () => unknown) => select(),
   useDispatch: () => (action: unknown) => state.dispatched.push(action),
+}));
+vi.mock("./useMeshGroundStyle", () => ({
+  useMeshGroundStyle: (styles: unknown) => {
+    state.groundAskedFor.push(styles);
+    return state.meshGround;
+  },
 }));
 vi.mock("react-router-dom", () => ({
   useLocation: () => ({ pathname: state.pathname, search: state.search }),
@@ -196,6 +204,36 @@ describe("useLibreLayers with conditional layers", () => {
     state.hold2dBase = false;
     state.baseMarkers = false;
     state.dispatched = [];
+    state.meshGround = undefined;
+    state.groundAskedFor = [];
+  });
+
+  it("draws the ground the mesh names beneath it, with the mesh's opacity", () => {
+    state.libre3d = true;
+    state.selected3d = { background: 2 };
+    state.background3dMainOpacity = 0.5;
+    state.meshGround = "ground-c";
+    const { result } = renderHook(() => useLibreLayers());
+
+    expect(state.groundAskedFor.at(-1)).toEqual(["models-c"]);
+    expect(result.current).toEqual([
+      expect.objectContaining({
+        name: "bg3d-ground",
+        style: "ground-c",
+        opacity: 0.5,
+      }),
+      expect.objectContaining({ style: "models-c", opacity: 0.5 }),
+    ]);
+
+    state.backgroundVisible = false;
+    expect(renderHook(() => useLibreLayers()).result.current).toEqual([]);
+  });
+
+  it("asks for no ground where the 3D option has a base map", () => {
+    state.libre3d = true;
+    renderHook(() => useLibreLayers());
+
+    expect(state.groundAskedFor.at(-1)).toBeUndefined();
   });
 
   it("hides the 3D models with the background", () => {

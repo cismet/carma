@@ -9,7 +9,10 @@ import {
   useMeasurement3dRuntimeServices,
 } from "@carma-mapping/addons";
 import type { LibreLayer } from "@carma-mapping/core";
-import { markBakedLightingStyle } from "@carma-mapping/engines/maplibre";
+import {
+  markBakedLightingStyle,
+  markMeshGroundStyle,
+} from "@carma-mapping/engines/maplibre";
 
 import { geoportalBackgroundToLibreLayers } from "../../components/GeoportalMap/geoportalBackgroundToLibreLayers";
 import {
@@ -38,6 +41,7 @@ import {
 } from "../../store/slices/ui";
 import { handover2dBaseId, handoverCoverLayer } from "./libre3dBaseHandover";
 import { resolveBackground3dOpacity } from "./useBackground3dOpacity";
+import { useMeshGroundStyle } from "./useMeshGroundStyle";
 
 export const useLibreLayers = (): LibreLayer[] => {
   const dispatch = useDispatch();
@@ -72,6 +76,24 @@ export const useLibreLayers = (): LibreLayer[] => {
     );
   }, [geoportalLayers, pathname, search]);
 
+  // while leaving, the 3D styles and their base map stay so the camera stays
+  // free until it is flat
+  const category3d =
+    (libre3d || libre3dTransition) && backgroundLayer
+      ? findBackgroundCategory(backgroundLayer.id)
+      : undefined;
+  const option3d = getLibre3dOption(
+    category3d,
+    selected3dByCategory[backgroundLayer.id]
+  );
+  const styles3d =
+    (shadowState?.enabled === true && option3d?.shadowStyles) ||
+    option3d?.styles;
+  // an option with a base map of its own has its ground already
+  const meshGroundStyle = useMeshGroundStyle(
+    option3d?.base ? undefined : styles3d
+  );
+
   const computedLibreLayers = useMemo(() => {
     // the mesh decisions look at what is drawn, so a layer its condition keeps
     // off the map neither holds the base map nor takes it away
@@ -80,19 +102,6 @@ export const useLibreLayers = (): LibreLayer[] => {
     );
     const standaloneMeshOnly =
       userLayers.length > 0 && userLayers.every(layerIsStandaloneMesh);
-    // while leaving, the 3D styles and their base map stay so the camera
-    // stays free until it is flat
-    const category3d =
-      (libre3d || libre3dTransition) && backgroundLayer
-        ? findBackgroundCategory(backgroundLayer.id)
-        : undefined;
-    const option3d = getLibre3dOption(
-      category3d,
-      selected3dByCategory[backgroundLayer.id]
-    );
-    const styles3d =
-      (shadowState?.enabled === true && option3d?.shadowStyles) ||
-      option3d?.styles;
     const opacity3d = option3d
       ? resolveBackground3dOpacity(
           option3d,
@@ -134,8 +143,24 @@ export const useLibreLayers = (): LibreLayer[] => {
       : libre3d
       ? [...toLibre(base3d), handoverCoverLayer, ...base2dInHandover()]
       : [...base2dInHandover(), handoverCoverLayer, ...toLibre(base3d)];
+    const modelOpacity = (opacity3d?.opacity ?? 1) * main3d;
     const background: LibreLayer[] = [
       ...baseMaps,
+      ...(backgroundLayer.visible && meshGroundStyle
+        ? [
+            {
+              type: "vector",
+              name: "bg3d-ground",
+              carmaLayerId: backgroundLayer.id,
+              style: meshGroundStyle,
+              // the first layer of the background, so the meshes read their
+              // opacity here
+              opacity: modelOpacity,
+              userStyleTransform: markMeshGroundStyle,
+              userStyleTransformKey: "mesh-ground-v1",
+            } satisfies LibreLayer,
+          ]
+        : []),
       // the background's eye hides its models with the base map
       ...(backgroundLayer.visible ? styles3d ?? [] : []).map(
         (style, index): LibreLayer => ({
@@ -144,7 +169,7 @@ export const useLibreLayers = (): LibreLayer[] => {
           carmaLayerId: backgroundLayer.id,
           style,
           // a style's tileset reads its opacity from here, see LibreMap
-          opacity: (opacity3d?.opacity ?? 1) * main3d,
+          opacity: modelOpacity,
           // read once when the tileset is built, so it must not follow the
           // shadow state: the runtime switches to clay by itself
           ...(option3d?.bakedLighting && {
@@ -166,9 +191,10 @@ export const useLibreLayers = (): LibreLayer[] => {
   }, [
     backgroundLayer,
     libre3d,
-    libre3dTransition,
     hold2dBase,
-    selected3dByCategory,
+    option3d,
+    styles3d,
+    meshGroundStyle,
     background3dOpacityByCategory,
     background3dMainOpacity,
     namedLayers,
