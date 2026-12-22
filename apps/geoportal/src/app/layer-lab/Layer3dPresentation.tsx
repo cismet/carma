@@ -8,12 +8,14 @@ import { useLibreContext, useMapSelection } from "@carma-mapping/contexts";
 import {
   acquireSharedThreeScene,
   registerClickHitProvider,
+  registerGazetteerMarkerRenderer,
   getSharedThreeSceneLayerRuntimes,
   getSharedThreeSurfaceRuntimes,
 } from "@carma-mapping/engines/maplibre";
 
 import { useCatalogDataOptional } from "@carma-mapping/layers";
 import { createPointPins, DEFAULT_PIN_SETTINGS } from "./pointPins";
+import { renderGazetteerDrop } from "./gazetteerDrop";
 import type { PinHit } from "./pointPicking";
 import { polygonTargets } from "./polygonSelection";
 import { getLayers } from "../store/slices/mapping";
@@ -204,6 +206,13 @@ export const Layer3dPresentation = () => {
       }
       return nearest ? [nearest.feature] : null;
     });
+  }, [map, base]);
+
+  useEffect(() => {
+    if (!map || !base) return;
+    return registerGazetteerMarkerRenderer(map, (marker, glyph) =>
+      renderGazetteerDrop(map, marker, glyph)
+    );
   }, [map, base]);
 
   const pointKey = JSON.stringify(pointGroups);

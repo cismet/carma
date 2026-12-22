@@ -9,7 +9,10 @@ import { proj4crs3857def, proj4crs4326def } from "@carma-mapping/utils";
 import { useSelection } from "@carma-appframeworks/portals";
 
 import { useMarkerOnSurface } from "../hooks/useMarkerOnSurface";
-import { createGazetteerMarker } from "../utils/gazetteerMarker";
+import {
+  createGazetteerMarker,
+  publishGazetteerMarker,
+} from "../utils/gazetteerMarker";
 
 interface SelectionContentProps {
   map: maplibregl.Map | null;
@@ -66,21 +69,23 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
   useMarkerOnSurface(map, marker);
 
   useEffect(() => {
-    marker?.remove();
-    if (selection && map) {
-      if (selection.isAreaSelection) {
-        // Area selection - handled by overlay feature
-      } else {
-        const pos = proj4(proj4crs3857def, proj4crs4326def, [
-          selection.x,
-          selection.y,
-        ]);
-        const newMarker = createGazetteerMarker(selection.glyph);
-        // shown by useMarkerOnSurface once the ground under it is known
-        newMarker.getElement().style.visibility = "hidden";
-        setMarker(newMarker.setLngLat([pos[0], pos[1]]).addTo(map));
-      }
+    if (!map || !selection || selection.isAreaSelection) {
+      setMarker(undefined);
+      return;
     }
+    const pos = proj4(proj4crs3857def, proj4crs4326def, [
+      selection.x,
+      selection.y,
+    ]);
+    const newMarker = createGazetteerMarker(selection.glyph);
+    // shown by useMarkerOnSurface once the ground under it is known
+    newMarker.getElement().style.visibility = "hidden";
+    setMarker(newMarker.setLngLat([pos[0], pos[1]]).addTo(map));
+    const unpublish = publishGazetteerMarker(map, newMarker, selection.glyph);
+    return () => {
+      unpublish();
+      newMarker.remove();
+    };
   }, [selection, map]);
 
   useEffect(() => {

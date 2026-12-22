@@ -326,8 +326,9 @@ type PinLabel = {
 
 /** one pin: where, what it shows, which layer it belongs to */
 type Pin = {
-  feature: MapGeoJSONFeature;
-  catalogId: string;
+  // A standalone marker has no catalog feature to select.
+  feature?: MapGeoJSONFeature;
+  catalogId?: string;
   lng: number;
   lat: number;
   subject: Subject;
@@ -839,10 +840,12 @@ export const createPointPins = (
     /** true for a `carma-layer-id` that belongs to a layer from the catalog */
     isCatalogLayer: (catalogId: string) => boolean;
     id?: string;
+    /** One decorative solid at a known position instead of catalog symbols. */
+    marker?: { lng: number; lat: number; icon: SolidIcon; cssHeight: number };
     onStatus?: (status: PointPinsStatus) => void;
   }
 ) => {
-  const { isCatalogLayer, onStatus, id = "carma-point-pins" } = options;
+  const { isCatalogLayer, marker, onStatus, id = "carma-point-pins" } = options;
   let active = false;
   let settings: PointPinSettings = { ...DEFAULT_PIN_SETTINGS };
   let feeds: Feed[] = [];
@@ -1177,6 +1180,7 @@ export const createPointPins = (
 
   /** every symbol layer of a catalog layer placed at points, per source + source-layer */
   const findFeeds = (): Feed[] => {
+    if (marker) return [];
     const byKey = new Map<string, Feed>();
     for (const layer of map.getStyle()?.layers ?? []) {
       if (layer.type !== "symbol") continue;
@@ -1267,6 +1271,22 @@ export const createPointPins = (
   // ── points from the loaded tiles ──
   const collect = () => {
     pointFeeds.clear();
+    if (marker) {
+      if (!pins.length) {
+        pins = [
+          {
+            lng: marker.lng,
+            lat: marker.lat,
+            colour: marker.icon.colour,
+            subject: { type: 1, id: undefined, properties: {} },
+            icon: { name: id, size: normalize(1, layoutSpec["icon-size"]) },
+            label: null,
+          },
+        ];
+        pinsSignature = id;
+      }
+      return;
+    }
     const byIdentity = new Map<string, Pin[]>();
     const zoom = map.getZoom();
     const globals = { zoom };
@@ -1419,7 +1439,7 @@ export const createPointPins = (
     pinsSignature = pins
       .map(
         (pin) =>
-          `${pin.feature.layer.id}|${pin.feature.id}|${JSON.stringify(
+          `${pin.feature?.layer.id}|${pin.feature?.id}|${JSON.stringify(
             pin.subject.properties
           )}|${pin.lng.toFixed(6)},${pin.lat.toFixed(6)}|${
             pin.icon?.name ?? ""
@@ -1440,7 +1460,8 @@ export const createPointPins = (
     }
     if (active) {
       for (const pin of pins)
-        counts.set(pin.catalogId, (counts.get(pin.catalogId) ?? 0) + 1);
+        if (pin.catalogId)
+          counts.set(pin.catalogId, (counts.get(pin.catalogId) ?? 0) + 1);
     }
     onStatus?.({
       layers: [...counts].map(([id, count]) => ({
@@ -1492,6 +1513,7 @@ export const createPointPins = (
   };
 
   const solidFor = (name: string, colour: string) => {
+    if (marker) return marker;
     const key = `${name}|${colour}`;
     const known = solidIcons.get(key);
     if (known) return known;
@@ -1903,11 +1925,12 @@ export const createPointPins = (
           drop: dropOf(bottom, 1),
         };
         solidPins.push(solidPin);
-        targets.solids.set(solidPin.holder, pin.feature);
+        if (pin.feature) targets.solids.set(solidPin.holder, pin.feature);
         if (settings.shadows) addCaster(solidPin);
         if (pending) pending.solid = solidPin;
         continue;
       }
+      if (!pin.feature) continue;
       if (icon) {
         const sprite = iconFor(icon.name);
         if (sprite) {
@@ -2156,7 +2179,7 @@ export const createPointPins = (
     if (feedsKey(next) !== feedsKey(feeds)) feeds = next;
     collect();
     fade();
-    report();
+    if (!marker) report();
     if (pinsSignature !== builtSignature || groundMoved() || iconsArrived()) {
       build();
       return;
