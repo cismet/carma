@@ -7,11 +7,15 @@
 // their own tsconfig without the carma aliases, so their `@carma-*` imports
 // fail to resolve there. This plugin keeps the workspace-wide aliases working
 // for them.
+//
+// Every vite config loads this helper, so it also brings the workspace-wide CSS
+// minifier setting (css-minify-esbuild.ts).
 
 import { existsSync } from "node:fs";
 import * as path from "node:path";
 import ts from "typescript";
 import type { Plugin } from "vite";
+import { cssMinifyEsbuild } from "./css-minify-esbuild";
 
 type PathRule = {
   prefix: string;
@@ -75,9 +79,9 @@ const candidatesFor = (rules: PathRule[], source: string): string[] => {
   return [];
 };
 
-export function rootTsconfigPaths(): Plugin {
+export function rootTsconfigPaths(): Plugin[] {
   const rules = readRules();
-  return {
+  const paths: Plugin = {
     name: "carma:root-tsconfig-paths",
     enforce: "pre",
     async resolveId(source, importer, options) {
@@ -93,4 +97,5 @@ export function rootTsconfigPaths(): Plugin {
       return null;
     },
   };
+  return [paths, cssMinifyEsbuild()];
 }
