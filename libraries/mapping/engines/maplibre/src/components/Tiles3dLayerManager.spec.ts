@@ -44,9 +44,6 @@ const readShippedStyle = (relativePath: string) =>
 const geoportalMeshStyle = readShippedStyle(
   "apps/geoportal/public/data/mesh2024-cesium-parity.style.json"
 );
-const storyMeshStyle = readShippedStyle(
-  "playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json"
-);
 
 vi.hoisted(() => {
   Object.defineProperty(URL, "createObjectURL", {
@@ -290,8 +287,7 @@ describe("Tiles3dLayerManager", () => {
     cleanup();
   });
 
-  it("preserves the ad-hoc mesh metadata in both hosts and forwards its loading hints", () => {
-    expect(storyMeshStyle).toEqual(geoportalMeshStyle);
+  it("preserves the ad-hoc mesh metadata and forwards its loading hints", () => {
     const metadata = geoportalMeshStyle.metadata.carmaConf["3d"];
     expect(metadata.entry.levels.length).toBeGreaterThan(0);
     // The reference file declares the tuned base target and leaves the rest

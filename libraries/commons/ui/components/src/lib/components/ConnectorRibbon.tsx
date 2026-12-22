@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from "react";
 
-// Story: ../../../../../../../playgrounds/stories/src/stories/common/ui/ConnectorRibbon.stories.tsx
+// Story: ../../../../../../../afterlife/stories/src/stories/common/ui/ConnectorRibbon.stories.tsx
 
 export type ConnectorRibbonAnchor = {
   x: number;

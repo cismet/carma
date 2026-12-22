@@ -1,7 +1,7 @@
 # Standalone Three.js shadow reference
 
 Stories: top-level **Shadows / Sun Disc** and **Shadows / Corridors** in
-`playgrounds/stories`. Entry: `?path=/story/shadows-sun-disc--reference`.
+`afterlife/stories`. Entry: `?path=/story/shadows-sun-disc--reference`.
 
 **Corridors** mounts the addon's `ShadowTiledScene` directly, with resident fixture
 geometry, liftable columns and an opt-in camera tour.

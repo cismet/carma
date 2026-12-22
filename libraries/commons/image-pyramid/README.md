@@ -1,6 +1,6 @@
 # Image pyramid
 
-`@carma-commons/image-pyramid` streams very large photographs from tiled pyramids and draws them as a transparent stack of sparse pyramid levels. Stories live in `playgrounds/stories/src/stories/libraries/image-pyramid/ImagePyramid.stories.tsx` (Libraries / Image pyramid).
+`@carma-commons/image-pyramid` streams very large photographs from tiled pyramids and draws them as a transparent stack of sparse pyramid levels. Stories live in `afterlife/stories/src/stories/libraries/image-pyramid/ImagePyramid.stories.tsx` (Libraries / Image pyramid).
 
 ## Model
 

@@ -1,6 +1,6 @@
 {
   "title": "3D-Mesh 2024 (Cesium-Parität)",
-  "id": "custom:https://raw.githubusercontent.com/cismet/carma/dev/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
+  "id": "custom:https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
   "layerType": "vector",
   "opacity": 1,
   "description": "Inhalt: Das texturierte 3D-Stadtmodell von Wuppertal, Stand 2024. Es ist derselbe Kachelsatz, den die 3D-Ansicht des Geoportals schon zeichnet. Gelände, Gebäude und Bewuchs stecken darin in einem Stück; einzelne Objekte lassen sich nicht anklicken oder abfragen. Die Ebene zeichnet nichts in der zweidimensionalen Karte und wird erst in der 3D-Ansicht sichtbar. Weil das Modell absolute Höhen trägt, schaltet die Ebene das Gelände ein. Datengrundlage: 3D-Mesh 2024, © Stadt Wuppertal.",
@@ -89,20 +89,20 @@
         ]
       }
     },
-    "vectorStyle": "https://raw.githubusercontent.com/cismet/carma/dev/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json"
+    "vectorStyle": "https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json"
   },
   "queryable": false,
   "useInFeatureInfo": true,
   "visible": true,
   "props": {
-    "style": "https://raw.githubusercontent.com/cismet/carma/dev/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
+    "style": "https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
     "minZoom": 9,
     "maxZoom": 24
   },
   "other": {
     "serviceName": "custom",
     "keywords": [
-      "carmaConf://vectorStyle:https://raw.githubusercontent.com/cismet/carma/dev/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
+      "carmaConf://vectorStyle:https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
       "carmaconf://blockLegacyGetFeatureInfo"
     ],
     "tags": ["Basis", "3D", "Mesh"],

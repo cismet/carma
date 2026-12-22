@@ -1,5 +1,11 @@
 # Stories Playground
 
+> Retired on 2026-12-22 and moved here from `playgrounds/stories`. It is no longer built: the Cesium libraries it imports are gone from the repository.
+>
+> - Last deployed build: commit [`548855978`](https://github.com/cismet/carma/tree/548855978a9cc2adcefe888eb685d4c00401ed83) of 2026-12-20, with `cesium` ^1.134.1
+> - Built page: https://carma-dev-playground-deployments.github.io/stories/
+> - To build it again, check out that commit; the project is at `playgrounds/stories` there.
+
 Storybook-only playground for documenting and testing CARMA components without
 creating circular dependencies.
 

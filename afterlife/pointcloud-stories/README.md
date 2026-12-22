@@ -1,5 +1,11 @@
 # Pointcloud Investigation Stories
 
+> Retired on 2026-12-22 and moved here from `playgrounds/pointcloud-stories`. It is no longer built: the Cesium libraries it imports are gone from the repository.
+>
+> - Last deployed build: commit [`548855978`](https://github.com/cismet/carma/tree/548855978a9cc2adcefe888eb685d4c00401ed83) of 2026-12-20, with `cesium` ^1.134.1
+> - Built page: https://carma-dev-playground-deployments.github.io/pointclouds/
+> - To build it again, check out that commit; the project is at `playgrounds/pointcloud-stories` there.
+
 Focused Storybook for the data and integration questions in wupp#4064 and wupp#4089. It reuses the real `ng-topicmap-playground` point-cloud viewer and organizes it as executable documentation for point clouds, elevation calibration, panoramas, and MapLibre integration. Canvas stories intentionally hide the general playground scene panel: each dataset gets a bare map, while focused adjustments such as elevation datum and offset live in Storybook Controls.
 
 ## Run
