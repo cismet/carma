@@ -1,5 +1,9 @@
 import { useMemo } from "react";
-import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  LayerSpecification,
+  StyleSpecification,
+} from "maplibre-gl";
 import type { LeerstandFeatureCollection } from "../types/leerstand";
 import type { DraftFeatureCollection } from "./useStoredDrafts";
 import {
@@ -17,6 +21,7 @@ export const LEERSTAND_SOURCE = "leerstaende";
 /** name of the vector layer; the merged style prefixes source and layer ids with it */
 export const LEERSTAND_LAYER_NAME = "leerstand";
 export const LEERSTAND_CLUSTER_SOURCE = `${LEERSTAND_LAYER_NAME}::${LEERSTAND_SOURCE}`;
+export const ALKIS_MERGED_SOURCE = `${LEERSTAND_LAYER_NAME}::${ALKIS_SOURCE}`;
 /** the building footprints are drawn from this zoom on; below it a tap cannot tell a building from open ground */
 export const BUILDING_MINZOOM = 15;
 
@@ -97,6 +102,65 @@ const circleStrokeWidth = (
   (10 * markerSymbolSize) / 35,
 ];
 
+const BUILDING_LAYERS_2D: LayerSpecification[] = [
+  {
+    id: "gebaeude_fill",
+    type: "fill",
+    source: ALKIS_SOURCE,
+    "source-layer": "building",
+    minzoom: BUILDING_MINZOOM,
+    paint: {
+      "fill-color": "#1565c0",
+      "fill-opacity": 0.1,
+    },
+  },
+  {
+    id: "gebaeude_outlines",
+    type: "line",
+    source: ALKIS_SOURCE,
+    "source-layer": "building",
+    minzoom: BUILDING_MINZOOM,
+    paint: {
+      "line-color": "#000000",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.05, 21, 2],
+    },
+  },
+  {
+    id: "gebaeude_selection",
+    type: "line",
+    source: ALKIS_SOURCE,
+    "source-layer": "building",
+    minzoom: 0,
+    paint: {
+      "line-color": "#3A7CEB",
+      "line-opacity": [
+        "case",
+        ["boolean", ["feature-state", "selected"], false],
+        1,
+        0,
+      ],
+      "line-width": 3,
+    },
+  },
+];
+
+/**
+ * In 3D the footprints lie on the ground behind the LoD2 walls: a tap would
+ * hit the footprint under the pixel, not the building in front. This layer
+ * draws nothing and is never hit, it only keeps the ALKIS tiles loaded, so a
+ * tap on a LoD2 building can look up its footprint.
+ */
+const BUILDING_LAYERS_3D: LayerSpecification[] = [
+  {
+    id: "gebaeude_lookup",
+    type: "line",
+    source: ALKIS_SOURCE,
+    "source-layer": "building",
+    filter: ["boolean", false],
+    paint: { "line-opacity": 0 },
+  },
+];
+
 /**
  * Style for the single vector layer of the map, modelled on the tree style of
  * tz-baumbewirtschaftung: layers whose id contains "selection" are painted
@@ -108,6 +172,7 @@ const circleStrokeWidth = (
 export const useLeerstandStyle = (
   markerSymbolSize: number,
   clusteringEnabled: boolean,
+  is3d: boolean,
   leerstaende?: LeerstandFeatureCollection,
   drafts?: DraftFeatureCollection
 ): StyleSpecification =>
@@ -136,53 +201,7 @@ export const useLeerstandStyle = (
         },
       },
       layers: [
-        {
-          id: "gebaeude_fill",
-          type: "fill",
-          source: ALKIS_SOURCE,
-          "source-layer": "building",
-          minzoom: BUILDING_MINZOOM,
-          paint: {
-            "fill-color": "#1565c0",
-            "fill-opacity": 0.1,
-          },
-        },
-        {
-          id: "gebaeude_outlines",
-          type: "line",
-          source: ALKIS_SOURCE,
-          "source-layer": "building",
-          minzoom: BUILDING_MINZOOM,
-          paint: {
-            "line-color": "#000000",
-            "line-width": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              13,
-              0.05,
-              21,
-              2,
-            ],
-          },
-        },
-        {
-          id: "gebaeude_selection",
-          type: "line",
-          source: ALKIS_SOURCE,
-          "source-layer": "building",
-          minzoom: 0,
-          paint: {
-            "line-color": "#3A7CEB",
-            "line-opacity": [
-              "case",
-              ["boolean", ["feature-state", "selected"], false],
-              1,
-              0,
-            ],
-            "line-width": 3,
-          },
-        },
+        ...(is3d ? BUILDING_LAYERS_3D : BUILDING_LAYERS_2D),
         {
           id: "leerstand-clusters",
           type: "circle",
@@ -278,5 +297,5 @@ export const useLeerstandStyle = (
         },
       ],
     }),
-    [markerSymbolSize, clusteringEnabled, leerstaende, drafts]
+    [markerSymbolSize, clusteringEnabled, is3d, leerstaende, drafts]
   );

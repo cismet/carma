@@ -15,6 +15,10 @@ import { ResponsiveTopicMapContext } from "react-cismap/contexts/ResponsiveTopic
 import { FeatureCollectionContext } from "react-cismap/contexts/FeatureCollectionContextProvider";
 import { FeatureInfobox } from "@carma-appframeworks/portals";
 import { CarmaMap } from "@carma-mapping/core";
+import {
+  Control,
+  ControlButtonStyler,
+} from "@carma-mapping/map-controls-layout";
 import { CarmaMapAPIProvider } from "@carma-mapping/carma-map-api";
 import type { LibreLayer } from "@carma-mapping/engines/maplibre";
 import {
@@ -40,6 +44,7 @@ import {
 } from "./leerstandForm/draftStore";
 import { getLeerstandActionLinks } from "./helper/infoBoxActions";
 import {
+  ALKIS_MERGED_SOURCE,
   BUILDING_MINZOOM,
   LEERSTAND_CLUSTER_SOURCE,
   LEERSTAND_LAYER_NAME,
@@ -49,6 +54,13 @@ import {
 import { useTapMarker } from "./hooks/useTapMarker";
 import { useClusterPies } from "./hooks/useClusterPies";
 import { useStoredDrafts } from "./hooks/useStoredDrafts";
+import { LOD2_LAYER, use3dView } from "./hooks/use3dView";
+import {
+  findFootprint,
+  isLod2Hit,
+  lod2BuildingId,
+  pointInside,
+} from "./helper/lod2";
 import {
   buildingInfoFromProperties,
   createBuildingInfoBoxControlObject,
@@ -196,9 +208,12 @@ export const Map = ({
     user ?? undefined
   );
 
+  const { is3d, toggle3d } = use3dView(libreMap);
+
   const style = useLeerstandStyle(
     markerSymbolSize,
     clusteringEnabled,
+    is3d,
     filtered,
     draftCollection
   );
@@ -261,8 +276,9 @@ export const Map = ({
 
   // The ALKIS buildings and the Leerstand points as one inline vector style,
   // the Baudenkmäler (optional) on top so the building fill does not hide them.
+  // The LoD2 buildings go below, so the points stay tappable in front of them.
   const libreLayers = useMemo<LibreLayer[]>(() => {
-    const layers: LibreLayer[] = [];
+    const layers: LibreLayer[] = is3d ? [LOD2_LAYER] : [];
     if (jwt) {
       layers.push({
         type: "vector",
@@ -275,7 +291,7 @@ export const Map = ({
       layers.push(BAUDENKMALE_LAYER);
     }
     return layers;
-  }, [jwt, style, showBaudenkmale]);
+  }, [is3d, jwt, style, showBaudenkmale]);
 
   // The building datasheet loads its layer through addLayerById and asks
   // whether it is on the map through a Redux-shaped store (state.mapping.layers).
@@ -415,6 +431,32 @@ export const Map = ({
       });
   };
 
+  /** info box for an ALKIS building; a capture takes its geometry from lngLat */
+  const selectBuilding = (
+    feature: maplibregl.MapGeoJSONFeature & InfoboxFeature,
+    lngLat: LngLat
+  ) => {
+    const building = buildingInfoFromProperties(feature.properties);
+    if (!building) {
+      setSelectedFeature(undefined);
+      setTapPoint(undefined);
+      return;
+    }
+    const info = createBuildingInfoBoxControlObject(building, () => {
+      setDialog({
+        point: { lngLat, utm: lngLatToUtm(lngLat), building },
+        draftId: newDraftId(),
+      });
+    });
+    feature.properties.info = info;
+    feature.text = info.puretitle;
+    // bounds from the tile attributes, so the zoom link fits the whole
+    // building even where the tile clips its polygon
+    feature.properties.sourceProps = { bounds: feature.properties.bounds };
+    setSelectedFeature(feature);
+    setTapPoint(lngLat);
+  };
+
   const onSelectionChanged = (e: SelectionEvent) => {
     selectionSeq.current += 1;
     // Baudenkmäler points lie above the buildings; a tap on one means the
@@ -459,26 +501,29 @@ export const Map = ({
       setTapPoint(undefined);
       return;
     }
-    if (feature?.sourceLayer === "building") {
-      const building = buildingInfoFromProperties(feature.properties);
-      if (!building) {
+    // A LoD2 building stands for its ALKIS footprint. The tap lies on the
+    // ground behind the wall, so the point is taken inside the footprint.
+    if (feature && isLod2Hit(feature.properties)) {
+      const alkisId = lod2BuildingId(feature.properties);
+      const footprint =
+        alkisId && libreMap
+          ? findFootprint(libreMap, ALKIS_MERGED_SOURCE, alkisId)
+          : undefined;
+      if (footprint) {
+        // the datasheet is chosen by the source layer LibreMap stamps on hits
+        footprint.properties.carmaInfo = { sourceLayer: "building" };
+        selectBuilding(
+          footprint as maplibregl.MapGeoJSONFeature & InfoboxFeature,
+          pointInside(footprint)
+        );
+      } else {
         setSelectedFeature(undefined);
         setTapPoint(undefined);
-        return;
       }
-      const info = createBuildingInfoBoxControlObject(building, () => {
-        setDialog({
-          point: { lngLat, utm: lngLatToUtm(lngLat), building },
-          draftId: newDraftId(),
-        });
-      });
-      feature.properties.info = info;
-      feature.text = info.puretitle;
-      // bounds from the tile attributes, so the zoom link fits the whole
-      // building even where the tile clips its polygon
-      feature.properties.sourceProps = { bounds: feature.properties.bounds };
-      setSelectedFeature(feature);
-      setTapPoint(lngLat);
+      return;
+    }
+    if (feature?.sourceLayer === "building") {
+      selectBuilding(feature, lngLat);
       return;
     }
     // Open ground. Only a tap places a free point, a gazetteer hit on a street
@@ -542,15 +587,29 @@ export const Map = ({
             gazetteerInfoOnClick={false}
             onSelectionChanged={onSelectionChanged}
             extraControls={
-              <FeatureInfobox
-                collapsible={responsiveState !== "small"}
-                selectedFeature={selectedFeature}
-                versionData={versionData}
-                bigMobileIconsInsteadOfCollapsing={responsiveState === "small"}
-                Modal={InfoModal}
-                libreMap={libreMap ?? undefined}
-                getActionLinks={getLeerstandActionLinks}
-              />
+              <>
+                <Control position="topleft" order={40}>
+                  <ControlButtonStyler
+                    onClick={toggle3d}
+                    title={is3d ? "Zur 2D-Ansicht" : "Zur 3D-Ansicht"}
+                    className="font-semibold"
+                    dataTestId="toggle-3d"
+                  >
+                    {is3d ? "2D" : "3D"}
+                  </ControlButtonStyler>
+                </Control>
+                <FeatureInfobox
+                  collapsible={responsiveState !== "small"}
+                  selectedFeature={selectedFeature}
+                  versionData={versionData}
+                  bigMobileIconsInsteadOfCollapsing={
+                    responsiveState === "small"
+                  }
+                  Modal={InfoModal}
+                  libreMap={libreMap ?? undefined}
+                  getActionLinks={getLeerstandActionLinks}
+                />
+              </>
             }
           />
         </SandboxedEvalProvider>
