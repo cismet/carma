@@ -51,6 +51,10 @@ export {
 } from "./utils/cameraRestriction";
 export type { CameraRestriction } from "./utils/cameraRestriction";
 export {
+  getSymbolFadeDuration,
+  setSymbolFadeDuration,
+} from "./utils/symbolFade";
+export {
   getMapLayers,
   publishMapLayers,
   subscribeMapLayers,

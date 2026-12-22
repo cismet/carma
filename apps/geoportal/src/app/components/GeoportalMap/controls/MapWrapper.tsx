@@ -54,6 +54,7 @@ import { useLibre3dToggle } from "../../../hooks/libre/useLibre3dToggle";
 import { useLibre3dMapModeController } from "../../../hooks/libre/useLibre3dMapModeController";
 import { useEnterLibre3dForMeshLayers } from "../../../hooks/libre/useMeshStyleLayers";
 import { useObliqueOffIn2d } from "../../../hooks/libre/useObliqueOffIn2d";
+import { useSymbolFadeWhileMovingIn3d } from "../../../hooks/libre/useSymbolFadeWhileMovingIn3d";
 import { MeasurementControl } from "@carma-commons/measurements";
 import { useLibreContext } from "@carma-mapping/contexts";
 
@@ -148,6 +149,7 @@ const MapWrapper = () => {
     toggle: toggleLibre3d,
   });
   useObliqueOffIn2d({ enabled: showLibreMap, libre3d });
+  useSymbolFadeWhileMovingIn3d({ map: libreMap, libre3d });
   // starting the shadow simulation in 2D (from a link: the 3D-only sun button
   // is not there) switches to 3D; going back to 2D with shadows on unmounts
   // them and leaves them on, so they return with the 3D view
