@@ -54,7 +54,7 @@ import {
 import { useTapMarker } from "./hooks/useTapMarker";
 import { useClusterPies } from "./hooks/useClusterPies";
 import { useStoredDrafts } from "./hooks/useStoredDrafts";
-import { LOD2_LAYER, use3dView } from "./hooks/use3dView";
+import { get3dLayers, use3dView } from "./hooks/use3dView";
 import {
   findFootprint,
   isLod2Hit,
@@ -153,9 +153,9 @@ export const Map = ({
   onAuthError,
   onConnectionError,
 }: MapProps) => {
-  const { markerSymbolSize } = useContext(TopicMapStylingContext) as {
-    markerSymbolSize: number;
-  };
+  const { markerSymbolSize, selectedBackground } = useContext(
+    TopicMapStylingContext
+  ) as { markerSymbolSize: number; selectedBackground: string };
   const { clusteringEnabled } = useContext(FeatureCollectionContext) as {
     clusteringEnabled: boolean;
   };
@@ -208,7 +208,7 @@ export const Map = ({
     user ?? undefined
   );
 
-  const { is3d, toggle3d } = use3dView(libreMap);
+  const { is3d, tilting, toggle3d } = use3dView(libreMap);
 
   const style = useLeerstandStyle(
     markerSymbolSize,
@@ -276,9 +276,9 @@ export const Map = ({
 
   // The ALKIS buildings and the Leerstand points as one inline vector style,
   // the Baudenkmäler (optional) on top so the building fill does not hide them.
-  // The LoD2 buildings go below, so the points stay tappable in front of them.
+  // The 3D background goes below, so the points stay tappable in front of it.
   const libreLayers = useMemo<LibreLayer[]>(() => {
-    const layers: LibreLayer[] = is3d ? [LOD2_LAYER] : [];
+    const layers: LibreLayer[] = is3d ? get3dLayers(selectedBackground) : [];
     if (jwt) {
       layers.push({
         type: "vector",
@@ -291,7 +291,7 @@ export const Map = ({
       layers.push(BAUDENKMALE_LAYER);
     }
     return layers;
-  }, [is3d, jwt, style, showBaudenkmale]);
+  }, [is3d, selectedBackground, jwt, style, showBaudenkmale]);
 
   // The building datasheet loads its layer through addLayerById and asks
   // whether it is on the map through a Redux-shaped store (state.mapping.layers).
@@ -546,6 +546,9 @@ export const Map = ({
             appKey={APP_CONFIG.appKey}
             mapEngine="maplibre"
             overrideGlyphs={GLYPHS_URL}
+            // in 3D the 3D layers replace the 2D background; undefined keeps
+            // the selected one
+            backgroundLayers={is3d && !tilting ? null : undefined}
             libreLayers={libreLayers}
             setLibreMap={setLibreMap}
             modalMenu={
