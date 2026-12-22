@@ -64,7 +64,10 @@ import {
 import type { FeatureIdentifier } from "../lib/selectionTypes";
 import { isClickClaimed } from "../utils/clickClaims";
 import { resolveProvidedClickHits } from "../utils/clickHitProviders";
-import { queryClickFeatures } from "../utils/queryClickFeatures";
+import {
+  queryClickFeatures,
+  queryDrawnFeatures,
+} from "../utils/queryClickFeatures";
 import { isSelectableHit } from "../utils/selectableHits";
 import { zoom256as512, zoom512as256 } from "../utils/zoomUtils";
 import { LibreMapSelectionContent } from "./LibreMapSelectionContent";
@@ -1353,7 +1356,7 @@ export const LibreMap = ({
             // Before accepting the 3D hit, check if there's a 2D symbol
             // feature at the click point. Symbol layers (POI icons/text)
             // render visually above 3D layers, so they should win clicks.
-            const hits2d = mapInstance.queryRenderedFeatures(e.point);
+            const hits2d = queryDrawnFeatures(mapInstance, e.point);
             // queryRenderedFeatures returns hits in visual order (top first).
             // If the topmost hit has a layerMapping, it's a selectable feature
             // rendered above the 3D layer, so let the 2D path handle the click.

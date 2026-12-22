@@ -9,7 +9,7 @@ vi.mock("maplibre-gl", () => ({
   },
 }));
 
-import { queryClickFeatures } from "./queryClickFeatures";
+import { queryClickFeatures, queryDrawnFeatures } from "./queryClickFeatures";
 
 const click = { x: 100, y: 200 } as Point;
 const MOVED = { x: 100, y: 80 };
@@ -99,5 +99,49 @@ describe("queryClickFeatures", () => {
     expect(internals.transform.screenPointToMercatorCoordinate).toBe(
       screenPointToMercatorCoordinate
     );
+  });
+});
+
+describe("queryDrawnFeatures", () => {
+  type Box = { id: string; x1: number; y1: number; x2: number; y2: number };
+
+  const createSymbolMap = (boxes: Box[], fail = false) => {
+    const gridOf = (content: Box[]) => ({ query: () => content });
+    const collisionIndex = { grid: gridOf(boxes), ignoredGrid: gridOf([]) };
+    const map = {
+      transform: { width: 1280, height: 800 },
+      style: { placement: { collisionIndex } },
+      queryRenderedFeatures: () => {
+        if (fail) throw new Error("query failed");
+        return [
+          ...collisionIndex.grid.query(),
+          ...collisionIndex.ignoredGrid.query(),
+        ].map(({ id }) => hitOf(id, "symbol"));
+      },
+    };
+    return { map: map as unknown as MaplibreMap, collisionIndex };
+  };
+
+  const drawn = { id: "drawn", x1: 90, y1: 190, x2: 110, y2: 210 };
+  // measured below the camera on a map tilted by 59 degrees
+  const belowCamera = {
+    id: "below camera",
+    x1: -6008983,
+    y1: -369379,
+    x2: 917741,
+    y2: 2408920,
+  };
+
+  it("leaves out a symbol whose box is larger than the map", () => {
+    const { map } = createSymbolMap([belowCamera, drawn]);
+    const hits = queryDrawnFeatures(map, click);
+    expect(hits.map((hit) => hit.id)).toEqual(["drawn"]);
+  });
+
+  it("puts MapLibre's lookup back, also when the query throws", () => {
+    const { map, collisionIndex } = createSymbolMap([belowCamera], true);
+    const { query } = collisionIndex.grid;
+    expect(() => queryDrawnFeatures(map, click)).toThrow("query failed");
+    expect(collisionIndex.grid.query).toBe(query);
   });
 });
