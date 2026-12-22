@@ -397,9 +397,12 @@ export const buildShadowSimulationScene = (
         !runtime.providesTerrain ||
         // A committed mesh surface can accumulate while finer families load.
         // Content epochs invalidate those samples when the surface changes.
-        (runtime.hasRenderableContent?.() ??
-          runtime.isMainViewReady?.() ??
-          true)
+        // A mesh without content is still ready once it has proven that this
+        // view holds none of it, as the NRW mesh does inside its cutout.
+        (runtime.hasRenderableContent
+          ? runtime.hasRenderableContent() ||
+            runtime.isBaseViewReady?.() === true
+          : runtime.isMainViewReady?.() ?? true)
     );
   let surfaceProviders = getSharedThreeSceneRuntimes(map).filter(
     (runtime) => runtime.providesTerrain

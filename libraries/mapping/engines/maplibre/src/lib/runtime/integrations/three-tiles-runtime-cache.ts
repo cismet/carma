@@ -61,6 +61,7 @@ export type ThreeTilesCacheState = Pick<
   | "memoryErrorTargetChangedAt"
   | "lastCacheGrowthAt"
   | "meshAuditTimer"
+  | "meshBaseCoverageReady"
   | "meshDemandSweepPending"
   | "meshInitialReserveSettled"
   | "options"

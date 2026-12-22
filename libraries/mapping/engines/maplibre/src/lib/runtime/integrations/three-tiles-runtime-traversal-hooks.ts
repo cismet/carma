@@ -30,6 +30,7 @@ import type {
   ThreeTilesRuntimeAttachmentDependencies,
   ThreeTilesRuntimeAttachmentState,
 } from "./three-tiles-runtime-attachment";
+import { createTileCutAwayQuery } from "./three-tiles-runtime-cutout";
 import type { createThreeTilesPayloadQueues } from "./three-tiles-runtime-payload-queues";
 import type { RuntimeLruCache, RuntimeTile } from "./three-tiles-runtime-types";
 import {
@@ -62,35 +63,21 @@ export function installThreeTilesTraversalHooks(
     Tile["internal"],
     "hasContent" | "hasRenderableContent" | "hasUnrenderableContent"
   >;
+  const isOnCutSide = createTileCutAwayQuery(runtimeState);
   const emptiedTiles = new Map<Tile, ContentFlags>();
   let emptiedRevision = runtimeState.cutoutTiles.getRevision();
   const restoreEmptiedTiles = () => {
     const revision = runtimeState.cutoutTiles.getRevision();
     if (revision === emptiedRevision) return;
     emptiedRevision = revision;
-    for (const [tile, flags] of emptiedTiles) Object.assign(tile.internal, flags);
+    for (const [tile, flags] of emptiedTiles)
+      Object.assign(tile.internal, flags);
     emptiedTiles.clear();
   };
   const isTileCutAway = (tile: Tile): boolean => {
     restoreEmptiedTiles();
     if (emptiedTiles.has(tile)) return true;
-    if (!runtimeState.cutoutTiles.isActive()) return false;
-    const isBoxCutAway = runtimeState.cutoutTiles.isBoxCutAway;
-    const bounds = (tile as RuntimeTile).engineData?.boundingVolume;
-    if (!isBoxCutAway || !bounds?.getAABB || !tile.internal) return false;
-    readOrientedTileBounds(
-      bounds,
-      runtimeState.tileBoundingBox,
-      runtimeState.tileBoundsTransform
-    );
-    if (
-      !isBoxCutAway(
-        tile,
-        runtimeState.tileBoundingBox,
-        runtimeState.tileBoundsTransform
-      )
-    )
-      return false;
+    if (!tile.internal || !isOnCutSide(tile)) return false;
     const { hasContent, hasRenderableContent, hasUnrenderableContent } =
       tile.internal;
     emptiedTiles.set(tile, {

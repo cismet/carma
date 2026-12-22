@@ -1,4 +1,9 @@
+import type { Tile } from "3d-tiles-renderer/core";
 import * as THREE from "three";
+
+import { readOrientedTileBounds } from "./three-tiles-bounds";
+import type { ThreeTilesRuntimeState } from "./three-tiles-runtime-context";
+import type { RuntimeTile } from "./three-tiles-runtime-types";
 
 /**
  * One side of a polygon a tileset keeps; the other side is not drawn and not
@@ -276,10 +281,22 @@ const buildMask = (
   texture.needsUpdate = true;
 
   const uvFromEnu = new THREE.Matrix4().set(
-    1 / spanE, 0, 0, -minE / spanE,
-    0, 1 / spanN, 0, -minN / spanN,
-    0, 0, 1, 0,
-    0, 0, 0, 1
+    1 / spanE,
+    0,
+    0,
+    -minE / spanE,
+    0,
+    1 / spanN,
+    0,
+    -minN / spanN,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
   );
   return {
     texture,
@@ -498,3 +515,33 @@ export function createThreeTilesCutout(dependencies: {
     isActive: () => mask !== null,
   };
 }
+
+/**
+ * Whether a tile lies wholly on the cut side of its tileset's cutout. Such a
+ * tile and its children are never drawn, so loading and view readiness both
+ * treat it as out of view. Answers are kept until the cutout changes.
+ */
+export const createTileCutAwayQuery = (
+  runtimeState: Pick<ThreeTilesRuntimeState, "cutoutTiles">
+) => {
+  const box = new THREE.Box3();
+  const boxToEcef = new THREE.Matrix4();
+  let answers = new WeakMap<Tile, boolean>();
+  let revision = runtimeState.cutoutTiles.getRevision();
+  return (tile: Tile): boolean => {
+    const { isActive, isBoxCutAway, getRevision } = runtimeState.cutoutTiles;
+    if (!isActive() || !isBoxCutAway) return false;
+    if (revision !== getRevision()) {
+      revision = getRevision();
+      answers = new WeakMap();
+    }
+    const known = answers.get(tile);
+    if (known !== undefined) return known;
+    const bounds = (tile as RuntimeTile).engineData?.boundingVolume;
+    if (!bounds?.getAABB) return false;
+    readOrientedTileBounds(bounds, box, boxToEcef);
+    const cut = isBoxCutAway(tile, box, boxToEcef);
+    answers.set(tile, cut);
+    return cut;
+  };
+};

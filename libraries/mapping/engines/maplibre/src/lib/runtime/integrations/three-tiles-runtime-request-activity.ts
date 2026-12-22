@@ -4,6 +4,7 @@ import type {
   ThreeTilesRuntimeServices,
   ThreeTilesRuntimeState,
 } from "./three-tiles-runtime-context";
+import { isMeshViewEmpty } from "./three-tiles-runtime-coverage";
 import type { RuntimePriorityQueue } from "./three-tiles-runtime-types";
 
 /** Tracks active native queues and notifies consumers when request demand changes. */
@@ -26,6 +27,8 @@ export function createThreeTilesRequestActivity(
     | "payloadAwareConcurrency"
     | "usedBytesMain"
     | "options"
+    | "displayedMeshFrontier"
+    | "meshBaseCoverageReady"
   >
 ) {
   const requestRender: ThreeTilesRuntimeServices["requestRender"] = () =>
@@ -86,6 +89,8 @@ export function createThreeTilesRequestActivity(
           stats?: { queued?: number; downloading?: number; parsing?: number };
         }
       ).stats;
+      // Nothing to draw here: no content and no shadow receivers will come.
+      const viewEmpty = isMeshViewEmpty(runtimeState);
       return (
         downloadDemand +
         processNodeQueue.items.length +
@@ -93,13 +98,16 @@ export function createThreeTilesRequestActivity(
         (stats?.queued ?? 0) +
         (stats?.downloading ?? 0) +
         (stats?.parsing ?? 0) +
-        (runtimeState.shadowView && !runtimeState.shadowSelectionEnabled
+        (runtimeState.shadowView &&
+        !runtimeState.shadowSelectionEnabled &&
+        !viewEmpty
           ? 1
           : 0) +
         (runtimeState.shadowSelectionNeedsTraversal ? 1 : 0) +
         (runtimeState.tileRetries.hasPendingRetries() ? 1 : 0) +
         runtimeState.viewQualityAuditPasses +
         (runtimeState.tiles.group.children.length === 0 &&
+        !viewEmpty &&
         !runtimeState.tileRetries.hasExhaustedRetries()
           ? 1
           : 0)

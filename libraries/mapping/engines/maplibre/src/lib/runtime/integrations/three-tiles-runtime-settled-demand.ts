@@ -10,6 +10,7 @@ import {
   MESH_EVICTION_BATCH_SIZE,
   MESH_SETTLED_AUDIT_INTERVAL_MS,
 } from "./three-tiles-runtime-config";
+import { isMeshViewEmpty } from "./three-tiles-runtime-coverage";
 import type { ThreeTilesCacheState } from "./three-tiles-runtime-cache";
 import type { ThreeTilesRuntimeServices } from "./three-tiles-runtime-context";
 import type { RuntimeTile } from "./three-tiles-runtime-types";
@@ -123,6 +124,7 @@ export function createThreeTilesSettledDemand(
       dependencies.maybeEnableShadowSelection();
       if (
         runtimeState.shadowView &&
+        !isMeshViewEmpty(runtimeState) &&
         (runtimeState.shadowSelectionRefreshPending ||
           !runtimeState.shadowReceiverMask)
       )
