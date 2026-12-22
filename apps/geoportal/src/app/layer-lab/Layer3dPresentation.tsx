@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import type { LayerSpecification, Map as MaplibreMap } from "maplibre-gl";
+import { useAddonState } from "@carma-mapping/addons";
 import { useLibreContext, useMapSelection } from "@carma-mapping/contexts";
 import {
   acquireSharedThreeScene,
@@ -91,6 +92,8 @@ const firstWithMode = (
 
 export const Layer3dPresentation = () => {
   const { map } = useLibreContext();
+  const [shadowSimulation] = useAddonState("shadowSimulation");
+  const shadowsEnabled = shadowSimulation?.enabled ?? false;
   const layers = useSelector(getLayers);
   const catalog = useCatalogDataOptional();
   const { selectedFeatureId, selectionVersion } = useMapSelection();
@@ -178,22 +181,26 @@ export const Layer3dPresentation = () => {
   const pointGroups = useMemo(() => {
     const groups = new Map<
       string,
-      { settings: PointPresentation; ids: string[] }
+      { settings: PointPresentation & { shadows: boolean }; ids: string[] }
     >();
     if (!base) return [];
     for (const layer of layers) {
       if (layer.visible === false || !catalog?.catalogItems.has(layer.id))
         continue;
       if (presentations.get(layer.id)?.mode === "glass") continue;
-      const settings = readPointPresentation(layer.conf, base);
-      if (!settings) continue;
+      const presentation = readPointPresentation(layer.conf, base);
+      if (!presentation) continue;
+      const settings = {
+        ...presentation,
+        shadows: shadowsEnabled && presentation.form === "bubble",
+      };
       const key = JSON.stringify(settings);
       const group = groups.get(key) ?? { settings, ids: [] };
       group.ids.push(layer.id);
       groups.set(key, group);
     }
     return [...groups.values()];
-  }, [base, layers, catalog?.catalogItems, presentations]);
+  }, [base, layers, catalog?.catalogItems, presentations, shadowsEnabled]);
   // Register before glass and keep that order when pin groups change.
   const pinOverlays = useRef<ReturnType<typeof createPointPins>[]>([]);
   useEffect(() => {
