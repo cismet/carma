@@ -53,7 +53,7 @@ import {
 } from "./hooks/useLeerstandStyle";
 import { useTapMarker } from "./hooks/useTapMarker";
 import { useClusterPies } from "./hooks/useClusterPies";
-import { useDotImages } from "./hooks/useDotImages";
+import { useRoofDots } from "./hooks/useRoofDots";
 import { useStoredDrafts } from "./hooks/useStoredDrafts";
 import {
   BACKGROUND_COLOR_3D,
@@ -230,8 +230,8 @@ export const Map = ({
     filtered,
     draftCollection
   );
-  useDotImages(libreMap);
-  useTapMarker(libreMap, tapPoint);
+  useTapMarker(libreMap, is3d ? undefined : tapPoint);
+  useRoofDots(libreMap, is3d, markerSymbolSize, tapPoint);
   useClusterPies(libreMap, LEERSTAND_CLUSTER_SOURCE);
 
   const handleError = useCallback(

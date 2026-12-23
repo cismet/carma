@@ -3,8 +3,14 @@ import { featureCollection } from "@turf/helpers";
 import { union } from "@turf/union";
 import type maplibregl from "maplibre-gl";
 import type { Feature, MultiPolygon, Polygon } from "geojson";
+import { getTiles3dRuntimeHandles } from "@carma-mapping/engines/maplibre";
 import type { LngLat, Utm } from "../types/location";
 import { lngLatToUtm, utmToLngLat } from "./geo";
+
+export const getLod2Scenes = (map: maplibregl.Map) =>
+  getTiles3dRuntimeHandles(map)
+    .map(({ scene }) => scene)
+    .filter(({ id }) => id.includes("lod2"));
 
 /** a hit on the LoD2 tileset carries the ALKIS kind of the object it shows */
 export const isLod2Hit = (properties: Record<string, unknown>) =>

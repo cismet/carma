@@ -3,9 +3,9 @@ import type maplibregl from "maplibre-gl";
 import type { LibreLayer } from "@carma-mapping/engines/maplibre";
 import {
   WUPPERTAL_TERRAIN_SOURCE_ID,
-  getTiles3dRuntimeHandles,
   subscribeTiles3dRuntimeHandles,
 } from "@carma-mapping/engines/maplibre";
+import { getLod2Scenes } from "../helper/lod2";
 
 /** background key of the Luftbildkarte in App.tsx */
 const AERIAL_BACKGROUND = "lbk";
@@ -202,9 +202,7 @@ const useHiddenLod2 = (
   useEffect(() => {
     if (!map) return;
     const apply = () => {
-      for (const { scene } of getTiles3dRuntimeHandles(map)) {
-        if (scene.id.includes("lod2")) scene.root.visible = !hidden;
-      }
+      for (const { root } of getLod2Scenes(map)) root.visible = !hidden;
       map.triggerRepaint();
     };
     apply();

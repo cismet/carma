@@ -13,7 +13,6 @@ import {
   STATUS_STYLE,
   statusSortKey,
 } from "../helper/status";
-import { DOT_IMAGE_RADIUS, dotImage } from "./useDotImages";
 
 /** vector tile source with the ALKIS buildings (source layer `building`) */
 export const ALKIS_SOURCE = "alkis_data";
@@ -248,66 +247,6 @@ const dotLayers2d = (markerSymbolSize: number): LayerSpecification[] => [
   },
 ];
 
-/** unscaled: LibreMap applies the symbol size setting itself */
-const DOT_ICON_LAYOUT = {
-  "icon-size": [
-    "interpolate",
-    ["exponential", 1.75],
-    ["zoom"],
-    0,
-    3.1 / DOT_IMAGE_RADIUS,
-    16,
-    14 / DOT_IMAGE_RADIUS,
-    22,
-    36 / DOT_IMAGE_RADIUS,
-  ] as ExpressionSpecification,
-  "icon-allow-overlap": true,
-  "icon-ignore-placement": true,
-};
-
-/** Icons, because circles are drawn below the 3D buildings and the mesh. */
-const DOT_LAYERS_3D: LayerSpecification[] = [
-  {
-    id: "leerstand-dots",
-    type: "symbol",
-    source: LEERSTAND_SOURCE,
-    filter: ["all", NOT_CLUSTER, ["!", IS_DRAFT]],
-    layout: {
-      ...DOT_ICON_LAYOUT,
-      "icon-image": byStatus((s) => dotImage(s.fill, s.stroke)),
-      "symbol-sort-key": statusSortKey,
-    },
-  },
-  {
-    id: "leerstand-draft-dots",
-    type: "symbol",
-    source: LEERSTAND_SOURCE,
-    filter: IS_DRAFT,
-    layout: {
-      ...DOT_ICON_LAYOUT,
-      "icon-image": dotImage(DRAFT_STYLE.fill, DRAFT_STYLE.stroke),
-    },
-  },
-  {
-    id: "leerstand-dots-selection",
-    type: "symbol",
-    source: LEERSTAND_SOURCE,
-    filter: NOT_CLUSTER,
-    layout: {
-      ...DOT_ICON_LAYOUT,
-      "icon-image": dotImage("#3A7CEB", "#0D6759"),
-    },
-    paint: {
-      "icon-opacity": [
-        "case",
-        ["boolean", ["feature-state", "selected"], false],
-        1,
-        0,
-      ],
-    },
-  },
-];
-
 /**
  * Style for the single vector layer of the map, modelled on the tree style of
  * tz-baumbewirtschaftung: layers whose id contains "selection" are painted
@@ -359,7 +298,8 @@ export const useLeerstandStyle = (
             "circle-color": "rgba(0,0,0,0)",
           },
         },
-        ...(is3d ? DOT_LAYERS_3D : dotLayers2d(markerSymbolSize)),
+        // 3D: see `useRoofDots`
+        ...(is3d ? [] : dotLayers2d(markerSymbolSize)),
       ],
     }),
     [markerSymbolSize, clusteringEnabled, is3d, leerstaende, drafts]
