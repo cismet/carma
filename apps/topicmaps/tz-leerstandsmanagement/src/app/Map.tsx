@@ -63,9 +63,9 @@ import {
 } from "./hooks/use3dView";
 import {
   findFootprint,
+  footprintMiddle,
   isLod2Hit,
   lod2BuildingId,
-  pointInside,
 } from "./helper/lod2";
 import {
   buildingInfoFromProperties,
@@ -520,16 +520,17 @@ export const Map = ({
     // ground behind the wall, so the point is taken inside the footprint.
     if (feature && isLod2Hit(feature.properties)) {
       const alkisId = lod2BuildingId(feature.properties);
-      const footprint =
+      const pieces =
         alkisId && libreMap
           ? findFootprint(libreMap, ALKIS_MERGED_SOURCE, alkisId)
-          : undefined;
+          : [];
+      const footprint = pieces[0];
       if (footprint) {
         // the datasheet is chosen by the source layer LibreMap stamps on hits
         footprint.properties.carmaInfo = { sourceLayer: "building" };
         selectBuilding(
           footprint as maplibregl.MapGeoJSONFeature & InfoboxFeature,
-          pointInside(footprint)
+          footprintMiddle(pieces)
         );
       } else {
         setSelectedFeature(undefined);
