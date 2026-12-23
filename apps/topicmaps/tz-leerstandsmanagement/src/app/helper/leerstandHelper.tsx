@@ -99,6 +99,9 @@ const parseAddresses = (props: Record<string, unknown>): string[] => {
   });
 };
 
+const withoutOthersSuffix = (address: string | null): string | null =>
+  asText(address?.replace(/\s*\(u\.\s*a\.\)\s*$/, ""));
+
 export const buildingInfoFromProperties = (
   props: Record<string, unknown>
 ): BuildingInfo | undefined => {
@@ -109,7 +112,7 @@ export const buildingInfoFromProperties = (
     typ: asText(props.geb_typ),
     funktion: asText(props.geb_fkt),
     geschosseOberirdisch: asNumber(props.og_geschosse),
-    mainAddress: asText(props.main_address),
+    mainAddress: withoutOthersSuffix(asText(props.main_address)),
     addressCount: asNumber(props.anz_adress) ?? (props.main_address ? 1 : 0),
     addresses: parseAddresses(props),
     grundflaeche: asNumber(props.flaeche),
