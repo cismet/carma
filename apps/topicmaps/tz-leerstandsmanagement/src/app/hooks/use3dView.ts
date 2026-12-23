@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type maplibregl from "maplibre-gl";
 import type { LibreLayer } from "@carma-mapping/engines/maplibre";
-import { WUPPERTAL_TERRAIN_SOURCE_ID } from "@carma-mapping/engines/maplibre";
+import {
+  WUPPERTAL_TERRAIN_SOURCE_ID,
+  getTiles3dRuntimeHandles,
+  subscribeTiles3dRuntimeHandles,
+} from "@carma-mapping/engines/maplibre";
 
 /** background key of the Luftbildkarte in App.tsx */
 const AERIAL_BACKGROUND = "lbk";
@@ -30,7 +34,7 @@ const LOD2_LAYER: LibreLayer = {
   opacity: 0.9,
 };
 
-/** the textured 3D mesh of the 2024 flight; it cannot be tapped */
+/** the textured 3D mesh of the 2024 flight; it knows no single buildings */
 const MESH_2024_LAYER: LibreLayer = {
   type: "vector",
   name: "mesh2024",
@@ -39,11 +43,12 @@ const MESH_2024_LAYER: LibreLayer = {
 
 /**
  * What 3D draws in place of the 2D background, as in geoportal 1.5: the mesh
- * for the Luftbildkarte, LoD2 on the light base map for the city maps.
+ * for the Luftbildkarte, LoD2 on the light base map for the city maps. Under
+ * the mesh LoD2 only answers the taps, see `useHiddenLod2`.
  */
 export const get3dLayers = (selectedBackground: string): LibreLayer[] =>
   selectedBackground === AERIAL_BACKGROUND
-    ? [MESH_2024_LAYER]
+    ? [MESH_2024_LAYER, LOD2_LAYER]
     : [GRUNDKARTE_HELL_LAYER, LOD2_LAYER];
 
 /** LibreMap names the sources of a vector background "bg-<layer>::<source>" */
@@ -185,12 +190,39 @@ const dropTerrain = (map: maplibregl.Map) => {
 };
 
 /**
+ * Hides LoD2 while the mesh is shown. Only `root.visible` will do: a tileset
+ * hidden through `setVisible` answers no taps, and one at opacity 0 still cuts
+ * holes into the mesh.
+ */
+const useHiddenLod2 = (
+  map: maplibregl.Map | null,
+  selectedBackground: string
+) => {
+  const hidden = selectedBackground === AERIAL_BACKGROUND;
+  useEffect(() => {
+    if (!map) return;
+    const apply = () => {
+      for (const { scene } of getTiles3dRuntimeHandles(map)) {
+        if (scene.id.includes("lod2")) scene.root.visible = !hidden;
+      }
+      map.triggerRepaint();
+    };
+    apply();
+    return subscribeTiles3dRuntimeHandles(map, apply);
+  }, [map, hidden]);
+};
+
+/**
  * The 3D view: terrain on and the camera tilted. The 3D data has heights above
  * sea level, so without terrain it would float about 200 m over Wuppertal.
  * While the view changes, `tilting` is set: the 2D background then stays under
  * the 3D layers so the map never goes blank.
  */
-export const use3dView = (map: maplibregl.Map | null) => {
+export const use3dView = (
+  map: maplibregl.Map | null,
+  selectedBackground: string
+) => {
+  useHiddenLod2(map, selectedBackground);
   const [phase, setPhase] = useState<"2d" | "entering" | "3d" | "leaving">(
     "2d"
   );

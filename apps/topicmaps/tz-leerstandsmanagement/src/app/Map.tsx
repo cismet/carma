@@ -220,7 +220,7 @@ export const Map = ({
     user ?? undefined
   );
 
-  const { is3d, tilting, toggle3d } = use3dView(libreMap);
+  const { is3d, tilting, toggle3d } = use3dView(libreMap, selectedBackground);
 
   const style = useLeerstandStyle(
     markerSymbolSize,
