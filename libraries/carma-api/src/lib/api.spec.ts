@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { carma, coreApiFunctions, describeApi } from "../index";
+import {
+  CarmaApiError,
+  defineApiFunction,
+  formatApiHelp,
+  registerApiFunctions,
+} from "./api";
+import { registerMapping, type MapAdapter } from "./mapping";
+
+const fakeMap = (overrides: Partial<MapAdapter> = {}): MapAdapter => ({
+  getMode: () => "2d",
+  setMode: () => undefined,
+  getPosition2D: () => ({ lat: 51.25, lng: 7.15, zoom: 16 }),
+  getCameraPosition3D: () => null,
+  ...overrides,
+});
+
+const rejection = async (promise: Promise<unknown>): Promise<CarmaApiError> => {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(CarmaApiError);
+    return error as CarmaApiError;
+  }
+  throw new Error("expected the call to be refused");
+};
+
+afterEach(() => {
+  registerMapping(null);
+});
+
+describe("carma.call", () => {
+  it("runs a core function with its input as an object", async () => {
+    const flyTo2D = vi.fn();
+    registerMapping(fakeMap({ flyTo2D }));
+
+    await expect(
+      carma.call("mapping2D.flyTo", { lat: 51.25, lng: 7.15, zoom: 18 })
+    ).resolves.toBeNull();
+    expect(flyTo2D).toHaveBeenCalledWith(51.25, 7.15, 18);
+  });
+
+  it("returns what the function returns", async () => {
+    registerMapping(fakeMap({ getLayerIDs: () => ["a", "b"] }));
+
+    await expect(carma.call("mapping2D.getLayerIDs")).resolves.toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("answers false when the layer to hide is not on the map", async () => {
+    const setLayerVisibility = vi.fn(() => true);
+    registerMapping(
+      fakeMap({ hasLayer: (id) => id === "a", setLayerVisibility })
+    );
+
+    await expect(
+      carma.call("mapping2D.setLayerVisibility", {
+        layerId: "b",
+        visible: false,
+      })
+    ).resolves.toBe(false);
+    expect(setLayerVisibility).not.toHaveBeenCalled();
+    await expect(
+      carma.call("mapping2D.setLayerVisibility", {
+        layerId: "a",
+        visible: false,
+      })
+    ).resolves.toBe(true);
+    expect(setLayerVisibility).toHaveBeenCalledWith("a", false);
+  });
+
+  it("refuses an unknown name", async () => {
+    const error = await rejection(carma.call("mapping2D.nope"));
+    expect(error.code).toBe("unknown");
+  });
+
+  it("refuses input that does not fit, naming the field", async () => {
+    registerMapping(fakeMap());
+
+    const error = await rejection(
+      carma.call("mapping2D.flyTo", { lat: "north", lng: 7.15 })
+    );
+    expect(error.code).toBe("invalid-input");
+    expect(error.message).toContain("lat");
+  });
+
+  it("refuses a function that cannot run on the page", async () => {
+    const error = await rejection(carma.call("mapping2D.getPosition"));
+    expect(error.code).toBe("unavailable");
+    expect(error.message).toContain("not switched on here");
+  });
+
+  it("refuses an AI caller for functions not marked for the AI", async () => {
+    const run = vi.fn(() => null);
+    const remove = registerApiFunctions([
+      defineApiFunction({
+        name: "test.internal",
+        title: "Internal",
+        description: "Only for tests and the console.",
+        input: z.object({}),
+        output: z.null(),
+        run,
+      }),
+    ]);
+    try {
+      const error = await rejection(
+        carma.call("test.internal", {}, { caller: "ai" })
+      );
+      expect(error.code).toBe("not-for-ai");
+      expect(run).not.toHaveBeenCalled();
+      await expect(carma.call("test.internal")).resolves.toBeNull();
+    } finally {
+      remove();
+    }
+  });
+});
+
+describe("registerApiFunctions", () => {
+  it("adds functions until the remover runs", async () => {
+    const remove = registerApiFunctions([
+      defineApiFunction({
+        name: "test.echo",
+        title: "Echo",
+        description: "Returns its input.",
+        input: z.object({ text: z.string() }),
+        output: z.object({ text: z.string() }),
+        ai: true,
+        run: (input) => input,
+      }),
+    ]);
+    await expect(carma.call("test.echo", { text: "x" })).resolves.toEqual({
+      text: "x",
+    });
+    remove();
+    expect((await rejection(carma.call("test.echo", { text: "x" }))).code).toBe(
+      "unknown"
+    );
+  });
+});
+
+describe("carma.list and api.json", () => {
+  it("lists the 13 core functions, all open to the AI", () => {
+    const names = coreApiFunctions.map((definition) => definition.name);
+    expect(names).toHaveLength(13);
+    expect(new Set(names).size).toBe(13);
+    expect(coreApiFunctions.every((definition) => definition.ai)).toBe(true);
+  });
+
+  it("describes input as JSON Schema with required fields", () => {
+    const flyTo = carma.list().find((info) => info.name === "mapping2D.flyTo");
+    expect(flyTo).toMatchObject({
+      ai: true,
+      readOnly: false,
+      available: false,
+      input: {
+        type: "object",
+        required: ["lat", "lng"],
+        properties: { zoom: { type: "number" } },
+      },
+    });
+  });
+
+  it("marks availability from the registered map", () => {
+    registerMapping(fakeMap());
+    const position = carma
+      .list()
+      .find((info) => info.name === "mapping2D.getPosition");
+    expect(position?.available).toBe(true);
+  });
+
+  it("writes every core function into a JSON document", () => {
+    const document = describeApi(coreApiFunctions);
+    const roundTrip = JSON.parse(JSON.stringify(document)) as typeof document;
+    expect(roundTrip.version).toBe(1);
+    expect(roundTrip.functions.map((info) => info.name)).toEqual(
+      [...coreApiFunctions.map((definition) => definition.name)].sort((a, b) =>
+        a.localeCompare(b)
+      )
+    );
+    for (const info of roundTrip.functions) {
+      expect(info.description.length).toBeGreaterThan(0);
+      expect(info.input["type"]).toBe("object");
+    }
+  });
+
+  it("prints one entry per matching function", () => {
+    const text = formatApiHelp("background");
+    expect(text).toContain(
+      'carma.call("mapping2D.setBackgroundLayer", { id })'
+    );
+    expect(text).toContain('carma.call("mapping2D.getBackgroundLayers")');
+    expect(text).not.toContain("flyTo");
+  });
+});

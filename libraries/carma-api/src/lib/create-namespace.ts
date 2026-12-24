@@ -20,6 +20,8 @@ export function createNamespace<TAdapter, TFacade>(
 ): {
   facade: TFacade;
   register: (adapter: TAdapter | null) => void;
+  /** whether an adapter is registered, i.e. the facade acts */
+  isRegistered: () => boolean;
 } {
   const ref: { current: TAdapter | null } = { current: null };
   return {
@@ -27,5 +29,6 @@ export function createNamespace<TAdapter, TFacade>(
     register: (adapter) => {
       ref.current = adapter;
     },
+    isRegistered: () => ref.current !== null,
   };
 }

@@ -215,6 +215,9 @@ export const registerMapping = (adapter: MapAdapter | null): void => {
   adapterRef.current = adapter;
 };
 
+/** Whether an app has registered its map, i.e. the mapping facades act. */
+export const hasMapAdapter = (): boolean => adapterRef.current !== null;
+
 const featureSelectorRef: { current: FeatureSelector2D | null } = {
   current: null,
 };
@@ -224,6 +227,10 @@ export const registerFeatureSelector2D = (
 ): void => {
   featureSelectorRef.current = selector;
 };
+
+/** Whether `mapping2D.selectFeature` has something to carry it out. */
+export const hasFeatureSelector2D = (): boolean =>
+  featureSelectorRef.current !== null;
 
 export type MapModeController = Pick<MapAdapter, "getMode" | "setMode">;
 

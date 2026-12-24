@@ -1,13 +1,28 @@
 /// <reference path="./global.d.ts" />
 import { annotations } from "./lib/annotations";
+import {
+  callApiFunction,
+  listApiFunctions,
+  printApiHelp,
+  registerApiFunctions,
+} from "./lib/api";
 import { camera } from "./lib/camera";
 import { config } from "./lib/config";
+import { coreApiFunctions } from "./lib/core-api";
 import { gazetteer } from "./lib/gazetteer";
 import { mapping, mapping2D, mapping3D } from "./lib/mapping";
 import { nuke } from "./lib/nuke";
 import { ui } from "./lib/ui";
 
+registerApiFunctions(coreApiFunctions);
+
 export const carma = {
+  /** run an API function by name, its input checked against its description */
+  call: callApiFunction,
+  /** the API functions on this page, with descriptions and input schemas */
+  list: listApiFunctions,
+  /** the same as readable text in the console; `carma.help("layer")` filters */
+  help: printApiHelp,
   annotations,
   camera,
   config,
@@ -18,6 +33,26 @@ export const carma = {
   nuke,
   ui,
 } as const;
+
+export {
+  CarmaApiError,
+  callApiFunction,
+  defineApiFunction,
+  describeApi,
+  describeApiFunction,
+  formatApiHelp,
+  listApiFunctions,
+  registerApiFunctions,
+} from "./lib/api";
+export type {
+  ApiDocument,
+  ApiErrorCode,
+  ApiFunction,
+  ApiFunctionInfo,
+  CallOptions,
+  JsonSchema,
+} from "./lib/api";
+export { configApi, coreApiFunctions, mapping2DApi } from "./lib/core-api";
 
 export { registerAnnotations } from "./lib/annotations";
 export type {

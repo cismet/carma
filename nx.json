@@ -371,6 +371,7 @@
         "envirometrics/xanten/rainhazardmap/**/*",
         "libraries/appframeworks/envirometrics/**/*",
         "libraries/appframeworks/topicmaps/**/*",
+        "libraries/carma-api/**/*",
         "libraries/collaboration/carma-pecher-collab/**/*",
         "libraries/collaboration/carma-wuppertal-collab/**/*",
         "libraries/commons/image-pyramid/**/*",
