@@ -211,7 +211,8 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
             return false;
           }
           store.dispatch({ type: "mapping/removeLayer", payload: id });
-          return true;
+          // the app keeps its permanent rows, so the answer is what is left
+          return !hasLayerById(store.getState(), id);
         },
         setLayerVisibility: (id: string, visible: boolean): boolean => {
           store.dispatch(layerVisibilityAction(store.getState(), id, visible));

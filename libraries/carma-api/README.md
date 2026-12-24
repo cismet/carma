@@ -24,7 +24,7 @@ carma.mapping2D.zoomIn();
 carma.mapping2D.zoomOut();
 carma.mapping2D.hasLayer(id);
 carma.mapping2D.addLayer(id);                // Promise<boolean>
-carma.mapping2D.removeLayer(id);
+carma.mapping2D.removeLayer(id);             // boolean (false = not on the map, or a permanent row that stays)
 carma.mapping2D.getLayerIDs();
 carma.mapping2D.getLayerVisibility(id);      // boolean | null (null = not on the map)
 carma.mapping2D.getBackgroundLayers();        // [{ id, title, group }] — possible base maps
