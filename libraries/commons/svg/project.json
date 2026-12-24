@@ -24,8 +24,7 @@
         "{workspaceRoot}/coverage/libraries/commons/svg"
       ],
       "options": {
-        "passWithNoTests": true,
-        "config": "libraries/commons/svg/vite.config.mts"
+        "passWithNoTests": true
       }
     }
   }

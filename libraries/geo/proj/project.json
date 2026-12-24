@@ -24,8 +24,7 @@
         "{workspaceRoot}/coverage/libraries/geo/proj"
       ],
       "options": {
-        "passWithNoTests": false,
-        "config": "libraries/geo/proj/vite.config.mts"
+        "passWithNoTests": false
       }
     }
   }

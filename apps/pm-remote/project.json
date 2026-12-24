@@ -43,8 +43,7 @@
     "lint": {},
     "test": {
       "options": {
-        "passWithNoTests": false,
-        "config": "apps/pm-remote/vite.config.mts"
+        "passWithNoTests": false
       }
     }
   }
