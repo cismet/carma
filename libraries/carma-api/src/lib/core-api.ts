@@ -101,12 +101,13 @@ export const mapping2DApi = [
     name: "mapping2D.flyTo",
     title: "Fly the map to a point",
     description:
-      "Moves the map to a point, animated. Without zoom it goes to zoom 18.",
+      "Moves the map to a point, animated, and answers when it has arrived. Without zoom it goes to zoom 18.",
     input: z.object({ lat, lng, zoom: zoom.optional() }),
     output: done,
     ...onMap,
-    run: ({ lat, lng, zoom }) => {
+    run: async ({ lat, lng, zoom }) => {
       mapping2D.flyTo(lat, lng, zoom);
+      await mapping2D.whenStill();
       return null;
     },
   }),
@@ -114,7 +115,7 @@ export const mapping2DApi = [
     name: "mapping2D.fitBounds",
     title: "Fit the map to an area",
     description:
-      "Moves and zooms the map so the box from (minLng, minLat) to (maxLng, maxLat) fills the view. False when the page could not do it.",
+      "Moves and zooms the map so the box from (minLng, minLat) to (maxLng, maxLat) fills the view, and answers when it has arrived. False when the page could not do it.",
     input: z.object({
       minLng: lng,
       minLat: lat,
@@ -128,8 +129,11 @@ export const mapping2DApi = [
     }),
     output: z.boolean(),
     ...onMap,
-    run: ({ minLng, minLat, maxLng, maxLat, padding }) =>
-      mapping2D.fitBounds(minLng, minLat, maxLng, maxLat, padding),
+    run: async ({ minLng, minLat, maxLng, maxLat, padding }) => {
+      const fits = mapping2D.fitBounds(minLng, minLat, maxLng, maxLat, padding);
+      await mapping2D.whenStill();
+      return fits;
+    },
   }),
   defineApiFunction({
     name: "mapping2D.getLayerIDs",

@@ -110,6 +110,8 @@ export interface MapAdapter {
     maxLat: number,
     padding?: number
   ) => boolean;
+  /** resolves once the running flight is over, at once when there is none */
+  whenStill2D?: () => Promise<void>;
   hasLayer?: (id: string) => boolean;
   addLayer?: (id: string) => Promise<boolean>;
   removeLayer?: (id: string) => boolean;
@@ -150,6 +152,11 @@ export interface Mapping2DFacade {
     maxLat: number,
     padding?: number
   ) => boolean;
+  /**
+   * Resolves once the map stands still, at once when it does already. The
+   * flights above only start: a second one right after cuts the first off.
+   */
+  whenStill: () => Promise<void>;
   hasLayer: (id: string) => boolean;
   addLayer: (id: string) => Promise<boolean>;
   removeLayer: (id: string) => boolean;
@@ -265,6 +272,7 @@ export const mapping2D: Mapping2DFacade = {
   fitBounds: (minLng, minLat, maxLng, maxLat, padding) =>
     getAdapter()?.fitBounds2D?.(minLng, minLat, maxLng, maxLat, padding) ??
     false,
+  whenStill: () => getAdapter()?.whenStill2D?.() ?? Promise.resolve(),
   hasLayer: (id) => getAdapter()?.hasLayer?.(id) ?? false,
   addLayer: (id) => getAdapter()?.addLayer?.(id) ?? Promise.resolve(false),
   removeLayer: (id) => getAdapter()?.removeLayer?.(id) ?? false,
