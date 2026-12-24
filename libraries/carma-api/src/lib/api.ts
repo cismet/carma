@@ -79,7 +79,8 @@ export type ApiErrorCode =
   | "unknown"
   | "unavailable"
   | "not-for-ai"
-  | "invalid-input";
+  | "invalid-input"
+  | "invalid-output";
 
 /** Why `carma.call` refused; the message says it in words. */
 export class CarmaApiError extends Error {
@@ -177,7 +178,9 @@ export const listApiFunctions = (): (ApiFunctionInfo & {
  * Runs an API function by name: checks the input against its description,
  * then runs it. Rejects with a `CarmaApiError` when the name is unknown, the
  * function cannot run on this page right now, the caller is an AI and the
- * function is not marked for it, or the input does not fit.
+ * function is not marked for it, or the input does not fit. A result that
+ * does not fit its description is an error for an AI, which knows nothing but
+ * the description, and a warning in the console for everybody else.
  */
 export const callApiFunction = async (
   name: string,
@@ -210,12 +213,13 @@ export const callApiFunction = async (
   const result = await definition.run(parsed.data);
   const checked = definition.output.safeParse(result);
   if (!checked.success) {
-    console.warn(
-      LOG_PREFIX,
-      `"${name}" returned something its description does not cover:\n${z.prettifyError(
-        checked.error
-      )}`
-    );
+    const message = `"${name}" returned something its description does not cover:\n${z.prettifyError(
+      checked.error
+    )}`;
+    if (options.caller === "ai") {
+      throw new CarmaApiError("invalid-output", message);
+    }
+    console.warn(LOG_PREFIX, message);
   }
   return result;
 };

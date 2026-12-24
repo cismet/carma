@@ -26,8 +26,9 @@ carma.help("layer");   // the same as text in the console, filtered by name
 (no such function), `unavailable` ("not switched on here": no map yet, or the
 addon that brings it is off), `invalid-input` (the message lists the fields),
 `not-for-ai` (the caller passed `{ caller: "ai" }` and the function is not
-marked `ai`). The AI bridge passes `caller: "ai"`, so the AI rule holds in the
-page.
+marked `ai`), `invalid-output` (an AI called and the result does not fit the
+function's description; other callers get the result and a warning in the
+console). The AI bridge passes `caller: "ai"`, so the AI rules hold in the page.
 
 The functions the page has without any addon are in `src/lib/core-api.ts`
 (`coreApiFunctions`). A feature that brings its own registers them while it is
