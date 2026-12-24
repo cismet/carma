@@ -62,9 +62,9 @@ const warnOnUnmetRequirements = (addons?: readonly AddonEntry[]) => {
  */
 export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
   const addons = useRouteAddons();
-  // what the `addonManager` switched on or off, from this session or from the
-  // last one; undefined when it never wrote, and always undefined on a route
-  // that declares no manager, both of which mount the plain route list
+  // what the `addonManager` or `useAddonControl` switched on or off, from this
+  // session or, on a route with a manager, from the last one; undefined while
+  // nothing was switched, which mounts the plain route list
   const [overrides] = usePersistedAddonOverrides();
   const topicMap = useContext<typeof TopicMapContext>(TopicMapContext);
   const { map: libreMap } = useLibreContext();
