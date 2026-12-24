@@ -15,6 +15,7 @@ import {
 } from "./three-tiles-runtime-coverage";
 import { createThreeTilesShadows } from "./three-tiles-runtime-shadows";
 import { createThreeTilesSpatial } from "./three-tiles-runtime-spatial";
+import { createThreeTilesSurfaceReady } from "./three-tiles-runtime-surface-ready";
 import { createThreeTilesRuntimeState } from "./three-tiles-runtime-state";
 import { createThreeTilesSurfaces } from "./three-tiles-runtime-surfaces";
 import { LOADED_LOADING_STATE } from "./three-tiles-runtime-vendor";
@@ -219,6 +220,9 @@ export function buildThreeTilesRuntime(
     getTileLoadReason: (...args) => shadows.getTileLoadReason(...args),
     getTileDiagnosticSteps: (...args) => debug.getTileDiagnosticSteps(...args),
   });
+  const isSurfaceReadyAlong = createThreeTilesSurfaceReady(state, {
+    getTileObserverDemand: (...args) => spatial.getTileObserverDemand(...args),
+  });
   const projection = createThreeTilesProjection(state);
   const picking = createThreeTilesPicking(state, {
     isCutAway: cutout.isCutAway,
@@ -391,6 +395,7 @@ export function buildThreeTilesRuntime(
       isShadowRegionReady: shadows.isShadowRegionReady,
       getShadowRegionRevision: shadows.getShadowRegionRevision,
       getShadowRegionDiagnostics: shadows.getShadowRegionDiagnostics,
+      isSurfaceReadyAlong,
       isMainViewReady: spatial.isMainViewReady,
       isBaseViewReady: () => state.meshBaseCoverageReady,
       getViewElevationRange: spatial.getViewElevationRange,

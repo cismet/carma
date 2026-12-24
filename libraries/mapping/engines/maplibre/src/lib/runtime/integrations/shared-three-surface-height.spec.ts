@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BoxGeometry, Group, Mesh, Vector3 } from "three";
 
 import type { SharedThreeSceneRuntime } from "../../core/shared-three-scene-types";
 import {
+  isSurfaceLoadingAt,
   pickTopSurfaceAltitude,
   surfaceBaseMode,
 } from "./shared-three-surface-height";
@@ -98,5 +99,54 @@ describe("pickTopSurfaceAltitude", () => {
         [0, 0]
       )
     ).toBeCloseTo(20);
+  });
+});
+
+describe("isSurfaceLoadingAt", () => {
+  const runtime = (
+    demand: number,
+    isSurfaceReadyAlong?: SharedThreeSceneRuntime["isSurfaceReadyAlong"]
+  ): SharedThreeSceneRuntime => ({
+    ...buildingRuntime(0, 10, 20),
+    getRequestDemand: () => demand,
+    isSurfaceReadyAlong,
+  });
+
+  it("does not ask about the place once nothing loads any more", () => {
+    const isReady = vi.fn(() => false);
+    expect(isSurfaceLoadingAt([runtime(0, isReady)], project, [0, 0])).toBe(
+      false
+    );
+    expect(isReady).not.toHaveBeenCalled();
+  });
+
+  it("is done once the place is final, although the view still loads", () => {
+    expect(isSurfaceLoadingAt([runtime(5, () => true)], project, [0, 0])).toBe(
+      false
+    );
+    expect(isSurfaceLoadingAt([runtime(5, () => false)], project, [0, 0])).toBe(
+      true
+    );
+  });
+
+  it("waits for every surface, and for the view of one that cannot tell", () => {
+    const ready = runtime(5, () => true);
+    expect(isSurfaceLoadingAt([ready, runtime(5)], project, [0, 0])).toBe(true);
+    expect(isSurfaceLoadingAt([ready, runtime(0)], project, [0, 0])).toBe(
+      false
+    );
+  });
+
+  it("asks along the rays the height is picked with", () => {
+    const isReady = vi.fn(() => true);
+    isSurfaceLoadingAt([runtime(5, isReady)], project, [0, 0]);
+    const rays = (isReady.mock.calls as unknown[][])[0][0] as {
+      origin: Vector3;
+      direction: Vector3;
+    }[];
+    expect(rays).toHaveLength(9);
+    expect(rays[0].direction.y).toBe(-1);
+    expect(Math.hypot(rays[0].origin.x, rays[0].origin.z)).toBeCloseTo(0);
+    expect(Math.hypot(rays[1].origin.x, rays[1].origin.z)).toBeCloseTo(3);
   });
 });

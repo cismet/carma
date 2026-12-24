@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type maplibregl from "maplibre-gl";
 
 import {
-  isSharedThreeSurfaceLoading,
+  isSharedThreeSurfaceLoadingAt,
   pickSharedThreeSurfaceAltitude,
   projectLngLatAtAltitude,
 } from "../lib/runtime/integrations/shared-three-surface-height";
@@ -13,7 +13,8 @@ const REVEAL_TIMEOUT_MS = 4000;
 
 /**
  * Keeps a marker created hidden out of sight until the ground under it is
- * known (MapLibre's DEM and the drawn 3D surfaces have loaded), then shows it
+ * known (MapLibre's DEM has loaded, and the drawn 3D surfaces have at the
+ * marker; the rest of the view may still load), then shows it
  * once, on the highest 3D surface there (a roof) or else on the terrain.
  * Marker only follows MapLibre terrain, so the lift is an extra screen offset,
  * recomputed on every move.
@@ -51,7 +52,9 @@ export const useMarkerOnSurface = (
         terrainSource &&
         map.getSource(terrainSource) &&
         !map.isSourceLoaded(terrainSource);
-      return !demLoading && !isSharedThreeSurfaceLoading(map);
+      if (demLoading) return false;
+      const { lng, lat } = marker.getLngLat();
+      return !isSharedThreeSurfaceLoadingAt(map, [lng, lat]);
     };
 
     const reveal = () => {

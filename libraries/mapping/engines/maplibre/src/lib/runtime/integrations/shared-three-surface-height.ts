@@ -1,5 +1,6 @@
 import type { LngLat, Map as MaplibreMap, Point } from "maplibre-gl";
 import {
+  Ray,
   Raycaster,
   Sphere,
   Vector3,
@@ -68,12 +69,6 @@ export const surfaceBaseMode = (
 export const getSharedThreeBaseMode = (map: MaplibreMap) =>
   surfaceBaseMode(getSharedThreeSurfaceRuntimes(map));
 
-/** Whether any drawn 3D surface still has tiles to load for the current view. */
-export const isSharedThreeSurfaceLoading = (map: MaplibreMap): boolean =>
-  getSharedThreeSurfaceRuntimes(map).some(
-    (runtime) => (runtime.getRequestDemand?.() ?? 0) > 0
-  );
-
 const RAY_START_ALTITUDE_METERS = 9000;
 const RAY_END_ALTITUDE_METERS = -500;
 /** Address points sit at entrances and facades, next to the roof they name. */
@@ -91,6 +86,29 @@ const ringAround = ([longitude, latitude]: [number, number]) => {
       latitude + Math.sin(angle) * latitudeStep,
     ] as [number, number];
   });
+};
+
+/**
+ * Whether a drawn 3D surface still has tiles to load that can noticeably change
+ * what `pickTopSurfaceAltitude` finds at a coordinate. A surface that cannot tell
+ * for one place counts as loading while its whole view does.
+ */
+export const isSurfaceLoadingAt = (
+  runtimes: readonly SharedThreeSceneRuntime[],
+  projectLngLatToScene: SharedThreeSceneLayer["projectLngLatToScene"],
+  lngLat: [number, number]
+): boolean => {
+  const loading = runtimes.filter(
+    (runtime) => (runtime.getRequestDemand?.() ?? 0) > 0
+  );
+  if (loading.length === 0) return false;
+  const rays: Ray[] = [];
+  for (const sample of [lngLat, ...ringAround(lngLat)]) {
+    const origin = projectLngLatToScene(sample, RAY_START_ALTITUDE_METERS);
+    if (!origin) return true;
+    rays.push(new Ray(origin.clone(), new Vector3(0, -1, 0)));
+  }
+  return loading.some((runtime) => !runtime.isSurfaceReadyAlong?.(rays));
 };
 
 /**
@@ -192,6 +210,21 @@ export const pickSharedThreeSurfaceAltitude = (
   if (!layer || runtimes.length === 0) return null;
   return pickTopSurfaceAltitude(
     runtimes,
+    (position, altitude, target) =>
+      layer.projectLngLatToScene(position, altitude, target),
+    lngLat
+  );
+};
+
+/** `isSurfaceLoadingAt` for what the map's shared layer draws right now. */
+export const isSharedThreeSurfaceLoadingAt = (
+  map: MaplibreMap,
+  lngLat: [number, number]
+): boolean => {
+  const layer = getSharedThreeSceneLayer(map);
+  if (!layer) return false;
+  return isSurfaceLoadingAt(
+    getSharedThreeSurfaceRuntimes(map),
     (position, altitude, target) =>
       layer.projectLngLatToScene(position, altitude, target),
     lngLat

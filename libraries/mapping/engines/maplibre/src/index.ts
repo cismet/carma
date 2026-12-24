@@ -376,7 +376,7 @@ export {
 export {
   getSharedThreeBaseMode,
   getSharedThreeSurfaceRuntimes,
-  isSharedThreeSurfaceLoading,
+  isSharedThreeSurfaceLoadingAt,
   pickSharedThreeSurfaceAltitude,
 } from "./lib/runtime/integrations/shared-three-surface-height";
 export { createMapViewSyncGroup } from "./lib/runtime/integrations/map-view-sync";

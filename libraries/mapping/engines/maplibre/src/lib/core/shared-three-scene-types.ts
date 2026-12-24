@@ -213,6 +213,12 @@ export interface SharedThreeSceneRuntime {
   setTileBoundsVisible?: (visible: boolean) => void;
   /** Outstanding work required before a fixed-state render can converge. */
   getRequestDemand?: () => number;
+  /**
+   * Whether the surface along these world-space rays is drawn finely enough to
+   * read its height, whatever the rest of the view still loads. False when that
+   * cannot be proven; `getRequestDemand` then decides for the whole view.
+   */
+  isSurfaceReadyAlong?: (rays: readonly THREE.Ray[]) => boolean;
   /** Optional zoom-ahead work: one shared pool, spare capacity only, abortable.
    * The camera is a cropped focus view; levels are relative to normal target LOD. */
   prefetchZoom?: (

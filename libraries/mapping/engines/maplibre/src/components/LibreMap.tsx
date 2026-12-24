@@ -119,7 +119,7 @@ import { rescueJitteryTaps } from "@carma-commons/dom/window";
 import { installTerrainDrapeTransitionRefresh } from "../lib/runtime/integrations/terrain-drape-transition-refresh";
 import { SHARED_SCENE_LAYER_ID } from "../lib/runtime/integrations/shared-three-scene-registry";
 import {
-  isSharedThreeSurfaceLoading,
+  isSharedThreeSurfaceLoadingAt,
   pickSharedThreeSurfaceAltitude,
   projectLngLatAtAltitude,
 } from "../lib/runtime/integrations/shared-three-surface-height";
@@ -2807,9 +2807,11 @@ export const LibreMap = ({
   // the overzoomed parent tile, so a query at the hit position finds the
   // cluster (or nothing) instead of the feature. Waits for a rendered frame
   // with all tiles loaded rather than "idle", which never fires while an
-  // animated layer repaints every frame.
+  // animated layer repaints every frame. Of the 3D surfaces only the hit's own
+  // place counts.
   const waitForRenderedTiles = (
     mapInstance: maplibregl.Map,
+    lngLat: [number, number],
     timeoutMs = 3000
   ): Promise<void> => {
     return new Promise((resolve) => {
@@ -2821,7 +2823,7 @@ export const LibreMap = ({
       const check = () => {
         if (
           mapInstance.areTilesLoaded() &&
-          !isSharedThreeSurfaceLoading(mapInstance)
+          !isSharedThreeSurfaceLoadingAt(mapInstance, lngLat)
         ) {
           done();
         }
@@ -2850,7 +2852,7 @@ export const LibreMap = ({
     const startVersion = mapSelectionCtxRef.current.selectionVersion;
 
     const ready = await waitForVectorSources();
-    await waitForRenderedTiles(mapInstance);
+    await waitForRenderedTiles(mapInstance, [selectedPos[0], selectedPos[1]]);
 
     // Something selected while the tiles loaded (a click, an app selecting
     // the hit by id, a newer gazetteer hit): that selection wins.
