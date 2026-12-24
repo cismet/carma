@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { defineApiFunction, type ApiFunction } from "./api";
+import { defineApiFunction, type ApiCalls, type ApiFunction } from "./api";
 import { config, hasConfigAdapter } from "./config";
 import { hasFeatureSelector2D, hasMapAdapter, mapping2D } from "./mapping";
 
@@ -275,3 +275,8 @@ export const coreApiFunctions: readonly ApiFunction[] = [
   ...mapping2DApi,
   ...configApi,
 ];
+
+/** Input and output of those functions, by name. */
+export type CoreApiCalls = ApiCalls<
+  (typeof mapping2DApi)[number] | (typeof configApi)[number]
+>;

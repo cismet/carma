@@ -11,10 +11,11 @@ export type JsonSchema = Record<string, unknown>;
  */
 export type ApiFunction<
   Input extends z.ZodObject = z.ZodObject,
-  Output extends z.ZodType = z.ZodType
+  Output extends z.ZodType = z.ZodType,
+  Name extends string = string
 > = {
   /** `<group>.<function>`, e.g. `mapping2D.flyTo`; unique on the page */
-  name: string;
+  name: Name;
   /** a short label for lists, e.g. "Fly the map to a point" */
   title: string;
   /** what it does, for a reader (or a model) who never sees the code */
@@ -40,10 +41,22 @@ export type ApiFunction<
  */
 export const defineApiFunction = <
   Input extends z.ZodObject,
-  Output extends z.ZodType
+  Output extends z.ZodType,
+  const Name extends string
 >(
-  definition: ApiFunction<Input, Output>
-): ApiFunction<Input, Output> => definition;
+  definition: ApiFunction<Input, Output, Name>
+): ApiFunction<Input, Output, Name> => definition;
+
+/**
+ * What goes in and comes out of each function, by name, for a caller that
+ * wants `call` typed: `ApiCalls<(typeof mapping2DApi)[number]>`.
+ */
+export type ApiCalls<Definition extends ApiFunction> = {
+  [D in Definition as D["name"]]: {
+    input: z.input<D["input"]>;
+    output: z.output<D["output"]>;
+  };
+};
 
 /** An API function as a list or a file carries it: data only, no code. */
 export type ApiFunctionInfo = {
