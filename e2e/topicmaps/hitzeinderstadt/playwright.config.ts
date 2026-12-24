@@ -20,7 +20,7 @@ export default defineConfig({
   },
   projects: [chromeProject],
   webServer: appWebServer({
-    command: "npx nx serve hitzeinderstadt --port=4222",
+    command: "npx nx dev hitzeinderstadt --port=4222",
     url: "http://localhost:4222",
     reuseExistingServer: false,
     timeout: 60_000,

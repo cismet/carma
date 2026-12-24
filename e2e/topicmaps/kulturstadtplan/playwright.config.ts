@@ -22,7 +22,7 @@ export default defineConfig({
   },
   projects: [chromeProject],
   webServer: appWebServer({
-    command: "npx nx serve kulturstadtplan --port=4222",
+    command: "npx nx dev kulturstadtplan --port=4222",
     url: "http://localhost:4222",
     reuseExistingServer: false,
     timeout: 60_000,

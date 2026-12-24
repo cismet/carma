@@ -22,7 +22,7 @@ export default defineConfig({
   },
   projects: [chromeProject],
   webServer: appWebServer({
-    command: "npx nx serve e-auto-ladestation --port=4111",
+    command: "npx nx dev e-auto-ladestation --port=4111",
     url: "http://localhost:4111",
     reuseExistingServer: false,
     timeout: 60_000,

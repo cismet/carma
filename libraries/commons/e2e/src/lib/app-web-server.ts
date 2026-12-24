@@ -35,6 +35,13 @@ const findWorkspaceRoot = (from: string): string => {
 /**
  * The web server an E2E config starts.
  *
+ * The configs start their app with `nx dev`, not `nx serve`. Both run the same
+ * Vite command, but since Nx 24 a task that already runs in another process of
+ * the workspace is waited for instead of started again, whatever its port. Next
+ * to a running `nx serve <app>`, a second one would never open the test port.
+ * Vite 8 refuses a second dev server of the same app as well, so a local run
+ * adds `--bypass-lock`; the two share Vite's cache, as they did before the lock.
+ *
  * By default this is the config's own dev server command. With
  * `E2E_DIST_DIR` set (the deploy workflow does this), the tests run against
  * that built app folder instead, served by `scripts/e2e/serve-dist.mjs` on the
@@ -50,7 +57,11 @@ export const appWebServer = (devServer: WebServer): WebServer => {
   if (!distDir) {
     return process.env["CI"]
       ? devServer
-      : { gracefulShutdown: DEV_SERVER_SHUTDOWN, ...devServer };
+      : {
+          gracefulShutdown: DEV_SERVER_SHUTDOWN,
+          ...devServer,
+          command: `${devServer.command} --bypass-lock`,
+        };
   }
   const port = new URL(devServer.url).port;
   const root = findWorkspaceRoot(process.cwd());

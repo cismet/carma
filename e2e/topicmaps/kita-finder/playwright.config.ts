@@ -22,7 +22,7 @@ export default defineConfig({
   },
   projects: [chromeProject],
   webServer: appWebServer({
-    command: "npx nx serve kita-finder --port=4333",
+    command: "npx nx dev kita-finder --port=4333",
     url: "http://localhost:4333",
     reuseExistingServer: false,
     timeout: 60_000,
