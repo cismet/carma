@@ -49,8 +49,8 @@ type WindowWithCarma = {
  * project uses this library, and an import would make each of them depend on
  * the API package.
  *
- * `window.carma` is set on a dev server only, so this does not work against a
- * built app (`E2E_DIST_DIR`).
+ * The page has to set `window.carma`. The geoportal does on dev servers and in
+ * builds on localhost, the dev deployment and PR previews, not on live.
  */
 export const carmaPage = async <Functions extends Calls = Calls>(
   page: Page,
@@ -74,7 +74,7 @@ export const carmaPage = async <Functions extends Calls = Calls>(
     throw new Error(
       hasApi
         ? `[e2e] the carma API is there, but no map answered within ${timeout} ms`
-        : `[e2e] no window.carma within ${timeout} ms; it is set on a dev server only, not in a built app`,
+        : `[e2e] no window.carma within ${timeout} ms; this page does not set it (the live app never does)`,
       { cause }
     );
   }
