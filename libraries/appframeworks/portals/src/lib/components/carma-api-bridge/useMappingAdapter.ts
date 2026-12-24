@@ -11,6 +11,7 @@ import { setHomeViewOverride } from "@carma-mapping/engines-interop/view-state";
 import { registerMapping, type MapAdapter } from "@carma-api";
 
 import { useMapStyle } from "../../contexts/MapStyleProvider";
+import { layerVisibilityAction } from "./layer-visibility-action";
 import { createLibreOrbit, type LibreOrbit } from "./libre-orbit";
 import {
   flyLibreCameraTo3D,
@@ -23,7 +24,7 @@ import type { Store } from "redux";
 export interface MappingPortalState {
   /** The layers currently on the map. */
   mapping?: {
-    layers?: Array<{ id: string; visible?: boolean }>;
+    layers?: Array<{ id: string; visible?: boolean; permanent?: boolean }>;
     backgroundLayers?: BackgroundLayerCatalogEntry[];
   };
   [key: string]: unknown;
@@ -200,10 +201,7 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
           return true;
         },
         setLayerVisibility: (id: string, visible: boolean): boolean => {
-          store.dispatch({
-            type: "mapping/changeVisibility",
-            payload: { id, visible },
-          });
+          store.dispatch(layerVisibilityAction(store.getState(), id, visible));
           return true;
         },
         addLayer: async (id: string): Promise<boolean> => {
