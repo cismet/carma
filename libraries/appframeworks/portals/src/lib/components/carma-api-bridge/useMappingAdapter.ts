@@ -119,17 +119,30 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
       // and merges it over its own home view
       setHomeOverride: (view) => setHomeViewOverride(view),
 
-      // 2d (leaflet) ---------------------------------------------------------
+      // 2d (MapLibre, or Leaflet where an app still has it) -------------------
       getPosition2D: () => {
+        // reported on the Leaflet scale, the one `flyTo2D` takes
+        if (libreMap) {
+          const { lat, lng } = libreMap.getCenter();
+          return { lat, lng, zoom: libreMap.getZoom() + 1 };
+        }
         const map = getLeafletMap();
         if (!map) return null;
         const center = map.getCenter();
         return { lat: center.lat, lng: center.lng, zoom: map.getZoom() };
       },
       zoomIn2D: () => {
+        if (libreMap) {
+          libreMap.zoomIn();
+          return;
+        }
         getLeafletMap()?.zoomIn();
       },
       zoomOut2D: () => {
+        if (libreMap) {
+          libreMap.zoomOut();
+          return;
+        }
         getLeafletMap()?.zoomOut();
       },
       flyTo2D: (lat, lng, zoom) => {
