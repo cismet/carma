@@ -45,3 +45,10 @@ export {
   toggleAccordion,
   type SmokeTestSetupOptions,
 } from "./lib/test-helpers";
+
+// The carma API of the page (window.carma) from a test
+export {
+  carmaPage,
+  type CarmaPage,
+  type CarmaPageOptions,
+} from "./lib/carma-page";
