@@ -5,7 +5,51 @@ devtools console (`window.carma` in dev).
 
 This library is a **stateless leaf**: it holds no state and has **zero
 `@carma-*` runtime deps**. Apps register adapters per namespace at bootstrap;
-the facades delegate every call into the registered adapter.
+the facades delegate every call into the registered adapter. Its one outside
+runtime dependency is `zod`, for describing API functions (below).
+
+## Described functions: `carma.call`, `carma.list`, `carma.help`
+
+Every API function that tests, the console or an AI should reach is described
+once: name, title, description, input and output as zod schemas, whether an AI
+may call it (`ai`, default no), whether it only reads (`readOnly`), and when it
+can run (`isAvailable`). Everything else is read from that description.
+
+```ts
+await carma.call("mapping2D.flyTo", { lat, lng, zoom: 16 }); // input checked first
+await carma.call("mapping2D.getLayerIDs");                    // input {} may be left out
+carma.list();          // [{ name, title, description, ai, readOnly, available, input, output }], schemas as JSON Schema
+carma.help("layer");   // the same as text in the console, filtered by name
+```
+
+`carma.call` rejects with a `CarmaApiError` whose `code` says why: `unknown`
+(no such function), `unavailable` ("not switched on here": no map yet, or the
+addon that brings it is off), `invalid-input` (the message lists the fields),
+`not-for-ai` (the caller passed `{ caller: "ai" }` and the function is not
+marked `ai`). The AI bridge passes `caller: "ai"`, so the AI rule holds in the
+page.
+
+The functions the page has without any addon are in `src/lib/core-api.ts`
+(`coreApiFunctions`). A feature that brings its own registers them while it is
+mounted and removes them on unmount:
+
+```ts
+const remove = registerApiFunctions([
+  defineApiFunction({
+    name: "<group>.<function>",
+    title: "...",
+    description: "...",
+    input: z.object({ ... }),
+    output: z.boolean(),
+    ai: true,
+    run: (input) => ...,
+  }),
+]);
+```
+
+`vite-plugin-api-json.ts` puts the same descriptions next to an app's
+`index.html` as `api.json` (served in dev, written into the build), so a
+program can read an app's API without opening it. The geoportal uses it.
 
 ## Using it
 
