@@ -51,6 +51,24 @@ const remove = registerApiFunctions([
 `index.html` as `api.json` (served in dev, written into the build), so a
 program can read an app's API without opening it. The geoportal uses it.
 
+### In e2e tests
+
+`carmaPage` from `@carma-commons/e2e` waits until the page has its API and a map
+that answers, then calls functions by name. Set up and check through the API,
+click only what the test is about:
+
+```ts
+import { carmaPage } from "@carma-commons/e2e";
+import type { CoreApiCalls } from "@carma-api";
+
+const twin = await carmaPage<CoreApiCalls>(page);
+await twin.call("mapping2D.flyTo", { lat: 51.2565, lng: 7.1495, zoom: 16 });
+```
+
+`CoreApiCalls` gives names, input and output their types. `window.carma` is set
+in dev only, so such a test needs a dev server and fails against a built app
+(`E2E_DIST_DIR`).
+
 ## Using it
 
 ```ts
