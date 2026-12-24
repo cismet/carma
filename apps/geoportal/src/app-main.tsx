@@ -27,6 +27,7 @@ import { plainGeoportalAddons } from "./app/config/app.config";
 import App from "./app/App";
 import { enableAntdMessageClickToClose } from "./app/antd-message-click-to-close";
 import { baseRouteFallback } from "./app/base-route-fallback";
+import { exposesCarmaGlobal } from "./app/carma-global";
 import store from "./app/store";
 import {
   STORE_APP_KEY,
@@ -151,7 +152,7 @@ const PanoramaPopoutRoute = () => {
 
 cjsGlobalShim();
 
-if (import.meta.env.DEV) {
+if (exposesCarmaGlobal(import.meta.env.DEV)) {
   window.carma = carma;
 }
 

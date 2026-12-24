@@ -1,7 +1,7 @@
 # carma-api
 
 Public, imperative `carma.*` surface callable from app code and from the browser
-devtools console (`window.carma` in dev).
+devtools console (`window.carma`; the geoportal sets it everywhere but on live).
 
 This library is a **stateless leaf**: it holds no state and has **zero
 `@carma-*` runtime deps**. Apps register adapters per namespace at bootstrap;
@@ -65,9 +65,9 @@ const twin = await carmaPage<CoreApiCalls>(page);
 await twin.call("mapping2D.flyTo", { lat: 51.2565, lng: 7.1495, zoom: 16 });
 ```
 
-`CoreApiCalls` gives names, input and output their types. `window.carma` is set
-in dev only, so such a test needs a dev server and fails against a built app
-(`E2E_DIST_DIR`).
+`CoreApiCalls` gives names, input and output their types. The page has to set
+`window.carma`: the geoportal does on dev servers and in builds on localhost
+(`E2E_DIST_DIR`), the dev deployment and PR previews, not on live.
 
 ## Using it
 
@@ -156,8 +156,9 @@ await carma.camera.lookAt(eye, target, { durationMs: 2000, fovY }); // upright l
 carma.camera.stop();                         // stop a flight where it is
 ```
 
-In dev, the same object is attached to `window.carma` so you can poke at it
-from the browser console.
+The geoportal attaches the same object to `window.carma`, so you can poke at it
+from the browser console: on dev servers and in builds on localhost, the dev
+deployment and PR previews (`apps/geoportal/src/app/carma-global.ts`).
 
 ## Namespaces
 
