@@ -82,7 +82,8 @@ carma.mapping.setHomeOverride(null);         // hand the home position back to t
 // 2D (leaflet)
 carma.mapping2D.activate();
 carma.mapping2D.getPosition();               // { lat, lng, zoom } | null
-carma.mapping2D.flyTo(lat, lng, zoom?);
+carma.mapping2D.flyTo(lat, lng, zoom?);       // starts the flight; carma.call("mapping2D.flyTo", …) answers on arrival
+carma.mapping2D.whenStill();                 // Promise: the map stands still
 carma.mapping2D.zoomIn();
 carma.mapping2D.zoomOut();
 carma.mapping2D.hasLayer(id);

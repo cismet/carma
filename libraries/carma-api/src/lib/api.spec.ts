@@ -43,6 +43,37 @@ describe("carma.call", () => {
     expect(flyTo2D).toHaveBeenCalledWith(51.25, 7.15, 18);
   });
 
+  it("answers a flight when the map has arrived", async () => {
+    let arrive: () => void = () => undefined;
+    const whenStill2D = () =>
+      new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+    registerMapping(
+      fakeMap({ flyTo2D: vi.fn(), fitBounds2D: () => true, whenStill2D })
+    );
+    const answered = vi.fn();
+
+    const flight = carma
+      .call("mapping2D.flyTo", { lat: 51.25, lng: 7.15 })
+      .then(answered);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).not.toHaveBeenCalled();
+    arrive();
+    await flight;
+    expect(answered).toHaveBeenCalledWith(null);
+
+    const fit = carma.call("mapping2D.fitBounds", {
+      minLng: 7.1,
+      minLat: 51.2,
+      maxLng: 7.2,
+      maxLat: 51.3,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    arrive();
+    await expect(fit).resolves.toBe(true);
+  });
+
   it("returns what the function returns", async () => {
     registerMapping(fakeMap({ getLayerIDs: () => ["a", "b"] }));
 

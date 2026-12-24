@@ -13,6 +13,7 @@ import { registerMapping, type MapAdapter } from "@carma-api";
 import { useMapStyle } from "../../contexts/MapStyleProvider";
 import { layerVisibilityAction } from "./layer-visibility-action";
 import { waitForCatalogItem } from "./wait-for-catalog-item";
+import { waitForStillMap } from "./wait-for-still-map";
 import { createLibreOrbit, type LibreOrbit } from "./libre-orbit";
 import {
   flyLibreCameraTo3D,
@@ -181,6 +182,8 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
         );
         return true;
       },
+      whenStill2D: () =>
+        libreMap ? waitForStillMap(libreMap) : Promise.resolve(),
       // 3d (the same MapLibre map) -----------------------------------------
       getCameraPosition3D: () =>
         libreMap ? readLibreCameraPosition3D(libreMap) : null,
