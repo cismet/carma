@@ -120,6 +120,42 @@ describe("carma.call", () => {
   });
 });
 
+describe("a result that does not fit the description", () => {
+  const wrong = defineApiFunction({
+    name: "test.wrong",
+    title: "Wrong",
+    description: "Promises a number and returns a text.",
+    input: z.object({}),
+    output: z.number(),
+    ai: true,
+    run: () => "seven" as unknown as number,
+  });
+
+  it("is an error for an AI", async () => {
+    const remove = registerApiFunctions([wrong]);
+    try {
+      const error = await rejection(
+        carma.call("test.wrong", {}, { caller: "ai" })
+      );
+      expect(error.code).toBe("invalid-output");
+    } finally {
+      remove();
+    }
+  });
+
+  it("is a warning for everybody else", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const remove = registerApiFunctions([wrong]);
+    try {
+      await expect(carma.call("test.wrong")).resolves.toBe("seven");
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      remove();
+      warn.mockRestore();
+    }
+  });
+});
+
 describe("registerApiFunctions", () => {
   it("adds functions until the remover runs", async () => {
     const remove = registerApiFunctions([
