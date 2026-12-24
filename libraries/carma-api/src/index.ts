@@ -45,6 +45,7 @@ export {
   registerApiFunctions,
 } from "./lib/api";
 export type {
+  ApiCalls,
   ApiDocument,
   ApiErrorCode,
   ApiFunction,
@@ -53,6 +54,7 @@ export type {
   JsonSchema,
 } from "./lib/api";
 export { configApi, coreApiFunctions, mapping2DApi } from "./lib/core-api";
+export type { CoreApiCalls } from "./lib/core-api";
 
 export { registerAnnotations } from "./lib/annotations";
 export type {
