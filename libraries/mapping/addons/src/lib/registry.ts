@@ -131,8 +131,10 @@ import type {
 import type { AlwaysOnTopConfig } from "../addons/AlwaysOnTop";
 import type { SwitchOnConfig } from "../addons/SwitchOn";
 import type { ConditionalLayerConfig } from "../addons/ConditionalLayer";
+import { AssistantBridge } from "../addons/AssistantBridge";
 import {
   CageIndicatorBadge,
+  type AssistantBridgeConfig,
   type CageIndicatorBadgeConfig,
 } from "./caged-addons";
 import type { CompareArenaConfig } from "../addons/comparing/CompareArena";
@@ -266,6 +268,11 @@ export type AddonConfigMap = {
   conditionalLayer: ConditionalLayerConfig;
   /** implemented in cage; renders nothing when cage is absent */
   cageIndicatorBadge: CageIndicatorBadgeConfig;
+  /**
+   * Lets an AI work on the open page while the url asks for it with
+   * `?assistant`; headless, implemented in cage, see `AssistantBridge`.
+   */
+  assistantBridge: AssistantBridgeConfig;
 };
 
 export type AddonKind = keyof AddonConfigMap;
@@ -567,13 +574,22 @@ export type AddonRegistryEntry<K extends AddonKind = AddonKind> = {
    * so the mistake surfaces instead of an empty panel.
    */
   requires?: readonly AddonStateKey[];
+  /**
+   * An AI must not switch this kind, on no route; the addon panel is not
+   * affected. For kinds that decide what the AI itself can do.
+   */
+  blockAgents?: boolean;
 };
 
 /** kind -> entry lookup used by the hosts */
 export const addonRegistry: {
   [K in AddonKind]: AddonRegistryEntry<K>;
 } = {
-  addonManager: { Component: AddonManager, provides: ["addonOverrides"] },
+  addonManager: {
+    Component: AddonManager,
+    provides: ["addonOverrides"],
+    blockAgents: true,
+  },
   attribution: { Component: Attribution },
   cameraRestriction: { Component: CameraRestriction },
   freeCamera: { Component: FreeCamera },
@@ -836,6 +852,7 @@ export const addonRegistry: {
   conditionalLayer: { perTarget: true },
   // Component is undefined when cage is absent; AddonHost renders nothing then.
   cageIndicatorBadge: { Component: CageIndicatorBadge },
+  assistantBridge: { Component: AssistantBridge, blockAgents: true },
 };
 
 const isKnownKind = (kind: string): kind is AddonKind =>

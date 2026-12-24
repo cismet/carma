@@ -26,15 +26,17 @@ import {
  *
  * Only the on/off decision is stored, never a config: a declared addon that is
  * switched back on is mounted from the route entry again, with exactly the
- * config the route declares. One entry per route, keyed on the scope the host
+ * config the route declares, and an addon that was switched on with settings of
+ * its own is gone after a reload. Settings that break the page are therefore
+ * gone with it. One entry per route, keyed on the scope the host
  * passes to `AddonProvider` (the geoportal passes the route path) or, without
  * one, on the route path read off the location; `addonManager`'s `storageKey`
  * replaces that key for a route that wants to share or pin its entry.
  *
  * The stored state is only ever read on a route that declares the manager. A
- * route without one has nothing that could switch its addons, so it mounts its
- * declared list and nothing else, whatever another route's manager stored in
- * the meantime.
+ * route without one offers the user no switch, so it starts with its declared
+ * list, whatever another route's manager stored in the meantime. What
+ * `useAddonControl` switches there lasts for the session.
  */
 
 /**
@@ -161,6 +163,16 @@ export const loadAddonOverrides = (
   }
 };
 
+/** without the addons that carry settings, see the top of this file */
+const storableOverrides = ({
+  suspended,
+  enabled,
+  configs = {},
+}: AddonOverridesState): AddonOverridesState => ({
+  suspended,
+  enabled: enabled.filter((kind) => configs[kind] === undefined),
+});
+
 export const saveAddonOverrides = (
   overrides: AddonOverridesState,
   storageKey: string | undefined
@@ -169,7 +181,10 @@ export const saveAddonOverrides = (
     return;
   }
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(overrides));
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify(storableOverrides(overrides))
+    );
   } catch (error) {
     console.warn("[ADDON STATE] addon overrides could not be stored", error);
   }
