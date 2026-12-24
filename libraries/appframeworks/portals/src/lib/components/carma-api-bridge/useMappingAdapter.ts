@@ -12,6 +12,7 @@ import { registerMapping, type MapAdapter } from "@carma-api";
 
 import { useMapStyle } from "../../contexts/MapStyleProvider";
 import { layerVisibilityAction } from "./layer-visibility-action";
+import { waitForCatalogItem } from "./wait-for-catalog-item";
 import { createLibreOrbit, type LibreOrbit } from "./libre-orbit";
 import {
   flyLibreCameraTo3D,
@@ -84,8 +85,9 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
   const topicMap = useContext<typeof TopicMapContext>(TopicMapContext);
   const { setCurrentStyle } = useMapStyle();
   const catalogData = useCatalogDataOptional();
-  const catalogItems = catalogData?.catalogItems;
-  const serviceCategories = catalogData?.serviceCategories;
+  // read through a ref: `addLayer` waits for a catalog that is still loading
+  const catalogRef = useRef(catalogData);
+  catalogRef.current = catalogData;
   const { map: libreMap } = useLibreContext();
   // The orbit of `carma.mapping3D`, made on first use for the map at hand.
   const orbitRef = useRef<LibreOrbit | null>(null);
@@ -222,15 +224,25 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
           if (hasLayerById(store.getState(), id)) {
             return false; // already on the map
           }
-          const item = findCatalogItemById(
-            id,
-            catalogItems,
-            serviceCategories
+          const item = await waitForCatalogItem(
+            () =>
+              findCatalogItemById(
+                id,
+                catalogRef.current?.catalogItems,
+                catalogRef.current?.serviceCategories
+              ),
+            () =>
+              !!catalogRef.current &&
+              (catalogRef.current.loadingCapabilities ||
+                catalogRef.current.loadingServiceIds.length > 0)
           );
           if (!item) {
             return false; // unknown id, or no LayerCatalogProvider mounted
           }
           const mapLayer = await parseToMapLayer(item, false, true);
+          if (hasLayerById(store.getState(), id)) {
+            return false; // somebody else added it in the meantime
+          }
           store.dispatch({ type: "mapping/appendLayer", payload: mapLayer });
           return true;
         },
@@ -263,12 +275,5 @@ export const useMappingAdapter = (store?: Store<MappingPortalState>): void => {
     };
     registerMapping(adapter);
     return () => registerMapping(null);
-  }, [
-    topicMap,
-    setCurrentStyle,
-    store,
-    catalogItems,
-    serviceCategories,
-    libreMap,
-  ]);
+  }, [topicMap, setCurrentStyle, store, libreMap]);
 };
