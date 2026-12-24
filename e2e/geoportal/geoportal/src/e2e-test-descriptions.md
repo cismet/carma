@@ -10,13 +10,13 @@ Description: Mocks WMS capabilities, opens the layer library, searches for a spe
 Description: Verifies that the fullscreen control toggles the browser fullscreen mode on and off.
 
 ## Fuzzy search
-Description: Ensures the fuzzy search input opens a result dropdown, shows expected address suggestions and closes when a result is selected.
+Description: Types part of a street name, picks an address from the result list and checks that the map arrives at that address.
 
 ## Helper overlay
 Description: Opens the helper overlay, verifies background visibility and iterates primary items to open and close their secondary popovers.
 
 ## Home
-Description: The test checks that URL query params like lat and lng change after the home control button is pressed.
+Description: Moves the map away through the carma API, presses the home control button and checks that the map arrives at the home view.
 
 ## Oblique UI
 Description: Opens the oblique aerial imagery mode and verifies that all key viewer UI controls (rotation, pan arrows, and action buttons like "Flug zum Bild", "Bild öffnen", "Herunterladen" and "Rückmeldung") are visible and usable.
@@ -37,4 +37,4 @@ Description: Verifies the share dialog copies a link to the clipboard that conta
 Description: Checks that the weaken background button shows the map background container and sets its background color to white.
 
 ## Zoom
-Description: Confirms the zoom-in and zoom-out controls update the zoom level in the URL hash, increasing then returning to the initial level.
+Description: Presses the zoom-in and zoom-out controls and checks that the map goes one zoom level in and back to where it was.
