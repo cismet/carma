@@ -163,6 +163,12 @@ export const defineCityTwin = ({
         },
       ],
     },
+    addons: {
+      // the services ask for their credit to be visible on the map, so it stays
+      // there; the default takes it away after some seconds
+      exclude: ["attribution"],
+      everywhere: [{ addon: "attribution" }],
+    },
     texts: {
       menu: cityHelpMenu(help),
       menuTooltip: tooltipText,
