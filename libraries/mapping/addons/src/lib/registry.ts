@@ -273,6 +273,16 @@ export type AddonConfigMap = {
    * `?assistant`; headless, implemented in cage, see `AssistantBridge`.
    */
   assistantBridge: AssistantBridgeConfig;
+  /**
+   * The page's measurements as API functions (`measurements.*`); headless, see
+   * `MeasurementsApi`.
+   */
+  measurementsApi: Record<string, never>;
+  /**
+   * Layers made on the spot as API functions (`dataLayers.*`); headless, see
+   * `DataLayersApi`.
+   */
+  dataLayersApi: Record<string, never>;
 };
 
 export type AddonKind = keyof AddonConfigMap;
@@ -853,6 +863,16 @@ export const addonRegistry: {
   // Component is undefined when cage is absent; AddonHost renders nothing then.
   cageIndicatorBadge: { Component: CageIndicatorBadge },
   assistantBridge: { Component: AssistantBridge, blockAgents: true },
+  measurementsApi: {
+    Component: lazyAddon(() =>
+      import("../addons/MeasurementsApi").then((m) => m.MeasurementsApi)
+    ),
+  },
+  dataLayersApi: {
+    Component: lazyAddon(() =>
+      import("../addons/DataLayersApi").then((m) => m.DataLayersApi)
+    ),
+  },
 };
 
 const isKnownKind = (kind: string): kind is AddonKind =>

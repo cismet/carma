@@ -119,6 +119,10 @@ const SHADOW_TERRAIN_RUNTIME_OPTIONS = {
  * `assistantBridge` lets an AI work on the page through the carmaTwin MCP
  * server (cage `apps/twin-mcp`) while the address carries `?assistant`. It
  * idles without it, and it is not on the live geoportal.
+ *
+ * `measurementsApi` and `dataLayersApi` have no UI: they bring the
+ * measurements and layers made on the spot into the carma API, for the
+ * assistant, the console and tests. Not on the live geoportal either.
  */
 export const DEFAULT_ADDONS: AddonEntry[] = [
   {
@@ -198,6 +202,14 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   },
   {
     addon: "assistantBridge",
+    availability: { deployments: ["localDev", "dev", "pr"] },
+  },
+  {
+    addon: "measurementsApi",
+    availability: { deployments: ["localDev", "dev", "pr"] },
+  },
+  {
+    addon: "dataLayersApi",
     availability: { deployments: ["localDev", "dev", "pr"] },
   },
 ];

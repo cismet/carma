@@ -12,6 +12,7 @@ import {
   type AddonComponentProps,
   type AddonEntry,
 } from "./registry";
+import { AddonApi } from "./AddonApi";
 import { isAddonInMapView, type AddonMapView } from "./addon-map-views";
 import { applyAddonOverrides } from "./addon-overrides";
 import { usePersistedAddonOverrides } from "./addon-overrides-storage";
@@ -92,9 +93,6 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
       ),
     [addons, overrides, mapView]
   );
-  if (!entries.length) {
-    return null;
-  }
 
   /**
    * Keys are counted per kind, not by position in the list: switching one addon
@@ -106,6 +104,7 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
 
   return (
     <>
+      <AddonApi />
       {entries.map((addon) => {
         const ordinal = seenPerKind.get(addon.kind) ?? 0;
         seenPerKind.set(addon.kind, ordinal + 1);
