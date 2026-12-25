@@ -23,8 +23,8 @@ carma.help("layer");   // the same as text in the console, filtered by name
 ```
 
 `carma.call` rejects with a `CarmaApiError` whose `code` says why: `unknown`
-(no such function), `unavailable` ("not switched on here": no map yet, or the
-addon that brings it is off), `invalid-input` (the message lists the fields),
+(no such function), `unavailable` (no map yet, or the addon that brings it is
+off; the message names the addon and how to switch it on), `invalid-input` (the message lists the fields),
 `not-for-ai` (the caller passed `{ caller: "ai" }` and the function is not
 marked `ai`), `invalid-output` (an AI called and the result does not fit the
 function's description; other callers get the result and a warning in the
@@ -48,9 +48,27 @@ const remove = registerApiFunctions([
 ]);
 ```
 
+A description can also stand alone, without the code, as an
+`ApiFunctionDescription` (`{ ... } as const satisfies ApiFunctionDescription`),
+and `defineApiFunction({ ...description, run })` adds the code where it runs.
+Two things are made from such descriptions:
+
+- `declareApiFunctions([{ ...description, addon }])` makes a function known
+  before anything carries it out. `carma.list()` shows it with
+  `available: false` and the `addon` it needs, and a call is answered with
+  `unavailable` naming that addon instead of `unknown`.
+- `api.json` carries it (next paragraph), so a program knows it while the addon
+  is off.
+
+The functions of the geoportal's addons work this way; how an addon brings its
+own is in `libraries/mapping/addons/README.md`.
+
 `vite-plugin-api-json.ts` puts the same descriptions next to an app's
 `index.html` as `api.json` (served in dev, written into the build), so a
-program can read an app's API without opening it. The geoportal uses it.
+program can read an app's API without opening it. `carmaApiJson(more)` takes
+the descriptions the app has besides the core ones; Vite loads its config
+without the `@carma-*` aliases, so the files they come from may import only
+`zod`, types and relative files. The geoportal uses it with `addonApiFunctions`.
 
 ### In e2e tests
 
@@ -66,7 +84,9 @@ const twin = await carmaPage<CoreApiCalls>(page);
 await twin.call("mapping2D.flyTo", { lat: 51.2565, lng: 7.1495, zoom: 16 });
 ```
 
-`CoreApiCalls` gives names, input and output their types. The page has to set
+`CoreApiCalls` gives names, input and output their types,
+`CoreApiCalls & AddonApiCalls` (from `@carma-mapping/addons`) those of the
+addons as well. The page has to set
 `window.carma`: the geoportal does on dev servers and in builds on localhost
 (`E2E_DIST_DIR`), the dev deployment and PR previews, not on live.
 

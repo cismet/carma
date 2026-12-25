@@ -1,6 +1,6 @@
 import type { Plugin } from "vite";
 
-import { describeApi } from "./src/lib/api";
+import { describeApi, type ApiFunctionDescription } from "./src/lib/api";
 import { coreApiFunctions } from "./src/lib/core-api";
 
 const FILE_NAME = "api.json";
@@ -10,10 +10,16 @@ const FILE_NAME = "api.json";
  * `api.json`: served by the dev server, written into the build. A program
  * that works with the app without opening it (the MCP server that generates
  * the AI's tools) reads the API from there.
+ *
+ * `more` are the functions the app has besides the core ones, e.g. those of
+ * its addons. The Vite config imports them, so their file may only reach zod
+ * and relative files at runtime.
  */
-export const carmaApiJson = (): Plugin => {
+export const carmaApiJson = (
+  more: readonly ApiFunctionDescription[] = []
+): Plugin => {
   const source = () =>
-    `${JSON.stringify(describeApi(coreApiFunctions), null, 2)}\n`;
+    `${JSON.stringify(describeApi([...coreApiFunctions, ...more]), null, 2)}\n`;
   return {
     name: "carma-api-json",
     configureServer(server) {
