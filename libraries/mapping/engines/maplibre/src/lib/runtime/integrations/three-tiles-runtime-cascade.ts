@@ -170,6 +170,7 @@ export function createThreeTilesCascade(
       motionNeeded: motionPrefetch.needed,
       inMainView: dependencies.isTileInMainView,
       inPrefetchMargin: dependencies.isTileInPrefetchMargin,
+      usedByTraversal: (tile) => tile.traversal?.used === true,
       screenError: dependencies.getTileScreenError,
       cameraDemand: (tile) =>
         dependencies.getTileCameraDemand(tile as RuntimeTile, true),
