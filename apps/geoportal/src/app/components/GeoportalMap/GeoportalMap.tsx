@@ -738,32 +738,37 @@ const GeoportalModalMenu = () => {
         footerTitle: fachzwilling?.footerTitle,
         footerLogoUrl,
         showOverlayFromOutside,
-        loginFormToggle: () => setIsLoginFormVisible(!isLoginFormVisible),
-        isLoginFormVisible,
-        loginForm: (
-          <LoginForm
-            onSuccess={() => {
-              setIsLoginFormVisible(false);
-              setAppMenuVisible(false);
-            }}
-            closeLoginForm={() => setIsLoginFormVisible(false)}
-          />
-        ),
-        loginFormTrigger: (
-          <Tooltip title={jwt ? "Abmeldung" : "Anmeldung"} zIndex={99999999}>
-            <Button
-              type="text"
-              onClick={() =>
-                jwt ? setJWT(null) : setIsLoginFormVisible(!isLoginFormVisible)
-              }
-            >
-              <FontAwesomeIcon
-                icon={jwt ? faArrowRightFromBracket : faKey}
-                size="lg"
-              />
-            </Button>
-          </Tooltip>
-        ),
+        // a city without a login server gets a menu without the key
+        ...(twin.services.apiUrl && {
+          loginFormToggle: () => setIsLoginFormVisible(!isLoginFormVisible),
+          isLoginFormVisible,
+          loginForm: (
+            <LoginForm
+              onSuccess={() => {
+                setIsLoginFormVisible(false);
+                setAppMenuVisible(false);
+              }}
+              closeLoginForm={() => setIsLoginFormVisible(false)}
+            />
+          ),
+          loginFormTrigger: (
+            <Tooltip title={jwt ? "Abmeldung" : "Anmeldung"} zIndex={99999999}>
+              <Button
+                type="text"
+                onClick={() =>
+                  jwt
+                    ? setJWT(null)
+                    : setIsLoginFormVisible(!isLoginFormVisible)
+                }
+              >
+                <FontAwesomeIcon
+                  icon={jwt ? faArrowRightFromBracket : faKey}
+                  size="lg"
+                />
+              </Button>
+            </Tooltip>
+          ),
+        }),
       })}
     />
   );
