@@ -128,7 +128,12 @@ describe("getLayerLaunchedAddons, flow field style", () => {
     expect(launched.map(({ entry }) => entry)).toEqual([
       {
         addon: "vehicleAnimation",
-        config: { ...TRACK, startEnabled: true, permanent: true },
+        config: {
+          ...TRACK,
+          startEnabled: true,
+          permanent: true,
+          anchorLayerId: "custom:both",
+        },
       },
       expect.objectContaining({ addon: "flowField" }),
     ]);
