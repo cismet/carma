@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exposesCarmaGlobal } from "./carma-global";
+import { exposesCarmaGlobal } from "./useDeployment";
 
 describe("exposesCarmaGlobal", () => {
   it.each([

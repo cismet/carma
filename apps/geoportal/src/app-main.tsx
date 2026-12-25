@@ -20,14 +20,17 @@ import {
   reloadOnStaleChunk,
   watchLostGraphics,
 } from "@carma-commons/dom/window";
-import { cjsGlobalShim, suppressReactCismapErrors } from "@carma-commons/utils";
+import {
+  cjsGlobalShim,
+  exposesCarmaGlobal,
+  suppressReactCismapErrors,
+} from "@carma-commons/utils";
 import { ImageList, ServiceList } from "@carma-mapping/layers";
 
 import { plainGeoportalAddons } from "./app/config/app.config";
 import App from "./app/App";
 import { enableAntdMessageClickToClose } from "./app/antd-message-click-to-close";
 import { baseRouteFallback } from "./app/base-route-fallback";
-import { exposesCarmaGlobal } from "./app/carma-global";
 import store from "./app/store";
 import {
   STORE_APP_KEY,
