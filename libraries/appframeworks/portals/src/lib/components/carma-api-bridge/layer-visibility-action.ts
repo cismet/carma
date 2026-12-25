@@ -1,4 +1,4 @@
-import type { MappingPortalState } from "./useMappingAdapter";
+import type { MappingPortalState } from "./useMapLayersAdapter";
 
 /**
  * The action that hides or shows a layer. A permanent row (the app's own, like

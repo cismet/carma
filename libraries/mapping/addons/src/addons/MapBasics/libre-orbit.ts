@@ -1,6 +1,6 @@
 import type maplibregl from "maplibre-gl";
 
-import { CONTINUOUS_CAMERA_MOVE } from "../../hooks/useMapHashRouting";
+import { CONTINUOUS_CAMERA_MOVE } from "@carma-appframeworks/portals";
 
 /** seconds per full turn */
 const REVOLUTION_SEC = 30;

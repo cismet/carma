@@ -1,10 +1,12 @@
 import { useCallback, useContext } from "react";
+import type { Store } from "redux";
 
 import {
   AddonListContext,
   AddonScopeContext,
   AddonStateSetterContext,
   AddonStateValueContext,
+  AddonStoreContext,
 } from "@carma-mapping/contexts";
 
 import type { AddonEntry, AddonStateKey, AddonStateMap } from "./registry";
@@ -34,3 +36,7 @@ export const useRouteAddons = (): readonly AddonEntry[] | undefined =>
 /** the host's name for the current route, when it passed one to the provider */
 export const useAddonScope = (): string | undefined =>
   useContext(AddonScopeContext);
+
+/** the app's Redux store; undefined on an app without one */
+export const useAddonStore = (): Store | undefined =>
+  useContext(AddonStoreContext);

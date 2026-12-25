@@ -12,6 +12,11 @@ export type AddonText = {
  * record over every kind, so a new kind does not typecheck until it has a text.
  */
 export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
+  map: {
+    name: "Karte",
+    description:
+      "Die Karte selbst: Position, Flüge und die Startansicht (immer an).",
+  },
   addonManager: {
     name: "Addon-Verwaltung",
     description:

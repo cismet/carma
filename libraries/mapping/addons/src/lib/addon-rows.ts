@@ -7,6 +7,7 @@ import {
 } from "./addon-overrides";
 import {
   addonRegistry,
+  canRunKind,
   normalizeAddonEntries,
   type AddonEntry,
   type AddonKind,
@@ -24,6 +25,9 @@ export const NEEDS_CONFIG_HINT =
   "braucht eine Konfiguration und kann nur von der Route deklariert werden";
 export const MANAGER_HINT =
   "der Manager selbst, sonst gibt es keinen Weg zurück";
+export const ALWAYS_ON_HINT = "gehört zur Karte und ist immer an";
+export const NEEDS_STORE_HINT =
+  "arbeitet mit den Layern des Geoportals und läuft in dieser App nicht";
 
 export type AddonRow = {
   kind: AddonKind;
@@ -38,10 +42,17 @@ export type AddonRow = {
 
 const lockedReasonOf = (
   kind: AddonKind,
-  declared: boolean
+  declared: boolean,
+  hasStore: boolean
 ): string | undefined => {
   if (!isHostMountedKind(kind)) {
     return PER_LAYER_HINT;
+  }
+  if (addonRegistry[kind].alwaysOn) {
+    return ALWAYS_ON_HINT;
+  }
+  if (!canRunKind(kind, hasStore)) {
+    return NEEDS_STORE_HINT;
   }
   if (kind === UNSUSPENDABLE_KIND) {
     return MANAGER_HINT;
@@ -49,10 +60,14 @@ const lockedReasonOf = (
   return !declared && !isSwitchableKind(kind) ? NEEDS_CONFIG_HINT : undefined;
 };
 
-/** one row per registry kind, sorted by kind, with the overrides applied */
+/**
+ * One row per registry kind, sorted by kind, with the overrides applied.
+ * `hasStore` says whether the app has a Redux store (`useAddonStore`).
+ */
 export const addonRows = (
   addons: readonly AddonEntry[] | undefined,
-  overrides?: AddonOverridesState
+  overrides: AddonOverridesState | undefined,
+  hasStore: boolean
 ): AddonRow[] => {
   const entries = normalizeAddonEntries(addons);
   const declared = new Map<AddonKind, unknown>();
@@ -72,7 +87,9 @@ export const addonRows = (
       kind,
       declared: declared.has(kind),
       config: declared.get(kind),
-      mounted: mounted.has(kind),
-      lockedReason: lockedReasonOf(kind, declared.has(kind)),
+      mounted:
+        !!addonRegistry[kind].alwaysOn ||
+        (mounted.has(kind) && canRunKind(kind, hasStore)),
+      lockedReason: lockedReasonOf(kind, declared.has(kind), hasStore),
     }));
 };

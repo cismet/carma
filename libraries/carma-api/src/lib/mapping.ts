@@ -112,14 +112,6 @@ export interface MapAdapter {
   ) => boolean;
   /** resolves once the running flight is over, at once when there is none */
   whenStill2D?: () => Promise<void>;
-  hasLayer?: (id: string) => boolean;
-  addLayer?: (id: string) => Promise<boolean>;
-  removeLayer?: (id: string) => boolean;
-  setLayerVisibility?: (id: string, visible: boolean) => boolean;
-  getLayerVisibility?: (id: string) => boolean | null;
-  getLayerIDs?: () => string[];
-  setBackgroundLayer?: (id: string) => boolean;
-  getBackgroundLayers?: () => BackgroundLayerInfo[];
 
   // 3d ---------------------------------------------------------------------
   getCameraPosition3D?: () => CameraPosition3D | null;
@@ -130,6 +122,23 @@ export interface MapAdapter {
   startOrbit3D?: () => void;
   stopOrbit3D?: () => void;
   isOrbiting3D?: () => boolean;
+}
+
+/**
+ * The layers and base maps of the page, registered apart from the map: the map
+ * is the same in every app, while its layer list is the app's own state. A
+ * function left out is one the app cannot carry out; `carma.list` then shows
+ * it as not available and the facade answers with its default.
+ */
+export interface MapLayersAdapter {
+  hasLayer?: (id: string) => boolean;
+  addLayer?: (id: string) => Promise<boolean>;
+  removeLayer?: (id: string) => boolean;
+  setLayerVisibility?: (id: string, visible: boolean) => boolean;
+  getLayerVisibility?: (id: string) => boolean | null;
+  getLayerIDs?: () => string[];
+  setBackgroundLayer?: (id: string) => boolean;
+  getBackgroundLayers?: () => BackgroundLayerInfo[];
 }
 
 /** Public shape seen by callers of `carma.mapping`. */
@@ -246,6 +255,17 @@ export const registerMapping = (adapter: MapAdapter | null): void => {
 /** Whether an app has registered its map, i.e. the mapping facades act. */
 export const hasMapAdapter = (): boolean => adapterRef.current !== null;
 
+const layersRef: { current: MapLayersAdapter | null } = { current: null };
+const getLayers = (): MapLayersAdapter | null => layersRef.current;
+
+export const registerMapLayers = (layers: MapLayersAdapter | null): void => {
+  layersRef.current = layers;
+};
+
+/** Whether the page has a map and its app carries this layer function out. */
+export const hasLayerFunction = (name: keyof MapLayersAdapter): boolean =>
+  hasMapAdapter() && layersRef.current?.[name] !== undefined;
+
 const featureSelectorRef: { current: FeatureSelector2D | null } = {
   current: null,
 };
@@ -302,15 +322,15 @@ export const mapping2D: Mapping2DFacade = {
     getAdapter()?.fitBounds2D?.(minLng, minLat, maxLng, maxLat, padding) ??
     false,
   whenStill: () => getAdapter()?.whenStill2D?.() ?? Promise.resolve(),
-  hasLayer: (id) => getAdapter()?.hasLayer?.(id) ?? false,
-  addLayer: (id) => getAdapter()?.addLayer?.(id) ?? Promise.resolve(false),
-  removeLayer: (id) => getAdapter()?.removeLayer?.(id) ?? false,
+  hasLayer: (id) => getLayers()?.hasLayer?.(id) ?? false,
+  addLayer: (id) => getLayers()?.addLayer?.(id) ?? Promise.resolve(false),
+  removeLayer: (id) => getLayers()?.removeLayer?.(id) ?? false,
   setLayerVisibility: (id, visible) =>
-    getAdapter()?.setLayerVisibility?.(id, visible) ?? false,
-  getLayerVisibility: (id) => getAdapter()?.getLayerVisibility?.(id) ?? null,
-  getLayerIDs: () => getAdapter()?.getLayerIDs?.() ?? [],
-  setBackgroundLayer: (id) => getAdapter()?.setBackgroundLayer?.(id) ?? false,
-  getBackgroundLayers: () => getAdapter()?.getBackgroundLayers?.() ?? [],
+    getLayers()?.setLayerVisibility?.(id, visible) ?? false,
+  getLayerVisibility: (id) => getLayers()?.getLayerVisibility?.(id) ?? null,
+  getLayerIDs: () => getLayers()?.getLayerIDs?.() ?? [],
+  setBackgroundLayer: (id) => getLayers()?.setBackgroundLayer?.(id) ?? false,
+  getBackgroundLayers: () => getLayers()?.getBackgroundLayers?.() ?? [],
   selectFeature: (request) =>
     featureSelectorRef.current?.(request) ?? Promise.resolve(null),
 };
