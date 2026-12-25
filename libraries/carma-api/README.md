@@ -1,7 +1,8 @@
 # carma-api
 
 Public, imperative `carma.*` surface callable from app code and from the browser
-devtools console (`window.carma`; the geoportal sets it everywhere but on live).
+devtools console (`window.carma`; the geoportal and the stadtplan set it
+everywhere but on live).
 
 This library is a **stateless leaf**: it holds no state and has **zero
 `@carma-*` runtime deps**. Apps register adapters per namespace at bootstrap;
@@ -68,7 +69,8 @@ own is in `libraries/mapping/addons/README.md`.
 program can read an app's API without opening it. `carmaApiJson(more)` takes
 the descriptions the app has besides the core ones; Vite loads its config
 without the `@carma-*` aliases, so the files they come from may import only
-`zod`, types and relative files. The geoportal uses it with `addonApiFunctions`.
+`zod`, types and relative files. The geoportal and the stadtplan use it with
+`addonApiFunctions`.
 
 ### In e2e tests
 
@@ -87,8 +89,8 @@ await twin.call("mapping2D.flyTo", { lat: 51.2565, lng: 7.1495, zoom: 16 });
 `CoreApiCalls` gives names, input and output their types,
 `CoreApiCalls & AddonApiCalls` (from `@carma-mapping/addons`) those of the
 addons as well. The page has to set
-`window.carma`: the geoportal does on dev servers and in builds on localhost
-(`E2E_DIST_DIR`), the dev deployment and PR previews, not on live.
+`window.carma`: the geoportal and the stadtplan do on dev servers and in builds
+on localhost (`E2E_DIST_DIR`), the dev deployment and PR previews, not on live.
 
 ## Using it
 
@@ -182,9 +184,24 @@ await carma.camera.lookAt(eye, target, { durationMs: 2000, fovY }); // upright l
 carma.camera.stop();                         // stop a flight where it is
 ```
 
-The geoportal attaches the same object to `window.carma`, so you can poke at it
+The apps attach the same object to `window.carma`, so you can poke at it
 from the browser console: on dev servers and in builds on localhost, the dev
-deployment and PR previews (`apps/geoportal/src/app/carma-global.ts`).
+deployment and PR previews (`exposesCarmaGlobal` in `@carma-commons/utils`).
+
+## Who registers the map: `registerMapping`, `registerMapLayers`
+
+`mapping`, `mapping2D` and `mapping3D` are fed from two sides:
+
+- `registerMapping(MapAdapter)`: the map itself, its position, flights and
+  camera. The always-on addon `map` (`addons/MapBasics` in
+  `@carma-mapping/addons`) does this on every page with an `AddonHost`.
+- `registerMapLayers(MapLayersAdapter)`: the page's layers and base maps, from
+  whoever keeps them. In the geoportal that is `useMapLayersAdapter` over the
+  Redux store, in an app with `CarmaMapWithAddons` the `libreLayers` prop.
+
+Every member of `MapLayersAdapter` is optional. What an app leaves out is listed
+with `available: false` and answered with `unavailable`: the stadtplan has fixed
+layers, so it can hide `POIs` but has no `mapping2D.addLayer`.
 
 ## Namespaces
 
@@ -236,7 +253,9 @@ export const { facade: foo, register: registerFoo } = createNamespace<
 }));
 ```
 
-**App side** (`libraries/appframeworks/portals/src/lib/components/carma-api-bridge/`):
+**App side**, for what only the geoportal's store and contexts know
+(`libraries/appframeworks/portals/src/lib/components/carma-api-bridge/`; what
+any map can do belongs into an addon, so other apps get it too):
 
 1. Create `use<Namespace>Adapter.ts` next to the others. It grabs the hooks
    that namespace needs, builds the adapter, and registers it in one

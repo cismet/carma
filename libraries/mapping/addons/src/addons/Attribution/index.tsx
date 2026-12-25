@@ -44,7 +44,8 @@ const HOST_STYLE: CSSProperties = {
  * a control column instead, so it stacks with the infobox.
  *
  * Takes only the config and the libre map, so apps without an `AddonHost`
- * (the topicmaps) mount it directly via `@carma-mapping/addons/attribution`.
+ * (plain `CarmaMap` apps) mount it directly via
+ * `@carma-mapping/addons/attribution`.
  */
 export const Attribution = ({
   config = {},
