@@ -62,10 +62,46 @@ const byLocalName = (
 const isFilled = (record: FeatureInfoRecord): boolean =>
   Object.keys(record).length > 0;
 
-const parseXml = (text: string): FeatureInfoRecord[] => {
+const TAG_NAME = /^[\p{L}_][\p{L}\p{N}._:-]*\/?$/u;
+
+/**
+ * MapServer names its elements after the labels of the service, blanks and all
+ * (`<Wert der Richtigkeit>`), which no XML parser accepts. Gives such elements
+ * a valid name and remembers the label.
+ */
+const repairXml = (
+  text: string
+): { xml: string; labels: Map<string, string> } => {
+  const labels = new Map<string, string>();
+  const xml = text
+    .replace(/&(?![a-z]+;|#x?[0-9a-f]+;)/gi, "&amp;")
+    .replace(/<(\/?)([^<>!?"'=]+)>/g, (tag, slash: string, label: string) => {
+      const name = label.trim();
+      if (TAG_NAME.test(name)) {
+        return tag;
+      }
+      const valid = `_${name.replace(/[^\p{L}\p{N}]/gu, "_")}`;
+      labels.set(valid, name);
+      return `<${slash}${valid}>`;
+    });
+  return { xml, labels };
+};
+
+const parseXml = (text: string, repaired = false): FeatureInfoRecord[] => {
   const doc = new DOMParser().parseFromString(text, "text/xml");
   if (doc.getElementsByTagName("parsererror").length > 0) {
-    return [];
+    if (repaired) {
+      return [];
+    }
+    const { xml, labels } = repairXml(text);
+    return parseXml(xml, true).map((record) =>
+      Object.fromEntries(
+        Object.entries(record).map(([key, value]) => [
+          labels.get(key) ?? key,
+          value,
+        ])
+      )
+    );
   }
 
   // ArcGIS: <FIELDS name="value" ... />, one element per object
