@@ -18,7 +18,7 @@ const basemapInhalt = (style: string) =>
 
 export const germanBaseMaps = {
   basemapFarbe: {
-    title: "Stadtplan (basemap.de)",
+    title: "Stadtplan",
     layers: "basemapde_farbe@100",
     description: "basemap.de Web Vektor Farbe © GeoBasis-DE / BKG, CC BY 4.0",
     inhalt: basemapInhalt("Farbe"),
@@ -26,7 +26,7 @@ export const germanBaseMaps = {
       "Der Karteninhalt nimmt mit dem Maßstab ab, die Karte ist deshalb in jeder Zoomstufe lesbar. Sie lädt schnell und passt zu den meisten Themen.",
   },
   basemapGrau: {
-    title: "Graue Karte (basemap.de)",
+    title: "Graue Karte",
     layers: "basemapde_grau@100",
     description: "basemap.de Web Vektor Grau © GeoBasis-DE / BKG, CC BY 4.0",
     inhalt: basemapInhalt("Grau"),
@@ -34,7 +34,7 @@ export const germanBaseMaps = {
       "Die Karte ist in Grautönen gehalten. Farbige Themenkarten sind darauf gut zu erkennen.",
   },
   basemapRelief: {
-    title: "Reliefkarte (basemap.de)",
+    title: "Reliefkarte",
     layers: "basemap_relief@70",
     description: "basemap.de Web Vektor Relief © GeoBasis-DE / BKG, CC BY 4.0",
     inhalt: basemapInhalt("Relief"),

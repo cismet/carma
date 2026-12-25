@@ -1,0 +1,46 @@
+{
+  "version": 8,
+  "metadata": {
+    "carmaConf": {
+      "layerInfo": {
+        "title": "3D-Gebäude (basemap.de)",
+        "description": "Inhalt: Das 3D-Gebäudemodell der Länder in der Detailstufe LoD2 für ganz Deutschland, bereitgestellt vom Bundesamt für Kartographie und Geodäsie als Dienst basemap.de 3D (Betaphase). © GeoBasis-DE / BKG",
+        "tags": [
+          "Basis",
+          "3D",
+          "Gebäude",
+          "LoD2"
+        ],
+        "keywords": [
+          "carmaconf://blockLegacyGetFeatureInfo"
+        ]
+      },
+      "3d": {
+        "renderMode": "tiles3d",
+        "tilesetUrl": "https://sgx.geodatenzentrum.de/gdz_basemapde_3d_gebaeude/lod2_4326_dgm5.json",
+        "terrainMandatory": true,
+        "faceShading": {
+          "roofColor": "#c98a78",
+          "wallColor": "#e4e0d8"
+        }
+      }
+    }
+  },
+  "sources": {
+    "germany_lod2": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      },
+      "attribution": "© GeoBasis-DE / <a href=\"https://www.bkg.bund.de\" target=\"_blank\" rel=\"noopener noreferrer\">BKG</a>"
+    }
+  },
+  "layers": [
+    {
+      "id": "germany_lod2",
+      "type": "symbol",
+      "source": "germany_lod2"
+    }
+  ]
+}
