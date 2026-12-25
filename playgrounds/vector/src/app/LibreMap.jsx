@@ -105,8 +105,11 @@ export default function LibreMap({ opacity = 0.1, vectorStyles = [] }) {
       console.log("xxx internalStyle", JSON.stringify(style, null, 2));
 
       for (const vectorStyle of vectorStyles) {
-        const response = await fetch(vectorStyle);
-        const additionalStyle = await response.json();
+        // a dropped file arrives as a style object, everything else as a URL
+        const additionalStyle =
+          typeof vectorStyle === "string"
+            ? await (await fetch(vectorStyle)).json()
+            : vectorStyle;
 
         if (additionalStyle.sprite) {
           style.sprite = additionalStyle.sprite;

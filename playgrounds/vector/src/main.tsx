@@ -9,15 +9,9 @@ import {
 } from "react-router-dom";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
-import {
-  GazDataProvider,
-  SelectionProvider,
-} from "@carma-appframeworks/portals";
-import LeafletMap from "./app/LeafletMap";
 import LibreMap from "./app/LibreMap";
 import LibreMap2 from "./app/LibreMap2";
 import ExperimentalLibreMap from "./app/ExperimentalLibreMap";
-import { gazDataConfig } from "./config/gazData";
 import poisStyle from "./poiStyle.json";
 import { VectorStyleInput } from "./app/types";
 import SimpleMapLibreMap from "./app/SimpleMapLibre";
@@ -155,16 +149,13 @@ const RootComponent = () => {
       <Routes>
         <Route
           path="/"
-          element={<LeafletMap vectorStyles={vectorStylesArray} />}
+          element={<LibreMap vectorStyles={vectorStylesArray} />}
         ></Route>
         <Route path="/simple" element={<SimpleMapLibreMap />}></Route>
+        {/* old links to the removed Leaflet page still show their style */}
         <Route
           path="/leaflet"
-          element={<LeafletMap vectorStyles={vectorStylesArray} />}
-        ></Route>
-        <Route
-          path="/leafletWithPois"
-          element={<LeafletMap vectorStyles={[poisStyle]} />}
+          element={<LibreMap vectorStyles={vectorStylesArray} />}
         ></Route>
         <Route
           path="/maplibre"
@@ -186,12 +177,8 @@ const RootComponent = () => {
 
 root.render(
   <StrictMode>
-    <GazDataProvider config={gazDataConfig}>
-      <SelectionProvider>
-        <Router>
-          <RootComponent />
-        </Router>
-      </SelectionProvider>
-    </GazDataProvider>
+    <Router>
+      <RootComponent />
+    </Router>
   </StrictMode>
 );
