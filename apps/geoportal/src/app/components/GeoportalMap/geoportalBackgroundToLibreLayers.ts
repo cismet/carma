@@ -14,6 +14,10 @@ type NamedLayerConfig = {
   transparent?: boolean | string;
   maxZoom?: number;
   maxNativeZoom?: number;
+  /** credit (HTML) shown with the map */
+  attribution?: string;
+  /** not drawn below this zoom of the map */
+  minZoom?: number;
 };
 
 type GeoportalBackgroundLibreOptions = {
@@ -71,6 +75,11 @@ export const geoportalBackgroundToLibreLayers = (
     const opacity =
       (opacityStr ? parseInt(opacityStr, 10) / 100 : 1) * layerOpacity;
 
+    const extras = {
+      ...(cfg.attribution ? { attribution: cfg.attribution } : {}),
+      ...(cfg.minZoom !== undefined ? { minZoom: cfg.minZoom } : {}),
+    };
+
     switch (cfg.type) {
       case "tiles": {
         if (!cfg.url) continue;
@@ -81,6 +90,7 @@ export const geoportalBackgroundToLibreLayers = (
           carmaLayerId,
           opacity,
           maxZoom: cfg.maxZoom ?? cfg.maxNativeZoom,
+          ...extras,
         });
         break;
       }
@@ -96,6 +106,7 @@ export const geoportalBackgroundToLibreLayers = (
           }),
           carmaLayerId,
           opacity,
+          ...extras,
           ...(cfg.type === "wmts-nt" ? { nonTiled: true } : {}),
         });
         break;
@@ -113,6 +124,7 @@ export const geoportalBackgroundToLibreLayers = (
           carmaLayerId,
           version: cfg.version,
           opacity,
+          ...extras,
           ...(cfg.type === "wms-nt" ? { nonTiled: true } : {}),
         });
         break;

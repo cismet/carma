@@ -289,6 +289,10 @@ export type LibreLayer =
       transparent?: boolean;
       rasterPaint?: RasterPaintOverrides;
       nonTiled?: boolean;
+      /** credit (HTML) of the source, see the attribution addon */
+      attribution?: string;
+      /** not drawn below this zoom of the map */
+      minZoom?: number;
     }
   | {
       type: "tiles";
@@ -301,6 +305,10 @@ export type LibreLayer =
       tileSize?: number;
       maxZoom?: number;
       rasterPaint?: RasterPaintOverrides;
+      /** credit (HTML) of the source, see the attribution addon */
+      attribution?: string;
+      /** not drawn below this zoom of the map */
+      minZoom?: number;
     }
   | {
       type: "cog";

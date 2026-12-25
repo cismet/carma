@@ -253,6 +253,9 @@ export const acquireShadowMapLibreTerrain = (
           maxzoom: terrainSource.maxzoom,
           encoding: terrainSource.encoding,
           bounds: [...terrainSource.bounds],
+          ...(terrainSource.attribution
+            ? { attribution: terrainSource.attribution }
+            : {}),
         });
       }
       if (!isPresented()) {

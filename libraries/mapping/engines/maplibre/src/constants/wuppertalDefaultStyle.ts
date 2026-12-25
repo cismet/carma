@@ -56,6 +56,9 @@ export function createTerrainSources(
       maxzoom: config.terrain.maxzoom,
       encoding: config.terrain.encoding,
       bounds: [...config.terrain.bounds],
+      ...(config.terrain.attribution
+        ? { attribution: config.terrain.attribution }
+        : {}),
     },
   };
 }
