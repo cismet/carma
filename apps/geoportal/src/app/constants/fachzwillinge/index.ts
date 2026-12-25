@@ -1,6 +1,5 @@
 import {
   buildWorkflowsCategoryDefinition,
-  defaultCategoryDefinitions,
   filterPerspectivesByAvailability,
   type AdditionalLayer,
   type CatalogFilters,
@@ -17,7 +16,6 @@ import {
 } from "@carma-mapping/addons";
 import { isAvailable, type Availability } from "@carma-commons/utils";
 import {
-  geoportalBranding,
   recolorLogo,
   svgToDataUrl,
 } from "@carma-collab/wuppertal/fachzwilling";
@@ -31,7 +29,8 @@ import {
 } from "../../store/slices/ui";
 
 import { layerCatalogConfig } from "../discover";
-import { allFachzwillingRoutes } from "./routes";
+import { twin } from "../../twin";
+import { twinRoutes } from "../../twin-routes";
 import {
   activeFeatureFlags,
   availabilityContext,
@@ -91,6 +90,12 @@ type FachzwillingRouteBase = {
    * visible in a window that is being screen-captured or projected.
    */
   disableExpiredTileRefresh?: boolean;
+  /**
+   * Never reload the page on its own after a new deployment replaced its files;
+   * the error page offers the reload as a button instead. For a route that runs
+   * in front of an audience.
+   */
+  noAutoReload?: boolean;
   /**
    * Do not remember the base map: every start begins with the route's default
    * category and its default map, switched on. For a window whose base map is
@@ -205,7 +210,7 @@ const resolveRouteContents = (route: FachzwillingRoute): FachzwillingRoute => ({
     : {}),
 });
 
-export const fachzwillingRoutes: FachzwillingRoute[] = allFachzwillingRoutes
+export const fachzwillingRoutes: FachzwillingRoute[] = twinRoutes
   .filter((route) => isAvailable(route.availability, availabilityContext))
   .map(resolveRouteContents);
 
@@ -224,12 +229,11 @@ export const findFachzwillingByPathname = (
 ): FachzwillingRoute | undefined =>
   fachzwillingRoutes.find((route) => pathname === `/${route.path}`);
 
-/** browser tab text of the plain geoportal, same as the title in index.html */
-const GEOPORTAL_SITE_TITLE = "DZ Geoportal";
-
 export const getSiteTitle = (route?: FachzwillingRoute): string =>
   route?.siteTitle ??
-  (route?.title ? `DZ ${route.title}` : GEOPORTAL_SITE_TITLE);
+  (route?.title
+    ? twin.names.routeSiteTitle(route.title)
+    : twin.names.siteTitle);
 
 /** the route's logo in its accent color, the geoportal logo without an own one */
 export const getFachzwillingLogoUrl = (route?: FachzwillingRoute): string =>
@@ -237,10 +241,10 @@ export const getFachzwillingLogoUrl = (route?: FachzwillingRoute): string =>
     ? svgToDataUrl(
         recolorLogo(
           route.logoSvg,
-          route.accentColor ?? geoportalBranding.accentColor
+          route.accentColor ?? twin.branding.accentColor
         )
       )
-    : geoportalBranding.logoUrl;
+    : twin.branding.logoUrl;
 
 const FACHZWILLINGE_CATEGORY_ID = "fachzwillinge";
 const FACHZWILLINGE_CATEGORY_LABEL = "Fachzwillinge";
@@ -284,7 +288,7 @@ const withPreFachzwillingeCategoryLabels = (
   }));
 
 /**
- * The default catalog categories with the "Fachzwillinge" subcategory merged
+ * The instance's catalog categories with the "Fachzwillinge" subcategory merged
  * into the "Themenzwillinge" section (before "TopicMaps Wuppertal"). When the
  * active route defines workflow perspectives, a "Workflows" section is
  * appended after the Themenzwillinge; the default route passes no perspectives
@@ -300,8 +304,8 @@ export const getGeoportalCategoryDefinitions = (
     ? [buildWorkflowsCategoryDefinition(perspectives)]
     : [];
   const baseDefinitions = isFachzwillingeEnabled
-    ? defaultCategoryDefinitions
-    : withPreFachzwillingeCategoryLabels(defaultCategoryDefinitions);
+    ? twin.catalog.categories
+    : withPreFachzwillingeCategoryLabels(twin.catalog.categories);
   return baseDefinitions.flatMap((definition) =>
     definition.id === "partialTwins"
       ? [

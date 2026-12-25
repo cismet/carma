@@ -13,10 +13,6 @@ import { CrossTabCommunicationContextProvider } from "react-cismap/contexts/Cros
 // Monorepo Packages
 import { CarmaMapProviderWrapper } from "@carma-appframeworks/portals";
 import {
-  backgroundSettings,
-  mobileInfo,
-} from "@carma-collab/wuppertal/geoportal";
-import {
   COLORS_HEX,
   TAILWIND_CLASSNAMES_FULLSCREEN_FIXED,
   isHttpCacheForced,
@@ -76,6 +72,7 @@ import { useGeoportalAppSearchParams } from "./hooks/use-geoportal-app-search-pa
 import { useAdhocFeatureRehydrate } from "./hooks/use-adhoc-feature-rehydrate";
 
 import { APP_KEY, STORAGE_PREFIX, layerMap } from "./config";
+import { twin } from "./twin";
 import { layerCatalogConfig } from "./constants/discover";
 import { geoportalCategoryDefinitions } from "./constants/fachzwillinge";
 import { geoportalMapStyleConfig } from "./config/mapStyleConfig";
@@ -128,8 +125,11 @@ const VIEW_STATE_HASH_CODEC_OPTIONS: ShareableViewStateHashCodecOptions = {
 // drawn its first view, so it does not compete with the startup tiles.
 const GAZ_DATA_LOAD_AFTER = whenFirstMapIdle(10000);
 
+/** an instance without a gazetteer searches in nothing, not in Wuppertal */
+const GAZ_DATA_CONFIG = twin.gazetteer ?? { crs: "3857", sources: [] };
+
 const MAP_OVERLAY_OPTIONS = {
-  background: backgroundSettings,
+  background: twin.texts.overlayBackground,
 };
 
 function AdhocFeatureRehydration() {
@@ -287,6 +287,7 @@ function App({
               overlayOptions={MAP_OVERLAY_OPTIONS}
               mapStyleConfig={geoportalMapStyleConfig}
               store={store}
+              gazDataConfig={GAZ_DATA_CONFIG}
               gazDataLoadAfter={GAZ_DATA_LOAD_AFTER}
               topicMapConfig={{ appKey: APP_KEY }}
               addons={mergedAddons}
@@ -329,9 +330,11 @@ function App({
                         </ViewStateNavigationManagerProvider>
                       </ViewStateProvider>
                       <MobileWarningMessage
-                        headerText={mobileInfo.headerText}
-                        bodyText={mobileInfo.bodyText}
-                        confirmButtonText={mobileInfo.confirmButtonText}
+                        headerText={twin.texts.mobileWarning.headerText}
+                        bodyText={twin.texts.mobileWarning.bodyText}
+                        confirmButtonText={
+                          twin.texts.mobileWarning.confirmButtonText
+                        }
                       />
 
                       <Modal

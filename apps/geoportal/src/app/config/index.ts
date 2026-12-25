@@ -8,9 +8,11 @@ import {
   backgroundConfig,
   buildBackgroundLayerCatalog,
 } from "./backgroundConfig";
+import { twin } from "../twin";
 
 export const host = import.meta.env.VITE_WUPP_ASSET_BASEURL;
-export const APP_KEY = "geoportal";
+/** every persisted key hangs on it, see `CarmaTwinBoot.id` */
+export const APP_KEY = twin.id;
 export const STORAGE_PREFIX = "1";
 
 /**

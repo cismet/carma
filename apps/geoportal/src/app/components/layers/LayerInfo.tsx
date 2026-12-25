@@ -1,6 +1,7 @@
 import parse from "html-react-parser";
 import { Tabs } from "antd";
 import { tabItems } from "./items";
+import { twin } from "../../twin";
 import { useDispatch, useSelector } from "react-redux";
 import { getUIActiveTabKey, setUIActiveTabKey } from "../../store/slices/ui";
 import { getSelectedLayer } from "../../store/slices/mapping";
@@ -76,13 +77,16 @@ const LayerInfo = ({
           const result = parser.parseFromString(text, "text/xml");
           const abstract = result.getElementsByTagName("gmd:abstract")[0];
           setMetadataText(abstract.textContent);
+          const pdfBaseUrl = twin.services.metadataPdfBaseUrl;
           setPdfUrl(
-            `https://geoportal-nrw-content-type-pdf-proxy.cismet.de/geoportal-smartfinder-iso-1.2/resources/content/document/${getIdFromUrl(
-              urlWithoutWhitespace
-            )}?filename=Metadatensatz.${currentLayer.title.replaceAll(
-              " ",
-              "_"
-            )}.Wuppertal.pdf`
+            pdfBaseUrl
+              ? `${pdfBaseUrl}${getIdFromUrl(
+                  urlWithoutWhitespace
+                )}?filename=Metadatensatz.${currentLayer.title.replaceAll(
+                  " ",
+                  "_"
+                )}.${twin.names.city}.pdf`
+              : ""
           );
         })
         .catch(() => {

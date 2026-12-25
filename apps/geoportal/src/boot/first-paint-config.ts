@@ -1,20 +1,19 @@
 /**
  * Names and routes shared by the inline script that shows the last picture and
- * the controls (`first-paint.ts`) and the app that stores them. Part of the
- * page's html, so nothing may be imported here.
+ * the controls (`twin/first-paint.ts`) and the app that stores them. Part of
+ * the page's html, so nothing but types may be imported here.
  */
+import type { CarmaTwinBoot } from "../twin/types";
 
-/** Cache API store with the pictures of the map */
-const PICTURE_CACHE = "geoportal.lastFrame";
 /** localStorage key of the controls, one entry per route */
-export const UI_SHELL_KEY = "geoportal.uiShell";
+export const uiShellKey = (boot: CarmaTwinBoot): string => `${boot.id}.uiShell`;
 
 /**
- * The projector output and the curating show draw for an audience, where only
- * their own map may appear; the other routes have no map.
+ * The projector output draws for an audience, where only its own map may
+ * appear; the other routes have no map. An instance adds its own
+ * (`skipBootMapRoutes`).
  */
-export const FIRST_PAINT_SKIP_ROUTES = [
-  "/pm-show",
+const SKIP_ROUTES = [
   "/outlet",
   "/panorama",
   "/about/images",
@@ -23,7 +22,13 @@ export const FIRST_PAINT_SKIP_ROUTES = [
   "/about/services.md",
 ];
 
-export const LAST_FRAME = {
-  cacheName: PICTURE_CACHE,
-  skipRoutes: FIRST_PAINT_SKIP_ROUTES,
-};
+export const firstPaintSkipRoutes = (boot: CarmaTwinBoot): string[] => [
+  ...SKIP_ROUTES,
+  ...(boot.skipBootMapRoutes ?? []),
+];
+
+/** where the pictures of the map are kept (Cache API), and which routes have none */
+export const lastFrameConfig = (boot: CarmaTwinBoot) => ({
+  cacheName: `${boot.id}.lastFrame`,
+  skipRoutes: firstPaintSkipRoutes(boot),
+});

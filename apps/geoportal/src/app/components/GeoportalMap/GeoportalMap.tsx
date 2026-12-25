@@ -12,8 +12,10 @@ import {
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
-import { BOOT_MAP_HINT_KEY } from "../../../boot/boot-map-config";
-import { LAST_FRAME } from "../../../boot/first-paint-config";
+import { bootMapHintKey } from "../../../boot/boot-map-config";
+import { lastFrameConfig } from "../../../boot/first-paint-config";
+import { helpElement } from "../../helper/help-element";
+import { twin } from "../../twin";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
 import { Button, Tooltip } from "antd";
@@ -36,12 +38,6 @@ import {
   useMapHashRouting,
   useSelectionTopicMap,
 } from "@carma-appframeworks/portals";
-import {
-  geoElements,
-  getCollabedHelpComponentConfig,
-  tooltipText,
-} from "@carma-collab/wuppertal/geoportal";
-import { getCollabedHelpComponentConfig as getCollabedHelpElementsConfig } from "@carma-collab/wuppertal/helper-overlay";
 
 import { ENDPOINT, isAreaType } from "@carma-commons/resources";
 import { Measurements, InfoBoxMeasurement } from "@carma-commons/measurements";
@@ -154,25 +150,28 @@ interface MapProps {
 
 const CLICK_DELAY_MS = 200;
 
+/** one object for the life of the page, the map compares it */
+const LAST_FRAME = lastFrameConfig(twin);
+
 const MAP_MIN_ZOOM = 10;
 const MAP_MAX_ZOOM = 22;
 
 // position-based help entries shared by the leaflet and maplibre map variants
 const useGeoportalHelpOverlays = () => {
   const infoBoxOverlay = addCssToOverlayHelperItem(
-    getCollabedHelpElementsConfig("INFOBOX", geoElements),
+    helpElement("INFOBOX"),
     "350px",
     "137px"
   );
 
   const layerButtonsOverlay = addCssToOverlayHelperItem(
-    getCollabedHelpElementsConfig("LAYERBUTTONS", geoElements),
+    helpElement("LAYERBUTTONS"),
     "146px",
     "21px"
   );
 
   const mapInteractionOverlay = addCssToOverlayHelperItem(
-    getCollabedHelpElementsConfig("CENTER", geoElements),
+    helpElement("CENTER"),
     "15px",
     "15px"
   );
@@ -541,7 +540,7 @@ const LeafletGeoportalMap = ({ height, width }: MapProps) => {
           gazData={gazData}
           modalMenu={<GeoportalModalMenu />}
           gazetteerSearchComponent={EmptySearchComponent}
-          applicationMenuTooltipString={tooltipText}
+          applicationMenuTooltipString={twin.texts.menuTooltip}
           hamburgerMenu={showHamburgerMenu}
           locatorControl={false}
           fullScreenControl={false}
@@ -743,7 +742,7 @@ const GeoportalModalMenu = () => {
 
   return (
     <GenericModalApplicationMenu
-      {...getCollabedHelpComponentConfig({
+      {...twin.texts.menu({
         versionString: version,
         footerTitle: fachzwilling?.footerTitle,
         footerLogoUrl,
@@ -843,7 +842,7 @@ const LibreGeoportalMap = () => {
           appKey="geoportal"
           mapEngine="maplibre"
           // the next start's boot map shows this map's base map, see main.tsx
-          bootMapHintKey={BOOT_MAP_HINT_KEY}
+          bootMapHintKey={bootMapHintKey(twin)}
           // and a reload shows the picture of this very view until then
           lastFrame={LAST_FRAME}
           // Do not turn MapLibre's default 4096px ceiling into blurry HiDPI

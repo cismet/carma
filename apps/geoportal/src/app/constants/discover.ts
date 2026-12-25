@@ -1,19 +1,14 @@
-import {
-  wuppDiscoverProps,
-  wuppLayerCatalogConfig,
-  type DiscoverProps,
-  type LayerCatalogConfig,
-} from "@carma-mapping/layers";
+import type { DiscoverProps, LayerCatalogConfig } from "@carma-mapping/layers";
 
-export const apiUrl =
-  import.meta.env.VITE_DISCOVER_API_URL || "https://wunda-cloud-api.cismet.de";
+import { twin } from "../twin";
 
-export const discoverProps: DiscoverProps = {
-  ...wuppDiscoverProps,
-  apiUrl,
-};
+export const apiUrl = twin.services.apiUrl;
 
 export const layerCatalogConfig: LayerCatalogConfig = {
-  ...wuppLayerCatalogConfig,
-  discoverProps,
+  ...twin.catalog.config,
+  openDataLinkText: twin.texts.openDataLink,
 };
+
+/** undefined for an instance without discover maps */
+export const discoverProps: DiscoverProps | undefined =
+  layerCatalogConfig.discoverProps;

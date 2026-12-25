@@ -7,6 +7,7 @@ import type { WorkflowDefinition } from "@carma-mapping/layers";
 import { isAvailable } from "@carma-commons/utils";
 
 import { availabilityContext } from "../config/availability";
+import { twin } from "../twin";
 
 /**
  * Workflows that are on the map without anyone adding them.
@@ -14,7 +15,7 @@ import { availabilityContext } from "../config/availability";
  * A default workflow is written as the workflow cards are (`WorkflowDefinition`
  * in mapping-layers), so its title and texts are the ones the layer row will
  * show, and a card can become a default by moving between the two lists. What
- * makes it a default is only that it lives here: `defaultWorkflowAddons` turns
+ * makes it a default is only that it is in the instance's `defaultWorkflows`: `defaultWorkflowAddons` turns
  * its tools into addon entries that every route mounts and that launch
  * themselves at mount, see `withDefaultAddons` in `config/app.config.ts`.
  *
@@ -26,9 +27,10 @@ import { availabilityContext } from "../config/availability";
  * (`constants/default-layers`), which puts a style in the stack. A style whose
  * `carmaConf.tools` carry a complete engine config needs no entry here at all:
  * the layer launches the engine itself, see `getLayerLaunchedAddons`. That is
- * where the Schwebebahn went, which is why this list is currently empty.
+ * where the Schwebebahn went, which is why Wuppertal has none.
  */
-export const DEFAULT_WORKFLOWS: WorkflowDefinition<AddonEntry>[] = [];
+export const DEFAULT_WORKFLOWS: WorkflowDefinition<AddonEntry>[] =
+  twin.defaultWorkflows ?? [];
 
 /**
  * The addon kinds a default workflow can carry: the four engines that idle

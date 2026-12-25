@@ -49,6 +49,7 @@ import {
 } from "@carma-mapping/map-controls-layout";
 import { useCameraRestriction } from "@carma-mapping/engines/maplibre";
 import { useFeatureFlags } from "@carma-providers/feature-flag";
+import { twin } from "../../../twin";
 import { useLibreMapEnabled } from "../../../hooks/useLibreMapEnabled";
 import { useLibre3dToggle } from "../../../hooks/libre/useLibre3dToggle";
 import { useLibre3dMapModeController } from "../../../hooks/libre/useLibre3dMapModeController";
@@ -406,7 +407,7 @@ const MapWrapper = () => {
           {visibleControls.home && (
             <Control position="topleft" order={40}>
               <Tooltip
-                title={homeTooltip ?? "Auf Rathaus Barmen positionieren"}
+                title={homeTooltip ?? twin.view.homeTooltip}
                 placement="right"
               >
                 <ControlButtonStyler

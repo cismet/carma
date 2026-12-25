@@ -94,6 +94,7 @@ const SHOW_READ_URL: string | undefined =
 export const projectionMappingFachzwilling: FachzwillingRoute = {
   path: "pm-show",
   hideFromCatalog: true,
+  noAutoReload: true,
   title: "Projection Mapping Demo",
   // the show is projected onto a flat printed model, so 3d has nothing to add
   ui: { allow3d: false },

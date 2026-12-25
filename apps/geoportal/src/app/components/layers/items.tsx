@@ -8,6 +8,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { Layer } from "@carma-mapping/layers";
 
+import { twin } from "../../twin";
+
 export const tabItems = (
   currentLayer: Layer,
   metadataText?: string,
@@ -41,7 +43,7 @@ export const tabItems = (
       ? [
           {
             url: opendataUrl as string,
-            text: "Datenquelle im Open-Data-Portal Wuppertal",
+            text: twin.texts.openDataLink,
           },
         ]
       : []),

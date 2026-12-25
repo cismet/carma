@@ -1,5 +1,5 @@
 import type { FachzwillingRoute } from ".";
-import { DEFAULT_HOME_VIEW_REF } from "../../config/view.config";
+import { WUPPERTAL_HOME_VIEW } from "../../../twins/wuppertal/view";
 
 export const addonsFachzwilling: FachzwillingRoute = {
   path: "addons",
@@ -95,8 +95,8 @@ export const addonsFachzwilling: FachzwillingRoute = {
       addon: "nearestFeature",
       config: {
         origin: {
-          lat: DEFAULT_HOME_VIEW_REF.lat,
-          lng: DEFAULT_HOME_VIEW_REF.lng,
+          lat: WUPPERTAL_HOME_VIEW.lat,
+          lng: WUPPERTAL_HOME_VIEW.lng,
         },
       },
     },

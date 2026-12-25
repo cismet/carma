@@ -1,5 +1,5 @@
 /**
- * Writes the controls of a first visit (`src/boot/default-shell/`) from a
+ * Writes the controls of a first visit (`src/twins/wuppertal/default-shell/`) from a
  * running geoportal. Run it again when the controls of the start page change:
  *
  *   npx nx run geoportal:serve
@@ -18,7 +18,7 @@ const SHELL_KEY = "geoportal.uiShell:/";
 const url = process.argv[2] ?? "http://localhost:4200";
 const target = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../src/boot/default-shell"
+  "../src/twins/wuppertal/default-shell"
 );
 
 const browser = await chromium.launch({ channel: "chromium" });

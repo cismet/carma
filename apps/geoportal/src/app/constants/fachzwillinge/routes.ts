@@ -14,12 +14,9 @@ import { projectionMappingFachzwilling } from "./projectionMapping";
 import type { FachzwillingRoute } from ".";
 
 /**
- * The registered Fachzwillinge, kept out of the barrel so consumers that only
- * need the raw route list do not pull the barrel's catalog and feature-flag
- * machinery with it. The store needs exactly that: the barrel imports the ui
- * slice for its control defaults and the ui slice imports the store back, so
- * reading a route from the barrel while the store is being built would close a
- * cycle. Importing the barrel for the type only is fine, that import erases.
+ * Wuppertal's Fachzwillinge. The app reads them through the active twin
+ * (`app/twin-routes.ts`); nothing imported here may read that twin back while
+ * it is evaluated.
  */
 export const allFachzwillingRoutes: FachzwillingRoute[] = [
   kommunalePlanungFachzwilling,
@@ -35,13 +32,3 @@ export const allFachzwillingRoutes: FachzwillingRoute[] = [
   workflowsFachzwilling,
   projectionMappingFachzwilling,
 ];
-
-/**
- * The route registered for a hash path such as "/gesundheit", availability
- * not applied: for the boot-time lookups (storage namespace, background) that
- * run before the barrel's filtered list exists.
- */
-export const findFachzwillingRouteByPath = (
-  routePath: string
-): FachzwillingRoute | undefined =>
-  allFachzwillingRoutes.find((route) => routePath === `/${route.path}`);

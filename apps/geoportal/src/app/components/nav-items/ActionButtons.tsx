@@ -13,11 +13,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Tooltip } from "antd";
 
 import { Save, useSelection, useShareUrl } from "@carma-appframeworks/portals";
-import { geoElements } from "@carma-collab/wuppertal/geoportal";
-import { getCollabedHelpComponentConfig as getCollabedHelpElementsConfig } from "@carma-collab/wuppertal/helper-overlay";
 import { useOverlayHelper } from "@carma-commons/ui/helper-overlay";
 import { carmaWindow } from "@carma-commons/utils";
 import { APP_BASE_PATH } from "../../config/app.config";
+import { helpElement } from "../../helper/help-element";
 import {
   appendSavedLayerConfig,
   changeBackgroundOpacity,
@@ -75,9 +74,7 @@ const ActionButtons = () => {
   const trackTool = (action: string) =>
     trackEvent(TrackingCategory.TOOL, action, mapMode);
 
-  const menuTourRef = useOverlayHelper(
-    getCollabedHelpElementsConfig("MENULEISTE", geoElements)
-  );
+  const menuTourRef = useOverlayHelper(helpElement("MENULEISTE"));
 
   const loading = useSelector(getIsLoading);
   const printError = useSelector(getPrintError);

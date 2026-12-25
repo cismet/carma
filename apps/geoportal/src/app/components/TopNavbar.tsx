@@ -25,9 +25,6 @@ import { Button, Radio, type RadioChangeEvent, Tooltip } from "antd";
 
 import { UIDispatchContext } from "react-cismap/contexts/UIContextProvider";
 
-import { geoportalBranding } from "@carma-collab/wuppertal/fachzwilling";
-import { geoElements } from "@carma-collab/wuppertal/geoportal";
-import { getCollabedHelpComponentConfig as getCollabedHelpElementsConfig } from "@carma-collab/wuppertal/helper-overlay";
 import {
   useOverlayHelper,
   useOverlayTourContext,
@@ -41,6 +38,8 @@ import {
   getSelectedByCategory,
   setSelectedLayerIndex,
 } from "../store/slices/mapping";
+import { helpElement } from "../helper/help-element";
+import { twin } from "../twin";
 import { getUIVisibleControls, getZenMode } from "../store/slices/ui";
 
 import {
@@ -78,8 +77,7 @@ const TopNavbarContent = memo(function TopNavbarContent({
   const { currentStyle, setCurrentStyle } = useMapStyle();
   const { pathname, search } = useLocation();
   const fachzwilling = findFachzwillingByPathname(pathname);
-  const accentColor =
-    fachzwilling?.accentColor ?? geoportalBranding.accentColor;
+  const accentColor = fachzwilling?.accentColor ?? twin.branding.accentColor;
   const logoUrl = useMemo(
     () => getFachzwillingLogoUrl(fachzwilling),
     [fachzwilling]
@@ -102,23 +100,17 @@ const TopNavbarContent = memo(function TopNavbarContent({
   const navbarHidden =
     zenMode || isRidingVehicle || !visibleControls.navbar || controlsHidden;
 
-  const hintergrundConfig = useMemo(
-    () => getCollabedHelpElementsConfig("HINTERGRUND", geoElements),
-    []
-  );
-  const modalMenuConfig = useMemo(
-    () => getCollabedHelpElementsConfig("MENU", geoElements),
-    []
-  );
+  const hintergrundConfig = useMemo(() => helpElement("HINTERGRUND"), []);
+  const modalMenuConfig = useMemo(() => helpElement("MENU"), []);
 
   const hintergrundTourRef = useOverlayHelper(hintergrundConfig);
   const modalMenuTourRef = useOverlayHelper(modalMenuConfig);
 
   const overlayConfig = useMemo(() => {
     return {
-      ...getCollabedHelpElementsConfig("HILFE_OVERLAY", geoElements),
+      ...helpElement("HILFE_OVERLAY"),
       primary: {
-        ...getCollabedHelpElementsConfig("HILFE_OVERLAY", geoElements).primary,
+        ...helpElement("HILFE_OVERLAY").primary,
         minWindowSize: 1024,
       },
     };
@@ -224,8 +216,9 @@ const TopNavbarContent = memo(function TopNavbarContent({
         style={bannerStyle}
       >
         <SystemMessageBanner
-          appKey="geoportal"
+          appKey={twin.id}
           slot="main"
+          assetBaseUrl={twin.catalog.config.assetBaseUrl}
           onVisibilityChange={setBannerVisible}
         />
       </div>
@@ -261,14 +254,14 @@ const TopNavbarContent = memo(function TopNavbarContent({
                   title="zurück zum Geoportal"
                   className="text-inherit hover:text-gray-800 hover:no-underline"
                 >
-                  DigiTal Zwilling
+                  {twin.names.portal}
                 </Link>
               ) : (
-                "DigiTal Zwilling"
+                twin.names.portal
               )}
             </div>
             <div className="font-semibold text-lg leading-6">
-              {fachzwilling?.title ?? geoportalBranding.title}
+              {fachzwilling?.title ?? twin.branding.title}
             </div>
           </div>
         </div>

@@ -9,13 +9,11 @@ import {
   type FeatureFlagConfig,
 } from "@carma-providers/feature-flag";
 
-import { allFachzwillingRoutes } from "../constants/fachzwillinge/routes";
+import { twin } from "../twin";
+import { twinRoutes } from "../twin-routes";
 import type { FachzwillingRoute } from "../constants/fachzwillinge";
 import { getFeatureFlagConfig } from "./featureFlags";
-import {
-  geoportalBackgroundConfig,
-  type BackgroundConfigOverride,
-} from "./geoportalBackground";
+import type { BackgroundConfigOverride } from "./geoportalBackground";
 
 /**
  * The context every `availability` in the app is resolved against: routes,
@@ -46,7 +44,9 @@ const collectBackgroundAvailabilities = (
 ];
 
 /** every availability declared anywhere inside a route */
-const collectRouteAvailabilities = (route: FachzwillingRoute): Availability[] => [
+const collectRouteAvailabilities = (
+  route: FachzwillingRoute
+): Availability[] => [
   ...(route.availability ? [route.availability] : []),
   ...(route.perspectives ?? []).flatMap((perspective) => [
     ...(perspective.availability ? [perspective.availability] : []),
@@ -69,8 +69,8 @@ const collectRouteAvailabilities = (route: FachzwillingRoute): Availability[] =>
  */
 export const routeFeatureFlagConfig: FeatureFlagConfig = Object.fromEntries(
   [
-    ...collectBackgroundAvailabilities(geoportalBackgroundConfig),
-    ...allFachzwillingRoutes.flatMap(collectRouteAvailabilities),
+    ...collectBackgroundAvailabilities(twin.map.background),
+    ...twinRoutes.flatMap(collectRouteAvailabilities),
   ]
     .map((availability) => availability.featureFlag)
     .filter(

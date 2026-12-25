@@ -45,7 +45,8 @@ import {
   setUIVisibleControls,
 } from "./app/store/slices/ui";
 import { discoverProps } from "./app/constants/discover";
-import { projectionMappingFachzwilling } from "./app/constants/fachzwillinge/projectionMapping";
+import { twin } from "./app/twin";
+import { twinRoutes } from "./app/twin-routes";
 import {
   fachzwillingRoutes,
   findFachzwillingByPathname,
@@ -168,20 +169,20 @@ preventPinchZoom();
 enableAntdMessageClickToClose();
 
 /**
- * The show's curating route runs in front of an audience, where a reload of
- * its own would interrupt the show; there the error page offers the reload as
- * a button instead. The projection window (the outlet) does reload: nobody
+ * A route shown to an audience (the show's curating route) must not reload on
+ * its own, which would interrupt the show; there the error page offers the
+ * reload as a button instead. The projection window (the outlet) does reload: nobody
  * stands at its window to press a button, and on the projector the error page
  * is worse than the second a reload takes.
  */
-const NO_AUTO_RELOAD_PATHS = [projectionMappingFachzwilling.path].map(
-  (path) => `/${path}`
-);
+const NO_AUTO_RELOAD_PATHS = twinRoutes
+  .filter((route) => route.noAutoReload)
+  .map((route) => `/${route.path}`);
 
 // lets the error page tell a map whose graphics the browser took away
 watchLostGraphics();
 
-reloadOnStaleChunk("carma::geoportal", {
+reloadOnStaleChunk(`carma::${twin.id}`, {
   shouldReload: () =>
     !NO_AUTO_RELOAD_PATHS.includes(
       window.location.hash.replace(/^#/, "").split("?")[0]

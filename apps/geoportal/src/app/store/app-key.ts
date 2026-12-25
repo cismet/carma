@@ -1,6 +1,6 @@
 import { RELAY_PARAM } from "@carma-mapping/addons";
 
-import { findFachzwillingRouteByPath } from "../constants/fachzwillinge/routes";
+import { findTwinRouteByPath } from "../twin-routes";
 
 /**
  * The plain geoportal's namespace while it follows a show (`?relay=<CODE>`):
@@ -21,7 +21,7 @@ const RELAY_APP_KEY = "relay";
  * something that happens to a bookmark days later.
  */
 export const routeAppKeyForPath = (routePath: string): string | undefined => {
-  const route = findFachzwillingRouteByPath(routePath);
+  const route = findTwinRouteByPath(routePath);
   return route ? route.appKey ?? route.path : undefined;
 };
 

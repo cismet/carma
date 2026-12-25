@@ -1,9 +1,5 @@
 import type { CssPixels, Milliseconds, Ratio } from "@carma-units";
 import { REFERENCE_OBJECT_SCALING_MODES } from "@carma-commons/math";
-import {
-  NRW_DGM1_DHHN2016_TERRARIUM_TERRAIN,
-  NRW_DOM1_DHHN2016_TERRARIUM_TERRAIN,
-} from "@carma-commons/resources";
 import type { Availability } from "@carma-commons/utils";
 
 import type { LeafletConfig } from "@carma-mapping/engines/leaflet";
@@ -34,7 +30,7 @@ import { APP_KEY } from "./index";
 import { STORE_APP_KEY } from "../store/app-key";
 import { MEASUREMENT3D_AVAILABILITY } from "./measurement3d-availability";
 import { defaultWorkflowAddons } from "../constants/default-workflows";
-import { MODEL_BOUNDS_3857, RELAY_BASE_URL } from "../constants/relay";
+import { twin } from "../twin";
 
 /** The stored 3D measurement set, per appKey namespace like the layer state; the key name predates the MapLibre 3D view. */
 export const GEOPORTAL_ANNOTATIONS_STORAGE_KEY = `@${
@@ -42,11 +38,9 @@ export const GEOPORTAL_ANNOTATIONS_STORAGE_KEY = `@${
 }.app.cesium-annotations`;
 
 export const APP_BASE_PATH = import.meta.env.BASE_URL;
-export const ICON_PREFIX =
-  "https://www.wuppertal.de/geoportal/geoportal_icon_legends/";
+export const ICON_PREFIX = twin.services.iconBaseUrl;
 
-export const CONFIG_BASE_URL =
-  "https://ceepr.cismet.de/config/wuppertal/_dev_geoportal/";
+export const CONFIG_BASE_URL = twin.services.configBaseUrl;
 
 export const MIN_MOBILE_WIDTH = 600;
 export const DEFAULT_CAMERA_FOV_DEG = 60;
@@ -78,6 +72,9 @@ const SHADOW_TERRAIN_RUNTIME_OPTIONS = {
     color: "#d3d3d3",
   },
 } as const;
+
+const { terrain: groundTerrain } = twin.map.base;
+const { surfaceTerrain } = twin.map;
 
 /**
  * Addons every route gets. A route declaring the same addon replaces the entry
@@ -146,7 +143,7 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   },
   {
     addon: "libreTerrain",
-    config: { appKey: "geoportal", mode: "whileCameraFree" },
+    config: { appKey: APP_KEY, mode: "whileCameraFree" },
   },
   {
     addon: "attribution",
@@ -154,32 +151,41 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   },
   "tiltedModels",
   { addon: "cameraOrbit", mapViews: [ADDON_MAP_VIEW.THREE_D] },
-  {
-    addon: "shadowSimulation",
-    mapViews: [ADDON_MAP_VIEW.THREE_D],
-    config: {
-      initialMinutes: 15 * 60,
-      mapLibreTerrain: NRW_DGM1_DHHN2016_TERRARIUM_TERRAIN,
-      terrainSources: [
+  // the shadows fall on the terrain, so an instance without one has none
+  ...(groundTerrain
+    ? [
         {
-          label: "Gelände (DGM)",
-          terrain: {
-            ...NRW_DGM1_DHHN2016_TERRARIUM_TERRAIN,
-            ...SHADOW_TERRAIN_RUNTIME_OPTIONS,
-            maximumLevel: NRW_DGM1_DHHN2016_TERRARIUM_TERRAIN.maxzoom,
+          addon: "shadowSimulation" as const,
+          mapViews: [ADDON_MAP_VIEW.THREE_D],
+          config: {
+            initialMinutes: 15 * 60,
+            mapLibreTerrain: groundTerrain,
+            terrainSources: [
+              {
+                label: "Gelände (DGM)",
+                terrain: {
+                  ...groundTerrain,
+                  ...SHADOW_TERRAIN_RUNTIME_OPTIONS,
+                  maximumLevel: groundTerrain.maxzoom,
+                },
+              },
+              ...(surfaceTerrain
+                ? [
+                    {
+                      label: "Oberfläche (DOM/DSM)",
+                      terrain: {
+                        ...surfaceTerrain,
+                        ...SHADOW_TERRAIN_RUNTIME_OPTIONS,
+                        maximumLevel: surfaceTerrain.maxzoom,
+                      },
+                    },
+                  ]
+                : []),
+            ],
           },
         },
-        {
-          label: "Oberfläche (DOM/DSM)",
-          terrain: {
-            ...NRW_DOM1_DHHN2016_TERRARIUM_TERRAIN,
-            ...SHADOW_TERRAIN_RUNTIME_OPTIONS,
-            maximumLevel: NRW_DOM1_DHHN2016_TERRARIUM_TERRAIN.maxzoom,
-          },
-        },
-      ],
-    },
-  },
+      ]
+    : []),
   {
     // 3D measurements on the MapLibre view while a mesh or tileset is drawn,
     // stored as one set with the Cesium view; not on the live geoportal yet
@@ -204,17 +210,6 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
     },
     availability: MEASUREMENT3D_AVAILABILITY,
   },
-  // the Schrägluftbild viewer on the MapLibre map, not on the live
-  // geoportal yet
-  {
-    addon: "obliqueViewer",
-    // a 3D mode, as in the Cesium viewer: the header button is there in 3D
-    // only, and going to 2D or opening a page in 2D turns it off
-    // (`useObliqueOffIn2d`)
-    mapViews: [ADDON_MAP_VIEW.THREE_D],
-    config: { showControl: false },
-    availability: { deployments: ["localDev", "dev", "pr"] },
-  },
   {
     addon: "assistantBridge",
     availability: { deployments: ["localDev", "dev", "pr"] },
@@ -235,39 +230,12 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   { addon: "compareSwipe", config: {}, availability: NOT_ON_LIVE },
   { addon: "compareArena", config: {}, availability: NOT_ON_LIVE },
   { addon: "compareSpyglass", config: {}, availability: NOT_ON_LIVE },
+  ...(twin.addons?.everywhere ?? []),
 ];
 
-/**
- * The plain geoportal's own addons, which no Fachzwilling gets: the miniature
- * look behind `ff=tiltShift`, and following a show with `?relay=<CODE>`
- * (pm-show's link "Geoportal folgt der Show"). The relay pair idles without
- * a code. The page takes the presenter's layers for the `geoportal` target
- * and writes its view and selection as the `geoportal` writer, which the
- * outlet reads.
- */
-const PLAIN_GEOPORTAL_ADDONS: AddonEntry[] = [
-  // the miniature look, on in the 3D view (registry `mapViews`) whenever the
-  // url carries `ff=tiltShift`; no button. `ff=debug` adds the layer row
-  // with the sliders.
-  {
-    addon: "tiltShift",
-    config: { appKey: "geoportal" },
-    availability: { featureFlag: "featureFlagTiltShift" },
-  },
-  {
-    addon: "mapRelay",
-    config: { relayBaseUrl: RELAY_BASE_URL, writeAs: "geoportal" },
-    availability: { deployments: ["localDev", "dev", "pr"] },
-  },
-  {
-    addon: "relayFollower",
-    config: { modelBounds3857: MODEL_BOUNDS_3857 },
-    availability: { deployments: ["localDev", "dev", "pr"] },
-  },
-];
-
+/** the plain portal's own addons, which no thematic route gets */
 export const plainGeoportalAddons = (): AddonEntry[] =>
-  filterAddonsByAvailability(PLAIN_GEOPORTAL_ADDONS, availabilityContext);
+  filterAddonsByAvailability(twin.addons?.plain ?? [], availabilityContext);
 
 /**
  * The app's defaults, with the route's own declarations taking precedence.
@@ -279,7 +247,8 @@ export const plainGeoportalAddons = (): AddonEntry[] =>
  * carrying the definition it launches at mount, see constants/default-workflows.
  * They follow the same precedence rule, so a route that declares the same kind
  * takes the engine over and the default workflow does not run there.
- * Kinds in `excluded` are left out without a replacement.
+ * Kinds in `excluded`, and those the instance excludes, are left out without a
+ * replacement.
  */
 export const withDefaultAddons = (
   addons?: AddonEntry[],
@@ -288,6 +257,7 @@ export const withDefaultAddons = (
   const skipped = new Set<AddonKind>([
     ...(addons ?? []).map(getAddonKind),
     ...excluded,
+    ...(twin.addons?.exclude ?? []),
   ]);
   return [
     ...[
