@@ -44,6 +44,7 @@ import type {
   DynamicSearchOption,
   GazDataItem,
 } from "./gazData";
+import { searchHouseNumbers } from "./utils/houseNumbers";
 import { stopwords as stopwordsDe } from "./config/stopwords.de-de";
 
 import "./fuzzy-search.css";
@@ -328,6 +329,11 @@ export function LibFuzzySearch({
       : activeGazData?.filter((item) => !excluded.includes(item.type));
   }, [activeGazData, excludeTypesKey]);
 
+  const hasHouseNumbers = useMemo(
+    () => allGazeteerData.some((item) => item.houseNumbers),
+    [allGazeteerData]
+  );
+
   // fall back when the active additional mode is removed, e.g. on route change
   const availableModeKeys = availableModes.join(",");
   useEffect(() => {
@@ -403,8 +409,11 @@ export function LibFuzzySearch({
         stopwords,
         prepoHandling
       );
-      const result = fuseInstance.search(removeStopWords);
-      const cleanedFromDoubledRes = removedDoubledSearchRes(result);
+      const search = (text: string) =>
+        removedDoubledSearchRes(fuseInstance.search(text));
+      const cleanedFromDoubledRes =
+        (hasHouseNumbers && searchHouseNumbers(removeStopWords, search)) ||
+        search(removeStopWords);
       let resultWithRoundScore = cleanedFromDoubledRes.map((r) => {
         if (r.score) {
           return {
@@ -664,7 +673,7 @@ export function LibFuzzySearch({
 
       allModifiedData.forEach((item) => {
         if (
-          item.glyph === "home" &&
+          (item.glyph === "home" || item.houseNumbers) &&
           item.string.toLowerCase().includes("str.")
         ) {
           const newString = item.string.replace(/Str\./gi, "Straße");

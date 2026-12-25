@@ -154,6 +154,7 @@ export const createFeatureInfoUrl = ({
   viewportHeight,
   x,
   y,
+  infoFormat,
 }: {
   baseUrl: string;
   layerName: string;
@@ -162,15 +163,32 @@ export const createFeatureInfoUrl = ({
   viewportHeight: number;
   x: number;
   y: number;
+  /**
+   * format of the answer; without it the server sends its default. With it the
+   * request also carries a tolerance around the click, by the names deegree
+   * (RADIUS) and GeoServer (BUFFER) know it, others ignore it
+   */
+  infoFormat?: string;
 }): string => {
+  const separator = /[?&]$/.test(baseUrl)
+    ? ""
+    : baseUrl.includes("?")
+    ? "&"
+    : "?";
   const url =
     baseUrl +
-    `?SERVICE=WMS&request=GetFeatureInfo&format=image%2Fpng&transparent=true&version=1.1.1&tiled=true&srs=EPSG%3A3857&BBOX=` +
+    separator +
+    `SERVICE=WMS&request=GetFeatureInfo&format=image%2Fpng&transparent=true&version=1.1.1&tiled=true&srs=EPSG%3A3857&BBOX=` +
     `${viewportBbox.left},` +
     `${viewportBbox.bottom},` +
     `${viewportBbox.right},` +
     `${viewportBbox.top}` +
-    `&WIDTH=${viewportWidth}&HEIGHT=${viewportHeight}&FEATURE_COUNT=99&LAYERS=${layerName}&QUERY_LAYERS=${layerName}&X=${x}&Y=${y}`;
+    `&WIDTH=${viewportWidth}&HEIGHT=${viewportHeight}&FEATURE_COUNT=99&LAYERS=${layerName}&QUERY_LAYERS=${layerName}&X=${x}&Y=${y}` +
+    (infoFormat
+      ? `&STYLES=&RADIUS=10&BUFFER=10&INFO_FORMAT=${encodeURIComponent(
+          infoFormat
+        )}`
+      : "");
 
   return url;
 };

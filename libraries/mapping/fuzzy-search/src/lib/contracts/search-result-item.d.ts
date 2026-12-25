@@ -32,4 +32,6 @@ export interface SearchResultItem {
   glyphPrefix?: string;
   overlay?: string;
   semanticIdentifier?: string;
+  /** a street's own addresses, see `utils/houseNumbers` */
+  houseNumbers?: [number: string, x: number, y: number][];
 }

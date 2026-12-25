@@ -4,10 +4,14 @@ import type { FeatureInfo, FeatureInfoProperties } from "@carma-mapping/utils";
 import type { LayerProps as MappingLayerProps } from "@carma-mapping/layers";
 import { FeatureInfoIcon } from "./FeatureInfoIcon";
 import { proj4crs3857def } from "../../helper/gisHelper";
+import { extractCarmaConfig } from "@carma-commons/utils";
 import {
   createUrl,
   functionToFeature,
   objectToFeature,
+  parseFeatureInfoResponse,
+  parseInfoAttributes,
+  recordToInfo,
 } from "@carma-mapping/utils";
 
 export const getLeafNodes = (node, result: any = {}): any => {
@@ -29,6 +33,19 @@ export const truncateString = (text: string, num: number) => {
     return text.slice(0, num) + "...";
   }
   return text;
+};
+
+/** a service that does not answer has nothing to say about the spot */
+const fetchInfo = async (url: string, signal?: AbortSignal) => {
+  try {
+    const answer = await fetch(url, { signal });
+    return answer.ok ? await answer.text() : "";
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    return "";
+  }
 };
 
 export const getFeatureForLayer = async (
@@ -121,7 +138,7 @@ export const getFeatureForLayer = async (
   const featureInfoUrl = props.featureInfoUrl || props.url;
   const featureInfoName = props.featureInfoName || props.name;
 
-  const url = createUrl({
+  const requestParts = {
     baseUrl: featureInfoUrl.includes("https")
       ? featureInfoUrl
       : featureInfoUrl.replace("http", "https"),
@@ -131,7 +148,47 @@ export const getFeatureForLayer = async (
     viewportHeight,
     x: pixelX,
     y: pixelY,
-  });
+  };
+
+  const carmaConf = extractCarmaConfig(layer.other.keywords);
+  const infoAttributes = parseInfoAttributes(
+    carmaConf?.infoAttributes as string | undefined
+  );
+  if (infoAttributes) {
+    const infoFormat = (carmaConf?.infoFormat as string) || "text/xml";
+    const infoUrl = createUrl({ ...requestParts, infoFormat });
+    const answer = await fetchInfo(infoUrl, signal);
+    const features = parseFeatureInfoResponse(answer).flatMap((record) => {
+      const info = recordToInfo(record, infoAttributes, layer.title);
+      if (!info) {
+        return [];
+      }
+      return [
+        {
+          properties: {
+            ...info,
+            genericLinks:
+              infoFormat === "text/html"
+                ? [
+                    {
+                      url: infoUrl,
+                      tooltip: "Vollständige Sachdatenabfrage",
+                      icon: <FeatureInfoIcon />,
+                      target: "_legacyGetFeatureInfoHtml",
+                    },
+                  ]
+                : [],
+            zoom: 20,
+          },
+          geometry: { type: "Point", coordinates },
+          id: layer.id,
+        },
+      ];
+    });
+    return features.length > 0 ? features : undefined;
+  }
+
+  const url = createUrl(requestParts);
 
   const legacyFeatureInfoUrl =
     featureInfoUrl +
