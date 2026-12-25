@@ -34,6 +34,7 @@ import {
 import { DEFAULT_MESH_BASE_ERROR_PIXELS } from "../lib/core/mesh-error-policy";
 import { watchTilesetBuildingsShown } from "../lib/style-composition/tileset-ground-shadows";
 import { TILES_LOAD_POLICY } from "../lib/core/tile-load-config";
+import type { TilesetFaceShading } from "../lib/core/tileset-face-shading";
 import {
   TILES3D_BASEMAP,
   type Tiles3dBasemap,
@@ -121,6 +122,12 @@ export interface Tiles3dConfig {
    * sun is not added to a baked one. Same tiles, no second tileset needed.
    */
   bakedLighting?: boolean;
+  /**
+   * For a tileset of plain colours without baked light: shade walls and roof
+   * slopes by the direction they face and, if wanted, paint them. Read when
+   * the layer is created; the shadow simulation's sun takes over while it is on.
+   */
+  faceShading?: TilesetFaceShading;
   /** 0 to 1. */
   opacity?: number;
   /**
@@ -379,6 +386,7 @@ export function Tiles3dLayerManager({
           colorCorrection: initialConfig.colorCorrection,
           shadowBuildingStyle: initialConfig.shadowBuildingStyle,
           bakedLighting: initialConfig.bakedLighting,
+          faceShading: initialConfig.faceShading,
           onContentChanged: (changedBounds, changedRoots) =>
             notifySharedThreeSceneContentChanged(map, {
               bounds: changedBounds,

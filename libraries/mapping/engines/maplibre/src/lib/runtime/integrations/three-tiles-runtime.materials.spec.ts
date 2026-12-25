@@ -168,6 +168,67 @@ describe("materials runtime integration", () => {
     layer.scene.dispose();
   });
 
+  it("shades the faces of an untextured tileset until the shadow sun takes over", () => {
+    const compiled = (faceShading?: {
+      strength?: number;
+      roofColor?: string;
+    }) => {
+      const layer = buildThreeTilesRuntime(
+        "buildings",
+        "tileset.json",
+        [7.15, 51.25],
+        { faceShading }
+      );
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(),
+        new THREE.MeshBasicMaterial()
+      );
+      layer.scene.root.add(mesh);
+      layer.scene.setShadowSimulationStyle?.(null);
+      layer.appearance.setOpacity(1);
+      const shader = {
+        uniforms: {} as Record<string, { value: unknown }>,
+        vertexShader: "#include <common>\n#include <worldpos_vertex>",
+        fragmentShader: "#include <common>\n#include <color_fragment>",
+      };
+      mesh.material.onBeforeCompile(shader as never, {} as never);
+      return { layer, mesh, shader };
+    };
+
+    const plain = compiled();
+    expect(plain.shader.fragmentShader).not.toContain("uFaceShading");
+    expect(plain.mesh.material.customProgramCacheKey()).not.toContain(
+      "|face-shading"
+    );
+    plain.layer.scene.dispose();
+
+    const { layer, mesh, shader } = compiled({
+      strength: 0.6,
+      roofColor: "#ff0000",
+    });
+    expect(shader.fragmentShader).toContain(
+      "uniform float uFaceShadingStrength;"
+    );
+    expect(mesh.material.customProgramCacheKey()).toContain("|face-shading");
+    expect(shader.uniforms.uFaceShadingStrength.value).toBe(0.6);
+    expect(shader.uniforms.uFaceShadingRoof.value).toEqual(
+      new THREE.Vector4(1, 0, 0, 1)
+    );
+    // no wall colour declared: the fourth component keeps the model's own
+    expect(shader.uniforms.uFaceShadingWall.value).toEqual(
+      new THREE.Vector4(0, 0, 0, 0)
+    );
+
+    layer.scene.setShadowSimulationStyle?.({
+      fullOpacity: false,
+      uniformColor: null,
+    });
+    expect(shader.uniforms.uFaceShadingStrength.value).toBe(0);
+    layer.scene.setShadowSimulationStyle?.(null);
+    expect(shader.uniforms.uFaceShadingStrength.value).toBe(0.6);
+    layer.scene.dispose();
+  });
+
   it("blends only the front surface of a translucent tileset", () => {
     const layer = buildThreeTilesRuntime("lod2", "tileset.json", [7.15, 51.25]);
     const roof = new THREE.MeshStandardMaterial({ name: "roof" });
