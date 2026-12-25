@@ -1,24 +1,23 @@
 import { ReactNode, useEffect } from "react";
-import { useMatomo, MatomoContext } from "./useMatomo";
+import { MATOMO_MODE, MatomoContext, useMatomo } from "./useMatomo";
 import { setTrackEventDelegate } from "./tracking";
+import { twin } from "./twin";
 
 interface MatomoTrackerProps {
   children?: ReactNode;
-  siteId?: string;
-  trackerUrl?: string;
 }
 
-/**
- * Component that initializes Matomo tracking and provides tracking functions to children
- * This component should be rendered inside the FeatureFlagProvider
- */
-export const matomo_site_id = import.meta.env.VITE_MATOMO_SITE_ID || "2";
+const UNTRACKED = {
+  currentMatomoMode: MATOMO_MODE.DISABLED,
+  trackPageView: () => undefined,
+  trackEvent: () => undefined,
+};
 
-export const MatomoTracker = ({
+const ActiveMatomoTracker = ({
   children,
-  siteId = matomo_site_id,
-  trackerUrl = "https://wupptomo.cismet.de/matomo.php",
-}: MatomoTrackerProps) => {
+  siteId,
+  trackerUrl,
+}: MatomoTrackerProps & NonNullable<typeof twin.tracking>) => {
   (window as any)._paq = (window as any)._paq || [];
   (window as any)._paq.push(["disableCookies"]);
 
@@ -44,5 +43,19 @@ export const MatomoTracker = ({
     </MatomoContext.Provider>
   );
 };
+
+/**
+ * Component that initializes Matomo tracking and provides tracking functions to children
+ * This component should be rendered inside the FeatureFlagProvider. An instance
+ * without `tracking` loads no tracker and sends nothing.
+ */
+export const MatomoTracker = ({ children }: MatomoTrackerProps) =>
+  twin.tracking ? (
+    <ActiveMatomoTracker {...twin.tracking}>{children}</ActiveMatomoTracker>
+  ) : (
+    <MatomoContext.Provider value={UNTRACKED}>
+      {children}
+    </MatomoContext.Provider>
+  );
 
 export default MatomoTracker;

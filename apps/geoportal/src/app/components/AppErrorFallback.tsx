@@ -12,6 +12,7 @@ import {
 import { getApplicationVersion } from "@carma-commons/utils";
 import versionData from "../../version.json";
 import store from "../store";
+import { twin } from "../twin";
 import LostGraphicsNotice, { type GraphicsProblem } from "./LostGraphicsNotice";
 
 // Types
@@ -60,8 +61,7 @@ export interface AppErrorFallbackProps {
 const defaultMail: Required<Pick<AppErrorMailConfig, "to" | "subject">> & {
   bodyTemplate: NonNullable<AppErrorMailConfig["bodyTemplate"]>;
 } = {
-  to: "bugs@cismet.de",
-  subject: "Fehler im Geoportal Wuppertal",
+  ...twin.errorPage.mail,
   bodyTemplate: ({ br, appName }) =>
     `Sehr geehrte Damen und Herren,${br}${br}` +
     `Während der Benutzung des ${appName} ist der untenstehende Fehler aufgetreten.${br}${br}` +
@@ -79,16 +79,18 @@ const defaultMail: Required<Pick<AppErrorMailConfig, "to" | "subject">> & {
 const ASSET_BASE = import.meta.env.BASE_URL;
 
 const defaultBranding: Required<BrandingOptions> = {
-  appName: "Geoportal Wuppertal",
-  logoSrc: `${ASSET_BASE}images/wuppertal-white.svg`,
+  appName: twin.errorPage.appName,
+  logoSrc: /^(https?:|data:|\/)/.test(twin.errorPage.logoSrc)
+    ? twin.errorPage.logoSrc
+    : `${ASSET_BASE}${twin.errorPage.logoSrc}`,
   logoAlt: "",
-  logoWidth: 180,
+  logoWidth: twin.errorPage.logoWidth ?? 180,
   headerTextColor: "#ffffff",
   backgroundImage: `${ASSET_BASE}images/error.jpg`,
   headerOverlayColor: "rgba(0,0,0,0.4)",
   downloadButtonColor: "orange",
   resetButtonColor: "yellow",
-  attachmentFilename: "problemReport.geoportal-wuppertal.txt",
+  attachmentFilename: twin.errorPage.attachmentFilename,
 };
 
 type ForwardedDiagnostics = Partial<
@@ -124,8 +126,8 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
     isWebGLUnavailableError(error)
       ? "unavailable"
       : isLostGraphicsError(error)
-        ? "lost"
-        : null
+      ? "lost"
+      : null
   );
   const [showReport, setShowReport] = useState(false);
 

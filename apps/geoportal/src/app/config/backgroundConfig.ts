@@ -9,15 +9,15 @@ import {
 } from "@carma-mapping/layers";
 import { isAvailable, type AvailabilityContext } from "@carma-commons/utils";
 
-import { findFachzwillingRouteByPath } from "../constants/fachzwillinge/routes";
+import { findTwinRouteByPath } from "../twin-routes";
 import { initialRoutePath } from "../store/app-key";
+import { twin } from "../twin";
 import { availabilityContext } from "./availability";
-import {
-  geoportalBackgroundConfig,
-  type BackgroundCategory,
-  type BackgroundConfig,
-  type BackgroundConfigOverride,
-  type Libre3dOption,
+import type {
+  BackgroundCategory,
+  BackgroundConfig,
+  BackgroundConfigOverride,
+  Libre3dOption,
 } from "./geoportalBackground";
 
 const isCompleteLayerInfo = (entry: Partial<LayerInfo>): entry is LayerInfo =>
@@ -114,8 +114,8 @@ export const resolveBackgroundConfig = (
  * the boot route's background as well.
  */
 export const backgroundConfig: BackgroundConfig = resolveBackgroundConfig(
-  geoportalBackgroundConfig,
-  findFachzwillingRouteByPath(initialRoutePath)?.background,
+  twin.map.background,
+  findTwinRouteByPath(initialRoutePath)?.background,
   availabilityContext
 );
 

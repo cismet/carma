@@ -12,7 +12,7 @@ import {
   backgroundConfig,
   toBackgroundLayer,
 } from "../config/backgroundConfig";
-import { findFachzwillingRouteByPath } from "../constants/fachzwillinge/routes";
+import { findTwinRouteByPath } from "../twin-routes";
 import { initialRoutePath, STORE_APP_KEY } from "./app-key";
 import {
   dropUnrestorableRows,
@@ -45,7 +45,7 @@ const customAppKey = STORE_APP_KEY;
 
 /** whether the route the app started on remembers its base map, see its doc */
 const persistsBackground =
-  !findFachzwillingRouteByPath(initialRoutePath)?.disableBackgroundPersistence;
+  !findTwinRouteByPath(initialRoutePath)?.disableBackgroundPersistence;
 
 const devToolsEnabled =
   new URLSearchParams(window.location.search).get("devToolsEnabled") === "true";

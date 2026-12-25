@@ -5,34 +5,27 @@ import {
   type OptionsOverlayHelper,
 } from "@carma-commons/ui/helper-overlay";
 import { useHomeViewOverride } from "@carma-mapping/engines-interop/view-state";
-import { getCollabedHelpComponentConfig } from "@carma-collab/wuppertal/helper-overlay";
-import {
-  geoElements,
-  HomeLabel,
-  HomeText,
-} from "@carma-collab/wuppertal/geoportal";
+
+import { helpElement } from "../helper/help-element";
+import { twin } from "../twin";
+
+const { HomeLabel, HomeText } = twin.texts;
 
 /** overlay label for a moved home button that brought no wording of its own */
 const DEFAULT_HOME_OVERRIDE_LABEL = "Zur Startposition";
 
 export const useTourRefCollabLabels = () => {
-  const zoom = useOverlayHelper(
-    getCollabedHelpComponentConfig("ZOOM", geoElements)
-  );
-  const fullScreen = useOverlayHelper(
-    getCollabedHelpComponentConfig("VOLLBILD", geoElements)
-  );
-  const navigator = useOverlayHelper(
-    getCollabedHelpComponentConfig("MEINE_POSITION", geoElements)
-  );
-  // the collab element is written for the default home ("Zum Rathaus Barmen"),
+  const zoom = useOverlayHelper(helpElement("ZOOM"));
+  const fullScreen = useOverlayHelper(helpElement("VOLLBILD"));
+  const navigator = useOverlayHelper(helpElement("MEINE_POSITION"));
+  // the instance's element is written for its own home ("Zum Rathaus Barmen"),
   // so a route that moved the home button feeds its own wording into the
   // collab components' props. The long secondary text stays only when the
   // override brings a destination phrase for it, otherwise it would still
-  // talk about the Rathaus.
+  // talk about that place.
   const homeOverride = useHomeViewOverride();
   const homeConfig = useMemo((): OptionsOverlayHelper | undefined => {
-    const collabConfig = getCollabedHelpComponentConfig("RATHAUS", geoElements);
+    const collabConfig = helpElement("RATHAUS");
     if (!homeOverride || !collabConfig) {
       return collabConfig;
     }
@@ -62,21 +55,11 @@ export const useTourRefCollabLabels = () => {
     };
   }, [homeOverride]);
   const home = useOverlayHelper(homeConfig);
-  const measurement = useOverlayHelper(
-    getCollabedHelpComponentConfig("MESSUNGEN", geoElements)
-  );
-  const gazetteer = useOverlayHelper(
-    getCollabedHelpComponentConfig("GAZETTEER_SUCHE", geoElements)
-  );
-  const toggle2d3d = useOverlayHelper(
-    getCollabedHelpComponentConfig("2D_3D_TOGGLE", geoElements)
-  );
-  const alignNorth = useOverlayHelper(
-    getCollabedHelpComponentConfig("EINNORDEN", geoElements)
-  );
-  const featureInfo = useOverlayHelper(
-    getCollabedHelpComponentConfig("SACHDATENABFRAGE", geoElements)
-  );
+  const measurement = useOverlayHelper(helpElement("MESSUNGEN"));
+  const gazetteer = useOverlayHelper(helpElement("GAZETTEER_SUCHE"));
+  const toggle2d3d = useOverlayHelper(helpElement("2D_3D_TOGGLE"));
+  const alignNorth = useOverlayHelper(helpElement("EINNORDEN"));
+  const featureInfo = useOverlayHelper(helpElement("SACHDATENABFRAGE"));
 
   return useMemo(
     () => ({

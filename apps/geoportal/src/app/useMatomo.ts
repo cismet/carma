@@ -60,14 +60,11 @@ declare global {
 
 /**
  * Custom hook for Matomo tracking integration
- * @param siteId - The Matomo site ID (defaults to "2")
- * @param trackerUrl - The Matomo tracker URL (defaults to "https://wupptomo.cismet.de/matomo.php")
+ * @param siteId - The Matomo site ID
+ * @param trackerUrl - The Matomo tracker URL, the script `matomo.js` is loaded from beside it
  * @returns An object containing tracking functions and the current tracking mode
  */
-export const useMatomo = (
-  siteId: string = "2",
-  trackerUrl: string = "https://wupptomo.cismet.de/matomo.php"
-) => {
+export const useMatomo = (siteId: string, trackerUrl: string) => {
   const flags = useFeatureFlags();
   const location = useLocation();
 
@@ -154,7 +151,8 @@ export const useMatomo = (
     script.type = "text/javascript";
     script.async = true;
     script.defer = true;
-    script.src = "https://wupptomo.cismet.de/matomo.js";
+    const scriptUrl = trackerUrl.replace(/\.php$/, ".js");
+    script.src = scriptUrl;
 
     // Append the script to the document
     const firstScript = document.getElementsByTagName("script")[0];
@@ -170,7 +168,7 @@ export const useMatomo = (
     return () => {
       // Remove the script when the component unmounts
       const existingScript = document.querySelector(
-        'script[src="https://wupptomo.cismet.de/matomo.js"]'
+        `script[src="${scriptUrl}"]`
       );
       if (existingScript && existingScript.parentNode) {
         existingScript.parentNode.removeChild(existingScript);

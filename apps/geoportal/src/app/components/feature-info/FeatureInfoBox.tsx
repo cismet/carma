@@ -8,16 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import {
-  faRightFromBracket,
-  faTrain,
-} from "@fortawesome/free-solid-svg-icons";
+import { faRightFromBracket, faTrain } from "@fortawesome/free-solid-svg-icons";
 
 import {
   InfoBoxFotoPreview,
   LightBoxContext,
   LightBoxDispatchContext,
-  defaultLightBoxCaptionFactory,
 } from "@carma-mapping/lightbox";
 import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
 
@@ -28,9 +24,6 @@ import {
   useFlowFieldActions,
   useVehicleAnimationActions,
 } from "@carma-mapping/addons";
-
-import { additionalInfoFactory } from "@carma-collab/wuppertal/geoportal";
-import { genericSecondaryInfoFooterFactory } from "@carma-collab/wuppertal/commons";
 
 import {
   setPreferredLayerId,
@@ -48,6 +41,7 @@ import {
   getOverlappingFeatures,
   findOverlappingIndex,
 } from "../../store/slices/features";
+import { twin } from "../../twin";
 import { getLayers } from "../../store/slices/mapping";
 import { VEHICLE_FEATURE_ID } from "../../hooks/useVehicleAnimationInfoBox";
 import { FLOW_VOLUME_FEATURE_ID } from "../../hooks/useFlowFieldInfoBox";
@@ -377,7 +371,9 @@ const FeatureInfoBox = ({
   // rendered (or when that fails) it holds only the original.
   const highlightLightBoxRef = useRef(false);
   const highlightPhotoUrls = (
-    highlightedFotoUrl ? [highlightedFotoUrl, originalFotoUrl] : [originalFotoUrl]
+    highlightedFotoUrl
+      ? [highlightedFotoUrl, originalFotoUrl]
+      : [originalFotoUrl]
   ).filter((url): url is string => !!url);
   const highlightPhotoUrlsKey = highlightPhotoUrls.join("\n");
   const lightBoxIndex = lightBoxState?.index ?? 0;
@@ -393,7 +389,7 @@ const FeatureInfoBox = ({
     lightBoxDispatchContext?.setAll({
       title: highlightTitle,
       photourls: highlightPhotoUrlsKey.split("\n"),
-      caption: defaultLightBoxCaptionFactory(),
+      caption: twin.infoBox.photoCaption,
       index: 0,
       visible: true,
     });
@@ -458,7 +454,7 @@ const FeatureInfoBox = ({
     );
   });
 
-  const Modal = additionalInfoFactory(
+  const Modal = twin.infoBox.additionalInfoFactory(
     selectedFeature?.properties?.ffmodal ?? selectedFeature?.properties?.modal
   );
 
@@ -473,7 +469,6 @@ const FeatureInfoBox = ({
     selectedFeature,
     !!selectedFeature.properties.foto
   );
-
 
   const showsHighlightFoto =
     !!fotoHighlight && !!selectedFeature.properties.foto && !zoomImageUrl;
@@ -589,10 +584,7 @@ const FeatureInfoBox = ({
               : { properties: selectedFeature.properties.sourceProps }
           }
           versionString={getApplicationVersion(versionData)}
-          Footer={genericSecondaryInfoFooterFactory({
-            skipTeilzwilling: true,
-            isTopicMap: false,
-          })}
+          Footer={twin.infoBox.SecondaryInfoFooter}
           skipTeilzwilling={true}
         />
       )}

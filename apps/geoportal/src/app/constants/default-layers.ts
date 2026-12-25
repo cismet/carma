@@ -2,6 +2,7 @@ import type { AdditionalStyleLayer } from "@carma-mapping/layers";
 import { isAvailable, type Availability } from "@carma-commons/utils";
 
 import { availabilityContext } from "../config/availability";
+import { twin } from "../twin";
 
 /**
  * Layers that are on the map without anyone adding them.
@@ -10,7 +11,7 @@ import { availabilityContext } from "../config/availability";
  * `additionalLayers` and a style dropped onto the map use: title, texts, legend
  * and the addons the layer launches all come from the style's
  * `metadata.carmaConf`, so nothing about it is repeated here. What makes it a
- * default is only that it lives in this list.
+ * default is only that it lives in the instance's `defaultLayers`.
  *
  * The counterpart for a tool rather than a layer is `DEFAULT_WORKFLOWS`: that
  * list hands an engine its definition through a route's addons, this one puts a
@@ -35,24 +36,7 @@ export type DefaultLayer = AdditionalStyleLayer & {
   title?: string;
 };
 
-export const DEFAULT_LAYERS: DefaultLayer[] = [
-  {
-    // "Schwebebahn nach Fahrplan, beim Kippen in 3D": the trace and the
-    // stations flat while the camera is locked, the fleet standing up with
-    // Gerüst and terrain while it is free. Held stops without markers, and the
-    // bahnen the published timetable has out at the current time, so there is
-    // none at night.
-    //
-    // The style declares the vehicleAnimation in its `metadata.carmaConf.tools`,
-    // which is what starts the fleet: the row carries the config, and the
-    // engine launches from it for as long as the layer is in the stack.
-    styleUrl: "https://tiles.cismet.de/schwebebahn/default.style.json",
-    // the style calls itself "Schwebebahn nach Fahrplan, beim Kippen in 3D",
-    // which is how it is told apart from the ten other variants; the row on
-    // the map only has to say what it shows
-    title: "Schwebebahn",
-  },
-];
+export const DEFAULT_LAYERS: DefaultLayer[] = twin.defaultLayers ?? [];
 
 /** The default layers of this deployment. */
 export const defaultLayers = (

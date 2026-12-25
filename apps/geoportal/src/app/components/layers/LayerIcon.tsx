@@ -26,21 +26,24 @@ const LayerIcon = ({
 
   const iconName =
     icon || layer.other?.path?.toLowerCase() + "/" + layer.other?.name;
+  // an instance without an icon folder has no image to look for
+  const iconUrl =
+    ICON_PREFIX && iconName ? `${ICON_PREFIX}${iconName}.png` : undefined;
 
   useEffect(() => {
-    if (iconName) {
+    if (iconUrl) {
       const img = new Image();
       img.onload = () => setImgError(false);
       img.onerror = () => setImgError(true);
-      img.src = ICON_PREFIX + `${iconName}.png`;
+      img.src = iconUrl;
     }
-  }, [iconName]);
+  }, [iconUrl]);
 
   return (
     <>
-      {iconName && !imgError ? (
+      {iconUrl && !imgError ? (
         <FontAwesomeLikeIcon
-          src={ICON_PREFIX + `${iconName}.png`}
+          src={iconUrl}
           alt="Layer Icon"
           className="text-base"
           id={id}

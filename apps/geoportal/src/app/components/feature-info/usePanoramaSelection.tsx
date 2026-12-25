@@ -15,7 +15,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   LightBoxContext,
   LightBoxDispatchContext,
-  defaultLightBoxCaptionFactory,
   type LightBoxCustomSlide,
   type LightBoxImageSlide,
   type LightBoxSlide,
@@ -44,6 +43,7 @@ import {
   pickStationPano,
   type PanoramaStations,
 } from "./panoramaStations";
+import { twin } from "../../twin";
 import {
   usePanoramaPopout,
   type PanoramaPopoutSource,
@@ -684,7 +684,7 @@ export const usePanoramaSelection = (): ReactNode[] => {
         photourls: [],
         // Same Stadt-Wuppertal attribution the photo lightbox shows, so the two
         // viewers read identically. Slides may override per-slide if needed.
-        caption: defaultLightBoxCaptionFactory(),
+        caption: twin.infoBox.photoCaption,
         index, // the panorama is always the first slide, the photos follow
         visible: true,
         slides: mediaSlides,
