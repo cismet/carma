@@ -18,6 +18,7 @@ import {
   type WmsLayer,
   type WmsService,
 } from "./capabilities.ts";
+import { writeWithChecksum } from "./files.ts";
 import { createHttp, type Http } from "./http.ts";
 import {
   plainText,
@@ -923,7 +924,7 @@ const importPortal = async (portal: PortalSource, http: Http) => {
     write("additionalLayerConfig.json", layerConfig),
     write("additionalSensorConfig.json", []),
     write("additionalObjectConfig.json", objectConfig),
-    write("systemMessages.json", {}),
+    writeWithChecksum(join(data, "systemMessages.json"), "{}\n"),
     write("import.json", report),
     ...styles.map(({ file, style }) => write(file, style)),
   ]);

@@ -9,13 +9,14 @@
  */
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
+import { writeWithChecksum } from "./files.ts";
 // eslint-disable-next-line carma/no-direct-proj4 -- node script, the path aliases of the libraries do not resolve here
 import proj4 from "proj4";
 
@@ -254,7 +255,7 @@ const write = async (city: string) => {
   const data = join(OUT, city, "data");
   await mkdir(data, { recursive: true });
   const text = JSON.stringify(items);
-  await writeFile(join(data, "adressen.json"), text);
+  await writeWithChecksum(join(data, "adressen.json"), text);
   console.log(
     `${city}: ${streets.size} streets, ${addresses.length} addresses, ${(
       text.length / 1e6
