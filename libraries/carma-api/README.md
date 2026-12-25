@@ -95,7 +95,11 @@ carma.mapping2D.getBackgroundLayers();        // [{ id, title, group }] — poss
 carma.mapping2D.setBackgroundLayer(id);      // switch base map, e.g. "stadtplan"
 
 // 3D (the MapLibre 3D view)
-carma.mapping3D.activate();
+carma.mapping3D.activate();                  // like the 3D button; carma.mapping2D.activate() goes back
+carma.mapping3D.isSupported();               // false on routes and devices without a 3D view
+carma.mapping3D.isEnabled();
+await carma.mapping3D.setEnabled(true);      // { enabled, ready }: answers when the view is loaded and tilted;
+                                             // ready is false when that takes longer than 15 seconds
 carma.mapping3D.toggleOrbit();               // turn around the middle of the view; nothing in 2D
 carma.mapping3D.startOrbit();                // input on the map, any other camera move or leaving 3D stops it
 carma.mapping3D.stopOrbit();

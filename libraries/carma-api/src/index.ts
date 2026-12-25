@@ -53,7 +53,12 @@ export type {
   CallOptions,
   JsonSchema,
 } from "./lib/api";
-export { configApi, coreApiFunctions, mapping2DApi } from "./lib/core-api";
+export {
+  configApi,
+  coreApiFunctions,
+  mapping2DApi,
+  mapping3DApi,
+} from "./lib/core-api";
 export type { CoreApiCalls } from "./lib/core-api";
 
 export { registerAnnotations } from "./lib/annotations";
@@ -97,6 +102,7 @@ export type {
   MappingFacade,
   Mapping2DFacade,
   Mapping3DFacade,
+  Map3DState,
   MapMode,
   HomeView,
   Position2D,

@@ -182,9 +182,30 @@ export interface Mapping2DFacade {
   ) => Promise<FeatureSelection | null>;
 }
 
+/** what `mapping3D.setEnabled` left the map in */
+export type Map3DState = {
+  /** whether the 3D view is on */
+  enabled: boolean;
+  /**
+   * false while the switch is still under way: the view is loading or the
+   * camera is still tilting. Happens on a slow network and in a hidden tab,
+   * where the map draws nothing.
+   */
+  ready: boolean;
+};
+
 /** Public shape seen by callers of `carma.mapping3D`. */
 export interface Mapping3DFacade {
   activate: () => void;
+  /** whether the map can show a 3D view here: some routes and devices cannot */
+  isSupported: () => boolean;
+  isEnabled: () => boolean;
+  /**
+   * Switches the 3D view on or off and resolves once the switch is over: the
+   * view loaded and the camera tilted, or flat again. After a while it gives
+   * up waiting and says so with `ready: false`.
+   */
+  setEnabled: (enabled: boolean) => Promise<Map3DState>;
   /**
    * The camera's eye and view: heading clockwise from north, pitch 0 at the
    * horizon and -90 straight down, height in metres above sea level. `null`
@@ -239,7 +260,15 @@ export const registerFeatureSelector2D = (
 export const hasFeatureSelector2D = (): boolean =>
   featureSelectorRef.current !== null;
 
-export type MapModeController = Pick<MapAdapter, "getMode" | "setMode">;
+export type MapModeController = Pick<MapAdapter, "getMode" | "setMode"> & {
+  /** whether `setMode("3d")` can work here; left out means it can */
+  isSupported3D?: () => boolean;
+  /**
+   * resolves once the map has arrived in `mode`: true when it has, false when
+   * it took too long
+   */
+  whenInMode?: (mode: MapMode) => Promise<boolean>;
+};
 
 const modeControllerRef: { current: MapModeController | null } = {
   current: null,
@@ -290,6 +319,17 @@ const isIn3d = () => getModeController()?.getMode() === "3d";
 
 export const mapping3D: Mapping3DFacade = {
   activate: () => getModeController()?.setMode("3d"),
+  isSupported: () =>
+    modeControllerRef.current !== null &&
+    (modeControllerRef.current.isSupported3D?.() ?? true),
+  isEnabled: isIn3d,
+  setEnabled: async (enabled) => {
+    const mode: MapMode = enabled ? "3d" : "2d";
+    const controller = getModeController();
+    controller?.setMode(mode);
+    const ready = await (modeControllerRef.current?.whenInMode?.(mode) ?? true);
+    return { enabled: isIn3d(), ready };
+  },
   getCameraPosition: () =>
     isIn3d() ? getAdapter()?.getCameraPosition3D?.() ?? null : null,
   zoomIn: () => {
