@@ -738,33 +738,6 @@
       },
       "projectPath": "./dist/apps/topicmaps/hitzeinderstadt"
     },
-    "vector": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "vector"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "vector"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "vector"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/vector"
-    },
     "rainhazardmap-korschenbroich": {
       "deployment": {
         "manual": {

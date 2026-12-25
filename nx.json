@@ -316,7 +316,6 @@
         "playgrounds/measurements-playground/**/*",
         "playgrounds/ng-topicmap-playground/**/*",
         "playgrounds/tailwind/**/*",
-        "playgrounds/vector/**/*",
         "playgrounds/vectorlayer-filtering-playground/**/*"
       ]
     },

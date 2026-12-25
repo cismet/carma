@@ -18,3 +18,4 @@ Retired projects. The source stays here for reading; nothing in this folder is b
 | [`pointcloud-stories`](./pointcloud-stories/README.md) | `548855978` | 2026-12-20 | https://carma-dev-playground-deployments.github.io/pointclouds/ |
 | [`stories`](./stories/README.md) | `548855978` | 2026-12-20 | https://carma-dev-playground-deployments.github.io/stories/ |
 | [`techdemo`](./techdemo/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/techdemo/ |
+| [`vector`](./vector/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/vector/ |
