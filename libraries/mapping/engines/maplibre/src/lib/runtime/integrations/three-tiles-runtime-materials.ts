@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { clamp } from "@carma-commons/math";
 
+import { TILESET_FACE_SHADING_DEFAULT_STRENGTH } from "../../core/tileset-face-shading";
 import { hasDeferredGltfMaterials } from "./gltf-deferred-materials";
 import {
   getTileShadowRole,
@@ -48,6 +49,7 @@ export function createThreeTilesMaterialManagement(
     | "materialRevision"
     | "cutoutUniforms"
     | "cutoutTiles"
+    | "faceShadingUniforms"
   >,
   dependencies: Pick<
     ThreeTilesRuntimeServices,
@@ -407,6 +409,13 @@ export function createThreeTilesMaterialManagement(
       brightness !== undefined && Number.isFinite(brightness)
         ? Math.max(brightness, 0)
         : 1;
+    // The sun of the shadow simulation shades the faces itself.
+    if (runtimeState.faceShadingUniforms)
+      runtimeState.faceShadingUniforms.uFaceShadingStrength.value =
+        runtimeState.shadowSimulationStyle
+          ? 0
+          : runtimeState.options.faceShading?.strength ??
+            TILESET_FACE_SHADING_DEFAULT_STRENGTH;
     const forceOpaque = appearance?.fullOpacity === true;
     const translucent = runtimeState.opacity < 0.999;
     root.traverse((object) => {

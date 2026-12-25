@@ -33,6 +33,7 @@ import {
 } from "../../core/mesh-error-policy";
 import { resolveTilesCacheCeiling } from "../../core/tile-cache-policy";
 import { TILES_LOAD_POLICY } from "../../core/tile-load-config";
+import { TILESET_FACE_SHADING_DEFAULT_STRENGTH } from "../../core/tileset-face-shading";
 import {
   createThreeTilesRetryController,
   type RetryableTilesRenderer,
@@ -280,6 +281,22 @@ export function createThreeTilesRuntimeState(
     tProj: { value: null as THREE.Texture | null },
   };
   const depthToleranceUniforms = { uDepthTolerance: { value: 0 } };
+  const facePaint = (color: string | undefined) => {
+    if (color === undefined) return new THREE.Vector4(0, 0, 0, 0);
+    const { r, g, b } = new THREE.Color(color);
+    return new THREE.Vector4(r, g, b, 1);
+  };
+  const faceShadingUniforms = options.faceShading
+    ? {
+        uFaceShadingStrength: {
+          value:
+            options.faceShading.strength ??
+            TILESET_FACE_SHADING_DEFAULT_STRENGTH,
+        },
+        uFaceShadingRoof: { value: facePaint(options.faceShading.roofColor) },
+        uFaceShadingWall: { value: facePaint(options.faceShading.wallColor) },
+      }
+    : null;
   const shadowAppearanceUniforms = {
     uShadowUniformColor: { value: shadowClayColor },
     uShadowUniformColorMix: { value: 0 },
@@ -497,6 +514,7 @@ export function createThreeTilesRuntimeState(
     cutoutTiles,
     projectorUniforms,
     depthToleranceUniforms,
+    faceShadingUniforms,
     shadowAppearanceUniforms,
     clayMaterialStates,
     litTextureMaterialStates,

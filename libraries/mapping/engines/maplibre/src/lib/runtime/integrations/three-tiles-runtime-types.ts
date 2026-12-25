@@ -12,6 +12,7 @@ import type {
 } from "../../core/mesh-tile-wait";
 import type { SharedThreeSceneRuntime } from "../../core/shared-three-scene-types";
 import type { Tiles3dBasemap } from "../../core/tiles3d-basemap";
+import type { TilesetFaceShading } from "../../core/tileset-face-shading";
 import type {
   TILE_QUEUE_ACTION,
   TILE_QUEUE_STAGE,
@@ -434,6 +435,11 @@ export interface ThreeTilesRuntimeOptions {
    * `shadowBuildingStyle`. Geometry and cache stay; only materials change.
    */
   bakedLighting?: boolean;
+  /**
+   * Tell the faces of an untextured tileset apart while no shadow simulation
+   * lights the scene, see `TilesetFaceShading`. Off by default.
+   */
+  faceShading?: TilesetFaceShading;
 }
 
 export type ClayMaterialState = {

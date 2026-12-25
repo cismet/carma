@@ -284,6 +284,12 @@ export interface ThreeTilesRuntimeState {
   depthToleranceUniforms: {
     uDepthTolerance: { value: number };
   };
+  /** `null` without `options.faceShading`. */
+  faceShadingUniforms: {
+    uFaceShadingStrength: { value: number };
+    uFaceShadingRoof: { value: THREE.Vector4 };
+    uFaceShadingWall: { value: THREE.Vector4 };
+  } | null;
   shadowAppearanceUniforms: {
     uShadowUniformColor: { value: THREE.Color };
     uShadowUniformColorMix: { value: number };

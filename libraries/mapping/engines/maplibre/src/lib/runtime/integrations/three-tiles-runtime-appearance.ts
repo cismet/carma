@@ -35,6 +35,7 @@ export function createThreeTilesAppearance(
     | "opacity"
     | "wireframe"
     | "depthToleranceUniforms"
+    | "faceShadingUniforms"
     | "mapStyleProjectionVersion"
     | "materialRevision"
     | "cutoutUniforms"
