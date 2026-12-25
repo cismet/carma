@@ -530,7 +530,7 @@ const MapWrapper = () => {
                       : windowSize.width - gap
                   }
                   selection={configSelection}
-                  landParcelSearch={true}
+                  landParcelSearch={Boolean(twin.gazetteer?.landParcelUrl)}
                 />
               </div>
             </Control>

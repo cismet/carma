@@ -93,8 +93,11 @@ export type CarmaTwinCatalog = {
 export type CarmaTwinServices = {
   /** where shared configurations are stored and read, with trailing slash */
   configBaseUrl: string;
-  /** login, user accounts and saved maps */
-  apiUrl: string;
+  /**
+   * The cids server behind login, user accounts and published maps; without it
+   * the app has no login.
+   */
+  apiUrl?: string;
   /** folder of the png icons a catalog entry can name */
   iconBaseUrl?: string;
   /**
