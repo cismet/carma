@@ -21,7 +21,7 @@ import {
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import WMSCapabilities from "wms-capabilities";
 import { extractCarmaConfig, md5FetchJSON } from "@carma-commons/utils";
-import { WUPPERTAL_DEFAULT_STYLE } from "../constants/wuppertalDefaultStyle";
+import { getCityDefaultStyle } from "../constants/wuppertalDefaultStyle";
 import { LibreLayer, type OpacityTransition } from "../components/LibreMap";
 import { buildDimExpression, presentsFilterAsDim } from "./dimExpression";
 import type { FilterPresentation } from "@carma-mapping/contexts";
@@ -692,9 +692,9 @@ export const vectorStylesToMapLibreStyle = async ({
     return candidate;
   };
 
-  // Use provided backgroundStyle or Wuppertal default
+  // Use provided backgroundStyle or the city's default
   const baseStyle: StyleSpecification =
-    backgroundStyle || WUPPERTAL_DEFAULT_STYLE;
+    backgroundStyle || getCityDefaultStyle();
 
   const style: StyleSpecification = {
     ...baseStyle,
@@ -904,15 +904,15 @@ export const vectorStylesToMapLibreStyle = async ({
               !matchesUserFilter || !userDim
                 ? null
                 : onClusteredFilterSource
-                  ? {
-                      ...userDim,
-                      predicate: [
-                        "any",
-                        ["has", "point_count"],
-                        userDim.predicate,
-                      ],
-                    }
-                  : userDim;
+                ? {
+                    ...userDim,
+                    predicate: [
+                      "any",
+                      ["has", "point_count"],
+                      userDim.predicate,
+                    ],
+                  }
+                : userDim;
             let bakedFilter: unknown[] | null = origFilter;
             if (layerUserFilter) {
               bakedFilter = origFilter

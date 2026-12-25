@@ -283,6 +283,11 @@ export {
   WUPPERTAL_TERRAIN_SOURCE_ID,
   WUPPERTAL_DEFAULT_STYLE,
   WUPPERTAL_PREVIEW_STYLE,
+  CITY_TERRAIN_SOURCE_ID,
+  setCityMapConfig,
+  getCityMapConfig,
+  getCityDefaultStyle,
+  getCityPreviewStyle,
   type CityMapConfig,
 } from "./constants/wuppertalDefaultStyle";
 

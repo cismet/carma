@@ -3,9 +3,9 @@ import { useEffect, useRef, useMemo } from "react";
 
 import { useLibreContext } from "../contexts/LibreContext";
 import {
-  WUPPERTAL_CONFIG,
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   createTerrainSources,
+  getCityMapConfig,
 } from "../constants/wuppertalDefaultStyle";
 import { MAPLIBRE_EVENT } from "../constants/mapEvents";
 import { add3dPresence, remove3dPresence } from "../utils/threeDPresence";
@@ -501,15 +501,15 @@ export function Tiles3dLayerManager({
         maxzoom?: number;
         encoding?: string;
       };
-      const liveSource = map.getSource(WUPPERTAL_TERRAIN_SOURCE_ID) as
+      const liveSource = map.getSource(CITY_TERRAIN_SOURCE_ID) as
         | TerrainSourceLike
         | undefined;
       const terrainSource: TerrainSourceLike | undefined = liveSource?.tiles
         ?.length
         ? liveSource
-        : (createTerrainSources(WUPPERTAL_CONFIG)[
-            WUPPERTAL_TERRAIN_SOURCE_ID
-          ] as TerrainSourceLike | undefined);
+        : (createTerrainSources(getCityMapConfig())[CITY_TERRAIN_SOURCE_ID] as
+            | TerrainSourceLike
+            | undefined);
       const template = terrainSource?.tiles?.[0];
       if (template && terrainSource?.encoding !== "mapbox") {
         void fetchGroundElevationMeters(origin[0], origin[1], {
@@ -563,8 +563,8 @@ export function Tiles3dLayerManager({
         return;
       }
       // Still loading: the next styledata gets another go.
-      if (!map.getSource(WUPPERTAL_TERRAIN_SOURCE_ID)) return;
-      map.setTerrain({ source: WUPPERTAL_TERRAIN_SOURCE_ID, exaggeration: 1 });
+      if (!map.getSource(CITY_TERRAIN_SOURCE_ID)) return;
+      map.setTerrain({ source: CITY_TERRAIN_SOURCE_ID, exaggeration: 1 });
       terrainSettledRef.current = true;
     };
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import maplibregl from "maplibre-gl";
 
-import { WUPPERTAL_PREVIEW_STYLE } from "../constants/wuppertalDefaultStyle";
+import { getCityPreviewStyle } from "../constants/wuppertalDefaultStyle";
 import { useLibreContext } from "../contexts/LibreContext";
 import { useClusterMarkers } from "../hooks/useClusterMarkers";
 import { buildFeatureStateTarget } from "../utils/featureStateTarget";
@@ -51,7 +51,7 @@ export const DatasheetMiniMap = ({
     if (mapContainer.current && !map.current) {
       const instance = new maplibregl.Map({
         container: mapContainer.current,
-        style: mapStyle ?? WUPPERTAL_PREVIEW_STYLE,
+        style: mapStyle ?? getCityPreviewStyle(),
         center: center ?? [7.150764, 51.256],
         zoom,
         attributionControl: false,

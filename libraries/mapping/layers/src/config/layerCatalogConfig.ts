@@ -98,6 +98,8 @@ export type LayerCatalogConfig = {
    * same config.
    */
   additionalLayers?: AdditionalLayer[];
+  /** link text of an item's open data entry */
+  openDataLinkText?: string;
 };
 
 export const wuppDiscoverProps: DiscoverProps = {
@@ -111,4 +113,5 @@ export const wuppLayerCatalogConfig: LayerCatalogConfig = {
   assetBaseUrl: ASSET_BASE_URL,
   discoverProps: wuppDiscoverProps,
   vectorTileServerUrl: "https://tiles.cismet.de",
+  openDataLinkText: "Datenquelle im Open-Data-Portal Wuppertal",
 };

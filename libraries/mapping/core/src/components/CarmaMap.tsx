@@ -38,7 +38,7 @@ import {
   LibreLayer,
   VectorStyle,
   RASTER_PAINT_PRESETS,
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   useCameraRestriction,
 } from "@carma-mapping/engines/maplibre";
 import type { RasterPaintOverrides } from "@carma-mapping/engines/maplibre";
@@ -249,7 +249,7 @@ const CarmaMapContent = (props: CarmaMapProps) => {
               <LibreTerrainControl
                 map={libreMap}
                 appKey={appKey}
-                source={WUPPERTAL_TERRAIN_SOURCE_ID}
+                source={CITY_TERRAIN_SOURCE_ID}
               />
             </Control>
           )}
