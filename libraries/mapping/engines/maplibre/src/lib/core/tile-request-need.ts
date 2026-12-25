@@ -50,6 +50,8 @@ export type TileRequestNeedContext = Readonly<{
   motionNeeded: (tile: Tile) => boolean;
   inMainView: (tile: Tile) => boolean;
   inPrefetchMargin: (tile: Tile) => boolean;
+  /** The native traversal of this frame reached the tile, in view or not. */
+  usedByTraversal?: (tile: Tile) => boolean;
   screenError: (tile: Tile) => number;
   cameraDemand: (tile: Tile) => Readonly<{
     required: boolean;
@@ -133,7 +135,14 @@ export const resolveTileRequestNeed = (
     ? TILE_REQUEST_NEED.IDLE
     : null;
   if (tile.internal.hasUnrenderableContent)
-    return (!cameraDemand.required && inView) || context.inPrefetchMargin(tile)
+    // The traversal refines a REPLACE parent once every sibling it reached is
+    // known, those out of view included. Where no ancestor has anything to
+    // draw meanwhile, leaving their subtree unread leaves the map empty.
+    return (!cameraDemand.required && inView) ||
+      context.inPrefetchMargin(tile) ||
+      (!context.providesTerrain &&
+        !parent &&
+        context.usedByTraversal?.(tile) === true)
       ? TILE_REQUEST_NEED.METADATA
       : reserve ?? retained;
   if (
