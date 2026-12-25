@@ -11,7 +11,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { acquireSource, cache, createCache, registerSampler, runTask } =
   vi.hoisted(() => {
-    const cache = { get: vi.fn(), set: vi.fn() };
+    const cache = {
+      get: vi.fn(),
+      set: vi.fn(async () => true),
+      close: vi.fn(),
+      markUsed: vi.fn(async () => undefined),
+      protectBaseline: vi.fn(async () => true),
+    };
     return {
       acquireSource: vi.fn(),
       cache,
@@ -46,7 +52,7 @@ vi.mock("./shared-three-terrain-registry", () => ({
 import { buildRasterDemTerrainRuntime } from "./raster-dem-terrain-runtime";
 import { executeTerrainWorkerTask } from "./terrain-worker-task";
 
-describe("terrain preparation without persisted geometry", () => {
+describe("terrain preparation with the prepared geometry cache", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     runTask.mockImplementation(executeTerrainWorkerTask);
@@ -60,7 +66,7 @@ describe("terrain preparation without persisted geometry", () => {
       }))
     )
   )(
-    "regenerates $coverage relief with preparedCachePopulated=$preparedCachePopulated",
+    "prepares $coverage relief with preparedCachePopulated=$preparedCachePopulated",
     async ({ coverage, preparedCachePopulated }) => {
       const id = { level: 10, x: 532, y: 218 };
       const bounds = { west: 7, south: 51, east: 7.4, north: 51.3 };
@@ -193,24 +199,28 @@ describe("terrain preparation without persisted geometry", () => {
             runtime.getElevation(bounds.west, bounds.south)
           ).toBeUndefined();
         }
-        // Only edge topology is persisted. Positions and normals are rebuilt
-        // from current source tiles even when an old prepared mesh is stored.
-        expect(createCache).not.toHaveBeenCalled();
-        expect(cache.get).not.toHaveBeenCalled();
-        expect(cache.set).not.toHaveBeenCalled();
-        expect(source.requestTile).toHaveBeenCalledOnce();
+        // A stored prepared tile is restored as it is: no source request and
+        // no worker projection. An empty cache falls back to the source tile.
+        expect(createCache).toHaveBeenCalledOnce();
+        expect(cache.get).toHaveBeenCalledWith(id, expect.any(Number));
+        expect(source.requestTile).toHaveBeenCalledTimes(
+          preparedCachePopulated ? 0 : 1
+        );
         expect(
           runTask.mock.calls.filter(([task]) => task.kind === "project")
-        ).toHaveLength(1);
+        ).toHaveLength(preparedCachePopulated ? 0 : 1);
         expect(
           runTask.mock.calls.filter(([task]) => task.kind === "partition")
-        ).toHaveLength(coverage === "complete" ? 0 : 1);
+        ).toHaveLength(
+          preparedCachePopulated || coverage === "complete" ? 0 : 1
+        );
         expect(runtime.root.children).toHaveLength(1);
         expect(runtime.root.children[0].children).toHaveLength(
           coverage === "empty" ? 0 : 1
         );
       } finally {
         runtime.dispose();
+        expect(cache.close).toHaveBeenCalledOnce();
         geometry?.dispose();
       }
     }

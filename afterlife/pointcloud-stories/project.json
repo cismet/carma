@@ -1,0 +1,35 @@
+{
+  "name": "pointcloud-stories",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "playgrounds/pointcloud-stories/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "lint": {},
+    "storybook": {
+      "options": {
+        "port": 4440
+      }
+    },
+    "build": {
+      "options": {
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/playgrounds/pointcloud-stories",
+        "forwardAllArgs": false
+      }
+    },
+    "build-storybook": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/storybook/pointcloud-stories"],
+      "options": {
+        "cwd": "playgrounds/pointcloud-stories",
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/pointcloud-stories",
+        "forwardAllArgs": false
+      },
+      "configurations": {
+        "ci": {
+          "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/pointcloud-stories --quiet"
+        }
+      }
+    }
+  }
+}

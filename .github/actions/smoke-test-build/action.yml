@@ -1,0 +1,53 @@
+name: Smoke test the built app
+description: >
+  Runs an app's E2E smoke spec against the build a deploy is about to publish,
+  served from its output folder, and fails the job when the spec fails, so a
+  broken build is never published.
+
+  The smoke tests in PR Checks run against the Vite dev server, which never
+  bundles the app; failures that only the production build has (chunk
+  execution order, minification) pass there. Apps without an e2e-<project>
+  project or without specs under src/e2e/smoke/ are skipped.
+
+  Needs node_modules installed and runs the system Google Chrome
+  (PW_CHANNEL=chrome), like the PR Checks smoke job.
+
+inputs:
+  project:
+    description: Nx project name of the app, for example geoportal.
+    required: true
+  dist-dir:
+    description: Build output folder relative to the workspace root, for example ./dist/apps/geoportal.
+    required: true
+  base-url:
+    description: The --base the app was built with ("/" or an absolute URL such as https://org.github.io/repo/).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Run the smoke spec against the build
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        E2E_DIST_DIR: ${{ inputs.dist-dir }}
+        E2E_BASE_URL: ${{ inputs.base-url }}
+        PW_CHANNEL: chrome
+        CI: "true"
+      run: |
+        root=$(npx nx show project "e2e-${PROJECT}" --json 2>/dev/null | jq -r '.root // empty' || true)
+        if [ -z "$root" ] || ! ls "$root"/src/e2e/smoke/*.spec.ts >/dev/null 2>&1; then
+          echo "No smoke spec for ${PROJECT}, nothing to test"
+          exit 0
+        fi
+        echo "Smoke testing the ${PROJECT} build in ${E2E_DIST_DIR} (${root})"
+        npx playwright test -c "$root/playwright.config.ts" --grep "smoke/"
+
+    - name: Upload smoke test artifacts
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-smoke-test-${{ inputs.project }}
+        path: |
+          **/test-results/**
+        retention-days: 4

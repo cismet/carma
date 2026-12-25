@@ -1,15 +1,22 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import path from 'path';
 
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { viteStaticCopy } from "vite-plugin-static-copy";
-const CESIUM_PATHNAME = "__cesium__";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: '../../../node_modules/.vite/envirometrics/wuppertal/floodingmap',
+
+  // @excalidraw/excalidraw's entry reads process.env, which the browser has not
+  define: {
+    'process.env.IS_PREACT': JSON.stringify('true'),
+  },
 
   server: {
     port: 4200,
@@ -27,23 +34,14 @@ export default defineConfig({
     host: 'localhost',
   },
 
-  plugins: [
-    react(),
-     nxViteTsPaths(),
-     viteStaticCopy({
-    targets: [
-      {
-        src: "../../../node_modules/cesium/Build/Cesium/*",
-        dest: CESIUM_PATHNAME,
-      },
-    ],
-    silent: false,
-  }),],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [ nxViteTsPaths() ],
-  // },
+  worker: {
+    // Module workers need ES output for their dynamically imported chunks,
+    // and the path aliases they import need the tsconfig paths plugin.
+    format: "es",
+    plugins: () => [rootTsconfigPaths()],
+  },
 
   build: {
     outDir: '../../../dist/envirometrics/wuppertal/floodingmap',

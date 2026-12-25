@@ -1,5 +1,7 @@
 import type maplibregl from "maplibre-gl";
 
+import { CONTINUOUS_CAMERA_MOVE } from "../../hooks/useMapHashRouting";
+
 /** seconds per full turn */
 const REVOLUTION_SEC = 30;
 
@@ -29,7 +31,11 @@ export const createLibreOrbit = (map: maplibregl.Map): LibreOrbit => {
     if (lastTime !== null) {
       const deltaSec = (time - lastTime) / 1000;
       stepping = true;
-      map.setBearing(map.getBearing() + (360 * deltaSec) / REVOLUTION_SEC);
+      // marked as a continuous move: the address is written once the orbit
+      // stops, not on every frame
+      map.setBearing(map.getBearing() + (360 * deltaSec) / REVOLUTION_SEC, {
+        [CONTINUOUS_CAMERA_MOVE]: true,
+      });
       stepping = false;
     }
     lastTime = time;

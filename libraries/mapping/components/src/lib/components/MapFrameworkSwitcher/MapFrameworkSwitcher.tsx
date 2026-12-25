@@ -7,10 +7,8 @@ import {
 import { Tooltip } from "antd";
 import UAParser from "ua-parser-js";
 import { ControlButtonStyler } from "@carma-mapping/map-controls-layout";
-import { useMapFrameworkSwitcherContext } from "./MapFrameworkSwitcherContext";
 
 type MapFrameworkSwitcherProps = {
-  forceEnabled?: boolean;
   disabled?: boolean;
   useDisabledStyle?: boolean;
   className?: string;
@@ -19,7 +17,9 @@ type MapFrameworkSwitcherProps = {
   switchTo3DText?: string;
   switchTo2DText?: string;
   style?: CSSProperties;
-  onToggleOverride?: () => void | Promise<void>;
+  /** whether the map shows its 3D view */
+  is3d: boolean;
+  onToggle?: () => void | Promise<void>;
 };
 
 export type { MapFrameworkSwitcherProps };
@@ -29,7 +29,7 @@ const isMobileUA = parser.getDevice().type === "mobile";
 const isTabletUA = parser.getDevice().type === "tablet";
 const isMobileOrTablet = isMobileUA || isTabletUA;
 
-const LOCALE_DE_WARNING_ENABLE_CESIUM_MODE = `Achtung ⚠️\n\nDie 3D-Darstellung stellt hohe Anforderungen an die Speicherausstattung Ihres Endgerätes. Bei leistungsschwächeren Geräten funktioniert der 3D-Modus eventuell nicht stabil.`;
+const LOCALE_DE_WARNING_ENABLE_3D_MODE = `Achtung ⚠️\n\nDie 3D-Darstellung stellt hohe Anforderungen an die Speicherausstattung Ihres Endgerätes. Bei leistungsschwächeren Geräten funktioniert der 3D-Modus eventuell nicht stabil.`;
 
 const LOCALE_DE_SWITCH_TO_3D_MODE = `Zur 3D-Ansicht wechseln`;
 const LOCALE_DE_SWITCH_TO_2D_MODE = `Zur 2D-Ansicht wechseln`;
@@ -40,7 +40,6 @@ export const MapFrameworkSwitcher = forwardRef<
 >(
   (
     {
-      forceEnabled,
       disabled,
       useDisabledStyle,
       className,
@@ -49,63 +48,39 @@ export const MapFrameworkSwitcher = forwardRef<
       switchTo3DText = LOCALE_DE_SWITCH_TO_3D_MODE,
       switchTo2DText = LOCALE_DE_SWITCH_TO_2D_MODE,
       style,
-      onToggleOverride,
+      is3d,
+      onToggle,
     },
     ref
   ) => {
-    const {
-      isTransitioning,
-      isPreparingCesiumTransition,
-      toggle,
-      isReady,
-      isLeaflet,
-    } = useMapFrameworkSwitcherContext();
     const [hasConfirmed, setHasConfirmed] = useState(false);
+    const is2d = !is3d;
 
     const handleSwitchMapMode = async (e: MouseEvent) => {
       e.preventDefault();
 
-      if (
-        isLeaflet &&
-        !hasConfirmed &&
-        enableMobileWarning &&
-        isMobileOrTablet
-      ) {
-        const confirmed = window.confirm(LOCALE_DE_WARNING_ENABLE_CESIUM_MODE);
+      if (is2d && !hasConfirmed && enableMobileWarning && isMobileOrTablet) {
+        const confirmed = window.confirm(LOCALE_DE_WARNING_ENABLE_3D_MODE);
         if (confirmed) setHasConfirmed(true);
         else return;
       }
 
-      if (onToggleOverride) {
-        await onToggleOverride();
-        return;
-      }
-
-      await toggle();
+      await onToggle?.();
     };
 
-    const switchInfoText = isLeaflet ? switchTo3DText : switchTo2DText;
-
-    // An override bypasses the leaflet-dependent readiness gate, just like forceEnabled.
-    const bypassReadyGate = forceEnabled === true || Boolean(onToggleOverride);
-
-    // Disable button if not ready or transitioning (unless the ready gate is bypassed)
-    const isDisabled =
-      disabled === true ||
-      ((!isReady || isTransitioning || isPreparingCesiumTransition) &&
-        !bypassReadyGate);
+    const switchInfoText = is2d ? switchTo3DText : switchTo2DText;
 
     const button = (
       <ControlButtonStyler
         className={("font-semibold " + (className || "")).trim()}
         onClick={handleSwitchMapMode}
-        disabled={isDisabled}
+        disabled={disabled === true || !onToggle}
         useDisabledStyle={useDisabledStyle}
         title={nativeTooltip ? switchInfoText : undefined}
-        dataTestId={isLeaflet ? "3d-control" : "2d-control"}
+        dataTestId={is2d ? "3d-control" : "2d-control"}
         ref={ref}
       >
-        {isLeaflet ? "3D" : "2D"}
+        {is2d ? "3D" : "2D"}
       </ControlButtonStyler>
     );
 

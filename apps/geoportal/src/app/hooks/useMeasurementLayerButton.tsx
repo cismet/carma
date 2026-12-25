@@ -9,7 +9,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import type { InteractionButton, Layer } from "@carma-mapping/layers";
 import { useMapMeasurementsContext } from "@carma-commons/measurements";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import type { AnnotationModeText } from "@carma-mapping/annotations/builtin-tools/annotation-mode-text";
 import { useMeasurements } from "@carma-mapping/measurements";
 import { useLibreMapEnabled } from "./useLibreMapEnabled";
@@ -54,7 +53,6 @@ export function useMeasurementLayerButton() {
   const activeInteractionButtonID = useSelector(getActiveInteractionButtonID);
   const isLibreMap = useLibreMapEnabled();
   const { shapes, setShowAll } = useMapMeasurementsContext();
-  const { isLeaflet } = useMapFrameworkSwitcherContext();
   // libreMap path: terra-draw measurements live in the new
   // @carma-mapping/measurements context, not the leaflet one.
   // `features`/`count` reflect the live terra-draw snapshot.
@@ -127,8 +125,7 @@ export function useMeasurementLayerButton() {
   };
 
   const isMeasurementMode = uiMode === UIMode.MEASUREMENT;
-  const shouldShowMeasurementLayer =
-    isLeaflet && isMeasurementMode && !isMeasurement3dOn;
+  const shouldShowMeasurementLayer = isMeasurementMode && !isMeasurement3dOn;
   const hasMeasurementLayer = layers.some((l) => l.id === MEASUREMENT_LAYER_ID);
 
   // Track previous values to detect what changed

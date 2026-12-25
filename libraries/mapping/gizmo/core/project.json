@@ -3,16 +3,19 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/gizmo/core/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:mapping"],
+  "tags": [
+    "type:library",
+    "scope:mapping"
+  ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/gizmo/core"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/gizmo/core"
+        "outDir": "../../../../dist/libraries/mapping/gizmo/core"
       }
     }
   }

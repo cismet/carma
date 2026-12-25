@@ -25,6 +25,33 @@ function polygonCentroid(coords: number[][][]): [number, number] | null {
 }
 
 /**
+ * An angle in [0, 2π) that depends only on where the tree stands, so a crown
+ * keeps its turn when the crowns are built again after a map move.
+ */
+function rotationAt(lng: number, lat: number): number {
+  let h =
+    Math.imul(Math.round(lng * 1e7) | 0, 0x27d4eb2d) ^
+    Math.imul(Math.round(lat * 1e7) | 0, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return ((h >>> 0) / 4294967296) * Math.PI * 2;
+}
+
+/**
+ * The crown colour a feature carries in `colorField`; null where it has none,
+ * so the crown takes its type's default colour. `#000000` counts as none.
+ */
+export function readCrownColor(
+  props: Record<string, unknown> | null | undefined,
+  colorField: string | undefined
+): string | null {
+  if (!colorField || !props) return null;
+  const raw = props[colorField];
+  return typeof raw === "string" && raw && raw !== "#000000" ? raw : null;
+}
+
+/**
  * Convert source features to MappedFeature[] using the field mapping
  * from a Carma3dConfig.
  */
@@ -79,10 +106,7 @@ export function mapFeatures(
     const rMax = rInner + (rOuter - rInner) * t;
     const diameterVar = rMax > 0 ? rMax / typeEntry.baseDims.radius : 1.0;
 
-    const rawColor = fields.colorField
-      ? (props[fields.colorField] as string) || null
-      : null;
-    const color = rawColor && rawColor !== "#000000" ? rawColor : null;
+    const color = readCrownColor(props, fields.colorField);
 
     let ring: number[][] | null = null;
     if (fields.ringField && props[fields.ringField]) {
@@ -107,7 +131,7 @@ export function mapFeatures(
       elevation,
       heightVar,
       diameterVar,
-      rotation: Math.random() * Math.PI * 2,
+      rotation: rotationAt(lng, lat),
       color,
       ring,
       heightMax: hMax > 0 ? hMax : typeEntry.baseDims.height,

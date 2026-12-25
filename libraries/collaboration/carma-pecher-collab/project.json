@@ -15,16 +15,18 @@
   },
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
       "inputs": [
         "production",
         "^production",
         "{projectRoot}/pecher-collab-submodule/src/**/*"
       ],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/collaboration/carma-pecher-collab"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/collaboration/carma-pecher-collab"
+        "outDir": "../../../dist/libraries/collaboration/carma-pecher-collab"
       },
       "configurations": {
         "development": {
@@ -36,19 +38,26 @@
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
       "inputs": [
         "default",
         "^production",
-        "{projectRoot}/pecher-collab-submodule/src/**/*"
+        "{projectRoot}/pecher-collab-submodule/src/**/*",
+        {
+          "externalDependencies": [
+            "vitest"
+          ]
+        }
+      ],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/collaboration/carma-pecher-collab"
       ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/collaboration/carma-pecher-collab"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/collaboration/carma-pecher-collab"
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
       "inputs": [
         "default",
         "{projectRoot}/pecher-collab-submodule/src/**/*"

@@ -151,7 +151,6 @@ export const useLoadCapabilities = ({
     if (newLayers.length > 0) {
       setServiceCategories(newLayers);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     capabilities.data,
     replaceLayers,

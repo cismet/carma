@@ -1,4 +1,4 @@
-export default {
+module.exports = {
   displayName: "rasterfari-tileserver-wms-companion",
   preset: "../../jest.preset.js",
   testEnvironment: "node",

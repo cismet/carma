@@ -3618,7 +3618,6 @@ const BelisMapLibWrapper = ({
       for (const [apId, aaId] of Object.entries(apDeletions)) {
         if (aaId !== currentAAId) continue;
         if (seenIds.has(Number(apId))) continue;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const entry = selectedAAData.ar_protokolleArray.find(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (e: Record<string, any>) => e.arbeitsprotokoll?.id === Number(apId)

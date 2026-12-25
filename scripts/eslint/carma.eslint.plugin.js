@@ -19,15 +19,6 @@ const rules = {
     allowTypeImports: true,
   }),
 
-  "no-direct-cesium": createRestrictedImportRule({
-    packageName: "cesium",
-    allowedPaths: ["**/libraries/mapping/engines/cesium/api/**"],
-    wrapperPackages: ["@carma/cesium"],
-    message:
-      "Import cesium only through @carma/cesium. Use the curated API surface for better manageability.",
-    allowTypeImports: false,
-  }),
-
   "no-direct-leaflet": createRestrictedImportRule({
     packageName: "leaflet",
     allowedPaths: ["**/libraries/mapping/engines/leaflet/**"],
@@ -112,71 +103,13 @@ function noReactConfig(baseConfig, files) {
 }
 
 /**
- * Config blocks for annotation package boundaries
- * @param {Object} baseConfig - The base ESLint configuration
- * @returns {Object[]} ESLint config objects
- */
-function annotationBoundaryConfigs(baseConfig) {
-  return [
-    {
-      ...baseConfig,
-      name: "Annotations Core Boundary",
-      files: [
-        "libraries/mapping/annotations/core/**/*.ts",
-        "libraries/mapping/annotations/core/**/*.tsx",
-      ],
-      rules: {
-        ...baseConfig.rules,
-        "no-restricted-imports": [
-          "error",
-          {
-            paths: [
-              {
-                name: "@carma-mapping/annotations/cesium",
-                message:
-                  "annotations-core must remain engine-agnostic. Move Cesium-coupled code into annotations/provider or annotations/cesium.",
-              },
-            ],
-            patterns: ["@carma-mapping/annotations/cesium/*"],
-          },
-        ],
-      },
-    },
-    {
-      ...baseConfig,
-      name: "Annotations Cesium Boundary",
-      files: [
-        "libraries/mapping/annotations/cesium/**/*.ts",
-        "libraries/mapping/annotations/cesium/**/*.tsx",
-      ],
-      rules: {
-        ...baseConfig.rules,
-        "no-restricted-imports": [
-          "error",
-          {
-            paths: [
-              {
-                name: "@carma-mapping/annotations/runtime",
-                message:
-                  "annotations-cesium must depend on annotations-core, not provider UI.",
-              },
-            ],
-            patterns: ["@carma-mapping/annotations/runtime/*"],
-          },
-        ],
-      },
-    },
-  ];
-}
-
-/**
  * Generic allowlist config - only allows specified packages in specified paths
  * @param {Object} baseConfig - The base ESLint configuration
  * @param {Object} options - Configuration options
  * @param {string} options.name - Name for the config block
  * @param {string[]} options.files - Glob patterns for files to apply the rule to
  * @param {string[]} [options.ignores] - Glob patterns to exclude
- * @param {string[]} options.allowedPackages - List of allowed packages (e.g., ['cesium', '@carma/units/*'])
+ * @param {string[]} options.allowedPackages - List of allowed packages (e.g., ['proj4', '@carma/units/*'])
  * @param {string} [options.message] - Error message for blocked imports
  * @param {boolean} [options.allowTypeImports=true] - Allow type-only imports
  * @param {boolean} [options.allowRelativeImports=true] - Allow relative imports
@@ -226,6 +159,5 @@ module.exports = {
   rules,
   noReduxConfig,
   noReactConfig,
-  annotationBoundaryConfigs,
   allowlistConfig,
 };

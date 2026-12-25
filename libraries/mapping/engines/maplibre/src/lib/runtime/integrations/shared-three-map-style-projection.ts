@@ -5,7 +5,10 @@ import type {
   MapStyleProjectionUniforms,
 } from "../../core/shared-three-scene-types";
 import { createMapStyleFramebufferCache } from "./map-style-framebuffer-cache";
-import { configureMapStyleProjectedMaterial } from "./shared-three-map-style-material";
+import {
+  configureMapStyleProjectedMaterial,
+  updateLabDrapeEye,
+} from "./shared-three-map-style-material";
 
 /**
  * The internal pieces of MapLibre's terrain that hold the DEM depth pass:
@@ -272,6 +275,8 @@ export const createSharedThreeMapStyleProjection = (
       } else {
         mapStyleProjectionUniforms.enabled.value = 0;
       }
+      // LAYER LAB: eye of the matrix the drape uses this frame
+      updateLabDrapeEye(mapStyleProjectionUniforms.sceneToClip.value);
 
       return true;
     },

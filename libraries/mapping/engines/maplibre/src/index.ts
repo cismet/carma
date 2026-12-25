@@ -11,9 +11,28 @@ export type {
   CarmaMapLibreFeatureProperties,
 } from "./lib/contracts/maplibre-style.d";
 export { useMapLoadingProgress } from "./lib/runtime/hooks/use-map-loading-progress";
+export { useMapLoadingPhasesPending } from "./lib/runtime/hooks/use-map-loading-phases-pending";
+export {
+  MAP_LOADING_PHASE,
+  type MapLoadingPhase,
+} from "./lib/core/map-loading-progress";
 
 // Components
 export { LibreMap } from "./components/LibreMap";
+export {
+  registerTilesetSourceFormat,
+  isTilesetSourceFormatReadable,
+  type TilesetSourceFormat,
+  type TilesetSourcePlugin,
+  type TilesetSourcePluginContext,
+  type TilesetSourcePluginFactory,
+} from "./lib/runtime/integrations/tileset-source-formats";
+export {
+  registerTilesetKtx2Loader,
+  type TilesetKtx2Lease,
+  type TilesetKtx2LoaderSource,
+} from "./lib/runtime/integrations/tileset-ktx2-textures";
+export type { TilesetCutout } from "./lib/runtime/integrations/three-tiles-runtime-cutout";
 export type {
   LibreMapProps,
   GeoJsonData,
@@ -22,6 +41,7 @@ export type {
   RasterPaintOverrides,
 } from "./components/LibreMap";
 export { RASTER_PAINT_PRESETS } from "./utils/rasterPaintPresets";
+export { whenFirstMapIdle } from "./utils/startupTimings";
 export {
   DEFAULT_MAX_PITCH,
   getCameraRestriction,
@@ -31,18 +51,26 @@ export {
 } from "./utils/cameraRestriction";
 export type { CameraRestriction } from "./utils/cameraRestriction";
 export {
+  getSymbolFadeDuration,
+  setSymbolFadeDuration,
+} from "./utils/symbolFade";
+export {
   getMapLayers,
   publishMapLayers,
   subscribeMapLayers,
   useMapLayers,
 } from "./utils/mapLayers";
 export {
+  getMapThreeColorField,
   getMapThreeRuntimeParams,
   publishMapThreeRuntimeParams,
+  setMapThreeColorField,
   subscribeMapThreeRuntimeParams,
+  useMapThreeColorField,
   useMapThreeRuntimeParams,
   type ThreeRuntimeParams,
 } from "./utils/mapThreeParams";
+export { registerGazetteerMarkerRenderer } from "./utils/gazetteerMarker";
 export { LibreMapSelectionContent } from "./components/LibreMapSelectionContent";
 export { PreviewLibreMap } from "./components/PreviewLibreMap";
 export { DatasheetMiniMap } from "./components/DatasheetMiniMap";
@@ -270,6 +298,7 @@ export { ThreeLayerManager } from "./components/ThreeLayerManager";
 export { getGenericThreeLayers as get3dLayers } from "./lib/runtime/integrations/generic-three-layer-registry";
 export {
   add3dPresence,
+  get3dLayerIds,
   has3dLayers,
   remove3dPresence,
 } from "./utils/threeDPresence";
@@ -341,12 +370,24 @@ export {
 } from "./lib/runtime/integrations/shared-three-scene-camera-preview";
 export {
   acquireSharedThreeScene,
+  getSharedThreeSceneLayer,
   getSharedThreeSceneLayerRuntimes,
 } from "./lib/runtime/integrations/shared-three-scene-registry";
+export {
+  getSharedThreeBaseMode,
+  getSharedThreeSurfaceRuntimes,
+  isSharedThreeSurfaceLoadingAt,
+  pickSharedThreeSurfaceAltitude,
+} from "./lib/runtime/integrations/shared-three-surface-height";
 export { createMapViewSyncGroup } from "./lib/runtime/integrations/map-view-sync";
+export {
+  getMeshGroundStyleUrl,
+  markMeshGroundStyle,
+} from "./lib/core/mesh-ground-style";
 export {
   TERRAIN_MAP_STYLE,
   isTerrainShadingStyleLayer,
+  markBakedLightingStyle,
   prepareTerrainDrapeStyle,
 } from "./lib/core/terrain-map-style";
 export {
@@ -413,6 +454,11 @@ export {
   getMapLibreLayerOpacityProperties,
   isMapStyleContourLineLayer,
   MAPLIBRE_TERRAIN_MESH_BASE_OPACITY,
+  MESH_LINE_METADATA_KEY,
+  MESH_WALL_HEIGHT_METADATA_KEY,
+  MESH_WALL_THICKNESS_METADATA_KEY,
+  MESH_WALL_WIDTH_METADATA_KEY,
+  type MeshLineMode,
   suppressMapLibreRegularStyleLayers,
 } from "./lib/runtime/integrations/map-style-layer-suppression";
 
@@ -478,6 +524,7 @@ export type {
   TilesRuntimeDebugState,
 } from "./lib/runtime/diagnostics/tile-diagnostic-state";
 export {
+  getMapPlaneHeight,
   getTiles3dRuntimeHandles,
   subscribeTiles3dRuntimeHandles,
 } from "./lib/runtime/integrations/tiles3d-runtime-handles";

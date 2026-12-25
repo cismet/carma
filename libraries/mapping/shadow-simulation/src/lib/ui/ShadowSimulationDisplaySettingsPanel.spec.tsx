@@ -47,12 +47,7 @@ const terrainSources = [
 
 describe("shadow terrain settings", () => {
   it("keeps map style controls in an independent full-width section", () => {
-    // The group's controls belong to the vector base map, so the override in
-    // its header governs them.
-    const state = {
-      ...createInitialShadowSimulationState(undefined),
-      overrideBaseMapWithVectorStyle: true,
-    };
+    const state = createInitialShadowSimulationState(undefined);
     const setState = vi.fn();
     const { getByText, getByRole, queryByRole } = render(
       <ShadowSimulationDisplaySettingsPanel state={state} setState={setState} />
@@ -284,34 +279,28 @@ describe("adaptive shadow quality", () => {
 });
 
 describe("elevation map details", () => {
-  it("gates the map style group on the vector base map override", () => {
+  it("shows the map style group's real state with no vector base map switch", () => {
     const state = createInitialShadowSimulationState(undefined);
-    const setState = vi.fn();
-    const { getByText, getByLabelText, getByRole } = render(
-      <ShadowSimulationDisplaySettingsPanel state={state} setState={setState} />
+    const { getByText, getByLabelText, queryByRole } = render(
+      <ShadowSimulationDisplaySettingsPanel state={state} setState={vi.fn()} />
     );
     fireEvent.click(getByText("Kartenstil", { exact: true }));
-    // Off by default, so the raster background is draped as authored and the
-    // group's own controls are inert.
-    expect((getByLabelText("Höhenlinien") as HTMLInputElement).disabled).toBe(
-      true
-    );
-    fireEvent.click(
-      getByRole("switch", {
-        name: "Vektor-Basiskarte statt Rasterkarte verwenden",
-      })
-    );
-    expect(setState).toHaveBeenLastCalledWith({
-      ...state,
-      overrideBaseMapWithVectorStyle: true,
-    });
+    expect(queryByRole("switch")).toBeNull();
+    // the map under the shadows shows all four, as it does without shadows
+    for (const label of [
+      "Basiskarte auf dem Terrain anzeigen",
+      "Freigestellte Kartenbeschriftungen über dem Modell anzeigen",
+      "Höhenlinien",
+      "Höhenbeschriftungen",
+    ]) {
+      const box = getByLabelText(label) as HTMLInputElement;
+      expect(box.checked).toBe(true);
+      expect(box.disabled).toBe(false);
+    }
   });
 
-  it("defaults both options off and changes them independently", () => {
-    const state = {
-      ...createInitialShadowSimulationState(undefined),
-      overrideBaseMapWithVectorStyle: true,
-    };
+  it("defaults both options on and changes them independently", () => {
+    const state = createInitialShadowSimulationState(undefined);
     const setState = vi.fn();
     const { getByLabelText, getByText } = render(
       <ShadowSimulationDisplaySettingsPanel state={state} setState={setState} />
@@ -319,17 +308,37 @@ describe("elevation map details", () => {
     fireEvent.click(getByText("Kartenstil", { exact: true }));
     const lines = getByLabelText("Höhenlinien") as HTMLInputElement;
     const labels = getByLabelText("Höhenbeschriftungen") as HTMLInputElement;
-    expect(lines.checked).toBe(false);
-    expect(labels.checked).toBe(false);
+    expect(lines.checked).toBe(true);
+    expect(labels.checked).toBe(true);
     fireEvent.click(lines);
     expect(setState).toHaveBeenLastCalledWith({
       ...state,
-      showMapStyleElevationLines: true,
+      showMapStyleElevationLines: false,
     });
     fireEvent.click(labels);
     expect(setState).toHaveBeenLastCalledWith({
       ...state,
-      showMapStyleElevationLabels: true,
+      showMapStyleElevationLabels: false,
     });
+  });
+
+  it("greys the details out while the base map is off", () => {
+    const state = {
+      ...createInitialShadowSimulationState(undefined),
+      showMapStyleContent: false,
+    };
+    const { getByText, getByLabelText } = render(
+      <ShadowSimulationDisplaySettingsPanel state={state} setState={vi.fn()} />
+    );
+    fireEvent.click(getByText("Kartenstil", { exact: true }));
+    for (const label of [
+      "Freigestellte Kartenbeschriftungen über dem Modell anzeigen",
+      "Höhenlinien",
+      "Höhenbeschriftungen",
+    ]) {
+      const box = getByLabelText(label) as HTMLInputElement;
+      expect(box.checked).toBe(false);
+      expect(box.disabled).toBe(true);
+    }
   });
 });

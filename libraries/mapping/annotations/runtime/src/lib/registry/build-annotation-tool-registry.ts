@@ -18,7 +18,6 @@ const warnCapabilityFallback = (
   }
 
   warnedFallbackKeys.add(warningKey);
-  // eslint-disable-next-line no-console
   console.warn(
     `[annotations-runtime] Plugin "${pluginId}" is missing capability implementation "${capability}". Using a no-op fallback at registry build time.`
   );

@@ -1,14 +1,25 @@
-import { useEffect, useState, useRef } from "react";
+import {
+  useCallback,
+  useSyncExternalStore,
+  useEffect,
+  useState,
+  useRef,
+} from "react";
 
 import * as turf from "@turf/turf";
 import maplibregl from "maplibre-gl";
-import proj4 from "proj4";
-
-import { proj4crs3857def, proj4crs4326def } from "@carma-mapping/utils";
+import { getFromWebMercatorToWGS84 } from "@carma-geo/proj";
 // Import from portals - SelectionProvider is a shared concern
 import { useSelection } from "@carma-appframeworks/portals";
 
-import { createGazetteerMarker } from "../utils/gazetteerMarker";
+import { getSharedThreeBaseMode } from "../lib/runtime/integrations/shared-three-surface-height";
+import { getGazetteerArea } from "../lib/runtime/integrations/shared-three-map-style-material";
+import { drawGazetteerArea } from "../utils/gazetteerArea";
+import { useMarkerOnSurface } from "../hooks/useMarkerOnSurface";
+import {
+  createGazetteerMarker,
+  publishGazetteerMarker,
+} from "../utils/gazetteerMarker";
 
 interface SelectionContentProps {
   map: maplibregl.Map | null;
@@ -32,15 +43,17 @@ const toWgs84Feature = (overlayFeature: unknown) => {
   const featureGeoJSON = JSON.parse(JSON.stringify(overlayFeature));
 
   if (
-    featureGeoJSON.geometry?.coordinates &&
-    featureGeoJSON.geometry.type === "Polygon"
+    featureGeoJSON.geometry?.type === "Polygon" ||
+    featureGeoJSON.geometry?.type === "MultiPolygon"
   ) {
-    featureGeoJSON.geometry.coordinates =
-      featureGeoJSON.geometry.coordinates.map((ring: number[][]) =>
-        ring.map((coord: number[]) =>
-          proj4(proj4crs3857def, proj4crs4326def, [coord[0], coord[1]])
-        )
-      );
+    turf.coordEach(featureGeoJSON, (coordinate) => {
+      const [lng, lat] = getFromWebMercatorToWGS84([
+        coordinate[0],
+        coordinate[1],
+      ]);
+      coordinate[0] = lng;
+      coordinate[1] = lat;
+    });
 
     if (featureGeoJSON.geometry.crs) {
       featureGeoJSON.geometry.crs = {
@@ -62,23 +75,58 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
   const maskLayerId = useRef(MASK_LAYER_ID);
   const featureSourceId = useRef("feature-source");
 
+  const area = selection?.isAreaSelection ? overlayFeature?.geometry : null;
+  const subscribe = useCallback(
+    (sync: () => void) => {
+      if (!map || !area) return () => {};
+      map.on("styledata", sync);
+      map.on("idle", sync);
+      return () => {
+        map.off("styledata", sync);
+        map.off("idle", sync);
+      };
+    },
+    [map, area]
+  );
+  const base = useSyncExternalStore(subscribe, () =>
+    map && area ? getSharedThreeBaseMode(map) : null
+  );
+
   useEffect(() => {
-    marker?.remove();
-    if (selection && map) {
-      if (selection.isAreaSelection) {
-        // Area selection - handled by overlay feature
-      } else {
-        const pos = proj4(proj4crs3857def, proj4crs4326def, [
-          selection.x,
-          selection.y,
-        ]);
-        setMarker(
-          createGazetteerMarker(selection.glyph)
-            .setLngLat([pos[0], pos[1]])
-            .addTo(map)
-        );
-      }
+    if (
+      !map ||
+      !base ||
+      (area?.type !== "Polygon" && area?.type !== "MultiPolygon")
+    )
+      return;
+    const picture = drawGazetteerArea(area);
+    if (!picture) return;
+    const mask = getGazetteerArea(map);
+    mask.publish(picture.canvas, picture.extent);
+    map.triggerRepaint();
+    return () => {
+      mask.clear();
+      map.triggerRepaint();
+    };
+  }, [map, base, area]);
+
+  useMarkerOnSurface(map, marker);
+
+  useEffect(() => {
+    if (!map || !selection || selection.isAreaSelection) {
+      setMarker(undefined);
+      return;
     }
+    const pos = getFromWebMercatorToWGS84([selection.x, selection.y]);
+    const newMarker = createGazetteerMarker(selection.glyph);
+    // shown by useMarkerOnSurface once the ground under it is known
+    newMarker.getElement().style.visibility = "hidden";
+    setMarker(newMarker.setLngLat([pos[0], pos[1]]).addTo(map));
+    const unpublish = publishGazetteerMarker(map, newMarker, selection.glyph);
+    return () => {
+      unpublish();
+      newMarker.remove();
+    };
   }, [selection, map]);
 
   useEffect(() => {
@@ -106,7 +154,7 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
         // Map was already destroyed during fast reload, ignore cleanup errors
       }
     };
-  }, [map, selection]);
+  }, [map, selection, overlayFeature, base]);
 
   // Rebuilding the overlay is driven by `overlayFeature`/`selection`, but a
   // `setStyle` (background switch, layer add/remove) drops every imperatively
@@ -115,6 +163,10 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
   useEffect(() => {
     if (!(map && overlayFeature && selection?.isAreaSelection)) return;
 
+    // Mesh already covers the ground. In LoD2, MapLibre paints the ground
+    // and the 3D Tiles shader handles the buildings.
+    if (base === "mesh") return;
+    const opacity = base === "lod2" ? 0.35 : 0.5;
     const applyOverlay = (rebuild: boolean) => {
       // Nothing was wiped and no new data to push: leave the overlay alone
       // rather than redoing the turf.difference on every style event.
@@ -220,7 +272,7 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
                 source: maskSourceId.current,
                 paint: {
                   "fill-color": "#000000",
-                  "fill-opacity": 0.5,
+                  "fill-opacity": opacity,
                 },
               },
               FEATURE_FILL_LAYER_ID
@@ -250,7 +302,7 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
             source: maskSourceId.current,
             paint: {
               "fill-color": "#000000",
-              "fill-opacity": 0.5,
+              "fill-opacity": opacity,
             },
           });
         }
@@ -266,7 +318,7 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
     return () => {
       map.off("styledata", onStyleData);
     };
-  }, [map, overlayFeature, selection]);
+  }, [map, overlayFeature, selection, base]);
 
   // Framing the hit is a one-off reaction to a fresh selection, so it stays out
   // of the builder above: a restyle must not yank the camera back.
@@ -282,31 +334,17 @@ export const LibreMapSelectionContent = ({ map }: SelectionContentProps) => {
     try {
       const featureGeoJSON = toWgs84Feature(overlayFeature);
       if (
-        featureGeoJSON.geometry?.coordinates &&
-        featureGeoJSON.geometry.type === "Polygon"
+        featureGeoJSON.geometry?.type === "Polygon" ||
+        featureGeoJSON.geometry?.type === "MultiPolygon"
       ) {
-        const coordinates = featureGeoJSON.geometry.coordinates[0];
-
-        if (coordinates && coordinates.length > 0) {
-          let minX = coordinates[0][0];
-          let minY = coordinates[0][1];
-          let maxX = coordinates[0][0];
-          let maxY = coordinates[0][1];
-
-          coordinates.forEach((coord: number[]) => {
-            const x = coord[0];
-            const y = coord[1];
-
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
-          });
-
+        const [west, south, east, north] = turf.bbox(featureGeoJSON, {
+          recompute: true,
+        });
+        if ([west, south, east, north].every(Number.isFinite)) {
           map.fitBounds(
             [
-              [minX, minY],
-              [maxX, maxY],
+              [west, south],
+              [east, north],
             ],
             { padding: 50, maxZoom: 18 }
           );

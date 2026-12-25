@@ -1,9 +1,13 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../node_modules/.vite/apps/pm-remote",
 
@@ -42,7 +46,7 @@ export default defineConfig({
     host: process.env.CARMA_DEV_HOST || "localhost",
   },
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   build: {
     outDir: "../../dist/apps/pm-remote",

@@ -169,14 +169,12 @@ const ArbeitsauftragFormFields = ({
   const protokolleRows: ProtokolleRow[] = useMemo(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const protokolle: Record<string, any>[] =
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (
         data?.ar_protokolleArray
           ?.map(
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             (entry: Record<string, any>) => entry.arbeitsprotokoll
           )
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .filter(
             (p: Record<string, any> | null): p is Record<string, any> =>
               p != null

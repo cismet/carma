@@ -1,6 +1,6 @@
 # Point cloud samples (wupp#4064)
 
-COPC/LAZ samples for the `/#/pointcloud` route. Built-in datasets are loaded from the configured remote data service and must never be copied into the application bundle. The portable preprocessing scripts live under `playgrounds/pointcloud-stories/scripts/`; private connection and remote-root values belong only in ignored `.env.local` files.
+COPC/LAZ samples for the `/#/pointcloud` route. Built-in datasets are loaded from the configured remote data service and must never be copied into the application bundle. The portable preprocessing scripts live under `afterlife/pointcloud-stories/scripts/`; private connection and remote-root values belong only in ignored `.env.local` files.
 
 | Local file                                       | Source tag     | Acquisition date | Reproducible input                                           |
 | ------------------------------------------------ | -------------- | ---------------- | ------------------------------------------------------------ |

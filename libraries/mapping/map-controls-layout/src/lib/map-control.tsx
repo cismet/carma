@@ -1,17 +1,8 @@
-import {
-  createContext,
-  ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useContext,
-} from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import ControlRenderer from "./components/ControlRenderer";
-import {
-  createControlRegistry,
-  type ControlRegistry,
-} from "./control-registry";
+import { createControlBoxes } from "./control-boxes";
+import { ControlContext } from "./control-context";
+import { createControlRegistry } from "./control-registry";
 
 export type Positions =
   | "topleft"
@@ -20,12 +11,6 @@ export type Positions =
   | "bottomleft"
   | "bottomright"
   | "bottomcenter";
-
-interface ControlContextType {
-  registry: ControlRegistry;
-  addCanvas: () => void;
-  removeCanvas: () => void;
-}
 
 interface ControlLayoutProps {
   children: ReactNode;
@@ -41,20 +26,11 @@ interface ControlLayoutProps {
   hideControls?: boolean;
 }
 
-const ControlContext = createContext<ControlContextType | undefined>(undefined);
-
-export function useControlContext() {
-  const context = useContext(ControlContext);
-  if (!context) {
-    throw new Error("useControlContext must be used within a ControlProvider");
-  }
-  return context;
-}
-
 function ControlLayout({ children, hideControls = false }: ControlLayoutProps) {
   // Controls register into the registry instead of layout state, so a
   // control's content change never re-renders the layout or its consumers.
   const [registry] = useState(createControlRegistry);
+  const [boxes] = useState(createControlBoxes);
   const [hasCanvas, setHasCanvas] = useState(false);
 
   useEffect(() => {
@@ -70,15 +46,15 @@ function ControlLayout({ children, hideControls = false }: ControlLayoutProps) {
   }, []);
 
   const contextValue = useMemo(
-    () => ({ registry, addCanvas, removeCanvas }),
-    [registry, addCanvas, removeCanvas]
+    () => ({ registry, boxes, addCanvas, removeCanvas }),
+    [registry, boxes, addCanvas, removeCanvas]
   );
 
   return (
     <ControlContext.Provider value={contextValue}>
       {children}
       {/* Render ControlRenderer directly when there's no canvas */}
-      {!hasCanvas && <ControlRenderer registry={registry} />}
+      {!hasCanvas && <ControlRenderer registry={registry} boxes={boxes} />}
     </ControlContext.Provider>
   );
 }

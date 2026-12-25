@@ -6,15 +6,10 @@ import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const useMapMeasurementsContextMock = vi.hoisted(() => vi.fn());
-const useMapFrameworkSwitcherContextMock = vi.hoisted(() => vi.fn());
 const useIsMeasurement3dOnMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@carma-commons/measurements", () => ({
   useMapMeasurementsContext: () => useMapMeasurementsContextMock(),
-}));
-
-vi.mock("@carma-mapping/components", () => ({
-  useMapFrameworkSwitcherContext: () => useMapFrameworkSwitcherContextMock(),
 }));
 
 vi.mock("@carma-mapping/measurements", () => ({
@@ -73,12 +68,8 @@ describe("useMeasurementLayerButton", () => {
     useMapMeasurementsContextMock.mockReset();
     useIsMeasurement3dOnMock.mockReset();
     useIsMeasurement3dOnMock.mockReturnValue(false);
-    useMapFrameworkSwitcherContextMock.mockReset();
     useMapMeasurementsContextMock.mockReturnValue({
       shapes: [],
-    });
-    useMapFrameworkSwitcherContextMock.mockReturnValue({
-      isLeaflet: true,
     });
   });
 

@@ -116,15 +116,20 @@ describe("shared Three.js scene registry", () => {
         "house-numbers",
       ]);
       expect(layout.get("place-city:text-offset")).toEqual([0, 0]);
-      expect(paint.get("place-city:text-translate-anchor")).toBe("viewport");
+      expect(paint.has("place-city:text-translate-anchor")).toBe(false);
       expect(paint.get("place-city:text-halo-width")).toBe(1.25);
       lease.setLocationLabelColor("#ffe0aa");
       vi.advanceTimersByTime(1000);
+      // Point labels keep their authored paint under a sun color.
       expect(paint.get("place-city:text-halo-width")).toBe(1.25);
-      expect(paint.get("place-city:text-halo-color")).toBe("#ffe0aa");
+      expect(paint.get("place-city:text-halo-color")).toBe(
+        "rgba(255, 255, 255, 0.8)"
+      );
       expect(paint.get("place-city:text-color")).toBe("#223344");
       expect(paint.has("house-numbers:text-halo-width")).toBe(false);
-      expect(paint.get("house-numbers:text-halo-color")).toBe("#ffe0aa");
+      expect(paint.get("house-numbers:text-halo-color")).toBe(
+        "rgba(255, 255, 255, 0.8)"
+      );
       expect(paint.get("house-numbers:text-color")).toBe("#112233");
       expect(paint.get("autobahn-route-shields:text-color")).toBe("#ffffff");
       expect(paint.get("autobahn-route-shields:text-halo-color")).toBe(
@@ -187,7 +192,7 @@ describe("shared Three.js scene registry", () => {
     }
   );
 
-  it("lifts basemap.de place names without lifting line labels", () => {
+  it("leaves basemap.de place names where and how they are authored", () => {
     const layers = [
       { id: "basemap", type: "fill" },
       { id: sharedLayer.id, type: "custom" },
@@ -262,21 +267,28 @@ describe("shared Three.js scene registry", () => {
     expect(
       layout.has("bg-basemap_relief::Name_Stadtgemeinde_bis_500000:text-offset")
     ).toBe(false);
+    // No lift: translate and its anchor stay unset.
     expect(
-      paint.get(
+      paint.has(
+        "bg-basemap_relief::Name_Stadtgemeinde_bis_500000:text-translate"
+      )
+    ).toBe(false);
+    expect(
+      paint.has(
         "bg-basemap_relief::Name_Stadtgemeinde_bis_500000:text-translate-anchor"
       )
-    ).toBe("viewport");
+    ).toBe(false);
     expect(
       paint.has(
         "bg-basemap_relief::Name_Stadtgemeinde_bis_500000:text-halo-width"
       )
     ).toBe(false);
+    // No sun tint on the halo.
     expect(
       paint.get(
         "bg-basemap_relief::Name_Stadtgemeinde_bis_500000:text-halo-color"
       )
-    ).toBe("#fff2d8");
+    ).toBe("rgba(255, 255, 255, 0.8)");
     expect(
       paint.get("bg-basemap_relief::Name_Stadtgemeinde_bis_500000:text-color")
     ).toBe("#334455");

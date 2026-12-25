@@ -191,8 +191,9 @@ describe("receivers runtime integration", () => {
       f.renderer.queueTileForDownload(near);
       f.renderer.queueTileForDownload(far);
       expect(f.queued).not.toHaveBeenCalled();
-      // The coarse caster is incomplete at the displayed receiver generation.
-      expect(f.visibleIds()).toEqual(["far", "near"]);
+      // The loaded caster is a terminal leaf: coarser than the displayed
+      // receivers, but the finest geometry its source has, so it casts.
+      expect(f.visibleIds()).toEqual(["caster16", "far", "near"]);
     } finally {
       f.dispose();
     }

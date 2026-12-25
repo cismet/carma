@@ -3,11 +3,8 @@ import { Button } from "antd";
 
 import { AuthProvider } from "@carma-providers/auth";
 import {
-  CARMA_MAP_FRAMEWORKS,
-  MapFrameworkSwitcherProvider,
-} from "@carma-mapping/components";
-import {
   buildWorkflowsCategoryDefinition,
+  CatalogIs3dProvider,
   defaultCategoryDefinitions,
   LayerCatalog,
   LayerCatalogProvider,
@@ -98,15 +95,10 @@ const App = () => {
               Karteninhalte öffnen
             </Button>
           </div>
-          {/* remounting the switcher provider is the cheap way to simulate the
-              2D/3D catalog behavior without dragging a real map engine in */}
-          <MapFrameworkSwitcherProvider
-            key={previewIn3d ? "cesium" : "leaflet"}
-            initialFramework={
-              previewIn3d
-                ? CARMA_MAP_FRAMEWORKS.CESIUM
-                : CARMA_MAP_FRAMEWORKS.LEAFLET
-            }
+          {/* the catalog as a 2D or a 3D map shows it, without a map */}
+          <CatalogIs3dProvider
+            key={previewIn3d ? "3d" : "2d"}
+            value={previewIn3d}
           >
             <LayerCatalog
               open={open}
@@ -122,7 +114,7 @@ const App = () => {
               updateActiveLayer={() => {}}
               appKey={APP_KEY}
             />
-          </MapFrameworkSwitcherProvider>
+          </CatalogIs3dProvider>
         </div>
       </LayerCatalogProvider>
     </AuthProvider>

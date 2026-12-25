@@ -91,7 +91,13 @@ const getTemplate = (
           const decoded =
             response.headers.get("content-encoding") === "gzip"
               ? bytes
-              : bytes.pipeThrough(new DecompressionStream("gzip"));
+              : bytes.pipeThrough(
+                  // label only: fetch chunks are ArrayBuffer-backed
+                  new DecompressionStream("gzip") as TransformStream<
+                    Uint8Array,
+                    Uint8Array
+                  >
+                );
           return new Response(decoded).arrayBuffer();
         })
         .then((buffer) =>

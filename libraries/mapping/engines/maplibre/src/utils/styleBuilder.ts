@@ -33,6 +33,7 @@ import {
   styleProvidesTerrain,
   withTerrainProviderMetadata,
 } from "./terrainProviderMetadata";
+import { resolveStyleCutouts } from "./resolveStyleCutouts";
 import {
   prefixImageExpression,
   prefixSpriteImages,
@@ -538,7 +539,28 @@ export interface VectorStylesToMapLibreStyleOptions {
 export interface LayerSourceRegistration {
   carmaLayerId: string;
   sourceIds: string[];
+  /**
+   * url of a light variant of the layer's style for the boot map, from the
+   * style's `metadata.carmaConf.bootStyle` (relative to the style's url)
+   */
+  bootStyle?: string;
 }
+
+/** `metadata.carmaConf.bootStyle` of a style, resolved against its url */
+const readBootStyle = (
+  style: StyleSpecification,
+  styleUrl: string | undefined
+): string | undefined => {
+  const carmaConf = (style.metadata as { carmaConf?: unknown } | undefined)
+    ?.carmaConf as { bootStyle?: unknown } | undefined;
+  const bootStyle = carmaConf?.bootStyle;
+  if (typeof bootStyle !== "string" || bootStyle === "") return undefined;
+  try {
+    return new URL(bootStyle, styleUrl).href;
+  } catch {
+    return undefined;
+  }
+};
 
 export interface VectorStylesToMapLibreStyleResult {
   style: StyleSpecification;
@@ -709,7 +731,10 @@ export const vectorStylesToMapLibreStyle = async ({
               const transformed = layer.userStyleTransform
                 ? layer.userStyleTransform(fetched) ?? fetched
                 : fetched;
-              return { type: "vector" as const, data: transformed };
+              return {
+                type: "vector" as const,
+                data: resolveStyleCutouts(transformed, layer.style),
+              };
             }
             // Deep-clone the inline spec so the per-render prefixing below
             // doesn't mutate the caller's object (which would compound IDs
@@ -720,7 +745,7 @@ export const vectorStylesToMapLibreStyle = async ({
               : cloned;
             return {
               type: "vector" as const,
-              data: transformed,
+              data: resolveStyleCutouts(transformed, undefined),
             };
           } else if (layer.type === "geojson") {
             const result = await extractGeoJson(layer.data!);
@@ -753,9 +778,13 @@ export const vectorStylesToMapLibreStyle = async ({
       const fetched = prefetched[index];
       if (!fetched) continue;
 
-      const recordSources = (sourceIds: string[]) => {
+      const recordSources = (sourceIds: string[], bootStyle?: string) => {
         if (layer.carmaLayerId && sourceIds.length > 0) {
-          layerSources.push({ carmaLayerId: layer.carmaLayerId, sourceIds });
+          layerSources.push({
+            carmaLayerId: layer.carmaLayerId,
+            sourceIds,
+            ...(bootStyle ? { bootStyle } : {}),
+          });
         }
       };
 
@@ -1017,7 +1046,13 @@ export const vectorStylesToMapLibreStyle = async ({
         } else {
           style.layers = [...style.layers!, ...additionalStyle.layers];
         }
-        recordSources(Object.keys(namespacedSources));
+        recordSources(
+          Object.keys(namespacedSources),
+          readBootStyle(
+            additionalStyle,
+            typeof layer.style === "string" ? layer.style : undefined
+          )
+        );
 
         // Global state the style declares, with the host's current values as
         // defaults. It is map wide, so the names have to be unique across

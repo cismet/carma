@@ -6,11 +6,14 @@ import {
   RETRY_TILE_PROTOCOL,
   retryTileProtocol,
 } from "../utils/retryTileProtocol";
+import { installTerrainNoDataFill } from "../utils/terrainNoDataFill";
 
 // Register COG protocol once
 maplibregl.addProtocol("cog", cogProtocol as any);
 // Tiles that must not stay missing after a dropped transfer (terrain DEM)
 maplibregl.addProtocol(RETRY_TILE_PROTOCOL, retryTileProtocol);
+// Terrain without data counts as 0 m, not as a pit of -9999 m
+installTerrainNoDataFill();
 import {
   useCallback,
   useContext,
@@ -43,12 +46,15 @@ import {
   createNonTiledMetadata,
 } from "../utils/nonTiledWms";
 import { attachTerrainZoomBoundaryRefresh } from "../lib/runtime/integrations/terrain-zoom-boundary-rtt";
+import { attachTerrainDepthRefresh } from "../lib/runtime/integrations/terrain-depth-refresh";
 import {
   DEFAULT_MAX_PITCH,
   setCameraRestrictionBase,
+  withoutStaleCameraRequest,
 } from "../utils/cameraRestriction";
 import { publishMapLayers } from "../utils/mapLayers";
 import { publishMapThreeRuntimeParams } from "../utils/mapThreeParams";
+import { keepUnchangedCarma3dConfigs } from "../utils/keepUnchangedCarma3dConfigs";
 import { createFeature } from "../utils/featureUtils";
 import { buildFeatureStateTarget } from "../utils/featureStateTarget";
 import { HidingForwardingManager } from "../lib/HidingForwardingManager";
@@ -62,6 +68,11 @@ import {
 import type { FeatureIdentifier } from "../lib/selectionTypes";
 import { isClickClaimed } from "../utils/clickClaims";
 import { resolveProvidedClickHits } from "../utils/clickHitProviders";
+import {
+  queryClickFeatures,
+  queryDrawnFeatures,
+  queryNearbyLines,
+} from "../utils/queryClickFeatures";
 import { isSelectableHit } from "../utils/selectableHits";
 import { zoom256as512, zoom512as256 } from "../utils/zoomUtils";
 import { LibreMapSelectionContent } from "./LibreMapSelectionContent";
@@ -96,21 +107,35 @@ import {
 import { FeatureInfobox, utils } from "@carma-appframeworks/portals";
 import { SelectionItem, useSelection } from "@carma-appframeworks/portals";
 import { defaultLayerConf } from "@carma-appframeworks/portals";
-import { useMapHashRouting } from "@carma-appframeworks/portals";
+import {
+  isContinuousCameraMove,
+  useMapHashRouting,
+} from "@carma-appframeworks/portals";
 import { ThreeLayerManager } from "./ThreeLayerManager";
 import { getGenericThreeLayers as get3dLayers } from "../lib/runtime/integrations/generic-three-layer-registry";
 import { getTiles3dPickTargets } from "../lib/runtime/integrations/tiles3d-pick-registry";
 import { installTerrainOverscaledDemKeeper } from "../lib/runtime/integrations/terrain-overscaled-dem-keeper";
 import { rescueJitteryTaps } from "@carma-commons/dom/window";
+import { installTerrainDrapeTransitionRefresh } from "../lib/runtime/integrations/terrain-drape-transition-refresh";
 import { SHARED_SCENE_LAYER_ID } from "../lib/runtime/integrations/shared-three-scene-registry";
+import {
+  isSharedThreeSurfaceLoadingAt,
+  pickSharedThreeSurfaceAltitude,
+  projectLngLatAtAltitude,
+} from "../lib/runtime/integrations/shared-three-surface-height";
 import { synthesizeTiles3dSourceFeature } from "../utils/tiles3dSelection";
 import {
   Tiles3dLayerManager,
   withTilesetColorCorrection,
 } from "./Tiles3dLayerManager";
 import type { Tiles3dConfig } from "./Tiles3dLayerManager";
+import {
+  holdTilesetGroundShadows,
+  releaseTilesetGroundShadows,
+} from "../lib/style-composition/tileset-ground-shadows";
 import { PointCloudLayerManager } from "./PointCloudLayerManager";
 import { PointCloudElevatedSymbolsManager } from "./PointCloudElevatedSymbolsManager";
+import { MeshLineWallManager } from "./MeshLineWallManager";
 import {
   POINTCLOUD_RENDER_MODE,
   readPointCloudLayerConfig,
@@ -125,6 +150,12 @@ import {
   notifyMapLibreStyleCompositionReady,
   notifyMapLibreStyleCompositionStarted,
 } from "../lib/runtime/integrations/map-style-layer-suppression";
+import { markStartupTimings } from "../utils/startupTimings";
+import {
+  extractBaseMapStyle,
+  handOverBootMap,
+  writeBootMapHint,
+} from "../boot";
 
 const buildGazetteerRouteInfobox = (pos: number[], label: string) => ({
   properties: {
@@ -146,6 +177,9 @@ const buildGazetteerRouteInfobox = (pos: number[], label: string) => ({
 /** Default upper zoom bound in Leaflet-like 256px zoom (21.9999 in MapLibre's
  *  512px scale), kept for hosts that do not pass their own maxZoom. */
 const DEFAULT_MAX_ZOOM_256 = 22.9999;
+
+/** quiet time after the last frame of a continuous camera move before the address is written */
+const CONTINUOUS_MOVE_HASH_WRITE_DELAY_MS = 300;
 
 export interface GeoJsonData {
   sourceId: string;
@@ -374,6 +408,12 @@ export interface LibreMapProps {
   logErrors?: boolean;
   /** Expose the map instance as window.__carmaMap for console debugging */
   exposeMapToWindow?: boolean;
+  /**
+   * App-scoped localStorage key under which the map stores its background and
+   * start view for the boot map of the next page load (see `boot/index.ts`).
+   * Without it nothing is stored; a boot map on screen is handed over anyway.
+   */
+  bootMapHintKey?: string;
   /** Re-request tiles once the server's Cache-Control/Expires marks them stale
    * (default: true, MapLibre's own default). Each refresh repaints the tile
    * through the raster fade, so a window that is being screen-captured or
@@ -384,6 +424,8 @@ export interface LibreMapProps {
    * Set false for a map whose view is driven externally and must not push
    * history entries or seed the next reload's initial view. */
   hashWriteEnabled?: boolean;
+  /** The map shows its 3D view: hash writes keep the `3d` launch flag (default: false). */
+  hashKeepLaunchFlag3d?: boolean;
   /** Override selected feature for the infobox when internal selection is null
    * (e.g. programmatic selection of a feature not present on the map) */
   overrideSelectedFeature?: Record<string, unknown> | null;
@@ -436,76 +478,15 @@ interface Picked3d {
   awaitingHostEcho: boolean;
 }
 
+/** What the click selection reads of a click; the gazetteer passes no originalEvent. */
+type SelectionClick = Pick<maplibregl.MapMouseEvent, "point" | "lngLat"> & {
+  originalEvent?: MouseEvent;
+};
+
 const unhighlightAll3d = (map: maplibregl.Map) => {
   get3dLayers(map).forEach((l) => l.unhighlight());
   getTiles3dPickTargets(map).forEach((l) => l.unhighlight());
 };
-
-/**
- * Query rendered features with a terrain workaround.
- * When terrain is active, MapLibre's queryRenderedFeatures fails for fill-extrusion
- * layers because internal matrices are terrain-biased. This helper temporarily
- * suppresses terrain state, re-projects the click point, queries, then restores.
- */
-function queryFeaturesWithTerrainFix(
-  map: maplibregl.Map,
-  clickPoint: maplibregl.Point
-): maplibregl.MapGeoJSONFeature[] {
-  const mapTerrain = (map as any).terrain;
-  if (!mapTerrain) {
-    return map.queryRenderedFeatures(clickPoint);
-  }
-
-  const transform = (map as any).transform;
-  type TerrainRef = { terrain: unknown };
-
-  // Step 1: Get terrain-aware lnglat BEFORE suppression
-  const clickLngLat = map.unproject(clickPoint);
-
-  // Step 2: Suppress terrain state
-  const savedElevation: number = transform._helper._elevation;
-  const savedScreenPointToMerc = transform.screenPointToMercatorCoordinate;
-  const savedTileManagers: TerrainRef[] = [];
-
-  try {
-    transform._helper._elevation = 0;
-    transform._calcMatrices();
-
-    (map as any).terrain = null;
-
-    const style = (map as any).style;
-    if (style?.tileManagers) {
-      for (const id in style.tileManagers) {
-        const tm = style.tileManagers[id];
-        if (tm.terrain) {
-          savedTileManagers.push(tm);
-          tm.terrain = null;
-        }
-      }
-    }
-
-    transform.screenPointToMercatorCoordinate = function (
-      p: unknown,
-      _terrain?: unknown
-    ) {
-      return this.screenPointToMercatorCoordinateAtZ(p);
-    };
-
-    // Step 3: Re-project and query
-    const projected = map.project(clickLngLat);
-    const queryPoint = new maplibregl.Point(projected.x, projected.y);
-    return map.queryRenderedFeatures(queryPoint);
-  } finally {
-    // Restore all terrain state
-    transform.screenPointToMercatorCoordinate = savedScreenPointToMerc;
-    (map as any).terrain = mapTerrain;
-    for (const tm of savedTileManagers) {
-      tm.terrain = mapTerrain;
-    }
-    transform._helper._elevation = savedElevation;
-    transform._calcMatrices();
-  }
-}
 
 /**
  * Calls back once the current style is on screen: the map idles, or its
@@ -528,9 +509,13 @@ const whenStyleShown = (mapInstance: maplibregl.Map, done: () => void) => {
     clearTimeout(timer);
     mapInstance.off(MAPLIBRE_EVENT.IDLE, finish);
     mapInstance.off(MAPLIBRE_EVENT.SOURCE_DATA, check);
+    mapInstance.off("render", check);
   };
   mapInstance.on(MAPLIBRE_EVENT.IDLE, finish);
   mapInstance.on(MAPLIBRE_EVENT.SOURCE_DATA, check);
+  // the tileset that waits here keeps the map from going idle, and a style
+  // whose tiles were already loaded sends no more sourcedata either
+  mapInstance.on("render", check);
   return cancel;
 };
 
@@ -609,8 +594,10 @@ export const LibreMap = ({
   debugLog = false,
   logErrors = false,
   exposeMapToWindow = false,
+  bootMapHintKey,
   refreshExpiredTiles = true,
   hashWriteEnabled = true,
+  hashKeepLaunchFlag3d = false,
   overrideSelectedFeature,
   gazetteerInfoOnClick = true,
   zoomOnSelectedFeatureClick = false,
@@ -641,8 +628,28 @@ export const LibreMap = ({
     [layers]
   );
   const hidingManagerRef = useRef<HidingForwardingManager | null>(null);
+  // Baked ground shadows wait for their buildings, see tileset-ground-shadows:
+  // the tilesets that have shown theirs, and the style before the hold.
+  const groundShadowTilesetsShownRef = useRef(new Set<string>());
+  const composedStyleRef = useRef<StyleSpecification | null>(null);
+  const handleBuildingsShownChange = useCallback(
+    (tilesetUrl: string, shown: boolean) => {
+      const shownTilesets = groundShadowTilesetsShownRef.current;
+      if (!shown) {
+        shownTilesets.delete(tilesetUrl);
+        return;
+      }
+      shownTilesets.add(tilesetUrl);
+      const mapInstance = map.current;
+      const composedStyle = composedStyleRef.current;
+      if (mapInstance && composedStyle)
+        releaseTilesetGroundShadows(mapInstance, composedStyle, tilesetUrl);
+    },
+    []
+  );
   const detachNonTiledRef = useRef<(() => void) | null>(null);
   const detachTerrainZoomRef = useRef<(() => void) | null>(null);
+  const detachTerrainDepthRef = useRef<(() => void) | null>(null);
   const selectedFeaturesRef = useRef<
     Set<{
       source: string;
@@ -710,6 +717,10 @@ export const LibreMap = ({
   markerSymbolSizeRef.current = markerSymbolSize;
   const backgroundRasterPaintRef = useRef(backgroundRasterPaint);
   backgroundRasterPaintRef.current = backgroundRasterPaint;
+  const bootMapHintKeyRef = useRef(bootMapHintKey);
+  bootMapHintKeyRef.current = bootMapHintKey;
+  const canvasColorRef = useRef(canvasColor);
+  canvasColorRef.current = canvasColor;
   const {
     setMapStyle,
     geoJsonMetadata,
@@ -737,6 +748,11 @@ export const LibreMap = ({
   // Lets the selection watcher tell a selection that still means the object
   // a 3D click highlighted from one that replaces or clears it.
   const picked3dRef = useRef<Picked3d | null>(null);
+  // The click selection, for the gazetteer to click a 3D building without a
+  // real click event reaching every other click listener (measurement etc.)
+  const selectAtClickRef = useRef<
+    ((e: SelectionClick) => Promise<void>) | null
+  >(null);
 
   // Mirror selectionEnabled into a ref so the click handler (registered once
   // inside a [] -deps useEffect below) can honor live prop changes — e.g. an
@@ -856,10 +872,12 @@ export const LibreMap = ({
     if (!mapInstance) {
       return;
     }
-    mapInstance.setMinZoom(
-      minZoom !== undefined ? zoom256as512(minZoom) : null
-    );
-    mapInstance.setMaxZoom(zoom256as512(maxZoom));
+    withoutStaleCameraRequest(mapInstance, () => {
+      mapInstance.setMinZoom(
+        minZoom !== undefined ? zoom256as512(minZoom) : null
+      );
+      mapInstance.setMaxZoom(zoom256as512(maxZoom));
+    });
   }, [minZoom, maxZoom, mountedMap]);
 
   // Helper: apply visual selection highlighting for a feature
@@ -1219,6 +1237,13 @@ export const LibreMap = ({
             : { url },
       });
       map.current = mapInstance;
+      markStartupTimings(mapInstance);
+      handOverBootMap(mapInstance);
+      if (bootMapHintKey) {
+        writeBootMapHint(bootMapHintKey, {
+          defaultView: { center: [lng, lat], zoom, bearing, pitch },
+        });
+      }
 
       setCameraRestrictionBase(mapInstance, {
         restricted: restrictCamera,
@@ -1243,6 +1268,10 @@ export const LibreMap = ({
       // Page-wide and idempotent, see rescue-jittery-taps.ts: iOS drops clicks of
       // jittery pen taps (map, gazetteer list, ...). Installed here so every map app gets it.
       rescueJitteryTaps();
+      // RUNTIME WORKAROUND, see terrain-drape-transition-refresh.ts: with
+      // terrain on, a layer faded back in from 0 stayed invisible until the
+      // map moved, MapLibre kept the draped texture of the transition's start.
+      installTerrainDrapeTransitionRefresh(mapInstance);
       setLibreMap?.(mapInstance);
       setContextMap(mapInstance);
       setMountedMap(mapInstance);
@@ -1274,7 +1303,7 @@ export const LibreMap = ({
           ._requestedCameraState;
       });
 
-      mapInstance.on("click", async (e) => {
+      const selectAtClick = async (e: SelectionClick) => {
         // Selection fully disabled (e.g. host app is in a custom interaction
         // mode like terra-draw measurement). Skip everything: 3D raycast,
         // visual selection, gazetteer info, context updates. Other click
@@ -1333,7 +1362,7 @@ export const LibreMap = ({
             // Before accepting the 3D hit, check if there's a 2D symbol
             // feature at the click point. Symbol layers (POI icons/text)
             // render visually above 3D layers, so they should win clicks.
-            const hits2d = mapInstance.queryRenderedFeatures(e.point);
+            const hits2d = queryDrawnFeatures(mapInstance, e.point);
             // queryRenderedFeatures returns hits in visual order (top first).
             // If the topmost hit has a layerMapping, it's a selectable feature
             // rendered above the 3D layer, so let the 2D path handle the click.
@@ -1470,13 +1499,31 @@ export const LibreMap = ({
                 const carmaConf3d =
                   ("carmaConf" in sf ? sf.carmaConf : undefined) ??
                   getCarmaConfFromStyle(mapInstance, sf.sourceLayer);
+                // The colour the object is drawn in right now. A time series
+                // paints from another column than the style's own (one per
+                // year and index), so the info box can only match the crown
+                // on screen through this.
+                const drawnColorField =
+                  "_config" in threeLayer
+                    ? threeLayer._config.fields?.colorField
+                    : undefined;
+                const drawnColor: unknown = drawnColorField
+                  ? (sf.properties as Record<string, unknown> | undefined)?.[
+                      drawnColorField
+                    ]
+                  : undefined;
                 const syntheticFeature = {
                   type: "Feature" as const,
                   geometry: sf.geometry ?? {
                     type: "Point" as const,
                     coordinates: [0, 0],
                   },
-                  properties: { ...sf.properties },
+                  properties: {
+                    ...sf.properties,
+                    ...(typeof drawnColor === "string" && drawnColor
+                      ? { carmaDrawnColor: drawnColor }
+                      : {}),
+                  },
                   id: sf.id,
                   source: sf.source,
                   sourceLayer: sf.sourceLayer,
@@ -1598,16 +1645,17 @@ export const LibreMap = ({
         unhighlightAll3d(mapInstance);
         picked3dRef.current = null;
 
-        // Query with terrain fix (suppresses terrain state so fill-extrusion features
-        // are returned correctly, then restores)
         const hasTerrain = !!(mapInstance as any).terrain;
-        const hits =
-          providedHits ?? queryFeaturesWithTerrainFix(mapInstance, e.point);
+        const hits = providedHits ?? queryClickFeatures(mapInstance, e.point);
         const queryPoint = hasTerrain
           ? new maplibregl.Point(e.point.x, e.point.y)
           : e.point;
 
-        const filteredHits = hits.filter(isSelectableHit);
+        const directHits = hits.filter(isSelectableHit);
+        const filteredHits =
+          directHits.length > 0 || providedHits
+            ? directHits
+            : queryNearbyLines(mapInstance, e.point, isSelectableHit);
 
         const clusterHit = hits.find((hit) => hit.properties?.cluster === true);
         if (
@@ -1839,7 +1887,9 @@ export const LibreMap = ({
             );
           }
         }
-      });
+      };
+      selectAtClickRef.current = selectAtClick;
+      mapInstance.on("click", selectAtClick);
 
       const checkVectorSourcesReady = () => {
         const style = mapInstance.getStyle();
@@ -1881,6 +1931,8 @@ export const LibreMap = ({
       // zoom bands (minzoom/maxzoom, zoom steps) would stay stale on terrain
       detachTerrainZoomRef.current =
         attachTerrainZoomBoundaryRefresh(mapInstance);
+      // height tiles arriving at rest would leave the terrain depth stale
+      detachTerrainDepthRef.current = attachTerrainDepthRefresh(mapInstance);
 
       mapInstance.on("move", () => {
         if (layers?.find((layer) => layer.type === "vector")) {
@@ -1899,6 +1951,8 @@ export const LibreMap = ({
       detachNonTiledRef.current = null;
       detachTerrainZoomRef.current?.();
       detachTerrainZoomRef.current = null;
+      detachTerrainDepthRef.current?.();
+      detachTerrainDepthRef.current = null;
       if (map.current) {
         map.current.remove();
         map.current = null;
@@ -2010,6 +2064,25 @@ export const LibreMap = ({
             backgroundRasterPaintRef.current
           );
 
+          // what the boot map of the next page load shows: the bottom layer
+          // of the stack, see `boot/index.ts`
+          // (or the light variant its style names for that, by url)
+          if (bootMapHintKeyRef.current) {
+            const baseCarmaLayerId = effectiveLayers[0]?.carmaLayerId;
+            const baseSources = layerSources.find(
+              (r) => r.carmaLayerId === baseCarmaLayerId
+            );
+            const baseMapStyle =
+              baseSources?.bootStyle ??
+              extractBaseMapStyle(style, baseSources?.sourceIds ?? []);
+            if (baseMapStyle) {
+              writeBootMapHint(bootMapHintKeyRef.current, {
+                style: baseMapStyle,
+                canvasColor: canvasColorRef.current,
+              });
+            }
+          }
+
           // Store geojson metadata for pie chart rendering (local ref and context)
           geoJsonMetadataRef.current = geoJsonMetadata;
           setGeoJsonMetadata(geoJsonMetadata);
@@ -2028,11 +2101,16 @@ export const LibreMap = ({
           // that command into every single diff. The map's terrain is what
           // counts anyway, restored further down, so the style is handed
           // exactly what the map already has.
-          let styleForMap = style;
+          composedStyleRef.current = style;
+          const heldStyle = holdTilesetGroundShadows(
+            style,
+            groundShadowTilesetsShownRef.current
+          );
+          let styleForMap = heldStyle;
           if (currentTerrain) {
-            styleForMap = { ...style, terrain: currentTerrain };
-          } else if (style.terrain) {
-            const { terrain: _unusedTerrain, ...withoutTerrain } = style;
+            styleForMap = { ...heldStyle, terrain: currentTerrain };
+          } else if (heldStyle.terrain) {
+            const { terrain: _unusedTerrain, ...withoutTerrain } = heldStyle;
             styleForMap = withoutTerrain as StyleSpecification;
           }
 
@@ -2095,7 +2173,15 @@ export const LibreMap = ({
             // already maps a host layer id to the sources it produced, so this
             // only has to turn that around.
             const opacityBySource = new Map<string, number>();
+            // and which host layer brought the source, for what is scoped to
+            // that layer alone (a time series' crown colours)
+            const ownerBySource = new Map<string, string>();
             for (const registration of layerSources) {
+              if (registration.carmaLayerId) {
+                for (const sourceId of registration.sourceIds) {
+                  ownerBySource.set(sourceId, registration.carmaLayerId);
+                }
+              }
               const owner = (effectiveLayers ?? []).find(
                 (candidate) =>
                   candidate.carmaLayerId === registration.carmaLayerId
@@ -2169,6 +2255,7 @@ export const LibreMap = ({
                   ...meta,
                   sourceId,
                   sourceLayer,
+                  ownerLayerId: ownerBySource.get(sourceId),
                   layerOpacity: opacityBySource.get(sourceId) ?? 1,
                   skipIn2DLayerIds: [],
                 });
@@ -2199,7 +2286,13 @@ export const LibreMap = ({
               }
             }
 
-            setDetectedCarma3dConfigs(configs);
+            // Every style change builds the configs anew. A config whose
+            // content did not change keeps its object, so its layer is not set
+            // up again: a colour switch would otherwise query the source once
+            // more and rebuild the buildings.
+            setDetectedCarma3dConfigs((previous) =>
+              keepUnchangedCarma3dConfigs(previous, configs)
+            );
             // A tileset that left the style stays mounted until the map has
             // shown the restored style once. Removing the last mesh would
             // otherwise blank the view while the basemap tiles are loading.
@@ -2512,7 +2605,6 @@ export const LibreMap = ({
 
   const hashRoutingLabels = useMemo(
     () => ({
-      writeLeafletLike: "LGM:2D:writeLocation",
       topicMapLocation: "LGM:2D:location",
     }),
     []
@@ -2523,18 +2615,25 @@ export const LibreMap = ({
   const hashWriteEnabledRef = useRef(hashWriteEnabled);
   hashWriteEnabledRef.current = hashWriteEnabled;
   const isHashWriteEnabled = useCallback(() => hashWriteEnabledRef.current, []);
+  const hashKeepLaunchFlag3dRef = useRef(hashKeepLaunchFlag3d);
+  hashKeepLaunchFlag3dRef.current = hashKeepLaunchFlag3d;
+  const keepLaunchFlag3d = useCallback(
+    () => hashKeepLaunchFlag3dRef.current,
+    []
+  );
 
   const { handleTopicMapLocationChange } = useMapHashRouting({
     getLeafletMap,
     getLeafletZoom,
     labels: hashRoutingLabels,
     isHashWriteEnabled,
+    keepLaunchFlag3d,
   });
 
   useEffect(() => {
     const mapInstance = map.current;
     if (!mapInstance) return;
-    const handleMoveEnd = () => {
+    const writeLocation = () => {
       const center = mapInstance.getCenter();
       const zoom = zoom512as256(mapInstance.getZoom());
       handleTopicMapLocationChange({
@@ -2545,8 +2644,30 @@ export const LibreMap = ({
         pitch: mapInstance.getPitch(),
       });
     };
+    // A continuous animation (the camera orbit) ends a move every frame;
+    // writing the address each time makes Chrome throttle navigation and
+    // counts every frame as a new address. Write once its frames have stopped.
+    let continuousWrite: ReturnType<typeof setTimeout> | null = null;
+    const cancelContinuousWrite = () => {
+      if (continuousWrite !== null) {
+        clearTimeout(continuousWrite);
+        continuousWrite = null;
+      }
+    };
+    const handleMoveEnd = (event: object) => {
+      cancelContinuousWrite();
+      if (isContinuousCameraMove(event)) {
+        continuousWrite = setTimeout(() => {
+          continuousWrite = null;
+          writeLocation();
+        }, CONTINUOUS_MOVE_HASH_WRITE_DELAY_MS);
+        return;
+      }
+      writeLocation();
+    };
     mapInstance.on("moveend", handleMoveEnd);
     return () => {
+      cancelContinuousWrite();
       mapInstance && mapInstance.off("moveend", handleMoveEnd);
     };
   }, [handleTopicMapLocationChange, mountedMap]);
@@ -2686,9 +2807,11 @@ export const LibreMap = ({
   // the overzoomed parent tile, so a query at the hit position finds the
   // cluster (or nothing) instead of the feature. Waits for a rendered frame
   // with all tiles loaded rather than "idle", which never fires while an
-  // animated layer repaints every frame.
+  // animated layer repaints every frame. Of the 3D surfaces only the hit's own
+  // place counts.
   const waitForRenderedTiles = (
     mapInstance: maplibregl.Map,
+    lngLat: [number, number],
     timeoutMs = 3000
   ): Promise<void> => {
     return new Promise((resolve) => {
@@ -2698,7 +2821,10 @@ export const LibreMap = ({
         resolve();
       };
       const check = () => {
-        if (mapInstance.areTilesLoaded()) {
+        if (
+          mapInstance.areTilesLoaded() &&
+          !isSharedThreeSurfaceLoadingAt(mapInstance, lngLat)
+        ) {
           done();
         }
       };
@@ -2726,7 +2852,7 @@ export const LibreMap = ({
     const startVersion = mapSelectionCtxRef.current.selectionVersion;
 
     const ready = await waitForVectorSources();
-    await waitForRenderedTiles(mapInstance);
+    await waitForRenderedTiles(mapInstance, [selectedPos[0], selectedPos[1]]);
 
     // Something selected while the tiles loaded (a click, an app selecting
     // the hit by id, a newer gazetteer hit): that selection wins.
@@ -2735,6 +2861,40 @@ export const LibreMap = ({
       mapSelectionCtxRef.current.selectionVersion !== startVersion
     ) {
       return;
+    }
+
+    // A 3D building at the hit is selected as a click on it would select it,
+    // at its roof where the pin stands. A semantic hit (a land parcel) stays
+    // with the 2D query below, which picks the matching layer. Runs before
+    // the clear below: the click clears itself, and a second clear would read
+    // to the selection watcher as a deselect and drop the 3D highlight.
+    const hitLngLat = new maplibregl.LngLat(selectedPos[0], selectedPos[1]);
+    const roofAltitude = selection.semanticIdentifier
+      ? null
+      : pickSharedThreeSurfaceAltitude(mapInstance, [
+          hitLngLat.lng,
+          hitLngLat.lat,
+        ]);
+    if (roofAltitude !== null) {
+      const roofPoint = projectLngLatAtAltitude(
+        mapInstance,
+        hitLngLat,
+        roofAltitude
+      );
+      const hits3d = [
+        ...get3dLayers(mapInstance),
+        ...getTiles3dPickTargets(mapInstance),
+      ].some(
+        (layer) =>
+          layer.raycast(roofPoint.x, roofPoint.y)?.resolvedSourceIndex != null
+      );
+      if (hits3d) {
+        await selectAtClickRef.current?.({
+          point: roofPoint,
+          lngLat: hitLngLat,
+        });
+        return;
+      }
     }
 
     clearVisualSelection(mapInstance);
@@ -2875,6 +3035,7 @@ export const LibreMap = ({
           key={config.tilesetUrl}
           config={config}
           layerOpacity={config.layerOpacity}
+          onBuildingsShownChange={handleBuildingsShownChange}
         />
       ))}
       {/* Point clouds named by a style's own metadata, see PointCloudLayerManager */}
@@ -2888,6 +3049,8 @@ export const LibreMap = ({
         />
       )}
       <SharedThreeTilesLayerManager layers={threeTilesLayers} />
+      {/* Line layers standing as walls in the 3D view, see MeshLineWallManager */}
+      <MeshLineWallManager />
     </>
   );
 };

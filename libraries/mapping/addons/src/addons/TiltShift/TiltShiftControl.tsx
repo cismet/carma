@@ -8,8 +8,6 @@ import {
   type Positions,
 } from "@carma-mapping/map-controls-layout";
 
-import { useCameraRestriction } from "@carma-mapping/engines/maplibre";
-
 import type { AddonComponentProps } from "../../lib/registry";
 import { useTiltShiftSwitch } from "./tilt-shift-actions";
 
@@ -33,11 +31,10 @@ export type TiltShiftControlConfig = {
  * the button only where the user should decide. The switch outlives a reload
  * where the route declares the addon manager, which stores the overrides; it
  * may do so without its own button (`showControl: false`).
- * 3D view only, like the look: hidden while the camera is restricted.
+ * 3D only, like the look (registry `mapViews`).
  */
 export const TiltShiftControl = ({
   config,
-  libreMap,
 }: AddonComponentProps<"tiltShiftControl">) => {
   const {
     controlPosition = DEFAULT_CONTROL_POSITION,
@@ -45,13 +42,6 @@ export const TiltShiftControl = ({
   } = config ?? {};
 
   const { isOn, toggle } = useTiltShiftSwitch();
-  const restricted = useCameraRestriction(libreMap)?.restricted ?? true;
-
-  // on the flat map the look draws nothing, so the button would switch
-  // nothing visible
-  if (restricted) {
-    return null;
-  }
 
   return (
     <Control position={controlPosition} order={controlOrder}>

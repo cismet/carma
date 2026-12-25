@@ -467,6 +467,13 @@ jobs:
         run: |
           ${{ env.ADDITIONAL_ENVS }} npx nx run ${{ matrix.project }}:build --configuration=production --base="${{ env.BASE_URL }}" --output-style=stream-without-prefixes
         shell: bash
+      # A failing smoke spec stops the job here, before anything is published.
+      - name: Smoke test the build
+        uses: ./.github/actions/smoke-test-build
+        with:
+          project: ${{ matrix.project }}
+          dist-dir: ${{ env.PROJECT_PATH }}
+          base-url: ${{ env.BASE_URL }}
       - name: Ensure dev deployment repository exists
         if: env.TARGET == 'auto.dev' && startsWith(env.EXTERNAL_REPO, 'carma-dev-deployments/')
         uses: ./.github/actions/ensure-deployment-repository
@@ -549,7 +556,7 @@ jobs:
           echo "This corresponds to the E2E test job for ${{ matrix.project }}"
 
       - name: Run E2E tests
-        run: PW_CHANNEL=chrome npx nx e2e ${{ matrix.project }} --grep="smoke/" --skip-nx-cache --skipInstall
+        run: PW_CHANNEL=chrome npx nx e2e ${{ matrix.project }} --grep="smoke/" --skip-nx-cache
 
       - name: Report the smoke test failure
         if: failure()
@@ -560,13 +567,13 @@ jobs:
             echo "### 🔁 Run locally via command"
             echo ""
             echo '```bash'
-            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache --skipInstall"
+            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache"
             echo '```'
             echo ""
             echo "### ⚡ Re-run only the last failed"
             echo ""
             echo '```bash'
-            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache --skipInstall --last-failed"
+            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache --last-failed"
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
 
@@ -814,7 +821,7 @@ jobs:
 
       - name: Run E2E tests
         if: steps.check_e2e_live.outputs.should_run_e2e == 'true'
-        run: PW_CHANNEL=chrome npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep="live/" --skip-nx-cache --skipInstall --parallel=1
+        run: PW_CHANNEL=chrome npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep="live/" --skip-nx-cache --parallel=1
 
       - name: Build project
         env:

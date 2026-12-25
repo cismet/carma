@@ -25,6 +25,19 @@ export type TimeSliderState = {
   wmsUrl: string;
   layers: readonly string[];
   styles: string;
+  /**
+   * Per-step colour fields of a vector series, see `TimeSeriesDefinition`;
+   * empty for a WMS series.
+   */
+  colorFields: readonly string[];
+  /**
+   * Alternative colourings of a vector series, see `TimeSeriesDefinition`;
+   * empty when it has a single one. The active set's fields, labels and
+   * legend take the place of the series' own, see `activeColorFieldSet`.
+   */
+  colorFieldSets: readonly ColorFieldSet[];
+  /** which of `colorFieldSets` is on the map */
+  colorFieldSetIndex: number;
   /** see `TimeSeriesDefinition.frameScale`; 1 when the series set none */
   frameScale: number;
   /** sub-steps between two steps while blending; kept raw for pacing */
@@ -92,6 +105,9 @@ export const TIME_SLIDER_STATE_DEFAULT: TimeSliderState = {
   wmsUrl: "",
   layers: [],
   styles: "",
+  colorFields: [],
+  colorFieldSets: [],
+  colorFieldSetIndex: 0,
   frameScale: 1,
   intermediateValuesCount: 20,
   value: 0,
@@ -108,6 +124,24 @@ export const TIME_SLIDER_STATE_DEFAULT: TimeSliderState = {
 };
 
 /**
+ * One colouring of a vector series, e.g. the same years painted by NDVI or by
+ * MSI. The layer's dropdown picks the set (see `colorFieldSetControl` on the
+ * slider's config); the slider keeps its step across the switch.
+ */
+export type ColorFieldSet = {
+  /** the dropdown option that picks this set */
+  id?: string;
+  /** what the set is called, e.g. "NDVI" */
+  label: string;
+  /** one colour field per time step, as `TimeSeriesDefinition.colorFields` */
+  colorFields: readonly string[];
+  /** what the slider shows per step; the series' own labels when left out */
+  labels?: readonly string[];
+  /** legend images of this colouring; the series' own when left out */
+  legend?: readonly string[];
+};
+
+/**
  * What a route or a workflow declares to run a series: the data and nothing
  * derived. `useTimeSeriesLauncher` turns it into channel state; the blending
  * unit and the slider range are computed there, since only the build knows
@@ -118,8 +152,28 @@ export type TimeSeriesDefinition = {
   title: string;
   /** base url, everything up to and including `?SERVICE=WMS` */
   wmsUrl: string;
-  /** one WMS layer per time step, in order */
+  /** one WMS layer per time step, in order; empty for a vector series */
   layers: readonly string[];
+  /**
+   * A vector series instead of WMS layers: one colour field per time step, in
+   * order. The 3D crowns are painted by the field of the step the slider stands
+   * on (`setMapThreeColorField`), so `wmsUrl` and `layers` stay empty. Set, it
+   * replaces `layers` as the step list.
+   */
+  colorFields?: readonly string[];
+  /**
+   * Alternative colourings of a vector series, picked in the layer's
+   * dropdown. Set, the active set's `colorFields` replace the series' own.
+   */
+  colorFieldSets?: readonly ColorFieldSet[];
+  /** index into `colorFieldSets` the series starts with. Default: 0 */
+  initialColorFieldSet?: number;
+  /**
+   * Index into `colorFieldSets` picked outside the slider, i.e. in the layer's
+   * dropdown (`getLayerLaunchedAddons`). Unlike `initialColorFieldSet` it also
+   * switches a series that is already running, which keeps its step.
+   */
+  colorFieldSet?: number;
   /** what the slider shows per step, e.g. the elapsed time */
   labels: readonly string[];
   styles: string;
@@ -209,16 +263,84 @@ const snappedValue = (state: TimeSliderState, raw: number): number => {
   return Math.max(0, Math.min(value, state.max));
 };
 
+/** `index` kept inside `sets`; 0 for a series without sets */
+const clampSetIndex = (
+  sets: readonly ColorFieldSet[],
+  index: number | undefined
+): number =>
+  Math.min(Math.max(Math.round(index ?? 0), 0), Math.max(sets.length - 1, 0));
+
+/**
+ * The colouring on the map, or undefined for a series without sets. A channel
+ * written before sets existed has none.
+ */
+export const activeColorFieldSet = (
+  state: Pick<TimeSliderState, "colorFieldSets" | "colorFieldSetIndex">
+): ColorFieldSet | undefined => {
+  const sets = state.colorFieldSets ?? [];
+  return sets.length > 0
+    ? sets[clampSetIndex(sets, state.colorFieldSetIndex)]
+    : undefined;
+};
+
+/** the set a launch puts on the map: the dropdown's pick, else the first one */
+const definitionSetIndex = (def: TimeSeriesDefinition): number =>
+  clampSetIndex(
+    def.colorFieldSets ?? [],
+    def.colorFieldSet ?? def.initialColorFieldSet
+  );
+
+/** whole time steps of a series, from the set it starts with when it has sets */
+const definitionStepCount = (def: TimeSeriesDefinition): number => {
+  const sets = def.colorFieldSets ?? [];
+  const initialSet =
+    sets.length > 0 ? sets[definitionSetIndex(def)] : undefined;
+  if (initialSet?.colorFields.length) return initialSet.colorFields.length;
+  if (def.colorFields?.length) return def.colorFields.length;
+  return def.layers.length;
+};
+
+/**
+ * A running series switched to another set, e.g. NDVI to MSI. It keeps its
+ * step; a set with fewer steps clamps it to its last one.
+ */
+const withColorFieldSet = (
+  state: TimeSliderState,
+  colorFieldSetIndex: number
+): TimeSliderState => {
+  const sets = state.colorFieldSets ?? [];
+  const stepCount =
+    sets[colorFieldSetIndex]?.colorFields.length || state.colorFields.length;
+  const max = Math.max(stepCount - 1, 0) * Math.max(state.stepsPerUnit, 1);
+  return {
+    ...state,
+    colorFieldSetIndex,
+    max,
+    value: Math.min(state.value, max),
+  };
+};
+
 const sameSeriesDefinition = (
   state: TimeSliderState,
   def: TimeSeriesDefinition
-): boolean =>
-  state.title === def.title &&
-  state.wmsUrl === def.wmsUrl &&
-  state.styles === def.styles &&
-  state.frameScale === normalizeFrameScale(def.frameScale) &&
-  state.layers.length === def.layers.length &&
-  state.layers.every((layer, index) => layer === def.layers[index]);
+): boolean => {
+  const colorFields = def.colorFields ?? [];
+  return (
+    state.title === def.title &&
+    state.wmsUrl === def.wmsUrl &&
+    state.styles === def.styles &&
+    state.frameScale === normalizeFrameScale(def.frameScale) &&
+    state.layers.length === def.layers.length &&
+    state.layers.every((layer, index) => layer === def.layers[index]) &&
+    (state.colorFields ?? []).length === colorFields.length &&
+    (state.colorFields ?? []).every(
+      (field, index) => field === colorFields[index]
+    ) &&
+    // small, plain data from a style or a card: JSON is a fair deep compare
+    JSON.stringify(state.colorFieldSets ?? []) ===
+      JSON.stringify(def.colorFieldSets ?? [])
+  );
+};
 
 /**
  * One entry point for all three writers, so the row, the ribbon and the map
@@ -381,15 +503,38 @@ export const useTimeSliderActions = () => {
     [setState]
   );
 
-  const total = state.labels.length;
+  // the active colouring stands in for the series' own fields, labels and
+  // legend; a channel written before vector series existed has no fields
+  const colorFieldSets = state.colorFieldSets ?? [];
+  const colorFieldSetIndex = clampSetIndex(
+    colorFieldSets,
+    state.colorFieldSetIndex
+  );
+  const activeSet = activeColorFieldSet(state);
+  const colorFields = activeSet?.colorFields ?? state.colorFields ?? [];
+  const labels = activeSet?.labels ?? state.labels;
+  const legend = activeSet?.legend ?? state.legend;
+
+  const total = labels.length;
   const stepIndex = Math.min(
     Math.round(state.value / Math.max(state.stepsPerUnit, 1)),
     Math.max(total - 1, 0)
   );
-  const label = state.labels[stepIndex] ?? `Schritt ${stepIndex + 1}`;
+  const label = labels[stepIndex] ?? `Schritt ${stepIndex + 1}`;
 
   return {
     ...state,
+    colorFields,
+    labels,
+    legend,
+    /**
+     * The series' own fields and labels, under the active set. What the row
+     * persists, so a restored row is the same series as the launched one.
+     */
+    baseColorFields: state.colorFields ?? [],
+    baseLabels: state.labels,
+    colorFieldSets,
+    colorFieldSetIndex,
     /** how many time steps the series has */
     total,
     /** the step the position is nearest to */
@@ -443,7 +588,9 @@ export const useTimeSeriesLauncher = () => {
         Math.round(def.intermediateValuesCount ?? 20)
       );
       const stepsPerUnit = isBlending ? intermediateValuesCount : 1;
-      const max = Math.max(def.layers.length - 1, 0) * stepsPerUnit;
+      const stepCount = definitionStepCount(def);
+      const max = Math.max(stepCount - 1, 0) * stepsPerUnit;
+      const colorFieldSets = def.colorFieldSets ?? [];
       // what the info view shows: not part of the series' identity, so it is
       // refreshed even when the series itself is already in the channel
       const info = {
@@ -462,27 +609,37 @@ export const useTimeSeriesLauncher = () => {
       ) {
         // the series is already in the channel; keep its position and settings.
         // Coming back on, it plays again if it plays by itself, since going
-        // off stopped it.
+        // off stopped it. A pick in the layer's dropdown switches its set.
         const isPlaying = previous.isOn
           ? previous.isPlaying
           : def.autoplay ?? false;
+        const pickedSet =
+          def.colorFieldSet === undefined
+            ? undefined
+            : clampSetIndex(colorFieldSets, def.colorFieldSet);
+        const switchesSet =
+          pickedSet !== undefined && pickedSet !== previous.colorFieldSetIndex;
         const unchanged =
           previous.isOn &&
+          !switchesSet &&
           previous.description === info.description &&
           previous.metaDataText === info.metaDataText &&
           previous.links === info.links &&
           previous.legend === info.legend &&
           previous.permanent === info.permanent &&
           previous.anchorLayerId === info.anchorLayerId;
-        return unchanged
-          ? previous
-          : { ...previous, ...info, isOn: true, isPlaying };
+        if (unchanged) return previous;
+        const next = { ...previous, ...info, isOn: true, isPlaying };
+        return switchesSet ? withColorFieldSet(next, pickedSet) : next;
       }
       return {
         ...TIME_SLIDER_STATE_DEFAULT,
         title: def.title,
         wmsUrl: def.wmsUrl,
         layers: def.layers,
+        colorFields: def.colorFields ?? [],
+        colorFieldSets,
+        colorFieldSetIndex: definitionSetIndex(def),
         labels: def.labels,
         styles: def.styles,
         frameScale: normalizeFrameScale(def.frameScale),

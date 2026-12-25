@@ -1,11 +1,9 @@
 import {
   executeTerrainBoundaryStitch,
-  stitchTerrainBoundaries,
   type TerrainBoundaryStitchOptions,
   type TerrainStitchInput,
+  type TerrainStitchUpdate,
 } from "./terrain-boundary-stitch";
-
-type TerrainStitchUpdate = ReturnType<typeof stitchTerrainBoundaries>[number];
 type TerrainBoundaryStitchEntry = {
   base: TerrainStitchInput;
   shell: TerrainStitchInput;

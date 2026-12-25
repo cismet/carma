@@ -3,17 +3,21 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/mapping/tile-diagnostics-ui/src",
   "projectType": "library",
-  "tags": ["type:library", "scope:mapping"],
+  "tags": [
+    "type:library",
+    "scope:mapping"
+  ],
   "targets": {
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/mapping/tile-diagnostics-ui"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/mapping/tile-diagnostics-ui"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/mapping/tile-diagnostics-ui"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

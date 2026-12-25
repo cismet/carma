@@ -67,6 +67,13 @@ export const TILES_LOAD_POLICY = {
   memoryTargetRelaxBelow: 0.6,
   /** Settled quality probes need this free share and a predicted family slot. */
   memoryTargetProbeHeadroom: 0.1,
+  /**
+   * A converged view whose resident bytes exceed its ceiling by this factor
+   * still steps coarser: its window share shrank (another tileset claimed its
+   * guaranteed part, or a failure lowered the budget), and a converged cut
+   * would otherwise keep every tile it holds.
+   */
+  memoryTargetOverCeiling: 1.05,
   /** CPU copies of textures/geometry stay alive next to the GPU upload. */
   residentOverhead: 1.5,
   /** Drift slack above the ceiling before the over-max abort loop may run. */

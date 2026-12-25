@@ -18,12 +18,18 @@ import type {
 } from "../../core/shared-three-scene-types";
 import { createSharedThreeSceneAccumulation } from "./shared-three-scene-accumulation";
 import { createSharedThreeMapStyleProjection } from "./shared-three-map-style-projection";
+import { createMeshGroundUnderlay } from "./mesh-ground-underlay";
+import {
+  gazetteerAreaRevision,
+  updateLabFootprintMatrix,
+} from "./shared-three-map-style-material";
 import {
   configureSharedRenderCamera,
   syncSharedCanvasViewport,
   installRenderTargetDepthRangeBridge,
   clearMapStyleGroundBeforeThreeTerrain,
   clearDepthForMapStyleOverlays,
+  mapLibreSkyHorizonRow,
   type DepthRange,
   type RenderTargetDepthRangeBridge,
 } from "./shared-three-scene-render-context";
@@ -36,6 +42,20 @@ import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
 
 /** `renderer.resetState()` leaves this clear colour behind (three's WebGLState.reset). */
 const THREE_RESET_CLEAR_COLOR = [0, 0, 0, 0] as const;
+
+/** Where MapLibre's sky begins; undefined without a sky, which keeps nothing. */
+const readSkyHorizonRow = (map: MaplibreMap): number | undefined => {
+  if (!map.getSky?.()) return undefined;
+  return mapLibreSkyHorizonRow(
+    {
+      pitch: map.getPitch(),
+      roll: map.getRoll(),
+      height: map.transform.height,
+      cameraToCenterDistance: map.transform.cameraToCenterDistance,
+    },
+    map.getPixelRatio()
+  );
+};
 
 const rotationX = new THREE.Matrix4().makeRotationAxis(
   new THREE.Vector3(1, 0, 0),
@@ -70,6 +90,8 @@ export const buildSharedThreeSceneLayer = (
   const cssViewport = new THREE.Vector2(1, 1);
   const lookTarget = new THREE.Vector3();
   const runtimes = new Map<string, SharedThreeSceneRuntime>();
+  // Attached and updating, but not drawn yet; see setRuntimePresentationHeld.
+  const heldRuntimeIds = new Set<string>();
   const mapStyleProjection = createSharedThreeMapStyleProjection(
     layerId,
     runtimes,
@@ -88,10 +110,22 @@ export const buildSharedThreeSceneLayer = (
   const localFrameState = createSharedSceneLocalFrame(localFrameGroup);
 
   let renderingPaused = false;
+  const meshGround = createMeshGroundUnderlay(() => renderingPaused);
   const screenRenderPasses = new Set<() => void>();
   const renderScreenPasses = () => {
     if (!renderer || disposed || renderingPaused) return;
     for (const render of screenRenderPasses) render();
+  };
+  // Direct/point-sun frames and the final HDR accumulation use the same
+  // display transform. Ordinary unshaded tiles retain their original look,
+  // and so does the plain view while a runtime is held: its baked colours
+  // stay on screen until the shadow view replaces them in one frame.
+  const syncToneMapping = () => {
+    if (!renderer) return;
+    renderer.toneMapping =
+      accumulationRuntime.controller && heldRuntimeIds.size === 0
+        ? THREE.AgXToneMapping
+        : THREE.NoToneMapping;
   };
   const tileCameraViews = new Map<string, TileCameraView>();
   const zoomPrefetch = createSharedSceneZoomPrefetch(
@@ -124,6 +158,7 @@ export const buildSharedThreeSceneLayer = (
       if (!paused) map?.triggerRepaint();
     },
     isRenderingPaused: () => renderingPaused,
+    getMeshGroundCaptureLayer: () => meshGround.captureLayer,
 
     setTileCameraView(view) {
       if (disposed) return;
@@ -184,6 +219,8 @@ export const buildSharedThreeSceneLayer = (
       const runtime = runtimes.get(runtimeId);
       if (!runtime) return;
       runtimes.delete(runtimeId);
+      heldRuntimeIds.delete(runtimeId);
+      syncToneMapping();
       mapStyleProjection.removeRuntime(runtimeId);
       runtimeUpdateOrder = runtimeUpdateOrder.filter(
         (candidate) => candidate !== runtime
@@ -195,6 +232,14 @@ export const buildSharedThreeSceneLayer = (
 
     hasRuntime(runtimeId) {
       return runtimes.has(runtimeId);
+    },
+
+    setRuntimePresentationHeld(runtimeId, held) {
+      if (heldRuntimeIds.has(runtimeId) === held) return;
+      if (held) heldRuntimeIds.add(runtimeId);
+      else heldRuntimeIds.delete(runtimeId);
+      syncToneMapping();
+      map?.triggerRepaint();
     },
 
     getScene() {
@@ -232,7 +277,8 @@ export const buildSharedThreeSceneLayer = (
     },
 
     setAccumulationController(controller) {
-      accumulationRuntime.setController(controller, map, renderer);
+      accumulationRuntime.setController(controller, map);
+      syncToneMapping();
     },
 
     getMapStyleProjectionState() {
@@ -279,6 +325,7 @@ export const buildSharedThreeSceneLayer = (
       if (map)
         publishMapLoadingProgress(map, MAP_LOADING_PHASE.SHADOW, layerId, 1);
       mapStyleProjection.dispose();
+      meshGround.detach();
       for (const runtime of runtimes.values()) runtime.root.removeFromParent();
       depthRangeBridge?.dispose();
       depthRangeBridge = null;
@@ -305,13 +352,10 @@ export const buildSharedThreeSceneLayer = (
         context: gl,
       });
       mapStyleProjection.attach(mapInstance, renderer);
+      meshGround.attach(renderer);
       depthRangeBridge = installRenderTargetDepthRangeBridge(renderer, gl);
       renderer.autoClear = false;
-      // Direct/point-sun frames and the final HDR accumulation use the same
-      // display transform. Ordinary unshaded tiles retain their original look.
-      renderer.toneMapping = accumulationRuntime.controller
-        ? THREE.AgXToneMapping
-        : THREE.NoToneMapping;
+      syncToneMapping();
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       for (const runtime of runtimes.values()) {
@@ -348,6 +392,13 @@ export const buildSharedThreeSceneLayer = (
           .multiply(rotationX)
           .scale(new THREE.Vector3(1 / radius, 1 / radius, 1 / radius));
       }
+      // LAYER LAB: the top-down picture is mercator; the globe mount is not
+      updateLabFootprintMatrix(
+        map,
+        options.defaultProjectionData.projectionTransition > 0
+          ? null
+          : localFromScene
+      );
       const sceneToClipMatrix = mainMatrix.multiply(localFromScene);
 
       syncSharedCanvasViewport(
@@ -416,46 +467,67 @@ export const buildSharedThreeSceneLayer = (
       if (
         runtimeUpdateOrder.some(
           (runtime) =>
-            runtime.providesTerrain === true ||
-            (runtime.providesTerrain !== false &&
-              Boolean(runtime.receivesMapStyleTexture))
+            !heldRuntimeIds.has(runtime.id) &&
+            (runtime.providesTerrain === true ||
+              (runtime.providesTerrain !== false &&
+                Boolean(runtime.receivesMapStyleTexture)))
         )
       ) {
         // Explicit building-only receivers retain MapLibre's ground. Otherwise
         // the visible ground belongs to Three. Keep MapLibre's color only
         // in the captured texture; discard its competing fill, DEM and skirts.
+        // MapLibre's sky above the horizon is not ground and stays.
         clearMapStyleGroundBeforeThreeTerrain(
           gl,
           savedDepthRange,
           true,
-          THREE_RESET_CLEAR_COLOR
+          THREE_RESET_CLEAR_COLOR,
+          readSkyHorizonRow(map)
         );
       }
 
-      accumulationRuntime.render(renderer, scene, frame, {
-        styleEpoch: mapStyleProjection.epoch,
-        overlayRoots: runtimeUpdateOrder
-          .filter((runtime) => runtime.renderAsOverlay)
-          .map((runtime) => runtime.root),
-        overlayRenderers: new Map(
-          runtimeUpdateOrder
-            .filter(
-              (runtime) => runtime.renderAsOverlay && runtime.renderOverlay
-            )
-            .map((runtime) => [runtime.root, runtime.renderOverlay!])
-        ),
-        presentationRevision: runtimeUpdateOrder
-          .filter(
-            (runtime) =>
-              !runtime.renderAsOverlay && runtime.getPresentationRevision
-          )
-          .map(
-            (runtime) => `${runtime.id}:${runtime.getPresentationRevision!()}`
-          )
-          .join("|"),
-        depthRangeBridge,
-        depthRange: savedDepthRange,
-      });
+      // A held runtime stays out of this frame; MapLibre's own ground and
+      // whatever else is presented remain as they were.
+      const heldRoots = runtimeUpdateOrder.flatMap((runtime) =>
+        heldRuntimeIds.has(runtime.id) && runtime.root.visible
+          ? [runtime.root]
+          : []
+      );
+      for (const root of heldRoots) root.visible = false;
+      try {
+        accumulationRuntime.render(renderer, scene, frame, {
+          styleEpoch: mapStyleProjection.epoch,
+          overlayRoots: runtimeUpdateOrder
+            .filter((runtime) => runtime.renderAsOverlay)
+            .map((runtime) => runtime.root),
+          overlayRenderers: new Map(
+            runtimeUpdateOrder
+              .filter(
+                (runtime) => runtime.renderAsOverlay && runtime.renderOverlay
+              )
+              .map((runtime) => [runtime.root, runtime.renderOverlay!])
+          ),
+          presentationRevision: [
+            ...gazetteerAreaRevision(map),
+            ...runtimeUpdateOrder
+              .filter(
+                (runtime) =>
+                  !runtime.renderAsOverlay && runtime.getPresentationRevision
+              )
+              .map(
+                (runtime) =>
+                  `${runtime.id}:${runtime.getPresentationRevision!()}`
+              ),
+            // Releasing a hold changes the picture like new content does.
+            ...[...heldRuntimeIds].map((id) => `held:${id}`),
+          ].join("|"),
+          depthRangeBridge,
+          depthRange: savedDepthRange,
+        });
+      } finally {
+        for (const root of heldRoots) root.visible = true;
+      }
+      if (depthRangeBridge) meshGround.draw(depthRangeBridge, savedDepthRange);
       clearDepthForMapStyleOverlays(gl, savedDepthRange);
     },
 
@@ -472,6 +544,7 @@ export const buildSharedThreeSceneLayer = (
           false
         );
       mapStyleProjection.dispose();
+      meshGround.detach();
       if (map) setSharedThreeShadedPresentation(map, false);
       depthRangeBridge?.dispose();
       depthRangeBridge = null;
@@ -495,6 +568,7 @@ export const buildSharedThreeSceneLayer = (
           false
         );
       mapStyleProjection.dispose();
+      meshGround.dispose();
       if (map) setSharedThreeShadedPresentation(map, false);
       disposed = true;
       for (const runtime of runtimes.values()) runtime.dispose();

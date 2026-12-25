@@ -118,16 +118,16 @@ export interface MapAdapter {
   getLayerIDs?: () => string[];
   setBackgroundLayer?: (id: string) => boolean;
   getBackgroundLayers?: () => BackgroundLayerInfo[];
-  /** turn the MapLibre camera around the middle of the current view */
-  startOrbit2D?: () => void;
-  stopOrbit2D?: () => void;
-  isOrbiting2D?: () => boolean;
 
-  // 3d (cesium) ------------------------------------------------------------
-  getCameraPosition3D: () => CameraPosition3D | null;
+  // 3d ---------------------------------------------------------------------
+  getCameraPosition3D?: () => CameraPosition3D | null;
   zoomIn3D?: () => void;
   zoomOut3D?: () => void;
   flyTo3D?: (lon: number, lat: number, height?: number) => void;
+  /** turn the MapLibre camera around the middle of the current view */
+  startOrbit3D?: () => void;
+  stopOrbit3D?: () => void;
+  isOrbiting3D?: () => boolean;
 }
 
 /** Public shape seen by callers of `carma.mapping`. */
@@ -173,23 +173,36 @@ export interface Mapping2DFacade {
   selectFeature: (
     request: SelectFeatureRequest
   ) => Promise<FeatureSelection | null>;
-  /**
-   * Turn the MapLibre camera around the middle of the current view, keeping
-   * pitch and zoom. Any mouse, touch or wheel input on the map stops it.
-   */
-  startOrbit: () => void;
-  stopOrbit: () => void;
-  toggleOrbit: () => void;
-  isOrbiting: () => boolean;
 }
 
 /** Public shape seen by callers of `carma.mapping3D`. */
 export interface Mapping3DFacade {
   activate: () => void;
+  /**
+   * The camera's eye and view: heading clockwise from north, pitch 0 at the
+   * horizon and -90 straight down, height in metres above sea level. `null`
+   * while the map is in 2D.
+   */
   getCameraPosition: () => CameraPosition3D | null;
+  /** one zoom step closer; nothing in 2D */
   zoomIn: () => void;
+  /** one zoom step away; nothing in 2D */
   zoomOut: () => void;
+  /**
+   * Fly the camera's eye to the point at `height` metres above sea level,
+   * north up and looking straight down; the current height when left out.
+   * Nothing in 2D.
+   */
   flyTo: (lon: number, lat: number, height?: number) => void;
+  /**
+   * Turn the camera around the middle of the current 3D view, keeping pitch
+   * and zoom. Does nothing while the map is in 2D. Mouse, touch, wheel or key
+   * input on the map, any other camera move and leaving 3D stop it.
+   */
+  startOrbit: () => void;
+  stopOrbit: () => void;
+  toggleOrbit: () => void;
+  isOrbiting: () => boolean;
 }
 
 // Single adapter ref shared across the three mapping facades so the bridge
@@ -212,13 +225,32 @@ export const registerFeatureSelector2D = (
   featureSelectorRef.current = selector;
 };
 
+export type MapModeController = Pick<MapAdapter, "getMode" | "setMode">;
+
+const modeControllerRef: { current: MapModeController | null } = {
+  current: null,
+};
+
+/**
+ * An app whose 3D view is not Cesium (the geoportal's maplibre 3D mode)
+ * answers `getMode` / `activate` here instead of the bridge's adapter.
+ */
+export const registerMapModeController = (
+  controller: MapModeController | null
+): void => {
+  modeControllerRef.current = controller;
+};
+
+const getModeController = (): MapModeController | null =>
+  modeControllerRef.current ?? getAdapter();
+
 export const mapping: MappingFacade = {
-  getMode: () => getAdapter()?.getMode() ?? null,
+  getMode: () => getModeController()?.getMode() ?? null,
   setHomeOverride: (view) => getAdapter()?.setHomeOverride?.(view),
 };
 
 export const mapping2D: Mapping2DFacade = {
-  activate: () => getAdapter()?.setMode("2d"),
+  activate: () => getModeController()?.setMode("2d"),
   getPosition: () => getAdapter()?.getPosition2D() ?? null,
   zoomIn: () => getAdapter()?.zoomIn2D?.(),
   zoomOut: () => getAdapter()?.zoomOut2D?.(),
@@ -237,20 +269,31 @@ export const mapping2D: Mapping2DFacade = {
   getBackgroundLayers: () => getAdapter()?.getBackgroundLayers?.() ?? [],
   selectFeature: (request) =>
     featureSelectorRef.current?.(request) ?? Promise.resolve(null),
-  startOrbit: () => getAdapter()?.startOrbit2D?.(),
-  stopOrbit: () => getAdapter()?.stopOrbit2D?.(),
-  toggleOrbit: () => {
-    const adapter = getAdapter();
-    if (adapter?.isOrbiting2D?.()) adapter.stopOrbit2D?.();
-    else adapter?.startOrbit2D?.();
-  },
-  isOrbiting: () => getAdapter()?.isOrbiting2D?.() ?? false,
 };
 
+const isIn3d = () => getModeController()?.getMode() === "3d";
+
 export const mapping3D: Mapping3DFacade = {
-  activate: () => getAdapter()?.setMode("3d"),
-  getCameraPosition: () => getAdapter()?.getCameraPosition3D() ?? null,
-  zoomIn: () => getAdapter()?.zoomIn3D?.(),
-  zoomOut: () => getAdapter()?.zoomOut3D?.(),
-  flyTo: (lon, lat, height) => getAdapter()?.flyTo3D?.(lon, lat, height),
+  activate: () => getModeController()?.setMode("3d"),
+  getCameraPosition: () =>
+    isIn3d() ? getAdapter()?.getCameraPosition3D?.() ?? null : null,
+  zoomIn: () => {
+    if (isIn3d()) getAdapter()?.zoomIn3D?.();
+  },
+  zoomOut: () => {
+    if (isIn3d()) getAdapter()?.zoomOut3D?.();
+  },
+  flyTo: (lon, lat, height) => {
+    if (isIn3d()) getAdapter()?.flyTo3D?.(lon, lat, height);
+  },
+  startOrbit: () => {
+    if (isIn3d()) getAdapter()?.startOrbit3D?.();
+  },
+  stopOrbit: () => getAdapter()?.stopOrbit3D?.(),
+  toggleOrbit: () => {
+    const adapter = getAdapter();
+    if (adapter?.isOrbiting3D?.()) adapter.stopOrbit3D?.();
+    else if (isIn3d()) adapter?.startOrbit3D?.();
+  },
+  isOrbiting: () => getAdapter()?.isOrbiting3D?.() ?? false,
 };

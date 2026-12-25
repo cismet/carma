@@ -52,59 +52,6 @@ describe("Geoportal shaded terrain background composition", () => {
     ).toBe(false);
   });
 
-  it("substitutes the vector base only when the override asks for it", () => {
-    const named = {
-      amtlich: {
-        type: "tiles" as const,
-        url: "https://example.test/city-map/{z}/{x}/{y}.png",
-      },
-      rvrGrundriss: {
-        type: "wmts" as const,
-        url: "https://example.test/opaque-ground-plan",
-        layers: "ground-plan",
-      },
-      rvrSchriftNT: {
-        type: "wmts-nt" as const,
-        url: "https://example.test/labels",
-        layers: "labels",
-        transparent: true,
-      },
-      basemap_relief: {
-        type: "vector" as const,
-        style: "https://example.test/vector-basemap.json",
-      },
-    };
-    const overridden = geoportalBackgroundToLibreLayers(background, named, {
-      shadowTerrainActive: true,
-      mapStyle3dActive: true,
-      vectorBaseOverride: true,
-    });
-    expect(overridden).toEqual([
-      expect.objectContaining({
-        type: "vector",
-        name: "bg-basemap_relief",
-        userStyleTransformKey: "terrain-albedo-v1",
-      }),
-    ]);
-    // Without the override the authored raster bases stay.
-    const authored = geoportalBackgroundToLibreLayers(background, named, {
-      shadowTerrainActive: true,
-    });
-    expect(authored).toHaveLength(3);
-    expect(
-      authored.some(
-        (layer) => "name" in layer && layer.name === "bg-basemap_relief"
-      )
-    ).toBe(false);
-
-    const inactive = geoportalBackgroundToLibreLayers(background, named, {
-      shadowTerrainActive: true,
-      mapStyle3dActive: false,
-      vectorBaseOverride: true,
-    });
-    expect(inactive).toEqual(authored);
-  });
-
   it.each(["trueOrtho2024Alternative", "trueOrtho2021"])(
     "keeps %s on terrain when switching Karte → Luftbild → Karte",
     (imageryName) => {
@@ -113,34 +60,29 @@ describe("Geoportal shaded terrain background composition", () => {
           type: "tiles",
           url: "https://example.test/ortho/{z}/{x}/{y}.jpg",
         },
-        basemap_relief: {
-          type: "vector",
-          style: "https://example.test/vector-basemap.json",
+        amtlich: {
+          type: "tiles",
+          url: "https://example.test/city-map/{z}/{x}/{y}.png",
         },
       };
-      const options = {
-        shadowTerrainActive: true,
-        mapStyle3dActive: true,
-        vectorBaseOverride: true,
-      };
+      const options = { shadowTerrainActive: true };
+      const karte = { ...background, layers: "amtlich@100" };
       const aerial = {
         ...background,
         id: MapStyleKeys.AERIAL,
         layers: `${imageryName}@75`,
       };
-      const before = geoportalBackgroundToLibreLayers(
-        background,
-        named,
-        options
-      );
+      const before = geoportalBackgroundToLibreLayers(karte, named, options);
       const imagery = geoportalBackgroundToLibreLayers(aerial, named, options);
-      const after = geoportalBackgroundToLibreLayers(
-        background,
-        named,
-        options
-      );
+      const after = geoportalBackgroundToLibreLayers(karte, named, options);
 
-      expect(before[0]).toMatchObject({ type: "vector" });
+      expect(before).toEqual([
+        expect.objectContaining({
+          type: "tiles",
+          name: "amtlich",
+          carmaLayerId: "karte",
+        }),
+      ]);
       expect(imagery).toHaveLength(1);
       expect(imagery[0]).toMatchObject({
         type: "tiles",

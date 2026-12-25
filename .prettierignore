@@ -44,7 +44,7 @@ tsconfig.*.json
 
 vite.config.cjs
 vite.config.mts
-vite.config.ts
+vite.config.mts
 
 
 # data, submodules, workers

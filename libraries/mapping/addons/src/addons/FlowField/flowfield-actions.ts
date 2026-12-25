@@ -5,6 +5,10 @@ import {
   useIsCagedAvailable,
   FLOW_FIELD_OPTION_DEFAULTS,
   type FlowFieldParams,
+  type FlowLayerRenderer,
+  type FlowVolumeInfo,
+  type FlowVolumeOptions,
+  type FlowVolumeState,
   type UvCorrection,
 } from "../../lib/caged-addons";
 import {
@@ -93,6 +97,28 @@ export type FlowFieldDefinition = {
    */
   occlusion?: boolean;
   /**
+   * Height of the particles above the terrain, in metres. Left out, 0: on the
+   * ground. The particles sit on the terrain the map draws, so a value of 1.8
+   * is 1.80 m above the visible ground.
+   */
+  altitudeM?: number;
+  /**
+   * Only with `renderer: "webgl"`: the field drawn this many times, one above
+   * the other, the lowest at `altitudeM` and each next one `levelSpacingM`
+   * metres higher. Left out, 1 and 1 m. With `altitudeM: 1` and `levels: 5`
+   * the particles are at 1, 2, 3, 4 and 5 m. All copies show the one field
+   * the scenario has; they are not data of their own per height.
+   */
+  levels?: number;
+  levelSpacingM?: number;
+  /**
+   * How the particles are drawn. Left out, `"canvas"`: cage's 2D canvas, on
+   * top of the map or at a style's slot. `"webgl"` draws them in the map's 3D
+   * frame, where buildings, trees and terrain in front of a particle hide it
+   * and `altitudeM` is a real height; a style's slot does not place them then.
+   */
+  renderer?: FlowLayerRenderer;
+  /**
    * Ceiling on how often the map is redrawn for the particles. They are drawn
    * as a layer of the map, so every particle frame redraws the whole map; on a
    * machine that cannot keep up this trades smoothness for load. The motion
@@ -117,6 +143,14 @@ export type FlowFieldDefinition = {
    * Ignored by a cage without preload.
    */
   preload?: FlowFieldPreload;
+  /**
+   * The wind as a volume: a file with u, v and the vertical part on several
+   * levels above the ground. The particles then move through all of them, up
+   * and down as well, in the map's 3D frame. `service`, `scenario` and
+   * `layerPostfix` stay what names the animation, and what is drawn where the
+   * volume cannot be: by a cage without the option and without WebGL2.
+   */
+  volume?: FlowVolumeOptions;
   /**
    * The animation belongs to a layer of the stack, typically a style that
    * declares it in its `metadata.carmaConf.tools`: the host shows its controls
@@ -146,12 +180,18 @@ export type FlowFieldState = {
   viewportBuffer: number;
   debounceMs: number;
   occlusion: boolean;
+  altitudeM: number;
+  levels: number;
+  levelSpacingM: number;
+  renderer: FlowLayerRenderer;
   maxFps?: number;
   params: FlowFieldParams;
   backdrop: FlowFieldBackdrop | null;
   fallback: FlowFieldBackdrop | null;
   /** see `preload` on the definition */
   preload: FlowFieldPreload | null;
+  /** see `volume` on the definition */
+  volume: FlowVolumeOptions | null;
   /** see `permanent` on the definition */
   permanent: boolean;
   anchorLayerId?: string;
@@ -167,6 +207,23 @@ export type FlowFieldState = {
   isActive: boolean;
   /** a velocity field is being fetched */
   isLoading: boolean;
+  /**
+   * Only with a `volume`: the particle count the caged layer draws the
+   * current view with, and the height the volume has. Written by the addon,
+   * read by the tuning panel; null until the layer has tuned itself once.
+   */
+  volumeState: FlowVolumeState | null;
+  /**
+   * Only with a `volume`: what the volume is, set when a click on its box
+   * started the run, for the host's info box. The host clears it when its
+   * box closes or shows something else; the addon when the layer goes.
+   */
+  pickedVolume: FlowVolumeInfo | null;
+  /**
+   * Counts the host's requests to zoom to the volume (its info box's zoom
+   * link); the addon zooms whenever it goes up.
+   */
+  volumeZoomRequest: number;
   /**
    * Whether the caged implementation is in this build. Unlike the crossfade
    * there is no fallback, so a false here means the row has nothing to show.
@@ -190,7 +247,11 @@ export type FlowFieldTuning = Pick<
   | "viewportBuffer"
   | "debounceMs"
   | "occlusion"
+  | "altitudeM"
+  | "levels"
+  | "levelSpacingM"
   | "params"
+  | "volume"
 >;
 
 export const FLOW_FIELD_STATE_DEFAULT: FlowFieldState = {
@@ -205,14 +266,22 @@ export const FLOW_FIELD_STATE_DEFAULT: FlowFieldState = {
   viewportBuffer: FLOW_FIELD_OPTION_DEFAULTS.viewportBuffer,
   debounceMs: FLOW_FIELD_OPTION_DEFAULTS.debounceMs,
   occlusion: FLOW_FIELD_OPTION_DEFAULTS.occlusion,
+  altitudeM: FLOW_FIELD_OPTION_DEFAULTS.altitudeM,
+  levels: FLOW_FIELD_OPTION_DEFAULTS.levels,
+  levelSpacingM: FLOW_FIELD_OPTION_DEFAULTS.levelSpacingM,
+  renderer: FLOW_FIELD_OPTION_DEFAULTS.renderer,
   params: {},
   backdrop: null,
   fallback: null,
   preload: null,
+  volume: null,
   permanent: false,
   isHidden: false,
   isActive: false,
   isLoading: false,
+  volumeState: null,
+  pickedVolume: null,
+  volumeZoomRequest: 0,
   isCaged: false,
 };
 
@@ -339,6 +408,42 @@ export const useFlowFieldActions = () => {
     [setState]
   );
 
+  const setVolumeState = useCallback(
+    (next: FlowVolumeState | null) =>
+      setState((previous) => {
+        const was = previous.volumeState;
+        const same =
+          was === next ||
+          (was !== null &&
+            next !== null &&
+            was.topM === next.topM &&
+            was.particles === next.particles &&
+            was.wantedParticles === next.wantedParticles &&
+            was.maxParticles === next.maxParticles);
+        return same ? previous : { ...previous, volumeState: next };
+      }),
+    [setState]
+  );
+
+  const setPickedVolume = useCallback(
+    (next: FlowVolumeInfo | null) =>
+      setState((previous) =>
+        previous.pickedVolume === next
+          ? previous
+          : { ...previous, pickedVolume: next }
+      ),
+    [setState]
+  );
+
+  const requestVolumeZoom = useCallback(
+    () =>
+      setState((previous) => ({
+        ...previous,
+        volumeZoomRequest: previous.volumeZoomRequest + 1,
+      })),
+    [setState]
+  );
+
   return {
     ...state,
     setOn,
@@ -348,6 +453,9 @@ export const useFlowFieldActions = () => {
     setActive,
     setHidden,
     setLoading,
+    setVolumeState,
+    setPickedVolume,
+    requestVolumeZoom,
   };
 };
 
@@ -377,11 +485,17 @@ export const useFlowFieldLauncher = () => {
             def.viewportBuffer ?? FLOW_FIELD_STATE_DEFAULT.viewportBuffer,
           debounceMs: def.debounceMs ?? FLOW_FIELD_STATE_DEFAULT.debounceMs,
           occlusion: def.occlusion ?? FLOW_FIELD_STATE_DEFAULT.occlusion,
+          altitudeM: def.altitudeM ?? FLOW_FIELD_STATE_DEFAULT.altitudeM,
+          levels: def.levels ?? FLOW_FIELD_STATE_DEFAULT.levels,
+          levelSpacingM:
+            def.levelSpacingM ?? FLOW_FIELD_STATE_DEFAULT.levelSpacingM,
+          renderer: def.renderer ?? FLOW_FIELD_STATE_DEFAULT.renderer,
           maxFps: def.maxFps,
           params: def.params ?? {},
           backdrop: def.backdrop ?? null,
           fallback: def.fallback ?? null,
           preload: def.preload ?? null,
+          volume: def.volume ?? null,
           permanent: def.permanent ?? false,
           anchorLayerId: def.anchorLayerId,
           isCaged,
@@ -402,11 +516,17 @@ export const useFlowFieldLauncher = () => {
           def.viewportBuffer ?? FLOW_FIELD_STATE_DEFAULT.viewportBuffer,
         debounceMs: def.debounceMs ?? FLOW_FIELD_STATE_DEFAULT.debounceMs,
         occlusion: def.occlusion ?? FLOW_FIELD_STATE_DEFAULT.occlusion,
+        altitudeM: def.altitudeM ?? FLOW_FIELD_STATE_DEFAULT.altitudeM,
+        levels: def.levels ?? FLOW_FIELD_STATE_DEFAULT.levels,
+        levelSpacingM:
+          def.levelSpacingM ?? FLOW_FIELD_STATE_DEFAULT.levelSpacingM,
+        renderer: def.renderer ?? FLOW_FIELD_STATE_DEFAULT.renderer,
         maxFps: def.maxFps,
         params: def.params ?? {},
         backdrop: def.backdrop ?? null,
         fallback: def.fallback ?? null,
         preload: def.preload ?? null,
+        volume: def.volume ?? null,
         permanent: def.permanent ?? false,
         anchorLayerId: def.anchorLayerId,
         // the host's eye, which a new scenario from the same layer keeps
@@ -441,7 +561,8 @@ export const useFlowFieldLauncher = () => {
    * the map offers to remove it rather than to add it again.
    */
   const isFieldRunning = useCallback(
-    (def: FlowFieldDefinition): boolean => state.isOn && sameDefinition(state, def),
+    (def: FlowFieldDefinition): boolean =>
+      state.isOn && sameDefinition(state, def),
     [state]
   );
 

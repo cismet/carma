@@ -7,6 +7,7 @@ import { createThreeTilesLifecycle } from "./three-tiles-runtime-lifecycle";
 import { createThreeTilesLoading } from "./three-tiles-runtime-loading";
 import { createThreeTilesPicking } from "./three-tiles-runtime-picking";
 import { createThreeTilesProjection } from "./three-tiles-runtime-projection";
+import { createThreeTilesCutout } from "./three-tiles-runtime-cutout";
 import {
   collectTilesetFloorRoots,
   createThreeTilesRuntimeCoverageDiagnostics,
@@ -14,6 +15,7 @@ import {
 } from "./three-tiles-runtime-coverage";
 import { createThreeTilesShadows } from "./three-tiles-runtime-shadows";
 import { createThreeTilesSpatial } from "./three-tiles-runtime-spatial";
+import { createThreeTilesSurfaceReady } from "./three-tiles-runtime-surface-ready";
 import { createThreeTilesRuntimeState } from "./three-tiles-runtime-state";
 import { createThreeTilesSurfaces } from "./three-tiles-runtime-surfaces";
 import { LOADED_LOADING_STATE } from "./three-tiles-runtime-vendor";
@@ -43,6 +45,15 @@ export function buildThreeTilesRuntime(
     originLngLat,
     options
   );
+  const cutout = createThreeTilesCutout({
+    uniforms: state.cutoutUniforms,
+    getEcefFrame: () => state.tiles?.group ?? null,
+    requestRepaint: () => state.map?.triggerRepaint(),
+  });
+  cutout.setCutout(options.cutout);
+  state.cutoutTiles.isBoxCutAway = cutout.isBoxCutAway;
+  state.cutoutTiles.getRevision = cutout.getRevision;
+  state.cutoutTiles.isActive = cutout.isActive;
   const coverageDiagnostics = createThreeTilesRuntimeCoverageDiagnostics();
   let coverageSampledAt = Number.NEGATIVE_INFINITY;
   let floorCacheFrame = Number.NaN;
@@ -209,8 +220,13 @@ export function buildThreeTilesRuntime(
     getTileLoadReason: (...args) => shadows.getTileLoadReason(...args),
     getTileDiagnosticSteps: (...args) => debug.getTileDiagnosticSteps(...args),
   });
+  const isSurfaceReadyAlong = createThreeTilesSurfaceReady(state, {
+    getTileObserverDemand: (...args) => spatial.getTileObserverDemand(...args),
+  });
   const projection = createThreeTilesProjection(state);
-  const picking = createThreeTilesPicking(state);
+  const picking = createThreeTilesPicking(state, {
+    isCutAway: cutout.isCutAway,
+  });
   const surfaces = createThreeTilesSurfaces(state);
   const shadows = createThreeTilesShadows(state, {
     isTileInMainView: (...args) => spatial.isTileInMainView(...args),
@@ -295,6 +311,7 @@ export function buildThreeTilesRuntime(
     handleWireBytes: (...args) => loading.handleWireBytes(...args),
     syncTileDebugOverlay: (...args) => debug.syncTileDebugOverlay(...args),
     applyCacheBudget: (...args) => loading.applyCacheBudget(...args),
+    joinWindowPool: (...args) => loading.joinWindowPool(...args),
     initialEffectiveErrorTarget: (...args) =>
       loading.initialEffectiveErrorTarget(...args),
     applyEffectiveErrorTarget: (...args) =>
@@ -304,7 +321,10 @@ export function buildThreeTilesRuntime(
     handleContextRestored: (...args) => loading.handleContextRestored(...args),
     handleVisibilityChange: (...args) =>
       loading.handleVisibilityChange(...args),
-    syncProjector: (...args) => projection.syncProjector(...args),
+    syncProjector: (...args) => {
+      projection.syncProjector(...args);
+      cutout.sync();
+    },
     prepareViewFrustums: (...args) => spatial.prepareViewFrustums(...args),
     getTileScreenError: (...args) => spatial.getTileScreenError(...args),
     getTileRingIndex: (...args) => spatial.getTileRingIndex(...args),
@@ -339,6 +359,7 @@ export function buildThreeTilesRuntime(
       // The tiles group holds the tileset in ECEF; the reorientation plugin,
       // the ground reference and the local-frame mount sit above it.
       getEcefFrame: () => state.tiles?.group ?? null,
+      getOpacity: () => state.opacity,
       providesTerrain: state.options.providesTerrain === true,
       receivesMapStyleTexture:
         state.options.providesTerrain === true &&
@@ -374,6 +395,7 @@ export function buildThreeTilesRuntime(
       isShadowRegionReady: shadows.isShadowRegionReady,
       getShadowRegionRevision: shadows.getShadowRegionRevision,
       getShadowRegionDiagnostics: shadows.getShadowRegionDiagnostics,
+      isSurfaceReadyAlong,
       isMainViewReady: spatial.isMainViewReady,
       isBaseViewReady: () => state.meshBaseCoverageReady,
       getViewElevationRange: spatial.getViewElevationRange,
@@ -397,6 +419,7 @@ export function buildThreeTilesRuntime(
     appearance: {
       setVisible: lifecycle.setVisible,
       setProjector: projection.setProjector,
+      setCutout: cutout.setCutout,
       setWhiteShading: appearance.setWhiteShading,
       setClayMaterial: appearance.setClayMaterial,
       setClayColor: appearance.setClayColor,
@@ -404,6 +427,7 @@ export function buildThreeTilesRuntime(
       setWireframe: appearance.setWireframe,
       setOutlineVisible: appearance.setOutlineVisible,
       setOutlineStyle: appearance.setOutlineStyle,
+      setDepthTolerance: appearance.setDepthTolerance,
     },
     loading: {
       setErrorTarget: loading.setErrorTarget,
@@ -444,6 +468,7 @@ export function buildThreeTilesRuntime(
       originMerc: state.originMerc,
       mScale: state.mScale,
       setHeightOffset: lifecycle.setHeightOffset,
+      getHeightOffset: () => state.offsetGroup.position.y,
     },
     picking: {
       raycast: picking.raycast,

@@ -4,21 +4,17 @@
   "sourceRoot": "e2e/topicmaps/hitzeinderstadt/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["hitzeinderstadt"],
-"targets": {
+  "implicitDependencies": [
+    "hitzeinderstadt"
+  ],
+  "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/hitzeinderstadt/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "hitzeinderstadt:serve:production"
+          "dev-server-target": "hitzeinderstadt:serve:production"
         }
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

@@ -224,7 +224,7 @@ export const createSharedThreeSceneCameraPreview = (
                   ?.putImageData(
                     new ImageData(
                       new Uint8ClampedArray(
-                        pixels!.buffer,
+                        pixels!.buffer as ArrayBuffer,
                         pixels!.byteOffset,
                         pixels!.byteLength
                       ),

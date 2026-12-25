@@ -1,6 +1,5 @@
 const VERDISONLINEVERSION = "%VERDIS_ONLINE_VERSION%";
 const VERDISONLINEHASH = "#%VERDIS_ONLINE_HASH%";
-/* eslint-disable no-useless-concat */
 export const getVersion = () => {
   if (VERDISONLINEVERSION === "%VERDIS_ONLINE" + "_" + "VERSION%") {
     return "dev-hot-reload";

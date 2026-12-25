@@ -21,7 +21,12 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_INTENSITY,
+  DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+  DEFAULT_SHADOW_SUNLIGHT_TINT,
   DEFAULT_SHADOW_SURFACE_COLOR,
+  MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+  MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   resolveShadowQuality,
   resolveShadowTerrainQuality,
 } from "../core/shadow-types";
@@ -220,7 +225,9 @@ export const ShadowSimulationRuntime = ({
 
   useEffect(() => {
     if (!state.enabled) return;
-    shadowScene.current?.updateShadowIntensity(state.shadowIntensity ?? 1);
+    shadowScene.current?.updateShadowIntensity(
+      state.shadowIntensity ?? DEFAULT_SHADOW_INTENSITY
+    );
   }, [state.enabled, state.shadowIntensity, sceneRevision]);
 
   useEffect(() => {
@@ -245,8 +252,8 @@ export const ShadowSimulationRuntime = ({
   useEffect(() => {
     if (!state.enabled) return;
     shadowScene.current?.updateMapStyleElevationVisibility(
-      state.showMapStyleElevationLines ?? false,
-      state.showMapStyleElevationLabels ?? false
+      state.showMapStyleElevationLines ?? true,
+      state.showMapStyleElevationLabels ?? true
     );
   }, [
     state.enabled,
@@ -322,6 +329,13 @@ export const ShadowSimulationRuntime = ({
 
   useEffect(() => {
     if (!state.enabled) return;
+    shadowScene.current?.updateSunlightTint(
+      state.sunlightTint ?? DEFAULT_SHADOW_SUNLIGHT_TINT
+    );
+  }, [state.enabled, state.sunlightTint, sceneRevision]);
+
+  useEffect(() => {
+    if (!state.enabled) return;
     shadowScene.current?.updateTerrainColor(
       state.terrainColor ?? DEFAULT_SHADOW_SURFACE_COLOR
     );
@@ -344,6 +358,11 @@ export const ShadowSimulationRuntime = ({
         0,
         1
       ),
+      textureBrightness: clamp(
+        state.meshTextureBrightness ?? DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+        MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+        MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS
+      ),
     });
   }, [
     state.buildingColor,
@@ -351,6 +370,7 @@ export const ShadowSimulationRuntime = ({
     state.buildingsFullOpacity,
     state.enabled,
     state.meshTextureSaturation,
+    state.meshTextureBrightness,
     state.meshTextureColorCorrection,
     sceneRevision,
   ]);

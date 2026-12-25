@@ -1,5 +1,7 @@
 // Browser project shared by all E2E configs
 export { chromeProject } from "./lib/chrome-project";
+// Dev server by default, the built app when E2E_DIST_DIR is set
+export { appWebServer } from "./lib/app-web-server";
 
 // Main smoke test functions
 export {

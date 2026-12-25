@@ -38,7 +38,12 @@ const clearSharedDepthBuffer = (
  * framebuffer texture, but MapLibre's flat fill, DEM surface and skirts must
  * not survive as a second visible ground surface.
  */
-export type ClearColorValue = readonly [r: number, g: number, b: number, a: number];
+export type ClearColorValue = readonly [
+  r: number,
+  g: number,
+  b: number,
+  a: number
+];
 
 export const clearMapStyleGroundBeforeThreeTerrain = (
   gl: GroundClearContext,
@@ -48,17 +53,27 @@ export const clearMapStyleGroundBeforeThreeTerrain = (
    * The clear colour to put back, when the caller knows it; reading it with
    * `getParameter` waits for the GPU to finish the frame so far.
    */
-  knownClearColor?: ClearColorValue
+  knownClearColor?: ClearColorValue,
+  /**
+   * Framebuffer row (from the bottom) where MapLibre's sky begins, see
+   * `mapLibreSkyHorizonRow`. The colour above it is the sky, not ground, and
+   * stays. Undefined clears the colour of the whole canvas.
+   */
+  skyHorizonRow?: number
 ): void => {
   const savedClearColor =
-    knownClearColor ??
-    (gl.getParameter(gl.COLOR_CLEAR_VALUE) as Float32Array);
+    knownClearColor ?? (gl.getParameter(gl.COLOR_CLEAR_VALUE) as Float32Array);
   gl.depthMask(true);
   gl.depthRange(0, 1);
   gl.clearDepth(1);
   if (clearColor) {
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (skyHorizonRow === undefined) {
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    } else {
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      clearColorBelowRow(gl as SkyKeepingClearContext, skyHorizonRow);
+    }
     gl.clearColor(
       savedClearColor[0],
       savedClearColor[1],
@@ -67,6 +82,66 @@ export const clearMapStyleGroundBeforeThreeTerrain = (
     );
   } else gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.depthRange(mapLibreDepthRange[0], mapLibreDepthRange[1]);
+};
+
+type SkyKeepingClearContext = GroundClearContext &
+  Pick<
+    WebGLRenderingContext,
+    | "SCISSOR_TEST"
+    | "enable"
+    | "disable"
+    | "scissor"
+    | "drawingBufferWidth"
+    | "drawingBufferHeight"
+  >;
+
+/**
+ * Clears the colour of the rows below `row` only. Leaves the scissor test off
+ * and the box on the whole canvas, as three's `resetState` does, which ran
+ * just before.
+ */
+const clearColorBelowRow = (gl: SkyKeepingClearContext, row: number): void => {
+  const width = gl.drawingBufferWidth;
+  const height = gl.drawingBufferHeight;
+  const rows = Math.min(height, Math.max(0, Math.floor(row)));
+  if (rows === 0) return;
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, width, rows);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, width, height);
+};
+
+/** MapLibre's `maxMercatorHorizonAngle` (src/geo/projection/mercator_utils.ts) */
+const MAX_MERCATOR_HORIZON_ANGLE_DEG = 89.25;
+
+export type SkyHorizonTransform = {
+  pitch: number;
+  roll: number;
+  /** CSS pixels */
+  height: number;
+  cameraToCenterDistance: number;
+};
+
+/**
+ * The framebuffer row (from the bottom) above which MapLibre draws its sky,
+ * the same line `skyUniformValues` hands the sky shader (MapLibre 5.18,
+ * `getMercatorHorizon`). Undefined while the view is rolled: the horizon
+ * then runs at a slant and no row separates sky from ground.
+ */
+export const mapLibreSkyHorizonRow = (
+  transform: SkyHorizonTransform,
+  pixelRatio: number
+): number | undefined => {
+  if (transform.roll !== 0) return undefined;
+  const toRad = Math.PI / 180;
+  const horizon =
+    transform.cameraToCenterDistance *
+    Math.min(
+      Math.tan((90 - transform.pitch) * toRad) * 0.85,
+      Math.tan((MAX_MERCATOR_HORIZON_ANGLE_DEG - transform.pitch) * toRad)
+    );
+  return (transform.height / 2 + horizon) * pixelRatio;
 };
 
 /** Let the explicitly retained place-label layers render above Three. */

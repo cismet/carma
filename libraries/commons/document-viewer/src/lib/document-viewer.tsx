@@ -45,7 +45,6 @@ export type Doc = {
     | string;
 };
 
-/* eslint-disable-next-line */
 export interface DocumentViewerProps {
   title?: string;
   docs: Doc[];

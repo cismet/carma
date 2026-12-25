@@ -20,7 +20,10 @@ import {
   DEFAULT_SHADOW_BUILDING_COLOR,
   DEFAULT_SHADOW_BUILDING_COLOR_MIX,
   DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
+  DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   DEFAULT_SHADOW_SURFACE_COLOR,
+  MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+  MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS,
   type MeshErrorTargetPixels,
 } from "../core/shadow-types";
 import { MESH_ERROR_TARGETS } from "./shadow-control-utils";
@@ -52,6 +55,11 @@ export const ShadowSimulationSurfaceSettings = ({
       state.meshTextureSaturation ?? DEFAULT_SHADOW_BUILDING_TEXTURE_SATURATION,
       0,
       1
+    ),
+    meshTextureBrightness: clamp(
+      state.meshTextureBrightness ?? DEFAULT_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+      MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS,
+      MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS
     ),
     buildingColor: state.buildingColor ?? DEFAULT_SHADOW_BUILDING_COLOR,
   };
@@ -250,6 +258,36 @@ export const ShadowSimulationSurfaceSettings = ({
                   onChange({ buildingColor: color.toHexString() })
                 }
               />
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Typography.Text type="secondary">Helligkeit</Typography.Text>
+              <Slider
+                min={MIN_SHADOW_MESH_TEXTURE_BRIGHTNESS}
+                max={MAX_SHADOW_MESH_TEXTURE_BRIGHTNESS}
+                step={0.05}
+                value={settings.meshTextureBrightness}
+                onChange={(value) => onChange({ meshTextureBrightness: value })}
+                tooltip={{ formatter: null }}
+                className="!m-0 w-24"
+                {...{ ariaLabelForHandle: "Helligkeit der Meshtextur" }}
+              />
+              <Typography.Text
+                type="secondary"
+                className="w-10 text-right tabular-nums"
+              >
+                {Math.round(settings.meshTextureBrightness * 100)}%
+              </Typography.Text>
+              <Tooltip
+                trigger={["hover", "focus", "click"]}
+                title="Hebt die Fototextur des Meshs an. Das Foto trägt die Schatten des Befliegungstags und wird in der Simulation ein zweites Mal beleuchtet; dadurch wirkt es dunkler als die einfarbigen Gebäude."
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label="Info zur Mesh-Helligkeit"
+                  icon={<FontAwesomeIcon icon={faCircleInfo} />}
+                />
+              </Tooltip>
             </div>
           </>
         )}

@@ -5,14 +5,13 @@
   "projectType": "library",
   "tags": [],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{workspaceRoot}/dist/.vite/show-remote"],
+      "outputs": [
+        "{workspaceRoot}/dist/.vite/show-remote",
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
       "options": {
-        "config": "libraries/mapping/show-remote/vite.config.ts",
         "passWithNoTests": false
       }
     }

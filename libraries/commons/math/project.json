@@ -3,24 +3,27 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/commons/math/src",
   "projectType": "library",
-  "tags": ["type:util", "scope:commons"],
+  "tags": [
+    "type:util",
+    "scope:commons"
+  ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/math"
+      ],
       "options": {
-        "outputPath": "dist/libraries/commons/math"
+        "outDir": "../../../dist/libraries/commons/math"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{workspaceRoot}/dist/.vite/math"],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production", { "externalDependencies": ["vitest"] }],
       "options": {
-        "config": "libraries/commons/math/vite.config.ts",
-        "passWithNoTests": false
+        "command": "vitest run --root libraries/commons/math"
       }
     }
   }

@@ -2,7 +2,15 @@
 
 import { cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { TextureColorCorrection } from "@carma-commons/resources";
 
 import {
@@ -13,6 +21,7 @@ import {
 } from "./Tiles3dLayerManager";
 import type { Tiles3dConfig } from "./Tiles3dLayerManager";
 import { getTiles3dPickTargets } from "../lib/runtime/integrations/tiles3d-pick-registry";
+import { threeTilesRuntimeModule } from "../lib/runtime/integrations/tiles-runtime-loaders";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -35,9 +44,6 @@ const readShippedStyle = (relativePath: string) =>
 const geoportalMeshStyle = readShippedStyle(
   "apps/geoportal/public/data/mesh2024-cesium-parity.style.json"
 );
-const storyMeshStyle = readShippedStyle(
-  "playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json"
-);
 
 vi.hoisted(() => {
   Object.defineProperty(URL, "createObjectURL", {
@@ -54,6 +60,7 @@ const mocks = vi.hoisted(() => ({
     getTerrain: () => null,
     getSource: () => ({}),
     setTerrain: vi.fn(),
+    isMoving: () => false,
     on: vi.fn(),
     off: vi.fn(),
   },
@@ -93,16 +100,19 @@ vi.mock("../utils/threeDPresence", () => ({
 }));
 
 const buildFakeRuntime = (id: string) => ({
-  scene: { id },
+  scene: { id, isMainViewReady: vi.fn(() => false) },
   appearance: {
     setOpacity: vi.fn(),
     setOutlineVisible: vi.fn(),
     setOutlineStyle: vi.fn(),
+    setCutout: vi.fn(),
+    setDepthTolerance: vi.fn(),
   },
   loading: {
     setErrorTarget: vi.fn(),
     setTilesetMinResolution: vi.fn(),
     setCacheBudget: vi.fn(),
+    getRequestDemand: vi.fn(() => 1),
   },
   picking: {
     raycast: vi.fn(() => null),
@@ -261,6 +271,11 @@ describe("resolveTiles3dConfig", () => {
 });
 
 describe("Tiles3dLayerManager", () => {
+  // The manager waits for the lazily loaded runtime module. Load the mocked
+  // module once up front so every render finds it resident and mounts at once.
+  beforeAll(async () => {
+    await threeTilesRuntimeModule.load();
+  });
   beforeEach(() => {
     mocks.buildRuntime.mockReset();
     mocks.addRuntime.mockReset();
@@ -272,8 +287,7 @@ describe("Tiles3dLayerManager", () => {
     cleanup();
   });
 
-  it("preserves the ad-hoc mesh metadata in both hosts and forwards its loading hints", () => {
-    expect(storyMeshStyle).toEqual(geoportalMeshStyle);
+  it("preserves the ad-hoc mesh metadata and forwards its loading hints", () => {
     const metadata = geoportalMeshStyle.metadata.carmaConf["3d"];
     expect(metadata.entry.levels.length).toBeGreaterThan(0);
     // The reference file declares the tuned base target and leaves the rest
@@ -461,6 +475,37 @@ describe("Tiles3dLayerManager", () => {
     });
     unmount();
     expect(mocks.map.setTerrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the host once the buildings are shown, and again when they go", () => {
+    vi.useFakeTimers();
+    mocks.buildRuntime.mockImplementation((id: string) => {
+      const runtime = buildFakeRuntime(id);
+      runtime.scene.isMainViewReady.mockReturnValue(true);
+      runtime.loading.getRequestDemand.mockReturnValue(0);
+      return runtime;
+    });
+    const onBuildingsShownChange = vi.fn();
+    const { unmount } = render(
+      createElement(Tiles3dLayerManager, {
+        config: baseConfig,
+        onBuildingsShownChange,
+      })
+    );
+    expect(onBuildingsShownChange).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(300);
+    expect(onBuildingsShownChange).toHaveBeenCalledWith(
+      baseConfig.tilesetUrl,
+      true
+    );
+
+    unmount();
+    expect(onBuildingsShownChange).toHaveBeenLastCalledWith(
+      baseConfig.tilesetUrl,
+      false
+    );
+    vi.useRealTimers();
   });
 
   it("offers the tileset to the click handler for as long as it is mounted", () => {

@@ -38,7 +38,8 @@ export type MemoryErrorTargetInput = Readonly<{
 
 /**
  * Memory-adaptive error target (TILES_COVERAGE.md, memory guarantee): at the
- * admission ceiling with an unconverged view the target rises by
+ * admission ceiling with an unconverged view, or with a converged view held
+ * clearly above a ceiling that shrank, the target rises by
  * memoryTargetStep after memoryTargetRaiseAfterMs, up to the current root
  * error (or the base if unspecified); below memoryTargetRelaxBelow it steps towards
  * the requested target after memoryTargetRelaxAfterMs.
@@ -86,10 +87,15 @@ export const nextMemoryErrorTarget = (
   const maximum = Number.isFinite(input.maximum)
     ? Math.max(input.base, input.maximum!)
     : input.base;
+  // A converged cut above its ceiling holds memory that now belongs to
+  // another tileset of the window; it gives it back by coarsening.
+  const overCeiling =
+    (input.residentBytes ?? input.cachedBytes) >
+    input.ceilingBytes * TILES_LOAD_POLICY.memoryTargetOverCeiling;
   const raiseEligible =
     input.cacheFull &&
     residentPressure &&
-    !input.viewConverged &&
+    (!input.viewConverged || overCeiling) &&
     input.current < maximum;
   if (raiseEligible && since > TILES_LOAD_POLICY.memoryTargetRaiseAfterMs)
     return {

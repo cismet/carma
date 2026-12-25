@@ -5,6 +5,7 @@ import type { Map as MaplibreMap } from "maplibre-gl";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 
+import { TILES_CACHE_CEILING_BYTES } from "../../core/tile-cache-policy";
 import { TILES_LOAD_POLICY } from "../../core/tile-load-config";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
 import { buildThreeTilesRuntime } from "./three-tiles-runtime";
@@ -197,8 +198,14 @@ describe("resources runtime integration", () => {
     restoreContext();
     expect(cache.isFull()).toBe(false);
     expect(renderer!.parseQueue.maxJobs).toBeGreaterThan(0);
+    // A style cannot take more than the window budget.
     layer.loading.setCacheBudget(24 * 1024 ** 3);
-    expect(renderer!.lruCache.minBytesSize).toBe(18 * 1024 ** 3);
+    expect(renderer!.lruCache.minBytesSize).toBe(
+      Math.floor(
+        TILES_CACHE_CEILING_BYTES.windowBudget *
+          TILES_LOAD_POLICY.cacheRetentionFraction
+      )
+    );
     const memoryDescriptor = Object.getOwnPropertyDescriptor(
       performance,
       "memory"
@@ -227,7 +234,7 @@ describe("resources runtime integration", () => {
     }
     cache.cachedBytes = 512 * MIB;
 
-    // Explicit budgets may exceed the device default; the floor still applies.
+    // Explicit budgets only lower the limit; the floor still applies.
     layer.loading.setCacheBudget(1024);
     expect(cache.isFull()).toBe(true);
     cache.cachedBytes = 100 * MIB;

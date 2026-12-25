@@ -510,16 +510,16 @@ describe("terrain worker queue", () => {
       vi.advanceTimersByTime(50);
       TestWorker.instances[index % 2].respond();
     }
-    // Capacity backoff leaves both running jobs intact, then drains on one slot.
+    // Capacity backoff keeps both healthy workers and drains the queue on them.
     expect(TestWorker.instances).toHaveLength(2);
-    TestWorker.instances[0].respond();
-    for (let index = 0; index < 13; index++) TestWorker.instances[1].respond();
+    for (let index = 0; index < 14; index++)
+      TestWorker.instances[index % 2].respond();
     await expect(Promise.all(pending)).resolves.toHaveLength(40);
     vi.advanceTimersByTime(30_000);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("shrinks on UI pressure without terminating busy jobs or losing queued work", async () => {
+  it("keeps two workers through a main-thread stall", async () => {
     let now = 0;
     vi.stubGlobal("performance", { now: () => now });
     vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
@@ -528,6 +528,29 @@ describe("terrain worker queue", () => {
       runTerrainWorkerTask(task())
     );
     now = 200;
+    vi.advanceTimersByTime(100);
+    TestWorker.instances[0].respond();
+    TestWorker.instances[1].respond();
+    expect(TestWorker.instances[0].terminate).not.toHaveBeenCalled();
+    expect(TestWorker.instances[0].postMessage).toHaveBeenCalledTimes(2);
+    expect(TestWorker.instances[1].postMessage).toHaveBeenCalledTimes(2);
+    TestWorker.instances[0].respond();
+    TestWorker.instances[1].respond();
+    await Promise.all(pending);
+    vi.advanceTimersByTime(30_000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shrinks for a hidden tab without terminating busy jobs or losing queued work", async () => {
+    let now = 0;
+    vi.stubGlobal("performance", { now: () => now });
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
+    const { runTerrainWorkerTask } = await import("./terrain-worker-client");
+    const pending = Array.from({ length: 4 }, () =>
+      runTerrainWorkerTask(task())
+    );
+    vi.stubGlobal("document", { hidden: true });
+    now = 100;
     vi.advanceTimersByTime(100);
     expect(
       TestWorker.instances.every(
@@ -544,5 +567,77 @@ describe("terrain worker queue", () => {
     await Promise.all(pending);
     vi.advanceTimersByTime(30_000);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  describe("held worker floor", () => {
+    it("keeps the held number of workers while the controller says two", async () => {
+      vi.spyOn(performance, "now").mockReturnValue(0);
+      vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
+      const {
+        runTerrainWorkerTask,
+        holdTerrainWorkerFloor,
+        disposeTerrainWorkerPool,
+      } = await import("./terrain-worker-client");
+      const release = holdTerrainWorkerFloor(6);
+      const pending = Array.from({ length: 6 }, () =>
+        runTerrainWorkerTask(task())
+      );
+      expect(TestWorker.instances).toHaveLength(6);
+      for (const worker of TestWorker.instances)
+        expect(worker.postMessage).toHaveBeenCalledOnce();
+
+      release();
+      for (const worker of TestWorker.instances) worker.respond();
+      await Promise.all(pending);
+      // Back under the controller: idle workers above its two retire at once.
+      const terminated = TestWorker.instances.filter(
+        (worker) => worker.terminate.mock.calls.length > 0
+      );
+      expect(terminated).toHaveLength(4);
+      disposeTerrainWorkerPool();
+    });
+
+    it("caps the floor at the pool maximum", async () => {
+      vi.spyOn(performance, "now").mockReturnValue(0);
+      // Four hardware threads leave three for workers.
+      vi.stubGlobal("navigator", { hardwareConcurrency: 4 });
+      const {
+        runTerrainWorkerTask,
+        holdTerrainWorkerFloor,
+        disposeTerrainWorkerPool,
+      } = await import("./terrain-worker-client");
+      const release = holdTerrainWorkerFloor(6);
+      const pending = Array.from({ length: 6 }, () =>
+        runTerrainWorkerTask(task())
+      );
+      expect(TestWorker.instances).toHaveLength(3);
+      for (let index = 0; index < 2; index += 1)
+        for (const worker of TestWorker.instances) worker.respond();
+      await Promise.all(pending);
+      release();
+      disposeTerrainWorkerPool();
+    });
+
+    it("ignores the floor while the page is hidden", async () => {
+      vi.spyOn(performance, "now").mockReturnValue(0);
+      vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
+      vi.stubGlobal("document", { hidden: true });
+      const {
+        runTerrainWorkerTask,
+        holdTerrainWorkerFloor,
+        disposeTerrainWorkerPool,
+      } = await import("./terrain-worker-client");
+      const release = holdTerrainWorkerFloor(6);
+      const pending = Array.from({ length: 6 }, () =>
+        runTerrainWorkerTask(task())
+      );
+      // The controller itself runs a single worker for a hidden page.
+      expect(TestWorker.instances).toHaveLength(1);
+      for (let index = 0; index < 6; index += 1)
+        TestWorker.instances[0].respond();
+      await Promise.all(pending);
+      release();
+      disposeTerrainWorkerPool();
+    });
   });
 });

@@ -124,10 +124,12 @@ describe("shadow scene corridor and building bridge", () => {
     const contentRuntimes = getSharedThreeSceneRuntimes(map as never);
     const isMainViewReady = vi.fn(() => false);
     const hasRenderableContent = vi.fn(() => false);
+    const isBaseViewReady = vi.fn(() => false);
     const loadingMesh = {
       providesTerrain: true,
       isMainViewReady,
       hasRenderableContent,
+      isBaseViewReady,
     };
     vi.mocked(getSharedThreeSceneRuntimes).mockReturnValue([
       ...contentRuntimes,
@@ -147,6 +149,13 @@ describe("shadow scene corridor and building bridge", () => {
     expect(accumulation.active()).toBe(true);
     expect(accumulation.pending?.()).toBe(false);
     hasRenderableContent.mockReturnValue(false);
+    expect(accumulation.active()).toBe(false);
+    expect(accumulation.pending?.()).toBe(true);
+    // A mesh that holds nothing in this view has nothing to wait for.
+    isBaseViewReady.mockReturnValue(true);
+    expect(accumulation.active()).toBe(true);
+    expect(accumulation.pending?.()).toBe(false);
+    isBaseViewReady.mockReturnValue(false);
     expect(accumulation.active()).toBe(false);
     expect(accumulation.pending?.()).toBe(true);
     const sun = scene.getObjectByName(

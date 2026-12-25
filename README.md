@@ -83,7 +83,7 @@ This repository is a monorepo powered by Nx, designed to streamline the developm
 - **GIS-Focused:** Tailored for developing GIS applications, integrating mapping technologies seamlessly with modern web technologies.
 - **React Framework:** Built with React to create interactive UIs efficiently, making the application reactive and user-friendly.
 
-The 2D map is MapLibre GL JS. Cesium and Leaflet are still in the tree for older code paths.
+The map is MapLibre GL JS, with three.js for the 3D view. Leaflet is still in the tree for older code paths. Retired projects are kept in `afterlife/`; they are not built.
 
 ## Applications built on carma
 
@@ -334,7 +334,7 @@ Use this canonical import order in repo code:
 5. local relative imports
    - order local relative imports from far to near (for example `../../foo` before `../foo` before `./foo`)
    - do not jump across monorepo library boundaries with relative paths; use the package alias/import surface instead
-6. side-effect imports last, especially CSS, widget styles, and other asset-only imports such as `import "cesium/Build/Cesium/Widgets/widgets.css";`
+6. side-effect imports last, especially CSS, widget styles, and other asset-only imports such as `import "maplibre-gl/dist/maplibre-gl.css";`
 
 Keep import blocks stable and alphabetized within each block.
 
@@ -349,9 +349,6 @@ libraries/mapping/annotations/
   src/lib/core/*              # contracts, domain logic, DTOs, pure transforms
   src/lib/runtime/*           # engine-agnostic orchestration only, if needed
 
-libraries/mapping/annotations/cesium/
-  src/lib/runtime/*           # Cesium scene, widget, and primitive bindings
-
 libraries/mapping/annotations/maplibre/
   src/lib/runtime/*           # MapLibre GL JS bindings
 
@@ -361,8 +358,7 @@ libraries/mapping/annotations/leaflet/
 
 Dependency direction:
 
-- `annotations` must not depend on Cesium, MapLibre GL JS, Leaflet, or `react-cismap`
-- `annotations/cesium` may depend on `annotations`, `@carma-cesium`, and Cesium-specific helper packages
+- `annotations` must not depend on MapLibre GL JS, Leaflet, or `react-cismap`
 - `annotations/maplibre` may depend on `annotations` and MapLibre-specific helper packages
 - `annotations/leaflet` may depend on `annotations` and Leaflet-specific helper packages
 - bridge packages should not depend on each other

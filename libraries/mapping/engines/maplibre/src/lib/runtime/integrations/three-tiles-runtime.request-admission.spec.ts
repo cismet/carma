@@ -110,6 +110,9 @@ describe("request admission runtime integration", () => {
           return true;
         });
       renderer.loadingTiles.add(obsolete);
+      // Mesh cancellation runs inside publication planning for the current
+      // frame, which needs a loaded root tileset.
+      Object.assign(renderer, { rootTileset: { root: parent } });
       runtime.scene.update(frame);
       expect(remove).toHaveBeenCalledWith(obsolete);
       renderer.queueTileForDownload(obsolete);

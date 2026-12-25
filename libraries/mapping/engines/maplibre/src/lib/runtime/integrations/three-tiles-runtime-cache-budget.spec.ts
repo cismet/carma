@@ -23,12 +23,35 @@ vi.hoisted(() => {
   });
 });
 
+// Node 25+ ships its own global `localStorage` (undefined without
+// --localstorage-file), and Vitest's jsdom environment does not replace a key
+// the global already has. Stub an in-memory Storage so the spec does not depend
+// on the Node version running it.
+const createMemoryStorage = (): Storage => {
+  const items = new Map<string, string>();
+  return {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (key) => items.get(key) ?? null,
+    key: (index) => [...items.keys()][index] ?? null,
+    removeItem: (key) => {
+      items.delete(key);
+    },
+    setItem: (key, value) => {
+      items.set(key, String(value));
+    },
+  };
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(performance, "now").mockImplementation(() => Date.now());
-  localStorage.clear();
+  vi.stubGlobal("localStorage", createMemoryStorage());
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllTimers();
   vi.useRealTimers();
@@ -81,9 +104,13 @@ describe("allocation admission recovery", () => {
       state.displayedMeshFrontier.add(tile as never);
       state.committedMeshCasterFrontier.add(tile as never);
       failAllocation(subject);
-      vi.advanceTimersByTime(1000);
+      // The parse job must already be in flight when the retry deadline
+      // passes: the settled mesh audit (MESH_SETTLED_AUDIT_INTERVAL_MS) also
+      // re-applies request concurrency, and would start the probe on a
+      // drained runtime before this test could block it.
       const parse = state.tiles!.parseQueue as RuntimePriorityQueue;
       parse.currJobs = 1;
+      vi.advanceTimersByTime(1000);
       loading.applyRequestConcurrency();
       expect(state.memoryAdmissionPaused).toBe(true);
       parse.currJobs = 0;
@@ -249,8 +276,8 @@ describe("allocation admission recovery", () => {
   });
 });
 
-describe("resident-driven cache grant growth", () => {
-  it("applies a peer's lower learned ceiling before considering local growth", () => {
+describe("shared learned ceiling", () => {
+  it("applies a peer's lower learned ceiling", () => {
     const { state, loading } = fixture();
     const seed = state.ceilingBytes;
     state.cacheCeilingStorage = localStorage;
@@ -296,45 +323,6 @@ describe("resident-driven cache grant growth", () => {
     loading.sampleMemoryPressure();
     expect(state.ceilingBytes).toBe(lower);
     expect(state.allocationRecovery).toBe(recovery);
-    cache.itemList.length = 0;
-    state.tiles!.dispose();
-  });
-
-  it("ignores queued estimates, retries quality only after growth and retains the grant on repeated settings", () => {
-    const { state, loading } = fixture();
-    const cache = state.tiles!.lruCache;
-    const seed = state.ceilingBytes;
-    const tile = buildTile("resident.b3dm") as never;
-    cache.itemList.push(tile);
-    Object.assign(tile, {
-      internal: { hasRenderableContent: true, loadingState: 1 },
-      engineData: { scene: new Group() },
-    });
-    vi.spyOn(cache, "getMemoryUsage").mockReturnValue(seed * 0.95);
-    cache.cachedBytes = seed;
-    state.memoryErrorTarget = 6;
-    state.lastActiveViewsConverged = true;
-    vi.advanceTimersByTime(10_000);
-    loading.sampleMemoryPressure();
-    expect(state.ceilingBytes).toBe(seed);
-    Object.assign(tile, {
-      internal: { hasRenderableContent: true, loadingState: 4 },
-    });
-    vi.advanceTimersByTime(1_000);
-    loading.sampleMemoryPressure();
-    const grown = Math.floor(seed * 1.2);
-    expect(state.ceilingBytes).toBe(grown);
-    expect(state.memoryErrorTarget).toBe(4);
-    state.memoryErrorTarget = 6;
-    vi.advanceTimersByTime(1_000);
-    loading.sampleMemoryPressure();
-    expect(state.ceilingBytes).toBe(grown);
-    expect(state.memoryErrorTarget).toBe(6);
-    loading.setCacheBudget(undefined);
-    expect(state.ceilingBytes).toBe(grown);
-    state.allocationFailed = true;
-    loading.recordCacheCeilingFailure("allocation");
-    expect(state.ceilingBytes).toBe(Math.floor(grown * 0.8));
     cache.itemList.length = 0;
     state.tiles!.dispose();
   });

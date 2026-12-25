@@ -1,3 +1,4 @@
+import type { ThreeTilesCutoutUniforms } from "./three-tiles-runtime-cutout";
 import type {
   MESH_ALLOCATION_RECOVERY_PHASE,
   MeshShadowReservePhase,
@@ -36,6 +37,7 @@ import type {
 } from "./three-tiles-runtime-types";
 import { TilesViewFrustum } from "./three-tiles-runtime-vendor";
 import type { TilesCameraSet } from "./tiles-camera-set";
+import type { TilesetKtx2Lease } from "./tileset-ktx2-textures";
 import type { readTileDeviceProfile } from "./tile-device-profile";
 import type { createTileCameraDemand } from "../../core/tile-camera-demand";
 
@@ -52,6 +54,8 @@ export interface ThreeTilesRuntimeState {
   map: MaplibreMap | null;
   tiles: RuntimeTilesRenderer | null;
   dracoLoader: DRACOLoader | null;
+  /** Lease on the host's KTX2 transcoder, held while the renderer exists. */
+  ktx2Lease: TilesetKtx2Lease | null;
   tileDebugOverlay: ReturnType<typeof createThreeTilesDebugOverlay> | null;
   cameraSet: TilesCameraSet | null;
   tileCameraDemand: ReturnType<typeof createTileCameraDemand>;
@@ -253,6 +257,17 @@ export interface ThreeTilesRuntimeState {
   shadowSignatureDirection: THREE.Vector3;
   shadowReceiverMatch: ShadowReceiverMatch;
   identityRotation: THREE.Quaternion;
+  cutoutUniforms: ThreeTilesCutoutUniforms;
+  /** set by the runtime; whether a tile box lies wholly on the cut side */
+  cutoutTiles: {
+    isBoxCutAway:
+      | ((key: object, box: THREE.Box3, boxToEcef: THREE.Matrix4) => boolean)
+      | null;
+    /** changes whenever earlier answers of `isBoxCutAway` may be stale */
+    getRevision: () => number;
+    /** whether a cutout mask is loaded; without one nothing is cut */
+    isActive: () => boolean;
+  };
   projectorUniforms: {
     uProjKind: { value: number };
     uProjOpacity: { value: number };
@@ -261,10 +276,19 @@ export interface ThreeTilesRuntimeState {
     uProjMatrix: { value: THREE.Matrix4 };
     tProj: { value: THREE.Texture | null };
   };
+  /**
+   * Metres by which this tileset's surfaces may lie behind other geometry and
+   * still win the depth test; zero leaves the shaders untouched. One object
+   * shared by every material of the runtime, see `setDepthTolerance`.
+   */
+  depthToleranceUniforms: {
+    uDepthTolerance: { value: number };
+  };
   shadowAppearanceUniforms: {
     uShadowUniformColor: { value: THREE.Color };
     uShadowUniformColorMix: { value: number };
     uShadowTextureSaturation: { value: number };
+    uShadowTextureBrightness: { value: number };
     uShadowTextureColorCorrection: { value: boolean };
     uShadowTextureGamma: { value: THREE.Vector3 };
     uShadowTextureBlackPoint: { value: THREE.Vector3 };

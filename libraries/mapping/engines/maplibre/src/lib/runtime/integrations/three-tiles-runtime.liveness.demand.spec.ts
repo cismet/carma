@@ -205,6 +205,23 @@ describe("demand runtime integration", () => {
     }
   );
 
+  it("reports no demand once the mesh has nothing to draw in this view", () => {
+    const { layer } = mountRuntime(true, false, true);
+    const state = layer.debug.readState() as ThreeTilesRuntimeState;
+    state.viewQualityAuditPasses = 0;
+    expect(state.displayedMeshFrontier.size).toBe(0);
+    expect(layer.loading.getRequestDemand()).toBe(1);
+    state.meshBaseCoverageReady = true;
+    expect(layer.loading.getRequestDemand()).toBe(0);
+    state.shadowView = {} as ThreeTilesRuntimeState["shadowView"];
+    expect(layer.loading.getRequestDemand()).toBe(0);
+    // The next view reopens the question until its own coverage is proven.
+    state.meshBaseCoverageReady = false;
+    expect(layer.loading.getRequestDemand()).toBe(2);
+    state.shadowView = null;
+    layer.scene.dispose();
+  });
+
   it("asks for a traversal when a disposed model frees cache space", () => {
     const { layer, repaint, renderer } = mountRuntime();
     const dispatchSpy = vi.spyOn(renderer, "dispatchEvent");

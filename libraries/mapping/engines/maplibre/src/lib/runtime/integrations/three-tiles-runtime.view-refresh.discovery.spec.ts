@@ -237,7 +237,11 @@ describe("discovery runtime integration", () => {
         parent.engineData!.boundingVolume!.intersectsFrustum = () => true;
         const children = Array.from({ length: 4 }, () => buildTile(6));
         parent.children = children;
-        for (const child of children) child.parent = parent;
+        // Payload admission requires native content with a URI.
+        children.forEach((child, index) => {
+          child.parent = parent;
+          child.content = { uri: `child-${index}.b3dm` } as Tile["content"];
+        });
         children[0].engineData!.boundingVolume!.intersectsFrustum = () => true;
         vi.spyOn(
           mounted.renderer,
