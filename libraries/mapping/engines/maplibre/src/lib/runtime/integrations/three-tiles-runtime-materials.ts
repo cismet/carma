@@ -442,8 +442,9 @@ export function createThreeTilesMaterialManagement(
           clayState = undefined;
         }
         const sourceMaterials = dependencies.asMaterialArray(mesh.material);
+        // Any unlit tileset, building models included: an unlit material would
+        // keep its daylight colors and show neither sun side nor shadow.
         const needsLitTextureMaterial =
-          runtimeState.options.providesTerrain === true &&
           runtimeState.shadowSimulationStyle !== null &&
           (litTextureState !== undefined ||
             sourceMaterials.some(

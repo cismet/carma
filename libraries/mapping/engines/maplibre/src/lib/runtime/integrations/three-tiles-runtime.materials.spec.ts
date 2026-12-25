@@ -427,4 +427,31 @@ describe("materials runtime integration", () => {
     expect(dispose).toHaveBeenCalledOnce();
     layer.scene.dispose();
   });
+
+  it("lights an unlit building model in its own vertex colors under shadows", () => {
+    const layer = buildThreeTilesRuntime(
+      "lod2",
+      "tileset.json",
+      [7.15, 51.25],
+      { shadowBuildingStyle: false }
+    );
+    const source = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
+      new THREE.BoxGeometry(),
+      source
+    );
+    layer.scene.root.add(mesh);
+    layer.scene.setShadowSimulationStyle?.({
+      fullOpacity: true,
+      uniformColor: null,
+    });
+    const lit = mesh.material as THREE.MeshStandardMaterial;
+    expect(lit.isMeshStandardMaterial).toBe(true);
+    expect(lit.vertexColors).toBe(true);
+    expect(mesh.castShadow).toBe(true);
+    expect(mesh.receiveShadow).toBe(true);
+    layer.scene.setShadowSimulationStyle?.(null);
+    expect(mesh.material).toBe(source);
+    layer.scene.dispose();
+  });
 });
