@@ -8,7 +8,11 @@ import {
   formatApiHelp,
   registerApiFunctions,
 } from "./api";
-import { registerMapping, type MapAdapter } from "./mapping";
+import {
+  registerMapModeController,
+  registerMapping,
+  type MapAdapter,
+} from "./mapping";
 
 const fakeMap = (overrides: Partial<MapAdapter> = {}): MapAdapter => ({
   getMode: () => "2d",
@@ -30,6 +34,62 @@ const rejection = async (promise: Promise<unknown>): Promise<CarmaApiError> => {
 
 afterEach(() => {
   registerMapping(null);
+  registerMapModeController(null);
+});
+
+describe("mapping3D.setEnabled", () => {
+  it("is unavailable while nothing on the page switches the view", async () => {
+    registerMapping(fakeMap());
+    expect(
+      (await rejection(carma.call("mapping3D.setEnabled", { enabled: true })))
+        .code
+    ).toBe("unavailable");
+  });
+
+  it("is unavailable on a page without a 3D view", async () => {
+    registerMapping(fakeMap());
+    registerMapModeController({
+      getMode: () => "2d",
+      setMode: vi.fn(),
+      isSupported3D: () => false,
+    });
+    expect(
+      (await rejection(carma.call("mapping3D.setEnabled", { enabled: true })))
+        .code
+    ).toBe("unavailable");
+  });
+
+  it("answers once the view has arrived, with its state", async () => {
+    let mode: "2d" | "3d" = "2d";
+    let arrive: (arrived: boolean) => void = () => undefined;
+    registerMapping(fakeMap());
+    registerMapModeController({
+      getMode: () => mode,
+      setMode: (next) => {
+        mode = next;
+      },
+      whenInMode: () =>
+        new Promise<boolean>((resolve) => {
+          arrive = resolve;
+        }),
+    });
+    const answered = vi.fn();
+
+    const switched = carma
+      .call("mapping3D.setEnabled", { enabled: true })
+      .then(answered);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).not.toHaveBeenCalled();
+    arrive(true);
+    await switched;
+    expect(answered).toHaveBeenCalledWith({ enabled: true, ready: true });
+    await expect(carma.call("mapping3D.isEnabled")).resolves.toBe(true);
+
+    const back = carma.call("mapping3D.setEnabled", { enabled: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    arrive(false);
+    await expect(back).resolves.toEqual({ enabled: false, ready: false });
+  });
 });
 
 describe("carma.call", () => {
@@ -211,10 +271,10 @@ describe("registerApiFunctions", () => {
 });
 
 describe("carma.list and api.json", () => {
-  it("lists the 13 core functions, all open to the AI", () => {
+  it("lists the 15 core functions, all open to the AI", () => {
     const names = coreApiFunctions.map((definition) => definition.name);
-    expect(names).toHaveLength(13);
-    expect(new Set(names).size).toBe(13);
+    expect(names).toHaveLength(15);
+    expect(new Set(names).size).toBe(15);
     expect(coreApiFunctions.every((definition) => definition.ai)).toBe(true);
   });
 

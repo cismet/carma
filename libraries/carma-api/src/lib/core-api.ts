@@ -2,7 +2,12 @@ import { z } from "zod";
 
 import { defineApiFunction, type ApiCalls, type ApiFunction } from "./api";
 import { config, hasConfigAdapter } from "./config";
-import { hasFeatureSelector2D, hasMapAdapter, mapping2D } from "./mapping";
+import {
+  hasFeatureSelector2D,
+  hasMapAdapter,
+  mapping2D,
+  mapping3D,
+} from "./mapping";
 
 /*
  * Descriptions of the API functions the page offers without any addon: the
@@ -259,6 +264,40 @@ export const mapping2DApi = [
   }),
 ] satisfies ApiFunction[];
 
+export const mapping3DApi = [
+  defineApiFunction({
+    name: "mapping3D.isEnabled",
+    title: "Is the 3D view on",
+    description:
+      "Whether the map shows its 3D view, with terrain and buildings, instead of the flat map.",
+    input: noInput,
+    output: z.boolean(),
+    ...onMap,
+    readOnly: true,
+    run: () => mapping3D.isEnabled(),
+  }),
+  defineApiFunction({
+    name: "mapping3D.setEnabled",
+    title: "Switch the 3D view",
+    description:
+      "Switches the 3D view (terrain, buildings, tilted camera) on or off, like the 3D button on the map, and answers when the switch is over. The centre of the map stays. Not every page has a 3D view.",
+    input: z.object({
+      enabled: z.boolean().describe("true: 3D view, false: flat map"),
+    }),
+    output: z.object({
+      enabled: z.boolean().describe("whether the 3D view is on now"),
+      ready: z
+        .boolean()
+        .describe(
+          "false when the view was still loading after 15 seconds; it goes on by itself"
+        ),
+    }),
+    ai: true,
+    isAvailable: () => hasMapAdapter() && mapping3D.isSupported(),
+    run: ({ enabled }) => mapping3D.setEnabled(enabled),
+  }),
+] satisfies ApiFunction[];
+
 export const configApi = [
   defineApiFunction({
     name: "config.getMappingConfig",
@@ -277,10 +316,13 @@ export const configApi = [
 /** Every API function the page offers without an addon. */
 export const coreApiFunctions: readonly ApiFunction[] = [
   ...mapping2DApi,
+  ...mapping3DApi,
   ...configApi,
 ];
 
 /** Input and output of those functions, by name. */
 export type CoreApiCalls = ApiCalls<
-  (typeof mapping2DApi)[number] | (typeof configApi)[number]
+  | (typeof mapping2DApi)[number]
+  | (typeof mapping3DApi)[number]
+  | (typeof configApi)[number]
 >;
