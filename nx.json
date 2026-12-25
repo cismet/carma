@@ -214,6 +214,7 @@
         "apps/belis/desktop/**/*",
         "apps/belis/online/**/*",
         "apps/cage-showcase/**/*",
+        "apps/carma-twin-gallery/**/*",
         "apps/geoportal/**/*",
         "apps/lagis/desktop/**/*",
         "apps/legals/**/*",

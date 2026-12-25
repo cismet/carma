@@ -2,37 +2,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { geoportalRolldownOutput } from "../../scripts/vite/geoportal-build";
 import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 import { carmaApiJson } from "../../libraries/carma-api/vite-plugin-api-json";
 import { addonApiFunctions } from "../../libraries/mapping/addons/src/lib/addon-api";
-
-// Vendor chunks by load priority for better initial load and caching.
-const vendorChunks: Record<string, string[]> = {
-  'vendor-react-core': [
-    'react',
-    'react-dom',
-    'react-redux',
-    '@reduxjs/toolkit',
-    'redux-persist',
-    'localforage',
-    'react-router-dom'
-  ],
-  'vendor-ui': ['antd', '@ant-design/icons'],
-  'vendor-ui-icons': [
-    '@fortawesome/react-fontawesome',
-    '@fortawesome/fontawesome-svg-core',
-    '@fortawesome/free-solid-svg-icons',
-    '@fortawesome/free-regular-svg-icons',
-  ],
-  'vendor-leaflet': [
-    'leaflet',
-    'react-leaflet',
-    'leaflet-draw',
-    'leaflet-editable',
-  ],
-  'vendor-cismap': ['react-cismap'],
-  'vendor-maplibre': ['maplibre-gl'],
-};
 
 export default defineConfig({
   resolve: {
@@ -86,34 +59,7 @@ export default defineConfig({
     // Reduce memory pressure during build
     chunkSizeWarningLimit: 1000,
     rolldownOptions: {
-      output: {
-        // Optimize chunks by load priority for better initial load & caching
-        // Rolldown has no object form of manualChunks; each vendor chunk is a
-        // codeSplitting group matching the listed packages in node_modules.
-        codeSplitting: {
-          groups: Object.entries(vendorChunks).map(([name, packages]) => ({
-            name,
-            test: new RegExp(
-              `[\\\\/]node_modules[\\\\/](${packages
-                .map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
-                .join("|")})[\\\\/]`
-            ),
-          })),
-        },
-        // Run module bodies in source import order. Without it Rolldown runs
-        // leaflet-draw (a plain script that reads the global L) at the top of
-        // vendor-leaflet, before the lazily wrapped CommonJS leaflet has set
-        // window.L: "L is not defined" and the whole UI fails to mount.
-        strictExecutionOrder: true,
-        // Exclude vendor chunks from sourcemaps to save memory
-        sourcemapExcludeSources: true,
-        sourcemapIgnoreList: (relativeSourcePath) => {
-          // Exclude node_modules from sourcemaps, except the ones we debug into
-          return relativeSourcePath.includes('node_modules') &&
-                 !relativeSourcePath.includes('node_modules/leaflet') &&
-                 !relativeSourcePath.includes('node_modules/react-cismap');
-        },
-      },
+      output: geoportalRolldownOutput,
     },
   },
 

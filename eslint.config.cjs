@@ -131,6 +131,9 @@ const baseConfig = {
           "@carma/units/types",
           // shared Vite plugin, imported relatively by every vite config
           "../**/scripts/vite/root-tsconfig-paths",
+          "../**/scripts/vite/geoportal-build",
+          // the geoportal is also the app of every carmaTwin instance
+          "@carma-twin/**",
         ],
         depConstraints: [
           {
