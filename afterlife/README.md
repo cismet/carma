@@ -7,5 +7,14 @@ Retired projects. The source stays here for reading; nothing in this folder is b
 | [`annotations`](./annotations/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/annotations/ |
 | [`cesium`](./cesium/README.md) | `0e219bb55` | 2025-11-03 | https://carma-dev-playground-deployments.github.io/cesium-playground/ |
 | [`cesium-reference`](./cesium-reference/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/cesium-reference/ |
+| [`corona-praeventation`](./corona-praeventation/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/corona-praeventation/ |
+| [`docviewer`](./docviewer/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/docviewer-playground/ |
+| [`feature-info-playground`](./feature-info-playground/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/feature-info-playground/ |
+| [`fuzzy-search-playground`](./fuzzy-search-playground/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/fuzzy-search-playground/ |
+| [`generic-topicmaps`](./generic-topicmaps/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/generic-topicmap/ |
+| [`geoportal-playground`](./geoportal-playground/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/geoportal-playground/ |
+| [`map-control-playground`](./map-control-playground/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/map-control-playground/ |
+| [`parkscheinautomaten`](./parkscheinautomaten/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/parkscheinautomaten/ |
 | [`pointcloud-stories`](./pointcloud-stories/README.md) | `548855978` | 2026-12-20 | https://carma-dev-playground-deployments.github.io/pointclouds/ |
 | [`stories`](./stories/README.md) | `548855978` | 2026-12-20 | https://carma-dev-playground-deployments.github.io/stories/ |
+| [`techdemo`](./techdemo/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/techdemo/ |

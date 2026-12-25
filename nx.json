@@ -312,19 +312,10 @@
         "playgrounds/alkis-renderer-playground/**/*",
         "playgrounds/catalog-filter-playground/**/*",
         "playgrounds/cismap/**/*",
-        "playgrounds/corona-praeventation/**/*",
-        "playgrounds/docviewer/**/*",
-        "playgrounds/feature-info-playground/**/*",
         "playgrounds/fuzzy-search-lib-playground/**/*",
-        "playgrounds/fuzzy-search-playground/**/*",
-        "playgrounds/generic-topicmaps/**/*",
-        "playgrounds/geoportal-playground/**/*",
-        "playgrounds/map-control-playground/**/*",
         "playgrounds/measurements-playground/**/*",
         "playgrounds/ng-topicmap-playground/**/*",
-        "playgrounds/parkscheinautomaten/**/*",
         "playgrounds/tailwind/**/*",
-        "playgrounds/techdemo/**/*",
         "playgrounds/vector/**/*",
         "playgrounds/vectorlayer-filtering-playground/**/*"
       ]
@@ -404,9 +395,6 @@
         "libraries/providers/label-overlay/**/*",
         "libraries/providers/syncing/**/*",
         "playgrounds/cismap/**/*",
-        "playgrounds/feature-info-playground/**/*",
-        "playgrounds/fuzzy-search-playground/**/*",
-        "playgrounds/geoportal-playground/**/*",
         "playgrounds/measurements-playground/**/*",
         "playgrounds/ng-topicmap-playground/**/*",
         "playgrounds/tailwind/**/*",
@@ -439,8 +427,7 @@
         "testStorybookTargetName": "test-storybook"
       },
       "include": [
-        "libraries/mapping/map-controls-layout/**/*",
-        "playgrounds/map-control-playground/**/*"
+        "libraries/mapping/map-controls-layout/**/*"
       ]
     }
   ]
