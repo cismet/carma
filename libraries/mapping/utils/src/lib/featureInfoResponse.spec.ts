@@ -82,6 +82,25 @@ describe("parseFeatureInfoResponse", () => {
     expect(parseFeatureInfoResponse(text)).toEqual(records);
   });
 
+  it("reads MapServer elements named after a label with blanks", () => {
+    expect(
+      parseFeatureInfoResponse(`<?xml version="1.0" encoding="UTF-8"?>
+<msGMLOutput xmlns:gml="http://www.opengis.net/gml">
+  <featureinfo_layer>
+    <gml:name>Landbedeckung</gml:name>
+    <featureinfo_feature>
+      <gml:boundedBy><gml:Box srsName="EPSG:3857"><gml:coordinates>1,2 3,4</gml:coordinates></gml:Box></gml:boundedBy>
+      <Klasse>8</Klasse>
+      <Wert der Richtigkeit>90.8</Wert der Richtigkeit>
+      <Art>Wald & Wiese</Art>
+    </featureinfo_feature>
+  </featureinfo_layer>
+</msGMLOutput>`)
+    ).toEqual([
+      { Klasse: "8", "Wert der Richtigkeit": "90.8", Art: "Wald & Wiese" },
+    ]);
+  });
+
   it("reads ArcGIS, one record per FIELDS element", () => {
     expect(
       parseFeatureInfoResponse(ARCGIS).map((record) =>
@@ -132,6 +151,23 @@ describe("recordToInfo", () => {
   it("has nothing to show for the colours of a picture", () => {
     const [record] = parseFeatureInfoResponse(GEOSERVER_RASTER);
     expect(recordToInfo(record, "all", "Plan")).toBeUndefined();
+  });
+
+  it("keeps a link the service wrote as html, but only to the web", () => {
+    const info = recordToInfo(
+      {
+        rechner:
+          '<a href="https://example.org/?a=1&b=2" onclick="alert(1)" target="_blank"><b>Rechner</b></a>',
+        falle: '<a href="javascript:alert(1)">Klick</a>',
+      },
+      "all",
+      "Layer"
+    );
+    expect(info?.additionalInfo).toContain(
+      '<a href="https://example.org/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Rechner</a>'
+    );
+    expect(info?.additionalInfo).not.toContain('href="javascript');
+    expect(info?.additionalInfo).not.toContain("onclick");
   });
 
   it("escapes what the service sends", () => {

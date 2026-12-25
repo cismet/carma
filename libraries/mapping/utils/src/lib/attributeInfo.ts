@@ -134,13 +134,30 @@ const escapeHtml = (text: string): string =>
 const isWebAddress = (value: string): boolean =>
   /^https?:\/\/[^\s"<>]+$/i.test(value);
 
+/** some services wrap an address into the html of a link themselves */
+const linkOf = (value: string): { url: string; text: string } | undefined => {
+  const [, address, content] =
+    value
+      .trim()
+      .match(/^<a\s[^>]*?href\s*=\s*["']?([^"'\s>]+)[^>]*>(.*)<\/a>$/is) ?? [];
+  const url = (address ?? value).trim().replace(/&amp;/g, "&");
+  const text = content?.replace(/<[^>]*>/g, "").trim();
+  return isWebAddress(url)
+    ? { url, text: text && !isWebAddress(text) ? text : "Link öffnen" }
+    : undefined;
+};
+
 /** the values come from a foreign service: escaped, and only http(s) links */
-const valueToHtml = (value: string): string =>
-  isWebAddress(value)
+const valueToHtml = (value: string): string => {
+  const link = linkOf(value);
+  return link
     ? `<a href="${escapeHtml(
-        value
-      )}" target="_blank" rel="noopener noreferrer">Link öffnen</a>`
+        link.url
+      )}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+        link.text
+      )}</a>`
     : escapeHtml(value);
+};
 
 const rowsToHtml = (rows: InfoRow[]): string =>
   `<html><div style="max-height:min(40vh,320px);overflow-y:auto"><table style="width:100%;font-size:13px;line-height:1.35;font-weight:400;border-collapse:collapse"><tbody>${rows
@@ -172,7 +189,7 @@ export const recordToInfo = (
       NAME_LIKE.test(label) &&
       value.length <= MAX_TITLE_LENGTH &&
       /\p{L}/u.test(value) &&
-      !isWebAddress(value)
+      !linkOf(value)
   );
   const rest = rows.filter((row) => row !== titleRow);
   return {
