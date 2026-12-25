@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { ProgressIndicator, useProgress } from "@carma-appframeworks/portals";
-import { CarmaMap, LibreLayer } from "@carma-mapping/core";
-import { Attribution } from "@carma-mapping/addons/attribution";
+import type { LibreLayer } from "@carma-mapping/core";
+import { CarmaMapWithAddons } from "@carma-mapping/addons/carma-map";
+import type { AddonEntry } from "@carma-mapping/addons";
 import type { AdvancedFilterState } from "@carma-mapping/components";
 import type maplibregl from "maplibre-gl";
 import {
@@ -29,6 +30,10 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "react-bootstrap-typeahead/css/Typeahead.css";
 import "react-cismap/topicMaps.css";
 import "leaflet/dist/leaflet.css";
+
+const ADDONS: AddonEntry[] = [
+  { addon: "attribution", config: { mode: "transient" } },
+];
 
 export default function App() {
   const { progress, showProgress, handleProgressUpdate } = useProgress();
@@ -197,9 +202,9 @@ export default function App() {
         <TitleBox filterState={filterState} lebenslagen={lebenslagen} />
       )}
       {stylingReady && (
-        <CarmaMap
+        <CarmaMapWithAddons
           appKey="stadtplan"
-          mapEngine="maplibre"
+          addons={ADDONS}
           exposeMapToWindow
           overrideGlyphs="https://tiles.cismet.de/fonts/{fontstack}/{range}.pbf"
           onProgressUpdate={handleProgressUpdate}
@@ -212,9 +217,6 @@ export default function App() {
           gazetteerInfoOnClick={false}
           gazetteerSearchPlaceholder="Wohin?"
           zoomOnSelectedFeatureClick
-          extraControls={
-            <Attribution config={{ mode: "transient" }} libreMap={map} />
-          }
           modalMenu={
             <Menu
               categories={categories}
