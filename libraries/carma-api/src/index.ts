@@ -37,10 +37,12 @@ export const carma = {
 export {
   CarmaApiError,
   callApiFunction,
+  declareApiFunctions,
   defineApiFunction,
   describeApi,
   describeApiFunction,
   formatApiHelp,
+  isApiFunctionRegistered,
   listApiFunctions,
   registerApiFunctions,
 } from "./lib/api";
@@ -49,6 +51,7 @@ export type {
   ApiDocument,
   ApiErrorCode,
   ApiFunction,
+  ApiFunctionDescription,
   ApiFunctionInfo,
   CallOptions,
   JsonSchema,

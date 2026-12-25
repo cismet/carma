@@ -3,7 +3,9 @@ import { z } from "zod";
 
 import { carma, coreApiFunctions, describeApi } from "../index";
 import {
+  type ApiFunctionDescription,
   CarmaApiError,
+  declareApiFunctions,
   defineApiFunction,
   formatApiHelp,
   registerApiFunctions,
@@ -35,6 +37,52 @@ const rejection = async (promise: Promise<unknown>): Promise<CarmaApiError> => {
 afterEach(() => {
   registerMapping(null);
   registerMapModeController(null);
+});
+
+describe("functions of an addon", () => {
+  const raise = {
+    name: "lift.raise",
+    title: "Raise the lift",
+    description: "Raises the lift by some floors.",
+    input: z.object({ floors: z.number() }),
+    output: z.number(),
+    ai: true,
+  } as const satisfies ApiFunctionDescription;
+  const declaration = { ...raise, addon: "lift" };
+
+  it("are known while the addon is off, and name it", async () => {
+    declareApiFunctions([declaration]);
+    expect(carma.list().find(({ name }) => name === raise.name)).toMatchObject({
+      available: false,
+      addon: "lift",
+    });
+    expect(formatApiHelp("lift.")).toContain("not switched on, addon lift");
+    const error = await rejection(carma.call(raise.name, { floors: 1 }));
+    expect(error.code).toBe("unavailable");
+    expect(error.message).toContain('the addon "lift"');
+  });
+
+  it("run while the addon is on, and are listed once", async () => {
+    declareApiFunctions([declaration]);
+    const remove = registerApiFunctions([
+      defineApiFunction({ ...raise, run: ({ floors }) => floors * 2 }),
+    ]);
+    await expect(carma.call(raise.name, { floors: 2 })).resolves.toBe(4);
+    expect(carma.list().filter(({ name }) => name === raise.name)).toEqual([
+      expect.objectContaining({ available: true, addon: "lift" }),
+    ]);
+    remove();
+    expect((await rejection(carma.call(raise.name, { floors: 2 }))).code).toBe(
+      "unavailable"
+    );
+  });
+
+  it("say no to an AI before they say what is missing", async () => {
+    declareApiFunctions([{ ...declaration, name: "lift.repair", ai: false }]);
+    expect(
+      (await rejection(carma.call("lift.repair", {}, { caller: "ai" }))).code
+    ).toBe("not-for-ai");
+  });
 });
 
 describe("mapping3D.setEnabled", () => {
