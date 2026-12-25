@@ -42,6 +42,16 @@ export {
   type VectorFeatureInput,
   type VectorFeatureResult,
 } from "./lib/featureUtils";
+export {
+  parseFeatureInfoResponse,
+  type FeatureInfoRecord,
+} from "./lib/featureInfoResponse";
+export {
+  parseInfoAttributes,
+  recordToInfo,
+  type InfoAttribute,
+  type InfoAttributes,
+} from "./lib/attributeInfo";
 export { parseToMapLayer } from "./lib/layerUtils";
 export {
   resolveIconUrl,

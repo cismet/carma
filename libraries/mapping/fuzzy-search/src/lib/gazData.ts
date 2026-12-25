@@ -112,6 +112,8 @@ type PayloadItem = {
   m?: { id?: string };
   n?: string;
   nr?: string | number;
+  /** a street's house numbers with their position, instead of rows of their own */
+  h?: [number: string, x: number, y: number][];
 };
 
 export type GazDataItem = {
@@ -125,6 +127,7 @@ export type GazDataItem = {
   more?: { zl?: number; id?: string | number };
   type: string;
   crs: string;
+  houseNumbers?: [number: string, x: number, y: number][];
 };
 
 const dummyItem = {
@@ -135,6 +138,7 @@ const dummyItem = {
   m: undefined,
   n: undefined,
   nr: undefined,
+  h: undefined,
 };
 
 export const getGazDataFromSources = (
@@ -163,6 +167,7 @@ export const getGazDataFromSources = (
         n = "",
         nr,
         z,
+        h: houseNumbers,
       }: PayloadItem = dummyItem) => {
         if (x === undefined || y === undefined) {
           console.info("missing coordinates", topic, url, payload);
@@ -178,6 +183,7 @@ export const getGazDataFromSources = (
           y,
           more,
           type: topic,
+          ...(houseNumbers ? { houseNumbers } : {}),
         };
 
         switch (topic) {
