@@ -3,7 +3,7 @@ import type { Map as MaplibreMap } from "maplibre-gl";
 
 import { Control, type Positions } from "@carma-mapping/map-controls-layout";
 import {
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   getCameraRestriction,
   hasStandaloneTerrain,
   subscribeSharedThreeTerrain,
@@ -105,7 +105,7 @@ export const LibreTerrain = ({
 }: AddonComponentProps<"libreTerrain">) => {
   const {
     appKey = "carma",
-    source = WUPPERTAL_TERRAIN_SOURCE_ID,
+    source = CITY_TERRAIN_SOURCE_ID,
     exaggeration = DEFAULT_EXAGGERATION,
     controlPosition = DEFAULT_CONTROL_POSITION,
     controlOrder = DEFAULT_CONTROL_ORDER,

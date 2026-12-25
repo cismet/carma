@@ -96,10 +96,10 @@ import { useHoverTooltip } from "../hooks/useHoverTooltip";
 import { useImperativeStyle } from "../hooks/useImperativeStyle";
 import { useInitialMapStyle } from "../hooks/useInitialMapStyle";
 import {
-  WUPPERTAL_DEFAULT_STYLE,
-  WUPPERTAL_CONFIG,
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   createTerrainSources,
+  getCityDefaultStyle,
+  getCityMapConfig,
 } from "../constants/wuppertalDefaultStyle";
 
 // Import from portals temporarily until these are migrated
@@ -949,7 +949,7 @@ export const LibreMap = ({
   } => {
     if (backgroundLayers === undefined) {
       // Prop not provided: use default background for backwards compat
-      return { style: WUPPERTAL_DEFAULT_STYLE, vectorBackgroundLayers: [] };
+      return { style: getCityDefaultStyle(), vectorBackgroundLayers: [] };
     }
     if (backgroundLayers === null || backgroundLayers === "") {
       // Explicitly null or empty: no background layer. The terrain source is
@@ -957,7 +957,7 @@ export const LibreMap = ({
       return {
         style: {
           version: 8 as const,
-          sources: createTerrainSources(WUPPERTAL_CONFIG),
+          sources: createTerrainSources(getCityMapConfig()),
           layers: backgroundColor
             ? [
                 {
@@ -974,7 +974,7 @@ export const LibreMap = ({
 
     const layerSpecs = backgroundLayers.split("|");
     const sources: Record<string, any> = {
-      ...createTerrainSources(WUPPERTAL_CONFIG),
+      ...createTerrainSources(getCityMapConfig()),
     };
     const pendingVectorBgs: Array<{
       index: number;
@@ -1082,7 +1082,7 @@ export const LibreMap = ({
 
     // If no valid layers were parsed at all, return default style
     if (styleLayers.length === 0) {
-      return { style: WUPPERTAL_DEFAULT_STYLE, vectorBackgroundLayers: [] };
+      return { style: getCityDefaultStyle(), vectorBackgroundLayers: [] };
     }
 
     return {
@@ -2412,7 +2412,7 @@ export const LibreMap = ({
               // builds a new Terrain and RenderToTexture and fires `terrain`,
               // which every 3D layer takes as a reason to rebuild.
               if (map.current?.getTerrain()) return;
-              const terrainSrcId = WUPPERTAL_TERRAIN_SOURCE_ID;
+              const terrainSrcId = CITY_TERRAIN_SOURCE_ID;
               if (terrainSrcId && map.current?.getSource(terrainSrcId)) {
                 map.current.setTerrain(currentTerrain);
               }

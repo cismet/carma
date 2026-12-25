@@ -73,7 +73,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
   const isAvailableInView = useCatalogItemAvailability();
   const switchView = useCatalogViewSwitch();
   const [messageApi, contextHolder] = message.useMessage();
-  const { discoverProps } = useLayerCatalogConfig();
+  const { discoverProps, openDataLinkText } = useLayerCatalogConfig();
   const [hovered, setHovered] = useState(false);
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
   const isWorkflow = layer.type === "workflow";
@@ -158,7 +158,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
         text:
           layer.type === "link"
             ? "Beschreibung im Open-Data-Portal"
-            : "Datenquelle im Open-Data-Portal Wuppertal",
+            : openDataLinkText ?? "Datenquelle im Open-Data-Portal",
       });
     }
     if (layer.links?.length) {
@@ -173,7 +173,7 @@ const ItemCard = memo(({ layer, isSelected }: ItemCardProps) => {
       result.push({ url: vectorStyle, text: "Vektorstyle" });
     }
     return result;
-  }, [layer, carmaConf]);
+  }, [layer, carmaConf, openDataLinkText]);
 
   const layerMapMode = layer?.mapMode;
   const currentMapMode = is3d ? MAP_MODE_3D : MAP_MODE_2D;

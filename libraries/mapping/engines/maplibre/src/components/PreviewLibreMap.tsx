@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import maplibregl from "maplibre-gl";
 
-import { WUPPERTAL_PREVIEW_STYLE } from "../constants/wuppertalDefaultStyle";
+import { getCityPreviewStyle } from "../constants/wuppertalDefaultStyle";
 import { useLibreContext } from "../contexts/LibreContext";
 import { useClusterMarkers } from "../hooks/useClusterMarkers";
 
@@ -40,7 +40,7 @@ export const PreviewLibreMap = ({
     if (mapContainer.current && !map.current) {
       const instance = new maplibregl.Map({
         container: mapContainer.current,
-        style: mapStyle ?? WUPPERTAL_PREVIEW_STYLE,
+        style: mapStyle ?? getCityPreviewStyle(),
         center: [lng, lat],
         zoom: zoom,
         attributionControl: false,

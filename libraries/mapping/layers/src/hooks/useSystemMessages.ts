@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getHashParams, md5FetchJSON } from "@carma-commons/utils";
 import { isWithinDateRange } from "../helper/dateHelper";
-import { SYSTEM_MESSAGES_URL } from "../helper/assetUrls";
+import { ASSET_BASE_URL } from "../helper/assetUrls";
 
 export type SystemMessageSeverity = "info" | "warning" | "danger";
 
@@ -37,28 +37,33 @@ const parseDebugDate = (raw: string | null | undefined): Date | undefined => {
   return date;
 };
 
-let messagesPromise: Promise<SystemMessagesFile> | null = null;
+const messagesPromises = new Map<string, Promise<SystemMessagesFile>>();
 
-const fetchSystemMessages = (): Promise<SystemMessagesFile> => {
-  if (!messagesPromise) {
-    messagesPromise = md5FetchJSON<unknown>(
+const fetchSystemMessages = (
+  assetBaseUrl: string
+): Promise<SystemMessagesFile> => {
+  let promise = messagesPromises.get(assetBaseUrl);
+  if (!promise) {
+    promise = md5FetchJSON<unknown>(
       "systemMessages",
-      SYSTEM_MESSAGES_URL
+      `${assetBaseUrl}/data/systemMessages.json`
     ).then((data) => data as unknown as SystemMessagesFile);
+    messagesPromises.set(assetBaseUrl, promise);
   }
-  return messagesPromise;
+  return promise;
 };
 
 export const useSystemMessages = (
   appKey: string | undefined,
-  slot: string
+  slot: string,
+  assetBaseUrl: string = ASSET_BASE_URL
 ): SystemMessage[] => {
   const [messages, setMessages] = useState<SystemMessage[]>([]);
 
   useEffect(() => {
     if (!appKey) return;
     let cancelled = false;
-    fetchSystemMessages()
+    fetchSystemMessages(assetBaseUrl)
       .then((data) => {
         if (cancelled) return;
         const slotMessages = data?.[appKey]?.[slot] ?? [];
@@ -80,7 +85,7 @@ export const useSystemMessages = (
     return () => {
       cancelled = true;
     };
-  }, [appKey, slot]);
+  }, [appKey, slot, assetBaseUrl]);
 
   return messages;
 };
