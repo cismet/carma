@@ -15,9 +15,11 @@ import * as THREE from "three";
 import {
   add3dPresence,
   getSharedThreeSceneRuntimes,
+  hasSharedThreeShadedPresentation,
   readMapLibreLayerDepthRange,
   remove3dPresence,
   subscribeSharedThreeSceneContent,
+  subscribeSharedThreeShadedPresentation,
 } from "@carma-mapping/engines/maplibre";
 
 import { buildCar, ROOF_BELOW_RAIL, type CarModel } from "./car-model";
@@ -45,6 +47,10 @@ import { poseAt, type CarShape, type Track } from "./track";
 import type { VehicleLayerHandle } from "./vehicle-layer";
 import { placeFleet } from "./vehicle-placement";
 import {
+  mountInShadedScene,
+  type ShadedSceneHandle,
+} from "./vehicle-shaded-scene";
+import {
   createSpotlightLayer,
   spotCentres,
   spotlightReach,
@@ -65,6 +71,10 @@ import {
  *
  * The layer registers itself as a 3D layer on the map, which is what lets
  * the host unlock the camera tilt and offer terrain while it is on.
+ *
+ * While the shadow simulation presents the shared scene, the structure and the
+ * vehicles are drawn there instead (`vehicle-shaded-scene.ts`), and this layer
+ * only keeps the camera for picking.
  *
  * A `spotlight` is the flat renderer's (`vehicle-spotlight.ts`), lit around
  * each body where it hangs rather than on the ground under it, so the spot
@@ -631,6 +641,8 @@ export const createVehicleThreeLayer = (
     return resource;
   };
 
+  const vehicleGroup = new THREE.Group();
+  scene.add(vehicleGroup);
   const cars: CarModel[] = fleet.cars.map(() => {
     const model = buildCar({
       shape,
@@ -639,7 +651,7 @@ export const createVehicleThreeLayer = (
       outerSign,
       keep,
     });
-    for (const piece of model.pieces) scene.add(piece.group);
+    for (const piece of model.pieces) vehicleGroup.add(piece.group);
     return model;
   });
 
@@ -836,7 +848,8 @@ export const createVehicleThreeLayer = (
       return {
         lon: lon + (east * spot.side) / track.metersPerLon,
         lat: lat + (north * spot.side) / METERS_PER_LAT,
-        height: railHeightAt(distance) - RIDE_EYE_UNDER_RAIL_METERS + spot.raise,
+        height:
+          railHeightAt(distance) - RIDE_EYE_UNDER_RAIL_METERS + spot.raise,
       };
     };
     const eye = placeOf(spots.eye);
@@ -993,6 +1006,29 @@ export const createVehicleThreeLayer = (
    *  The MapLibre layer
    * ---------------------------------------------------------------- */
 
+  /** set while the shared scene draws the fleet in this layer's place */
+  let shaded: ShadedSceneHandle | null = null;
+  const leaveShadedScene = (): void => {
+    if (!shaded) return;
+    shaded.dispose();
+    shaded = null;
+    scene.add(vehicleGroup);
+  };
+  const syncShadedScene = (): void => {
+    if (destroyed || !visible || !hasSharedThreeShadedPresentation(map)) {
+      leaveShadedScene();
+      return;
+    }
+    shaded ??= mountInShadedScene({
+      map,
+      id,
+      originLngLat: [frame.origin[0], frame.origin[1]],
+      structure: structureGroup.children as THREE.InstancedMesh[],
+      vehicles: vehicleGroup,
+      opacity,
+    });
+  };
+
   const camera = new THREE.Camera();
   let renderer: THREE.WebGLRenderer | null = null;
   const rotationX = new THREE.Matrix4().makeRotationAxis(
@@ -1029,6 +1065,7 @@ export const createVehicleThreeLayer = (
       camera.projectionMatrix = projection.multiply(model);
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       rendered = true;
+      if (shaded) return;
 
       // MapLibre's depth range must survive three's state reset, or the
       // symbol layers after this one test against the wrong depth space;
@@ -1122,12 +1159,19 @@ export const createVehicleThreeLayer = (
     if (next === hasTerrain) return;
     hasTerrain = next;
     buildStructure();
+    leaveShadedScene();
+    syncShadedScene();
     placeCars();
     map.triggerRepaint();
   };
   map.on("terrain", onTerrain);
+  const unsubscribeShaded = subscribeSharedThreeShadedPresentation(
+    map,
+    syncShadedScene
+  );
 
   attach();
+  syncShadedScene();
   reportFleet();
   run();
 
@@ -1143,6 +1187,7 @@ export const createVehicleThreeLayer = (
     setOpacity: (next) => {
       opacity = Math.max(0, Math.min(1, next));
       applyOpacity();
+      shaded?.setOpacity(opacity);
       spotlightLayer?.setOpacity(opacity);
       map.triggerRepaint();
     },
@@ -1160,6 +1205,7 @@ export const createVehicleThreeLayer = (
       } else {
         detach();
       }
+      syncShadedScene();
       run();
       map.triggerRepaint();
     },
@@ -1215,6 +1261,8 @@ export const createVehicleThreeLayer = (
       map.off("style.load", onStyleLoad);
       map.off("styledata", onStyleData);
       map.off("terrain", onTerrain);
+      unsubscribeShaded();
+      leaveShadedScene();
       detach();
       for (const geometry of geometries) geometry.dispose();
       for (const entry of materials) entry.dispose();
