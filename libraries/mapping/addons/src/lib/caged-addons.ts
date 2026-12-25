@@ -14,8 +14,6 @@ import {
 } from "@carma-mapping/engines/maplibre";
 import type { Positions } from "@carma-mapping/map-controls-layout";
 
-import type { AddonControl } from "./addon-control";
-
 /**
  * Bridge to the addons implemented in the closed-source cage repo.
  *
@@ -54,16 +52,15 @@ export type AssistantBridgeConfig = {
 };
 
 /**
- * What the caged bridge reads of `AddonComponentProps<"assistantBridge">`,
- * plus the route's addons, which `addons/AssistantBridge.tsx` adds. Spelled out
- * here rather than taken from the registry, which imports this file.
+ * What the caged bridge reads of `AddonComponentProps<"assistantBridge">`.
+ * Spelled out here rather than taken from the registry, which imports this
+ * file.
  */
 export type AssistantBridgeProps = {
   config?: AssistantBridgeConfig;
   carma: typeof carmaApi;
   libreMap: MapLibreMap | null;
   store: Store;
-  addons: AddonControl;
 };
 
 // FunctionComponent rather than ComponentType: the latter includes

@@ -1,14 +1,19 @@
+import { useEffect, useRef } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faTableColumns } from "@fortawesome/free-solid-svg-icons";
 import { Tooltip } from "antd";
 
+import { registerApiFunctions } from "@carma-api";
 import {
   Control,
   ControlButtonStyler,
   type Positions,
 } from "@carma-mapping/map-controls-layout";
 
+import { useAddonControl } from "../../lib/addon-control";
+import { useAddonState } from "../../lib/AddonStateContext";
 import type { AddonComponentProps } from "../../lib/registry";
+import { createCompareFunctions } from "./compare-functions";
 import { useComparingActions } from "./comparing-actions";
 import { usePublishCompareLayers } from "./comparing-layers";
 
@@ -38,7 +43,8 @@ export type ComparingControlConfig = {
  *
  * Separate from the mode addons so one button serves whichever modes a route
  * declares, and so a route that drives the comparison from its own UI can leave
- * this button out entirely.
+ * this button out entirely. It also carries the comparison's API functions
+ * (`compare-api.ts`).
  */
 export const ComparingControl = ({
   config,
@@ -52,10 +58,29 @@ export const ComparingControl = ({
     activeLabel = "Vergleichsmodus ausschalten",
   } = config ?? {};
 
-  const { isOn, toggle } = useComparingActions();
+  const comparing = useComparingActions();
+  const { isOn, toggle } = comparing;
   // the control is the one addon that has both the map and the host store, so
   // it is where the pane's layer list is assembled
   usePublishCompareLayers(store, libreMap, isOn);
+
+  const [layers = []] = useAddonState("compareLayers");
+  const addons = useAddonControl();
+  // what the API functions read when they are called, between renders
+  const latest = useRef({ comparing, layers, addons, libreMap });
+  latest.current = { comparing, layers, addons, libreMap };
+  useEffect(
+    () =>
+      registerApiFunctions(
+        createCompareFunctions({
+          comparing: () => latest.current.comparing,
+          layers: () => latest.current.layers,
+          addons: () => latest.current.addons,
+          hasMap: () => latest.current.libreMap !== null,
+        })
+      ),
+    []
+  );
 
   if (!libreMap) {
     return null;

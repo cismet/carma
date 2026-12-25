@@ -29,7 +29,6 @@ import {
  * assistant bridge does.
  */
 
-/** Mirrored in cage's `AssistantBridge/functions.ts`, matched structurally. */
 export type AddonControlRow = AddonRow & {
   /** short German name */
   name: string;

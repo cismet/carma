@@ -250,4 +250,14 @@ export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
     description:
       "Verbindet die Seite mit einem Assistenten, solange ?assistant in der Adresse steht.",
   },
+  measurementsApi: {
+    name: "Messungen per Programm",
+    description:
+      "Lässt Programme und den Assistenten Messungen lesen, zeichnen und löschen.",
+  },
+  dataLayersApi: {
+    name: "Eigene Layer per Programm",
+    description:
+      "Lässt Programme und den Assistenten eigene Layer auf die Karte legen.",
+  },
 };

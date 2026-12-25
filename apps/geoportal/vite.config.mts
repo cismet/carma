@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 import { carmaApiJson } from "../../libraries/carma-api/vite-plugin-api-json";
+import { addonApiFunctions } from "../../libraries/mapping/addons/src/lib/addon-api";
 
 // Vendor chunks by load priority for better initial load and caching.
 const vendorChunks: Record<string, string[]> = {
@@ -66,7 +67,7 @@ export default defineConfig({
     react(),
     nxReadySignal(),
     // the app's API description, read by the MCP server that makes the AI's tools
-    carmaApiJson(),
+    carmaApiJson(addonApiFunctions),
   ],
 
   worker: {

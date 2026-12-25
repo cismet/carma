@@ -29,6 +29,8 @@ export {
 } from "./addons/ModelCollection/dzb-prm-layer";
 export { useModelCollectionLayerButton } from "./addons/ModelCollection/use-model-collection-layer-button";
 export type { ModelCollectionLayerBridge } from "./addons/ModelCollection/use-model-collection-layer-button";
+export { ADDON_API, addonApiFunctions } from "./lib/addon-api";
+export type { AddonApiCalls } from "./lib/addon-api";
 export { TargetAddonHost } from "./lib/TargetAddonHost";
 export { AppHeaderControl, AppHeaderControls } from "./lib/AppHeaderControl";
 export {

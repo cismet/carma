@@ -69,6 +69,8 @@ export const SWITCHABLE_KINDS = [
   "tiltShift",
   "tiltShiftControl",
   "cageIndicatorBadge",
+  "measurementsApi",
+  "dataLayersApi",
 ] as const satisfies readonly BareAddonKind[];
 
 export const isSwitchableKind = (kind: AddonKind): boolean =>
