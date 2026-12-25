@@ -23,6 +23,7 @@ import { isAnnotationShape } from "./shape-tools";
 import { sceneHasElementAt } from "./annotation-hit-test";
 import { useDecorationScale } from "./annotation-normalize";
 import { useStyleMarks } from "./annotation-style-marks";
+import { loadTextFit } from "./annotation-text-fit";
 import { usePlaneActive } from "./annotation-plane-active";
 import { useGroundPlane, usePlaneFit } from "./annotation-plane";
 import type { PlaneContent } from "./annotation-plane";
@@ -221,6 +222,11 @@ export const AnnotationScene = ({
 }: AnnotationSceneProps) => {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  // every pass over the drawing starts from the api, and the passes lay labels
+  // out, see `annotation-text-fit`
+  const handleApi = useCallback((next: ExcalidrawImperativeAPI) => {
+    void loadTextFit().finally(() => setApi(next));
+  }, []);
   const plane = usePlaneActive(libreMap);
 
   /**
@@ -680,7 +686,7 @@ export const AnnotationScene = ({
     >
       <Suspense fallback={null}>
         <Excalidraw
-          excalidrawAPI={setApi}
+          excalidrawAPI={handleApi}
           onChange={handleChange}
           langCode={langCode}
           viewModeEnabled={!drawing}

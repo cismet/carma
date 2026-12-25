@@ -1,4 +1,4 @@
-import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import type { convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawElement,
   ExcalidrawTextElement,
@@ -30,6 +30,23 @@ import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/types/dat
  */
 const FITTED = new Set(["rectangle", "ellipse", "diamond"]);
 
+/**
+ * Set by `loadTextFit`. Only the type is imported at the top: excalidraw is
+ * over a megabyte, and a direct import would fetch it on every start of an app
+ * that has the annotation addon.
+ */
+let toElements: typeof convertToExcalidrawElements | null = null;
+
+/**
+ * Gets the layout out of excalidraw. The scene waits for it before it hands
+ * its api on, because the first pass over a saved drawing already lays labels
+ * out. Excalidraw is loaded by then, so this fetches nothing of its own.
+ */
+export const loadTextFit = async (): Promise<void> => {
+  const module = await import("@excalidraw/excalidraw");
+  toElements = module.convertToExcalidrawElements;
+};
+
 /** what the layout is asked about: a label's glyphs, and how they are set */
 export type BoundTextSource = {
   originalText: string;
@@ -58,7 +75,7 @@ export const fitBoundText = (
   label: BoundTextSource,
   container: ExcalidrawElement
 ): BoundTextFit | null => {
-  if (!FITTED.has(container.type) || !label.originalText) {
+  if (!toElements || !FITTED.has(container.type) || !label.originalText) {
     return null;
   }
   const skeleton = {
@@ -84,7 +101,7 @@ export const fitBoundText = (
 
   let laid: readonly ExcalidrawElement[] = [];
   try {
-    laid = convertToExcalidrawElements([skeleton]);
+    laid = toElements([skeleton]);
   } catch {
     // a shape excalidraw would not take is one this cannot answer for
     return null;
