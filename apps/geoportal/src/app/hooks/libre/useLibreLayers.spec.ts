@@ -32,6 +32,7 @@ const category3d = {
       base: "base-a",
       styles: ["models-a"],
       shadowStyles: ["models-a-shadow"],
+      semanticIdentifier: "lod2",
       opacity: 0.9,
     },
     { base: "base-b", styles: ["models-b"] },
@@ -391,6 +392,38 @@ describe("useLibreLayers with conditional layers", () => {
     state.measurement3dServices = {};
     drawnIds();
     expect(state.layerOptions.at(-1)).toEqual({ skip3dMeasurementSets: true });
+  });
+
+  it("replaces the background's models by a drawn layer that shows the same", () => {
+    const lod2 = (conf: object, visible = true) => ({
+      id: "own-lod2",
+      visible,
+      conf: { semanticIdentifier: "lod2", ...conf },
+    });
+    state.baseMarkers = true;
+    state.libre3d = true;
+    const drawsModels = () => drawnNames().includes("models-a");
+    const drawsModelsInShadow = () => drawnNames().includes("models-a-shadow");
+
+    state.layers = [lod2({})];
+    expect(drawsModels()).toBe(false);
+    expect(drawnNames()).toContain("base:base-a");
+    state.shadow = { enabled: true };
+    expect(drawsModelsInShadow()).toBe(false);
+    state.shadow = undefined;
+
+    // switched off, something else, or only a part of the city
+    state.layers = [lod2({}, false)];
+    expect(drawsModels()).toBe(true);
+    state.layers = [lod2({ semanticIdentifier: "trees" })];
+    expect(drawsModels()).toBe(true);
+    state.layers = [lod2({ semanticFootprint: "footprint.geojson" })];
+    expect(drawsModels()).toBe(true);
+
+    // a background that names nothing keeps its models
+    state.selected3d = { background: 1 };
+    state.layers = [lod2({})];
+    expect(drawnNames()).toContain("models-b");
   });
 
   it("leaves a bridge mask off the map unless the url names its insert", () => {

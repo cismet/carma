@@ -19,6 +19,7 @@ import {
   geoportalLayersToLibreLayers,
   isAppOwnedLayer,
   layerIsStandaloneMesh,
+  layerReplacesSemantic,
 } from "../../components/GeoportalMap/geoportalLayersToLibreLayers";
 import {
   backgroundConfig,
@@ -86,9 +87,15 @@ export const useLibreLayers = (): LibreLayer[] => {
     category3d,
     selected3dByCategory[backgroundLayer.id]
   );
-  const styles3d =
-    (shadowState?.enabled === true && option3d?.shadowStyles) ||
-    option3d?.styles;
+  const semantic3d = option3d?.semanticIdentifier;
+  // the base map under the models stays
+  const modelsReplaced =
+    semantic3d !== undefined &&
+    drawnLayers.some((layer) => layerReplacesSemantic(layer, semantic3d));
+  const styles3d = modelsReplaced
+    ? undefined
+    : (shadowState?.enabled === true && option3d?.shadowStyles) ||
+      option3d?.styles;
   // an option with a base map of its own has its ground already
   const meshGroundStyle = useMeshGroundStyle(
     option3d?.base ? undefined : styles3d
