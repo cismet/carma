@@ -845,7 +845,7 @@ const importPortal = async (portal: PortalSource, http: Http) => {
         described++;
         item.props = {
           ...item.props,
-          metaData: [{ OnlineResource: record }],
+          MetadataURL: [{ OnlineResource: record }],
         };
       }
     })

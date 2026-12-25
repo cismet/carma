@@ -1,4 +1,10 @@
-type City = { id: string; name: string; text: string };
+type City = {
+  id: string;
+  name: string;
+  text: string;
+  /** who owns what the picture shows */
+  credit: string;
+};
 
 /** what `importer/import.ts` noted about a city */
 type ImportNote = {
@@ -13,26 +19,31 @@ const cities: City[] = [
     id: "hamburg",
     name: "Hamburg",
     text: "3D-Mesh, Gebäude mit Fassadenfotos und die Themen der Urban Data Platform.",
+    credit: "© Freie und Hansestadt Hamburg, LGV",
   },
   {
     id: "solingen",
     name: "Solingen",
     text: "Der Stadtplan der Klingenstadt, ergänzt um Karten von Land, Bund und Region.",
+    credit: "© Geobasis NRW",
   },
   {
     id: "remscheid",
     name: "Remscheid",
     text: "Nur Karten von Land, Bund und Region. Das Portal der Stadt lässt keinen automatischen Zugriff zu.",
+    credit: "© Geobasis NRW",
   },
   {
     id: "bremen",
     name: "Bremen",
     text: "Bremen und Bremerhaven mit Gebäudemodellen, Bäumen und Brücken in 3D.",
+    credit: "© Landesamt GeoInformation Bremen",
   },
   {
     id: "freiburg",
     name: "Freiburg",
     text: "FreiGIS mit dem Oberflächenmodell von 2025, dahinter der Schwarzwald.",
+    credit: "Geodaten © Stadt Freiburg, geoportal.freiburg.de",
   },
 ];
 
@@ -49,7 +60,7 @@ const element = <K extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
-const card = ({ id, name, text }: City) => {
+const card = ({ id, name, text, credit }: City) => {
   const facts = element("p", { className: "facts" });
 
   void fetch(`${base}twins/${id}/data/import.json`)
@@ -81,6 +92,7 @@ const card = ({ id, name, text }: City) => {
       ]),
       element("p", {}, [text]),
       facts,
+      element("p", { className: "credit" }, [`Bild: ${credit}`]),
     ]),
   ]);
 };
