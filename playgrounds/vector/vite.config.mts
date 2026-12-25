@@ -27,10 +27,15 @@ export default defineConfig({
 
   plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [ nxViteTsPaths() ],
-  // },
+  worker: {
+    // Module workers need ES output for their dynamically imported chunks.
+    format: 'es',
+    plugins: () => [rootTsconfigPaths()],
+  },
+
+  optimizeDeps: {
+    include: ['maplibre-gl', 'leaflet-snap'],
+  },
 
   build: {
     outDir: '../../dist/playgrounds/vector',

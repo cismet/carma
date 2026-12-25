@@ -1,19 +1,26 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import * as ReactDOM from "react-dom/client";
 import {
   HashRouter as Router,
   Routes,
   Route,
   useSearchParams,
-  useNavigate,
 } from "react-router-dom";
-import CodeMirror from "@uiw/react-codemirror";
-import { javascript } from "@codemirror/lang-javascript";
-import LibreMap from "./app/LibreMap";
+import {
+  GazDataProvider,
+  SelectionProvider,
+} from "@carma-appframeworks/portals";
+import { defaultGazDataConfig } from "@carma-commons/resources";
+import { SandboxedEvalProvider } from "@carma-commons/sandbox-eval";
+import { cjsGlobalShim } from "@carma-commons/utils";
+import { LibreContextProvider } from "@carma-mapping/engines/maplibre";
+import { CarmaLightBox } from "@carma-mapping/lightbox";
+import TopicMapContextProvider from "react-cismap/contexts/TopicMapContextProvider";
+import StyleViewer from "./app/StyleViewer";
 import LibreMap2 from "./app/LibreMap2";
 import ExperimentalLibreMap from "./app/ExperimentalLibreMap";
 import poisStyle from "./poiStyle.json";
-import { VectorStyleInput } from "./app/types";
+import type { NamedStyle, VectorStyle } from "./app/types";
 import SimpleMapLibreMap from "./app/SimpleMapLibre";
 
 const originalWarn = console.warn.bind(console);
@@ -39,35 +46,45 @@ const root = ReactDOM.createRoot(
   document.getElementById("root") as HTMLElement
 );
 
-if (typeof global === "undefined") {
-  window.global = window;
-}
+cjsGlobalShim();
+
+const backgroundConfigurations = {
+  stadtplan: {
+    layerkey: "wupp-plan-live@90",
+    title: "Stadtplan",
+  },
+};
+
+const poiStyles: NamedStyle[] = [{ name: "poi", style: poisStyle }];
+
+// several style URLs come comma separated
+const stylesFromParam = (vectorStyles: string | null): NamedStyle[] =>
+  [...new Set(vectorStyles?.split(",").filter(Boolean))].map((url) => ({
+    name: url,
+    style: url,
+  }));
 
 const RootComponent = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const vectorStyles = searchParams.get("vectorStyles");
+  const [styles, setStyles] = useState<NamedStyle[]>(() =>
+    stylesFromParam(vectorStyles)
+  );
+  const dropCount = useRef(0);
 
-  //check if vectorStyles has more than one url (comma separated).
-  //put them in an array and pass it to the App component
-  let initialVectorStylesArray: string[] = [];
-  if (vectorStyles) {
-    initialVectorStylesArray = vectorStyles.split(",");
-  }
-  const [vectorStylesArray, setVectorStylesArray] = useState<
-    VectorStyleInput[]
-  >(initialVectorStylesArray);
+  // Depends on the parameter itself: the map writes its position into the same
+  // address, which must neither rebuild the styles nor replace a dropped one.
+  useEffect(() => {
+    setStyles(stylesFromParam(vectorStyles));
+  }, [vectorStyles]);
 
   useEffect(() => {
-    const vectorStyles = searchParams.get("vectorStyles");
-    if (vectorStyles) {
-      setVectorStylesArray(vectorStyles.split(","));
-    } else {
-      setVectorStylesArray([]);
-    }
-  }, [searchParams]);
+    // the count keeps two versions of the same file apart as map layers
+    const showDroppedStyle = (style: VectorStyle) => {
+      dropCount.current += 1;
+      setStyles([{ name: `dropped-${dropCount.current}`, style }]);
+    };
 
-  useEffect(() => {
     const handleDrop = async (event: DragEvent) => {
       event.preventDefault();
 
@@ -86,8 +103,7 @@ const RootComponent = () => {
               const jsonData = await response.json();
               console.log("JSON content fetched:", jsonData);
 
-              // Store the JSON object in the array
-              setVectorStylesArray([jsonData]);
+              showDroppedStyle(jsonData);
             } else {
               console.warn("The content is not JSON");
             }
@@ -119,8 +135,7 @@ const RootComponent = () => {
               const jsonData = JSON.parse(processedContent);
               console.log("Parsed JSON from file:", jsonData);
 
-              // Add the parsed JSON to the vectorStylesArray
-              setVectorStylesArray([jsonData]);
+              showDroppedStyle(jsonData);
             }
           } catch (error) {
             console.error("Failed to parse the file as JSON:", error);
@@ -142,29 +157,26 @@ const RootComponent = () => {
       window.removeEventListener("drop", handleDrop);
       window.removeEventListener("dragover", handleDragOver);
     };
-  }, [searchParams, setSearchParams, navigate]);
+  }, []);
 
   return (
     <div className="App">
       <Routes>
-        <Route
-          path="/"
-          element={<LibreMap vectorStyles={vectorStylesArray} />}
-        ></Route>
+        <Route path="/" element={<StyleViewer styles={styles} />}></Route>
         <Route path="/simple" element={<SimpleMapLibreMap />}></Route>
         {/* old links to the removed Leaflet page still show their style */}
         <Route
           path="/leaflet"
-          element={<LibreMap vectorStyles={vectorStylesArray} />}
+          element={<StyleViewer styles={styles} />}
         ></Route>
         <Route
           path="/maplibre"
-          element={<LibreMap vectorStyles={vectorStylesArray} />}
+          element={<StyleViewer styles={styles} />}
         ></Route>{" "}
         <Route path="/maplibre2" element={<LibreMap2 />}></Route>
         <Route
           path="/maplibreWithPois"
-          element={<LibreMap vectorStyles={[poisStyle]} />}
+          element={<StyleViewer styles={poiStyles} />}
         ></Route>
         <Route
           path="/experimentalMaplibre"
@@ -177,8 +189,23 @@ const RootComponent = () => {
 
 root.render(
   <StrictMode>
-    <Router>
-      <RootComponent />
-    </Router>
+    <SandboxedEvalProvider>
+      <Router>
+        <TopicMapContextProvider
+          infoBoxPixelWidth={350}
+          backgroundConfigurations={backgroundConfigurations}
+        >
+          <GazDataProvider config={defaultGazDataConfig}>
+            <SelectionProvider>
+              <LibreContextProvider>
+                <CarmaLightBox>
+                  <RootComponent />
+                </CarmaLightBox>
+              </LibreContextProvider>
+            </SelectionProvider>
+          </GazDataProvider>
+        </TopicMapContextProvider>
+      </Router>
+    </SandboxedEvalProvider>
   </StrictMode>
 );
