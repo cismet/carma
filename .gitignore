@@ -71,3 +71,6 @@ vitest.config.*.timestamp*
 .claude/
 
 .cup
+
+# made by apps/carma-twin-gallery/importer (import.ts, addresses.ts, previews.ts)
+apps/carma-twin-gallery/public/twins/
