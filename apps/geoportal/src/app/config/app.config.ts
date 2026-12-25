@@ -230,7 +230,6 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
   { addon: "compareSwipe", config: {}, availability: NOT_ON_LIVE },
   { addon: "compareArena", config: {}, availability: NOT_ON_LIVE },
   { addon: "compareSpyglass", config: {}, availability: NOT_ON_LIVE },
-  ...(twin.addons?.everywhere ?? []),
 ];
 
 /** the plain portal's own addons, which no thematic route gets */
@@ -247,8 +246,9 @@ export const plainGeoportalAddons = (): AddonEntry[] =>
  * carrying the definition it launches at mount, see constants/default-workflows.
  * They follow the same precedence rule, so a route that declares the same kind
  * takes the engine over and the default workflow does not run there.
- * Kinds in `excluded`, and those the instance excludes, are left out without a
- * replacement.
+ * Kinds in `excluded` are left out without a replacement. The instance can
+ * leave out defaults the same way; its own `everywhere` addons join them and
+ * may bring an excluded kind back with another config.
  */
 export const withDefaultAddons = (
   addons?: AddonEntry[],
@@ -257,12 +257,22 @@ export const withDefaultAddons = (
   const skipped = new Set<AddonKind>([
     ...(addons ?? []).map(getAddonKind),
     ...excluded,
-    ...(twin.addons?.exclude ?? []),
   ]);
+  const excludedByInstance = new Set<AddonKind>(twin.addons?.exclude ?? []);
   return [
     ...[
-      ...filterAddonsByAvailability(DEFAULT_ADDONS, availabilityContext),
-      ...defaultWorkflowAddons(),
+      ...filterAddonsByAvailability(
+        [
+          ...DEFAULT_ADDONS.filter(
+            (addon) => !excludedByInstance.has(getAddonKind(addon))
+          ),
+          ...(twin.addons?.everywhere ?? []),
+        ],
+        availabilityContext
+      ),
+      ...defaultWorkflowAddons().filter(
+        (addon) => !excludedByInstance.has(getAddonKind(addon))
+      ),
     ].filter((addon) => !skipped.has(getAddonKind(addon))),
     ...(addons ?? []),
   ];
