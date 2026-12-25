@@ -1309,12 +1309,14 @@ export const vectorStylesToMapLibreStyle = async ({
             }&${crsParam}=EPSG:3857&bbox={bbox-epsg-3857}`,
           ],
           tileSize: layer.tileSize ?? 256,
+          ...(layer.attribution ? { attribution: layer.attribution } : {}),
         };
 
         style.layers.push({
           id: id,
           type: "raster",
           source: sourceId,
+          ...(layer.minZoom !== undefined ? { minzoom: layer.minZoom } : {}),
           paint: {
             "raster-opacity": layer.opacity ?? 1,
             ...(toOpacityTransitionSpec(
@@ -1346,12 +1348,14 @@ export const vectorStylesToMapLibreStyle = async ({
           tiles: [layer.url],
           tileSize: layer.tileSize ?? 256,
           ...(layer.maxZoom !== undefined ? { maxzoom: layer.maxZoom } : {}),
+          ...(layer.attribution ? { attribution: layer.attribution } : {}),
         };
 
         style.layers.push({
           id: id,
           type: "raster",
           source: sourceId,
+          ...(layer.minZoom !== undefined ? { minzoom: layer.minZoom } : {}),
           paint: {
             "raster-opacity": layer.opacity ?? 1,
             ...(toOpacityTransitionSpec(

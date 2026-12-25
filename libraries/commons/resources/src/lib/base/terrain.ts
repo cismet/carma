@@ -37,6 +37,8 @@ export type RasterDemTerrainResource = Readonly<{
   revision?: string;
   /** Where the underlying dataset is published, for licence and metadata display. */
   sourceUrl?: string;
+  /** credit (HTML) the map shows while the terrain is on */
+  attribution?: string;
   /**
    * Free text for everything the fields above do not cover: source dataset
    * and its state, derivation date and steps, horizontal CRS, licence,

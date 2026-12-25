@@ -772,6 +772,7 @@ export class StyleComposer {
       type: "raster",
       tiles: [tileUrl],
       tileSize: layer.tileSize ?? 256,
+      ...(layer.attribution ? { attribution: layer.attribution } : {}),
     });
 
     const layerId = `${id}-raster`;
@@ -780,6 +781,9 @@ export class StyleComposer {
         id: layerId,
         type: "raster",
         source: sourceId,
+        ...("minZoom" in layer && layer.minZoom !== undefined
+          ? { minzoom: layer.minZoom }
+          : {}),
         paint: {
           "raster-opacity": layer.opacity ?? 1,
           ...("rasterPaint" in layer ? layer.rasterPaint : undefined),
@@ -840,6 +844,7 @@ export class StyleComposer {
       tiles: [layer.url],
       tileSize: layer.tileSize ?? 256,
       ...(layer.maxZoom !== undefined ? { maxzoom: layer.maxZoom } : {}),
+      ...(layer.attribution ? { attribution: layer.attribution } : {}),
     });
 
     const layerId = `${id}-raster`;
@@ -848,6 +853,9 @@ export class StyleComposer {
         id: layerId,
         type: "raster",
         source: sourceId,
+        ...("minZoom" in layer && layer.minZoom !== undefined
+          ? { minzoom: layer.minZoom }
+          : {}),
         paint: {
           "raster-opacity": layer.opacity ?? 1,
           ...("rasterPaint" in layer ? layer.rasterPaint : undefined),
@@ -915,6 +923,9 @@ export class StyleComposer {
         id: layerId,
         type: "raster",
         source: sourceId,
+        ...("minZoom" in layer && layer.minZoom !== undefined
+          ? { minzoom: layer.minZoom }
+          : {}),
         paint: {
           "raster-opacity": layer.opacity ?? 1,
           ...("rasterPaint" in layer ? layer.rasterPaint : undefined),
