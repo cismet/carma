@@ -200,7 +200,11 @@ export const CarmaMapProviderWrapper = ({
                     <MapSelectionProvider>
                       <CarmaApiBridge store={store} />
                       <MapHighlightProvider>
-                        <AddonProvider addons={addons} scopeKey={addonScope}>
+                        <AddonProvider
+                          addons={addons}
+                          scopeKey={addonScope}
+                          store={store}
+                        >
                           <CarmaLightBox>{wrappedChildren}</CarmaLightBox>
                         </AddonProvider>
                       </MapHighlightProvider>
