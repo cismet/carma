@@ -113,10 +113,11 @@ export interface ConfigFacade {
   backgroundAsLayers: (config: MappingConfig) => MappingConfig;
 }
 
-export const { facade: config, register: registerConfig } = createNamespace<
-  ConfigAdapter,
-  ConfigFacade
->((get) => ({
+export const {
+  facade: config,
+  register: registerConfig,
+  isRegistered: hasConfigAdapter,
+} = createNamespace<ConfigAdapter, ConfigFacade>((get) => ({
   applyById: (id) => get()?.applyById?.(id) ?? Promise.resolve(false),
   setMappingConfig: (mappingConfig) =>
     get()?.setMappingConfig?.(mappingConfig) ?? Promise.resolve(false),

@@ -32,6 +32,8 @@ so the second folder is the list of what actually exists:
 | `lib/AddonStateContext.tsx` | Typed hooks over the shared addon state (see below) |
 | `lib/addon-overrides.ts` | What the `addonManager` may switch on or off, applied by the host |
 | `lib/addon-overrides-storage.ts` | Keeps those switch positions in `localStorage`, per route |
+| `lib/addon-api.ts` | The API functions each addon brings, described (see "Bring API functions") |
+| `lib/AddonApi.tsx` | Makes those known and carries out `addons.*` and `workflows.*` |
 | `lib/stackedSources.ts` | Finds the layer stack's sources and where each one's tile set lives |
 | `lib/featureIndex.ts` | Ranks features against the tilesets' `features.json` (see below) |
 
@@ -45,6 +47,8 @@ so the second folder is the list of what actually exists:
 | `addons/NearestFeature/`    | "In der Nähe" mode in the search bar: pick a category, get the nearest ones |
 | `addons/NearestFeature/categories/` | one addon per category the mode offers ("Apotheken") |
 | `addons/OriginSearch/`      | the "von wo?" search: where the user starts from (see below) |
+| `addons/DataLayersApi/`     | no UI: puts own MapLibre styles on the map as layers, through the carma API |
+| `addons/MeasurementsApi/`   | no UI: reads, draws and deletes measurements through the carma API |
 | `addons/VectorHighlight.tsx` | highlight/dim mode for the maplibre map                 |
 | `addons/LayerVisibility.tsx` | per-member visibility toggles for a group               |
 | [`addons/MapStyle3d/`](./src/addons/MapStyle3d/README.md) | optional draped map style and floating labels over terrain and 3D tiles |
@@ -542,6 +546,50 @@ button, in declaration order. Opening one closes the others.
 
 That is all; there is no further wiring.
 
+
+### 6. Optionally, bring API functions
+
+An addon can add functions to the carma API (`carma.call`, the AI bridge, e2e
+tests) while it runs. Three steps:
+
+1. Describe them in a file of their own next to the addon, e.g.
+   `FloodSimulation/flood-api.ts`: name, title, description, zod schemas, `ai`
+   and `readOnly`, each `as const satisfies ApiFunctionDescription`. Data only:
+   the geoportal's Vite config reads the file for `api.json`, so it imports
+   nothing but `zod`, types and relative files of the same sort
+   (`lib/addon-api.spec.ts` fails otherwise).
+2. List them in `ADDON_API` (`lib/addon-api.ts`) under the addon's kind. From
+   then on they are known everywhere, also while the addon is off: a call is
+   answered with `unavailable` and the name of the addon to switch on.
+3. Register the code while the addon is mounted:
+
+```ts
+useEffect(
+  () => registerApiFunctions([defineApiFunction({ ...floodApi.getState, run })]),
+  []
+);
+```
+
+Keep them few: one function that reads the state and one `set` in which
+everything left out stays as it is, rather than one per button. `set` answers
+with the state once the change is visible (`lib/wait-until.ts`), so a caller
+needs no pause of its own.
+
+What there is today:
+
+| Kind               | Functions                                                |
+| ------------------ | -------------------------------------------------------- |
+| `comparingControl` | `compare.getState`, `compare.set`                        |
+| `dataLayersApi`    | `dataLayers.add`, `dataLayers.remove`                    |
+| `floodSimulation`  | `floodSimulation.getState`, `floodSimulation.set`        |
+| `measurementsApi`  | `measurements.list`, `measurements.add`, `measurements.remove` |
+| none, always there | `addons.list`, `addons.set`, `workflows.list`, `workflows.save`, `workflows.delete`, `workflows.run` |
+
+`dataLayersApi` and `measurementsApi` have no UI; they exist to bring their
+functions. The geoportal mounts both on dev servers, the dev deployment and PR
+previews. `addons.set` switches any addon with the locks of the manager panel
+and answers once the addon's functions are there; an addon flagged `blockAgents`
+is refused to an AI by the bridge.
 
 ## Simulating a build without cage
 

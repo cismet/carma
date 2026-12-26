@@ -5,75 +5,14 @@ import { faGear } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import {
-  applyAddonOverrides,
   isHostMountedKind,
   isImplementedKind,
-  isSwitchableKind,
   toggleAddonOverride,
-  UNSUSPENDABLE_KIND,
-  type AddonOverridesState,
 } from "../../lib/addon-overrides";
 import { usePersistedAddonOverrides } from "../../lib/addon-overrides-storage";
+import { addonRows, type AddonRow } from "../../lib/addon-rows";
 import { useRouteAddons } from "../../lib/AddonStateContext";
-import {
-  addonRegistry,
-  normalizeAddonEntries,
-  type AddonKind,
-} from "../../lib/registry";
-
-type AddonRow = {
-  kind: AddonKind;
-  declared: boolean;
-  config?: unknown;
-  mounted: boolean;
-  lockedReason?: string;
-};
-
-const PER_LAYER_HINT =
-  "wird pro Layer über den Layer-Button aktiviert, nicht für die ganze Route";
-const NEEDS_CONFIG_HINT =
-  "braucht eine Konfiguration und kann nur von der Route deklariert werden";
-const MANAGER_HINT = "der Manager selbst, sonst gibt es keinen Weg zurück";
-
-const useAddonRows = (overrides?: AddonOverridesState): AddonRow[] => {
-  const addons = useRouteAddons();
-
-  return useMemo(() => {
-    const declared = new Map<AddonKind, unknown>();
-    for (const { kind, config } of normalizeAddonEntries(addons)) {
-      // a kind declared twice shows the first config; the switch covers both
-      if (!declared.has(kind)) {
-        declared.set(kind, config);
-      }
-    }
-    const mounted = new Set(
-      applyAddonOverrides(normalizeAddonEntries(addons), overrides).map(
-        ({ kind }) => kind
-      )
-    );
-
-    return (Object.keys(addonRegistry) as AddonKind[])
-      .sort((a, b) => a.localeCompare(b))
-      .map((kind) => {
-        const isDeclared = declared.has(kind);
-        const lockedReason = !isHostMountedKind(kind)
-          ? PER_LAYER_HINT
-          : kind === UNSUSPENDABLE_KIND
-          ? MANAGER_HINT
-          : !isDeclared && !isSwitchableKind(kind)
-          ? NEEDS_CONFIG_HINT
-          : undefined;
-
-        return {
-          kind,
-          declared: isDeclared,
-          config: declared.get(kind),
-          mounted: mounted.has(kind),
-          lockedReason,
-        };
-      });
-  }, [addons, overrides]);
-};
+import type { AddonKind } from "../../lib/registry";
 
 const StatusDot = ({ on }: { on: boolean }) => (
   <span
@@ -158,7 +97,8 @@ const AddonRowView = ({
 
 export const AddonPanel = () => {
   const [overrides, updateOverrides] = usePersistedAddonOverrides();
-  const rows = useAddonRows(overrides);
+  const addons = useRouteAddons();
+  const rows = useMemo(() => addonRows(addons, overrides), [addons, overrides]);
   const [search, setSearch] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
 

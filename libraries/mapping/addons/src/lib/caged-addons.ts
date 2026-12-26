@@ -1,8 +1,10 @@
 import { createElement, type FunctionComponent } from "react";
 
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { Store } from "redux";
 import type * as THREE from "three";
 
+import type { carma as carmaApi } from "@carma-api";
 import { useFeatureFlags } from "@carma-providers/feature-flag";
 import {
   registerTilesetKtx2Loader,
@@ -29,7 +31,9 @@ import type { Positions } from "@carma-mapping/map-controls-layout";
  * The config types live here, in the open, on purpose: `AddonConfigMap` is part
  * of carma's public surface and has to typecheck without cage present. Only the
  * implementations are caged. `CageIndicatorBadgeConfig` is mirrored in cage's
- * `src/mapping-addons/CageIndicatorBadge.tsx`; the two are matched structurally.
+ * `src/mapping-addons/CageIndicatorBadge.tsx`, `AssistantBridgeConfig` in
+ * `src/mapping-addons/AssistantBridge/AssistantBridge.tsx`; each pair is
+ * matched structurally.
  */
 
 export type CageIndicatorBadgeConfig = {
@@ -37,6 +41,26 @@ export type CageIndicatorBadgeConfig = {
   position?: Positions;
   /** Sort order within that corner. Default: 100 */
   order?: number;
+};
+
+export type AssistantBridgeConfig = {
+  /**
+   * the MCP server the page connects to (default `http://localhost:3171`);
+   * besides this machine the only server `?assistant=` may name
+   */
+  bridgeUrl?: string;
+};
+
+/**
+ * What the caged bridge reads of `AddonComponentProps<"assistantBridge">`.
+ * Spelled out here rather than taken from the registry, which imports this
+ * file.
+ */
+export type AssistantBridgeProps = {
+  config?: AssistantBridgeConfig;
+  carma: typeof carmaApi;
+  libreMap: MapLibreMap | null;
+  store: Store;
 };
 
 // FunctionComponent rather than ComponentType: the latter includes
@@ -444,7 +468,12 @@ export type RippleSim = {
   readonly origin: THREE.Vector2;
   readonly sizeMeters: number;
   /** a drop at scene-local metres; applied with the next `advance` */
-  drop: (x: number, z: number, radiusMeters: number, strengthMeters: number) => void;
+  drop: (
+    x: number,
+    z: number,
+    radiusMeters: number,
+    strengthMeters: number
+  ) => void;
   /** keeps the point inside the field's middle, shifting it if needed */
   follow: (x: number, z: number, margin?: number) => void;
   /** 0 to 1: how thick the water is; short waves die out first */
@@ -454,7 +483,11 @@ export type RippleSim = {
   clearObstacle: () => void;
   /** the water runs under the waves; null: still water */
   setCurrent: (
-    current: { texture: THREE.Texture; origin: THREE.Vector2; sizeMeters: THREE.Vector2 } | null
+    current: {
+      texture: THREE.Texture;
+      origin: THREE.Vector2;
+      sizeMeters: THREE.Vector2;
+    } | null
   ) => void;
   /** in running water: how high a pole piles the water up, m per (m/s)^2 */
   setObstacleWake: (metersPerSpeed2: number) => void;
@@ -528,6 +561,7 @@ export type RunoffWaterTuningPanelProps = {
 
 type CagedMappingAddons = {
   CageIndicatorBadge?: FunctionComponent<{ config?: CageIndicatorBadgeConfig }>;
+  AssistantBridge?: FunctionComponent<AssistantBridgeProps>;
   createBlendLayer?: (options: BlendLayerOptions) => BlendLayerHandle;
   createFlowLayer?: (options: FlowLayerOptions) => FlowLayerHandle;
   /**
@@ -591,6 +625,9 @@ const CageIndicatorBadgeWithFlag: FunctionComponent<{
 
 export const CageIndicatorBadge: CagedMappingAddons["CageIndicatorBadge"] =
   cagedIndicatorBadge ? CageIndicatorBadgeWithFlag : undefined;
+
+/** The bridge as cage exports it; mounted by `addons/AssistantBridge.tsx`. */
+export const cagedAssistantBridge = caged.AssistantBridge;
 
 /**
  * Smooth crossfade between WMS time steps. Undefined without cage, and the

@@ -115,6 +115,14 @@ const SHADOW_TERRAIN_RUNTIME_OPTIONS = {
  * `cameraOrbit` turns the 3D camera around the middle of the view, started
  * and stopped by pressing O twice in quick succession. It has no button here
  * (`button: true` would add one); any input on the map stops it.
+ *
+ * `assistantBridge` lets an AI work on the page through the carmaTwin MCP
+ * server (cage `apps/twin-mcp`) while the address carries `?assistant`. It
+ * idles without it, and it is not on the live geoportal.
+ *
+ * `measurementsApi` and `dataLayersApi` have no UI: they bring the
+ * measurements and layers made on the spot into the carma API, for the
+ * assistant, the console and tests. Not on the live geoportal either.
  */
 export const DEFAULT_ADDONS: AddonEntry[] = [
   {
@@ -190,6 +198,18 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
     // (`useObliqueOffIn2d`)
     mapViews: [ADDON_MAP_VIEW.THREE_D],
     config: { showControl: false },
+    availability: { deployments: ["localDev", "dev", "pr"] },
+  },
+  {
+    addon: "assistantBridge",
+    availability: { deployments: ["localDev", "dev", "pr"] },
+  },
+  {
+    addon: "measurementsApi",
+    availability: { deployments: ["localDev", "dev", "pr"] },
+  },
+  {
+    addon: "dataLayersApi",
     availability: { deployments: ["localDev", "dev", "pr"] },
   },
 ];
