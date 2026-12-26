@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Called by .github/workflows/deployment.yml. A branch live/<app> holds the state of <app> that
-# is live, so that a hotfix or a text release ships without the unreleased work on dev.
+# Called by .github/workflows/deployment.yml. Every live app has a branch live/<app> that holds
+# the state that is live, so that a hotfix or a text release ships without the unreleased work on
+# dev. An app gets its branch with its next live deploy.
 #
 #   live-branch.sh collab <app> [version]  choose the collab texts: newest, or the given version
 #   live-branch.sh check <app>             before a live deploy: is this the right branch, and does
 #                                          it contain every hotfix made on live/<app>?
-#   live-branch.sh record <app>            after a live deploy: bring live/<app> to what was built
-#
-# Apps without a live/<app> branch deploy as if this script did not exist, except for "collab".
+#   live-branch.sh record <app>            after a live deploy: bring live/<app> to what was built,
+#                                          create it if the app has none yet
 
 set -euo pipefail
 
@@ -106,8 +106,8 @@ check() {
 }
 
 record() {
-  fetch_live || return 0
-  local index tree commit version path parents=(-p HEAD)
+  local index tree commit version path exists=true parents=(-p HEAD)
+  fetch_live || exists=false
 
   # A separate index, so the build's own changes to the checkout stay out of the commit.
   index=$(mktemp -u "$(git rev-parse --absolute-git-dir)/live-index.XXXXXX")
@@ -123,7 +123,7 @@ record() {
 
   if [ "$branch" = "$live" ]; then
     [ "$tree" != "$(git rev-parse 'HEAD^{tree}')" ] || return 0
-  else
+  elif [ "$exists" = true ]; then
     # A full release: the new state replaces the old one, whose history stays reachable.
     # Checked again, a hotfix may have been pushed while this build was running.
     check
@@ -136,7 +136,7 @@ record() {
     -m "Record what is live: $app $version with collab $(collab_version "$path")" \
     -m "Live-State: $app $version")
   git push origin "$commit:refs/heads/$live" \
-    || die "$app is deployed, but $live could not be updated. Until it is, do not deploy from $live."
+    || die "$app is deployed, but $live could not be created or updated. Until it is, do not deploy from $live."
 }
 
 case "$command" in
