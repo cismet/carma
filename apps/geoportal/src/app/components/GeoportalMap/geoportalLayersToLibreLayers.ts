@@ -48,15 +48,15 @@ export const layerIsStandaloneMesh = (layer: Layer): boolean => {
 };
 
 /**
- * Whether the layer draws the whole of what `semanticIdentifier` names. A
- * style that covers only a part of the city says so with a
- * `semanticFootprint`; it replaces nothing, the rest would stay empty.
+ * What a drawn layer that shows `semanticIdentifier` covers: the whole city,
+ * or the area of the GeoJSON its style names as `semanticFootprint`. Null for
+ * a layer that is off or shows something else.
  */
-export const layerReplacesSemantic = (
+export const layerSemanticCover = (
   layer: Layer,
   semanticIdentifier: string
-): boolean => {
-  if (!layer.visible) return false;
+): "all" | { footprint: string } | null => {
+  if (!layer.visible) return null;
   const style = (layer.props as { style?: unknown } | undefined)?.style;
   const styleConf = (
     style as { metadata?: { carmaConf?: Record<string, unknown> } } | undefined
@@ -65,9 +65,10 @@ export const layerReplacesSemantic = (
     ...(layer.conf as Record<string, unknown> | undefined),
     ...styleConf,
   };
-  return (
-    conf.semanticIdentifier === semanticIdentifier && !conf.semanticFootprint
-  );
+  if (conf.semanticIdentifier !== semanticIdentifier) return null;
+  return typeof conf.semanticFootprint === "string" && conf.semanticFootprint
+    ? { footprint: conf.semanticFootprint }
+    : "all";
 };
 
 /**

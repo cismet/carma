@@ -166,8 +166,9 @@ const pmShowMesh = {
   ],
 } as unknown as Layer;
 
+const drawnLayers = () => renderHook(() => useLibreLayers()).result.current;
 const drawnNames = () =>
-  renderHook(() => useLibreLayers()).result.current.map((layer) => {
+  drawnLayers().map((layer) => {
     // the models by their style, the base maps and the cover by their name
     const { name, style } = layer as { name?: string; style?: unknown };
     return typeof style === "string" ? style : name;
@@ -424,6 +425,56 @@ describe("useLibreLayers with conditional layers", () => {
     state.selected3d = { background: 1 };
     state.layers = [lod2({})];
     expect(drawnNames()).toContain("models-b");
+  });
+
+  it("cuts drawn layers that cover a part of the city out of the background's models", () => {
+    const partial = (id: string, visible = true) => ({
+      id,
+      visible,
+      conf: {
+        semanticIdentifier: "lod2",
+        semanticFootprint: `https://tiles.example/${id}/footprint.geojson`,
+      },
+    });
+    state.libre3d = true;
+    const models = () =>
+      drawnLayers().find(
+        (layer) => layer.type === "vector" && layer.style === "models-a"
+      ) as {
+        userStyleTransformKey?: string;
+        userStyleTransform?: (style: unknown) => {
+          layers: { metadata: { carmaConf: { "3d": { cutout?: unknown } } } }[];
+        };
+      };
+    const cutout = () =>
+      models().userStyleTransform?.({
+        layers: [{ metadata: { carmaConf: { "3d": {} } } }],
+      }).layers[0].metadata.carmaConf["3d"].cutout;
+    const uncutKey = models().userStyleTransformKey;
+
+    state.layers = [
+      partial("b"),
+      partial("a"),
+      partial("b"),
+      partial("c", false),
+    ];
+    expect(cutout()).toEqual({
+      url: [
+        "https://tiles.example/a/footprint.geojson",
+        "https://tiles.example/b/footprint.geojson",
+      ],
+      keep: "outside",
+    });
+    const cutKey = models().userStyleTransformKey;
+    expect(cutKey).not.toBe(uncutKey);
+
+    // the order of the stack changes nothing, another area does
+    state.layers = [partial("a"), partial("b")];
+    expect(models().userStyleTransformKey).toBe(cutKey);
+    state.layers = [partial("a")];
+    expect(models().userStyleTransformKey).not.toBe(cutKey);
+    state.layers = [];
+    expect(models().userStyleTransformKey).toBe(uncutKey);
   });
 
   it("leaves a bridge mask off the map unless the url names its insert", () => {

@@ -50,7 +50,9 @@ export type Libre3dOption = {
   /**
    * what the styles show, as `carmaConf.semanticIdentifier` names it in a
    * style. A drawn layer that shows the same thing city-wide replaces them,
-   * else both models stand in the same place and flicker into each other.
+   * one that covers a part of the city (`carmaConf.semanticFootprint`) cuts
+   * its area out of them; else both models stand in the same place and
+   * flicker into each other.
    */
   semanticIdentifier?: string;
 };

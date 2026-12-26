@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
+import type { StyleSpecification } from "maplibre-gl";
 
 import {
   conditionRouteOf,
@@ -19,8 +20,9 @@ import {
   geoportalLayersToLibreLayers,
   isAppOwnedLayer,
   layerIsStandaloneMesh,
-  layerReplacesSemantic,
+  layerSemanticCover,
 } from "../../components/GeoportalMap/geoportalLayersToLibreLayers";
+import { cutOutOfTilesetStyle } from "../../components/GeoportalMap/cutOutOfTilesetStyle";
 import {
   backgroundConfig,
   findBackgroundCategory,
@@ -89,9 +91,22 @@ export const useLibreLayers = (): LibreLayer[] => {
   );
   const semantic3d = option3d?.semanticIdentifier;
   // the base map under the models stays
-  const modelsReplaced =
-    semantic3d !== undefined &&
-    drawnLayers.some((layer) => layerReplacesSemantic(layer, semantic3d));
+  const covers =
+    semantic3d === undefined
+      ? []
+      : drawnLayers.flatMap(
+          (layer) => layerSemanticCover(layer, semantic3d) ?? []
+        );
+  const modelsReplaced = covers.includes("all");
+  // one string, so the layers are built anew only when the areas change; the
+  // order of the stack does not matter
+  const footprintsKey = JSON.stringify(
+    [
+      ...new Set(
+        covers.flatMap((cover) => (cover === "all" ? [] : cover.footprint))
+      ),
+    ].sort()
+  );
   const styles3d = modelsReplaced
     ? undefined
     : (shadowState?.enabled === true && option3d?.shadowStyles) ||
@@ -150,6 +165,20 @@ export const useLibreLayers = (): LibreLayer[] => {
       : libre3d
       ? [...toLibre(base3d), handoverCoverLayer, ...base2dInHandover()]
       : [...base2dInHandover(), handoverCoverLayer, ...toLibre(base3d)];
+    const footprints = JSON.parse(footprintsKey) as string[];
+    const modelTransforms = [
+      ...(option3d?.bakedLighting
+        ? [{ key: "baked-lighting-v1", apply: markBakedLightingStyle }]
+        : []),
+      ...(footprints.length > 0
+        ? [
+            {
+              key: `cut-out:${footprintsKey}`,
+              apply: cutOutOfTilesetStyle(footprints),
+            },
+          ]
+        : []),
+    ];
     const modelOpacity = (opacity3d?.opacity ?? 1) * main3d;
     const background: LibreLayer[] = [
       ...baseMaps,
@@ -179,9 +208,15 @@ export const useLibreLayers = (): LibreLayer[] => {
           opacity: modelOpacity,
           // read once when the tileset is built, so it must not follow the
           // shadow state: the runtime switches to clay by itself
-          ...(option3d?.bakedLighting && {
-            userStyleTransform: markBakedLightingStyle,
-            userStyleTransformKey: "baked-lighting-v1",
+          ...(modelTransforms.length > 0 && {
+            userStyleTransform: (fetched: StyleSpecification) =>
+              modelTransforms.reduce(
+                (result, { apply }) => apply(result),
+                fetched
+              ),
+            userStyleTransformKey: modelTransforms
+              .map(({ key }) => key)
+              .join("|"),
           }),
         })
       ),
@@ -201,6 +236,7 @@ export const useLibreLayers = (): LibreLayer[] => {
     hold2dBase,
     option3d,
     styles3d,
+    footprintsKey,
     meshGroundStyle,
     background3dOpacityByCategory,
     background3dMainOpacity,
