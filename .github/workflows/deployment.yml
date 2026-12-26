@@ -604,7 +604,9 @@ jobs:
         uses: ./.github/actions/init-submodules
         with:
           cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
-          remote: "true"
+          # live/<app> branches carry hotfixes for what is live. They build the submodule
+          # commits recorded in the branch, not whatever is on main by now.
+          remote: ${{ startsWith(github.ref_name, 'live/') && 'false' || 'true' }}
       - name: Print Collaboration Version numbers
         run: |
           echo "-------------------------------"
@@ -703,7 +705,7 @@ jobs:
 
           git add "$SRC_PATH/version.json"
           git commit -m "Update version.json based on ${{ github.event.inputs['version-manipulator'] || github.event.client_payload['version-manipulator'] }}"
-          git push origin dev
+          git push origin "HEAD:$GITHUB_REF"
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -911,7 +913,7 @@ jobs:
         uses: ./.github/actions/init-submodules
         with:
           cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
-          remote: "true"
+          remote: ${{ startsWith(github.ref_name, 'live/') && 'false' || 'true' }}
 
       - name: Get all projects from deployment configuration
         id: get_all_projects
@@ -954,7 +956,7 @@ jobs:
         uses: ./.github/actions/init-submodules
         with:
           cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
-          remote: "true"
+          remote: ${{ startsWith(github.ref_name, 'live/') && 'false' || 'true' }}
       - name: Print Collaboration Version numbers
         run: |
           echo "-------------------------------"
@@ -1055,7 +1057,7 @@ jobs:
 
           git add "$SRC_PATH/version.json"
           git commit -m "Update version.json based on ${{ github.event.inputs['version-manipulator'] || github.event.client_payload['version-manipulator'] }}"
-          git push origin dev
+          git push origin "HEAD:$GITHUB_REF"
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
