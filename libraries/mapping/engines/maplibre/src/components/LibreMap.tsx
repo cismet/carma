@@ -70,8 +70,6 @@ import { isClickClaimed } from "../utils/clickClaims";
 import { resolveProvidedClickHits } from "../utils/clickHitProviders";
 import {
   queryClickFeatures,
-  queryDrawnFeatures,
-  queryFeaturesAt,
   queryNearbyLines,
 } from "../utils/queryClickFeatures";
 import { isSelectableHit } from "../utils/selectableHits";
@@ -117,6 +115,7 @@ import { getGenericThreeLayers as get3dLayers } from "../lib/runtime/integration
 import { getTiles3dPickTargets } from "../lib/runtime/integrations/tiles3d-pick-registry";
 import { installTerrainOverscaledDemKeeper } from "../lib/runtime/integrations/terrain-overscaled-dem-keeper";
 import { rescueJitteryTaps } from "@carma-commons/dom/window";
+import { installSymbolBehindCameraGuard } from "../lib/runtime/integrations/symbol-behind-camera-guard";
 import { installTerrainDrapeTransitionRefresh } from "../lib/runtime/integrations/terrain-drape-transition-refresh";
 import { SHARED_SCENE_LAYER_ID } from "../lib/runtime/integrations/shared-three-scene-registry";
 import {
@@ -1273,6 +1272,10 @@ export const LibreMap = ({
       // terrain on, a layer faded back in from 0 stayed invisible until the
       // map moved, MapLibre kept the draped texture of the transition's start.
       installTerrainDrapeTransitionRefresh(mapInstance);
+      // RUNTIME PATCH, page-wide, see symbol-behind-camera-guard.ts: on a
+      // tilted map a symbol below the camera answered every click, hover,
+      // lasso and snap.
+      installSymbolBehindCameraGuard(mapInstance);
       setLibreMap?.(mapInstance);
       setContextMap(mapInstance);
       setMountedMap(mapInstance);
@@ -1363,7 +1366,7 @@ export const LibreMap = ({
             // Before accepting the 3D hit, check if there's a 2D symbol
             // feature at the click point. Symbol layers (POI icons/text)
             // render visually above 3D layers, so they should win clicks.
-            const hits2d = queryDrawnFeatures(mapInstance, e.point);
+            const hits2d = mapInstance.queryRenderedFeatures(e.point);
             // queryRenderedFeatures returns hits in visual order (top first).
             // If the topmost hit has a layerMapping, it's a selectable feature
             // rendered above the 3D layer, so let the 2D path handle the click.
@@ -2908,10 +2911,9 @@ export const LibreMap = ({
 
     if (ready) {
       // Query rendered features at the gazetteer position (no synthetic click needed)
-      const hits = queryFeaturesAt(mapInstance, [
-        selectedPos[0],
-        selectedPos[1],
-      ]);
+      const hits = mapInstance.queryRenderedFeatures(
+        mapInstance.project([selectedPos[0], selectedPos[1]])
+      );
       const filteredHits = hits.filter(isSelectableHit);
 
       // Stamp effective sourceLayer on geojson hits (same convention as

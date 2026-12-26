@@ -5,16 +5,10 @@ const EXTRUSION = "fill-extrusion";
 
 type TerrainHolder = { terrain: unknown };
 
-type SymbolBox = { x1: number; y1: number; x2: number; y2: number };
-
-type SymbolGrid = { query: (...bounds: number[]) => SymbolBox[] };
-
 /** The parts of MapLibre the flat query below reaches into. */
 type MapInternals = {
   terrain: unknown;
   transform: {
-    width: number;
-    height: number;
     _helper: { _elevation: number };
     _calcMatrices: () => void;
     screenPointToMercatorCoordinate: (
@@ -23,57 +17,8 @@ type MapInternals = {
     ) => unknown;
     screenPointToMercatorCoordinateAtZ: (point: unknown) => unknown;
   };
-  style?: {
-    tileManagers?: Record<string, TerrainHolder>;
-    placement?: {
-      collisionIndex?: { grid: SymbolGrid; ignoredGrid: SymbolGrid };
-    };
-  };
+  style?: { tileManagers?: Record<string, TerrainHolder> };
 };
-
-/**
- * MapLibre's own query without symbols that are not on screen. On a tilted map
- * the ground below the camera lies in the camera plane, where projecting a
- * symbol divides by almost zero: MapLibre stores a box of up to millions of
- * pixels for it, and that box answers a click anywhere on the map. No drawn
- * symbol is larger than the map, so such boxes are left out.
- */
-export const queryDrawnFeatures = (
-  map: MaplibreMap,
-  point: Point
-): MapGeoJSONFeature[] => {
-  const { style, transform } = map as unknown as MapInternals;
-  const index = style?.placement?.collisionIndex;
-  if (!index) return map.queryRenderedFeatures(point);
-
-  const { width, height } = transform;
-  const grids = [index.grid, index.ignoredGrid];
-  const queries = grids.map((grid) => grid.query);
-  try {
-    grids.forEach((grid, i) => {
-      grid.query = (...bounds) =>
-        queries[i]
-          .apply(grid, bounds)
-          .filter(
-            ({ x1, y1, x2, y2 }) => x2 - x1 <= width && y2 - y1 <= height
-          );
-    });
-    return map.queryRenderedFeatures(point);
-  } finally {
-    grids.forEach((grid, i) => {
-      grid.query = queries[i];
-    });
-  }
-};
-
-/**
- * The features drawn at a place, e.g. the one an address search found, topmost
- * first.
- */
-export const queryFeaturesAt = (
-  map: MaplibreMap,
-  lngLat: [number, number]
-): MapGeoJSONFeature[] => queryDrawnFeatures(map, map.project(lngLat));
 
 /**
  * Queries extruded areas as if the ground were flat: with terrain on,
@@ -125,7 +70,7 @@ export const queryClickFeatures = (
   map: MaplibreMap,
   point: Point
 ): MapGeoJSONFeature[] => {
-  const hits = queryDrawnFeatures(map, point);
+  const hits = map.queryRenderedFeatures(point);
   if (!map.getTerrain()) return hits;
 
   const order = map.getLayersOrder();
