@@ -27,6 +27,9 @@ on:
           - live
           - dev
           - stable
+      collab-version:
+        description: "Version of the collab texts, e.g. 1.5.4. Leave empty for the newest."
+        required: false
       create-docker-image:
         type: boolean
         description: Create a Docker image? 🐳
@@ -572,9 +575,43 @@ jobs:
             });
             core.info(`Requested cancellation of workflow run ${run_id} due to smoke test failure.`)
 
-  single_build:
+  # The release action of a collab repository always starts this workflow on dev. A live release
+  # of texts must not ship unreleased code, so it is restarted on the app's live branch if there is one.
+  hand_over_to_live_branch:
+    if: github.event_name == 'repository_dispatch' && github.event.client_payload.target == 'live' && github.event.client_payload['project-name'] != '*'
     runs-on: ubuntu-latest
-    if: ${{ (github.event.inputs['project-name'] || github.event.client_payload['project-name']) != '' && (github.event.inputs['project-name'] || github.event.client_payload['project-name']) != '*' }}
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      handed_over: ${{ steps.hand_over.outputs.handed_over }}
+    steps:
+      - name: Restart on the live branch
+        id: hand_over
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROJECT_NAME: ${{ github.event.client_payload['project-name'] }}
+          VERSION_MANIPULATOR: ${{ github.event.client_payload['version-manipulator'] }}
+        run: |
+          branch="live/$PROJECT_NAME"
+          found=$(gh api "repos/$GH_REPO/git/matching-refs/heads/$branch" \
+            --jq "[.[] | select(.ref == \"refs/heads/$branch\")] | length")
+          if [ "$found" = "0" ]; then
+            echo "No branch $branch, building from $GITHUB_REF_NAME."
+            echo "handed_over=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh workflow run deployment.yml --ref "$branch" -f project-name="$PROJECT_NAME" \
+            -f target=live -f version-manipulator="$VERSION_MANIPULATOR"
+          echo "Restarted on $branch, see the next Deployment run." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "handed_over=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  single_build:
+    needs: hand_over_to_live_branch
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && needs.hand_over_to_live_branch.result != 'failure' && needs.hand_over_to_live_branch.outputs.handed_over != 'true' && (github.event.inputs['project-name'] || github.event.client_payload['project-name']) != '' && (github.event.inputs['project-name'] || github.event.client_payload['project-name']) != '*' }}
     permissions:
       contents: write
       pages: write
@@ -593,9 +630,18 @@ jobs:
         uses: ./.github/actions/init-submodules
         with:
           cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
-          # live/<app> branches carry hotfixes for what is live. They build the submodule
-          # commits recorded in the branch, not whatever is on main by now.
+          # live/<app> branches keep the recorded cage commit. The texts are chosen in the next step.
           remote: ${{ startsWith(github.ref_name, 'live/') && 'false' || 'true' }}
+      - name: Choose the collab texts
+        env:
+          APP: ${{ github.event.inputs['project-name'] || github.event.client_payload['project-name'] }}
+          COLLAB_VERSION: ${{ github.event.inputs['collab-version'] }}
+        run: scripts/live-branch/live-branch.sh collab "$APP" "$COLLAB_VERSION"
+      - name: Check against the live branch
+        if: (github.event.inputs.target || github.event.client_payload.target) == 'live'
+        env:
+          APP: ${{ github.event.inputs['project-name'] || github.event.client_payload['project-name'] }}
+        run: scripts/live-branch/live-branch.sh check "$APP"
       - name: Print Collaboration Version numbers
         run: |
           echo "-------------------------------"
@@ -859,9 +905,20 @@ jobs:
           } >> "$GITHUB_OUTPUT"
         shell: bash
 
+      # Last, so that a failure here cannot hold back the deploy or the live mirror.
+      - name: Record what is live on the live branch
+        if: env.TARGET == 'live'
+        env:
+          APP: ${{ github.event.inputs['project-name'] || github.event.client_payload['project-name'] }}
+          GIT_AUTHOR_NAME: GitHub Actions
+          GIT_AUTHOR_EMAIL: 902348742+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: GitHub Actions
+          GIT_COMMITTER_EMAIL: 902348742+github-actions[bot]@users.noreply.github.com
+        run: scripts/live-branch/live-branch.sh record "$APP"
+
   live_mirror:
     needs: single_build
-    if: needs.single_build.outputs.mirror == 'true'
+    if: ${{ !cancelled() && needs.single_build.outputs.mirror == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/live-mirror.yml
@@ -896,7 +953,13 @@ jobs:
         uses: ./.github/actions/init-submodules
         with:
           cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
-          remote: ${{ startsWith(github.ref_name, 'live/') && 'false' || 'true' }}
+          remote: "true"
+
+      - name: Refuse a collab version for all projects
+        if: github.event.inputs['collab-version'] != ''
+        run: |
+          echo "::error::A collab version can only be chosen for a single project."
+          exit 1
 
       - name: Get all projects from deployment configuration
         id: get_all_projects
@@ -939,7 +1002,12 @@ jobs:
         uses: ./.github/actions/init-submodules
         with:
           cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
-          remote: ${{ startsWith(github.ref_name, 'live/') && 'false' || 'true' }}
+          remote: "true"
+      - name: Check against the live branch
+        if: (github.event.inputs.target || github.event.client_payload.target) == 'live'
+        env:
+          APP: ${{ matrix.project }}
+        run: scripts/live-branch/live-branch.sh check "$APP"
       - name: Print Collaboration Version numbers
         run: |
           echo "-------------------------------"
@@ -1165,6 +1233,17 @@ jobs:
         run: |
           INPUT_PLATFORMS="linux/amd64" INPUT_TAGS="${{ env.CONTAINER_IMAGE }}${{ env.SRC_MD5_SHORT }},${{ env.CONTAINER_IMAGE }}latest,${{ env.CONTAINER_IMAGE }}${{env.VERSION}}" ${{ env.ADDITIONAL_ENVS }} npx nx run ${{ matrix.project }}:container
         shell: bash
+
+      # Last, so that a failure here cannot hold back the deploy.
+      - name: Record what is live on the live branch
+        if: env.TARGET == 'live'
+        env:
+          APP: ${{ matrix.project }}
+          GIT_AUTHOR_NAME: GitHub Actions
+          GIT_AUTHOR_EMAIL: 902348742+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: GitHub Actions
+          GIT_COMMITTER_EMAIL: 902348742+github-actions[bot]@users.noreply.github.com
+        run: scripts/live-branch/live-branch.sh record "$APP"
 
   # One mirror commit for the whole deploy, tagged allProjects/v<timestamp>, only when every build succeeded.
   live_mirror_all:
