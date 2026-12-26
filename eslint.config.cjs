@@ -10,7 +10,6 @@ const carmaPlugin = require("./scripts/eslint/carma.eslint.plugin");
 const {
   noReduxConfig,
   noReactConfig,
-  annotationBoundaryConfigs,
   allowlistConfig,
 } = carmaPlugin;
 
@@ -33,7 +32,7 @@ const typeDeclarationsConfig = {
     parser: tseslint.parser,
     parserOptions: {
       ecmaVersion: 2022,
-      EXPERIMENTAL_useProjectService: false,
+      projectService: false,
     },
     globals: {
       ...globals.browser,
@@ -67,7 +66,7 @@ const baseConfig = {
       ecmaVersion: 2022,
       tsconfigRootDir: __dirname,
       // Use explicit central project to avoid default project fallback & perf warning
-      project: ['./tsconfig.eslint.json', 'playgrounds/stories/tsconfig.storybook.json'],
+      project: ['./tsconfig.eslint.json'],
       //allowDefaultProjectForFiles: [        "./*.json"      ], // TODO Limit Scope
       ecmaFeatures: {
         jsx: true,
@@ -87,7 +86,9 @@ const baseConfig = {
     ...a11y.configs.recommended.rules,
     ...importPlugin.configs.recommended.rules,
     "@typescript-eslint/no-explicit-any": "warn",
-    "@typescript-eslint/no-unused-vars": "warn",
+    // typescript-eslint 8 changed the caughtErrors default to "all";
+    // "none" keeps the behaviour of v7.
+    "@typescript-eslint/no-unused-vars": ["warn", { caughtErrors: "none" }],
     "jsx-a11y/anchor-is-valid": "warn",
     "jsx-a11y/alt-text": "warn",
     "jsx-a11y/aria-role": ["warn",
@@ -128,6 +129,8 @@ const baseConfig = {
           "@carma/types",
           "@carma/geo/types",
           "@carma/units/types",
+          // shared Vite plugin, imported relatively by every vite config
+          "../**/scripts/vite/root-tsconfig-paths",
         ],
         depConstraints: [
           {
@@ -181,7 +184,6 @@ function getCarmaConfigs(baseConfig) {
       rules: {
         ...baseConfig.rules,
         "carma/no-direct-proj4": "warn",
-        "carma/no-direct-cesium": "warn",
         "carma/no-direct-leaflet": "off",
         "carma/no-direct-maplibre": "off",
       },
@@ -200,7 +202,6 @@ function getCarmaConfigs(baseConfig) {
       "libraries/commons/units/**/*.ts",
       "libraries/commons/utils/**/*.ts",
     ]),
-    ...annotationBoundaryConfigs(baseConfig),
     // Allow React imports in hooks directories (React-specific by nature)
     {
       ...baseConfig,
@@ -211,20 +212,6 @@ function getCarmaConfigs(baseConfig) {
         "no-restricted-imports": "off",
       },
     },
-    allowlistConfig(baseConfig, {
-      name: "Cesium API (allowlist)",
-      files: [
-        "libraries/mapping/engines/cesium/api/**/*.ts",
-        "libraries/mapping/engines/cesium/api/**/*.tsx",
-      ],
-      ignores: [
-        "libraries/mapping/engines/cesium/api/**/*.config.*",
-        "libraries/mapping/engines/cesium/api/**/*.d.ts",
-      ],
-      allowedPackages: ["cesium", "@carma/units/*", "@carma/geo/*", "@carma/math"],
-      message:
-        "Cesium API can only import: cesium, @carma/units/*, @carma/geo/*, @carma/math. All other packages are blocked.",
-    }),
     allowlistConfig(baseConfig, {
       name: "Math library (dependency-free)",
       files: [
@@ -250,7 +237,6 @@ function getCarmaConfigs(baseConfig) {
         "@typescript-eslint/no-unused-vars": "off",
         "react/prop-types": "off",
         "carma/no-direct-proj4": "off",
-        "carma/no-direct-cesium": "off",
         "carma/no-direct-leaflet": "off",
         "carma/no-direct-maplibre": "off",
       },

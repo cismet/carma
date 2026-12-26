@@ -1,19 +1,11 @@
-import { Temporal as TemporalPolyfill } from "@js-temporal/polyfill";
-
 import type { ZonedYearDayTime } from "./calendar";
+import { getTemporal } from "./temporal";
 
-type TemporalApi = typeof TemporalPolyfill;
-
-const nativeTemporal = (
-  globalThis as typeof globalThis & { Temporal?: TemporalApi }
-).Temporal;
-
-// Prefer the standardized browser API and provide the same API on browsers
-// that have not shipped Temporal yet. Do not install globals from the polyfill.
-const Temporal = nativeTemporal ?? TemporalPolyfill;
+// Native Temporal where the browser has it, otherwise the polyfill that
+// `ensureTemporal()` loaded (see ./temporal).
 
 const toPlainDate = ({ year, dayOfYear }: ZonedYearDayTime) =>
-  Temporal.PlainDate.from({ year, month: 1, day: 1 }).add({
+  getTemporal().PlainDate.from({ year, month: 1, day: 1 }).add({
     days: dayOfYear - 1,
   });
 
@@ -21,7 +13,7 @@ const toZonedDateTime = (value: ZonedYearDayTime) => {
   const date = toPlainDate(value);
   const minutes = Math.round(value.minutes);
 
-  return Temporal.ZonedDateTime.from(
+  return getTemporal().ZonedDateTime.from(
     {
       timeZone: value.timeZone,
       year: date.year,
@@ -38,7 +30,7 @@ export const instantToZonedYearDayTime = (
   instant: Date,
   timeZone: string
 ): ZonedYearDayTime => {
-  const zonedDateTime = Temporal.Instant.fromEpochMilliseconds(
+  const zonedDateTime = getTemporal().Instant.fromEpochMilliseconds(
     instant.getTime()
   ).toZonedDateTimeISO(timeZone);
 

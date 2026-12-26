@@ -35,7 +35,7 @@ export function createThreeTilesSpatial(
     | "options"
     | "tileBoundingBox"
     | "committedMeshCasterFrontier"
-    | "committedMeshCasterFrontier"
+    | "cutoutTiles"
     | "displayedMeshFrontier"
     | "meshRefinementSupport"
     | "meshCoverageRecovery"
@@ -256,9 +256,21 @@ export function createThreeTilesSpatial(
       // corridor completeness is checked independently before shadow capture.
       // Testing the render union can strand a complete viewport at its coarse
       // startup target while every request queue is already empty.
-      if (!runtimeState.tiles || !frontier || frontier.size === 0) return false;
+      if (!runtimeState.tiles || !frontier) return false;
       const acceptedError = runtimeState.effectiveErrorTarget * factor;
       const root = runtimeState.tiles.rootTileset?.root;
+      // An empty mesh cut is complete only when the loaded hierarchy proves
+      // that the view holds nothing to draw (cut away or beyond the tileset).
+      if (
+        frontier.size === 0 &&
+        !(
+          runtimeState.options.providesTerrain &&
+          root &&
+          runtimeState.viewFrustumsReady &&
+          runtimeState.tileCameraDemand.views.length > 0
+        )
+      )
+        return false;
       if (runtimeState.options.providesTerrain && root) {
         // A complete-looking loaded subset is not proof of viewport coverage.
         // Missing intersecting branches must keep the settled demand audit alive.

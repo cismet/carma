@@ -31,18 +31,21 @@ import type {
 } from "./types";
 import "./annotation-overlay.css";
 
-const Excalidraw = lazy(() =>
-  import("@excalidraw/excalidraw").then(({ Excalidraw }) => ({
-    default: Excalidraw,
-  }))
-);
-
+/**
+ * Set when excalidraw has loaded. Only its own change events read it, so it
+ * is loaded with the component: excalidraw is over a megabyte and must not be
+ * fetched on every start of an app that has the annotation addon.
+ */
 let getSceneVersion:
   | ((elements: readonly ExcalidrawElement[]) => number)
   | null = null;
-void import("@excalidraw/excalidraw").then((module) => {
-  getSceneVersion = module.getSceneVersion;
-});
+
+const Excalidraw = lazy(() =>
+  import("@excalidraw/excalidraw").then((module) => {
+    getSceneVersion = module.getSceneVersion;
+    return { default: module.Excalidraw };
+  })
+);
 
 const PEN_DEFAULTS = {
   currentItemStrokeWidth: 1,

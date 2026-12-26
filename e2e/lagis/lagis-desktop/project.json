@@ -4,24 +4,20 @@
   "sourceRoot": "e2e/lagis/lagis-desktop/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["lagis-desktop"],
+  "implicitDependencies": [
+    "lagis-desktop"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/lagis/lagis-desktop/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "lagis-desktop:serve:production"
+          "dev-server-target": "lagis-desktop:serve:production"
         },
         "ci": {
-          "devServerTarget": "lagis-desktop:serve-static"
+          "dev-server-target": "lagis-desktop:serve-static"
         }
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

@@ -46,6 +46,88 @@ describe("findSceneSeries", () => {
     });
   });
 
+  it("reads a vector series: one stop per colour field, no WMS layers", () => {
+    const colorFields = [
+      "farbe_ndvi_2021",
+      "farbe_ndvi_2022",
+      "farbe_msi_2021",
+    ];
+    const series = findSceneSeries(
+      scene({
+        id: "trees",
+        tools: [
+          {
+            addon: "timeSlider",
+            config: {
+              title: "Vitalität",
+              colorFields,
+              labels: ["NDVI 2021", "NDVI 2022", "MSI 2021"],
+              initialStep: 1,
+            },
+          },
+        ],
+      })
+    );
+    expect(series).toMatchObject({
+      title: "Vitalität",
+      labels: ["NDVI 2021", "NDVI 2022", "MSI 2021"],
+      stepCount: 3,
+      initialStep: 1,
+    });
+  });
+
+  it("reads a vector series with colour sets: steps and labels of the set it starts with", () => {
+    const series = findSceneSeries(
+      scene({
+        id: "trees",
+        tools: [
+          {
+            addon: "timeSlider",
+            config: {
+              title: "Vitalität",
+              labels: ["2021", "2022", "2023"],
+              colorFieldSets: [
+                {
+                  label: "NDVI",
+                  colorFields: [
+                    "farbe_ndvi_2021",
+                    "farbe_ndvi_2022",
+                    "farbe_ndvi_2023",
+                  ],
+                },
+                {
+                  label: "MSI",
+                  colorFields: ["farbe_msi_2022", "farbe_msi_2023"],
+                  labels: ["2022", "2023"],
+                },
+              ],
+              initialColorFieldSet: 1,
+              initialStep: 1,
+            },
+          },
+        ],
+      })
+    );
+    expect(series).toMatchObject({
+      title: "Vitalität",
+      labels: ["2022", "2023"],
+      stepCount: 2,
+      initialStep: 1,
+    });
+  });
+
+  it("does not take a vector config without colour fields for a WMS series", () => {
+    const series = findSceneSeries(
+      scene({
+        id: "trees",
+        tools: [
+          { addon: "timeSlider", config: { colorFields: [], labels: [] } },
+        ],
+      })
+    );
+    expect(series).toBeNull();
+  });
+
   it("takes autoplay and the pacing from the config, in either entry form", () => {
     const series = findSceneSeries(
       scene({

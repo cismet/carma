@@ -3,18 +3,18 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/providers/feature-flag/src",
   "projectType": "library",
-  "tags": [],
   "private": true,
+  "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/providers/feature-flag"
+      ],
       "options": {
-        "outputPath": "dist/libraries/providers/feature-flag"
+        "outDir": "../../../dist/libraries/providers/feature-flag"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

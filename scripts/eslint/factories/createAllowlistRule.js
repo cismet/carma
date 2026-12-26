@@ -5,7 +5,7 @@ const { minimatch } = require("minimatch");
  * This is a true allowlist - blocks everything except what's specified.
  *
  * @param {Object} config - Rule configuration
- * @param {string[]} config.allowedPackages - List of allowed package patterns (e.g., ['cesium', '@carma/geo/*'])
+ * @param {string[]} config.allowedPackages - List of allowed package patterns (e.g., ['proj4', '@carma/geo/*'])
  * @param {string} config.message - Error message to display
  * @param {boolean} [config.allowTypeImports=true] - Allow type-only imports from any package
  * @param {boolean} [config.allowRelativeImports=true] - Allow relative imports (./foo, ../bar)
@@ -57,7 +57,7 @@ module.exports = function createAllowlistRule(config) {
             return importPath === prefix || importPath.startsWith(`${prefix}/`);
           }
 
-          // Pattern matches subpaths (e.g., 'cesium' matches 'cesium/Source/...')
+          // Pattern matches subpaths (e.g., 'three' matches 'three/addons/...')
           return importPath.startsWith(`${pattern}/`);
         });
       }

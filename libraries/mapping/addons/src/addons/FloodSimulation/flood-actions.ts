@@ -54,8 +54,8 @@ export const FLOOD_LOOK_DEFAULT: FloodLook = {
   waveSpeed: 1,
   flowDirection: 0,
   flowSpeed: 0,
-  shoreWidth: 0.4,
-  depthScale: 6,
+  shoreWidth: 0.08,
+  depthScale: 2,
 };
 
 /** the panel's slider bounds; a stored or configured look is clamped to them */

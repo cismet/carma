@@ -42,8 +42,11 @@ const ICON_HEIGHT = 45;
 const ICON_ANCHOR = { x: 17, y: 42 };
 const SHADOW_ANCHOR = { x: 10, y: 12 };
 
+const glyphIcon = (glyph: string | undefined) =>
+  (glyph && GLYPH_ICONS[glyph]) || faMapMarker;
+
 const createGazetteerMarkerElement = (glyph: string | undefined) => {
-  const definition = (glyph && GLYPH_ICONS[glyph]) || faMapMarker;
+  const definition = glyphIcon(glyph);
 
   const element = document.createElement("div");
   element.style.width = `${ICON_WIDTH}px`;
@@ -76,3 +79,48 @@ export const createGazetteerMarker = (glyph: string | undefined) =>
     anchor: "top-left",
     offset: [-ICON_ANCHOR.x, -ICON_ANCHOR.y],
   });
+
+// The marker and the optional 3D presentation can arrive in either order.
+// Keep their lifetime scoped to this map, including a return to 2D.
+type MarkerRenderer = (
+  marker: maplibregl.Marker,
+  glyph: IconDefinition
+) => () => void;
+
+type Presentation = {
+  hit?: { marker: maplibregl.Marker; glyph: IconDefinition };
+  render?: MarkerRenderer;
+  dispose?: () => void;
+};
+
+const presentations = new WeakMap<maplibregl.Map, Presentation>();
+
+const updatePresentation = (
+  map: maplibregl.Map,
+  change: Partial<Presentation>
+) => {
+  const current = presentations.get(map) ?? {};
+  current.dispose?.();
+  Object.assign(current, change);
+  current.dispose = current.hit
+    ? current.render?.(current.hit.marker, current.hit.glyph)
+    : undefined;
+  presentations.set(map, current);
+};
+
+export const publishGazetteerMarker = (
+  map: maplibregl.Map,
+  marker: maplibregl.Marker,
+  glyph: string | undefined
+) => {
+  updatePresentation(map, { hit: { marker, glyph: glyphIcon(glyph) } });
+  return () => updatePresentation(map, { hit: undefined });
+};
+
+export const registerGazetteerMarkerRenderer = (
+  map: maplibregl.Map,
+  render: MarkerRenderer
+) => {
+  updatePresentation(map, { render });
+  return () => updatePresentation(map, { render: undefined });
+};

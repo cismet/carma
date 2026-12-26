@@ -9,6 +9,7 @@ export { ShadowAnimationSpeedControl } from "./lib/ui/ShadowAnimationSpeedContro
 export { useShadowAnimation } from "./lib/runtime/hooks/use-shadow-animation";
 export { renderShadowReceiverObject } from "./lib/runtime/shadow-receiver-object";
 export { ShadowSimulationView } from "./lib/ui/ShadowSimulationView";
+export { ShadowSimulationIntensityControl } from "./lib/ui/ShadowSimulationIntensityControl";
 export { SHADOW_TERRAIN_QUALITY } from "./lib/contracts/shadow-simulation";
 export type {
   ShadowDateState,

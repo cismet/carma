@@ -22,6 +22,12 @@ import { GazDataContext, type GazDataContribution } from "./GazDataContext";
 interface GazDataProviderProps {
   children: ReactNode;
   config?: GazDataConfig;
+  /**
+   * The first load waits for this promise, so an app can keep the gazetteer
+   * download out of its startup (e.g. until the map has drawn its first view).
+   * Read once on mount.
+   */
+  loadAfter?: Promise<unknown>;
 }
 
 type ContributionEntry = {
@@ -32,7 +38,9 @@ type ContributionEntry = {
 export function GazDataProvider({
   children,
   config = defaultGazDataConfig,
+  loadAfter,
 }: GazDataProviderProps) {
+  const loadAfterRef = useRef(loadAfter);
   const [gazData, setGazData] = useState<GazDataItem[]>([]);
   const [additionalModes, setAdditionalModes] = useState<
     GazDataAdditionalMode[]
@@ -88,6 +96,8 @@ export function GazDataProvider({
     const loadGazData = async () => {
       try {
         setIsLoading(true);
+        await loadAfterRef.current;
+        if (cancelled) return;
         const [, loadedModes] = await Promise.all([
           getGazData(mergedConfig, (data) => {
             if (!cancelled) {

@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { chromeProject } from "@carma-commons/e2e";
+import { appWebServer, chromeProject } from "@carma-commons/e2e";
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -21,10 +21,10 @@ export default defineConfig({
     testIdAttribute: "data-test-id",
   },
   projects: [chromeProject],
-  webServer: {
-    command: "npx nx serve kita-finder --port=4333",
+  webServer: appWebServer({
+    command: "npx nx dev kita-finder --port=4333",
     url: "http://localhost:4333",
     reuseExistingServer: false,
     timeout: 60_000,
-  },
+  }),
 });

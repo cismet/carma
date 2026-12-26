@@ -42,7 +42,11 @@ type GeoportalFeatureInfoState = FeatureInfoState & {
   overlappingFeatures: VectorFeatureInfo[];
 };
 
+// Without a feature id of their own two features of one layer cannot be told
+// apart (a building of a 3D tileset whose style names no id property), so they
+// never count as the same one.
 const isSameFeature = (a: VectorFeatureInfo, b: VectorFeatureInfo) =>
+  a.vectorId != null &&
   a.id === b.id &&
   a.vectorId === b.vectorId &&
   a.sourceFeature?.source === b.sourceFeature?.source;

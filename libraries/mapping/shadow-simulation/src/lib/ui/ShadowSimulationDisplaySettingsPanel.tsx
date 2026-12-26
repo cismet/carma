@@ -17,8 +17,8 @@ import {
   Collapse,
   Divider,
   Select,
+  Slider,
   Space,
-  Switch,
   theme,
   Tooltip,
   Typography,
@@ -34,6 +34,7 @@ import {
 } from "../contracts/shadow-simulation";
 import { selectShadowQualityPreset } from "../core/create-shadow-simulation-state";
 import {
+  DEFAULT_SHADOW_SUNLIGHT_TINT,
   resolveShadowQuality,
   resolveShadowRenderQuality,
   SHADOW_BUFFER_LAYOUT,
@@ -69,6 +70,7 @@ export const ShadowSimulationDisplaySettingsPanel = ({
   const [expandedGroups, setExpandedGroups] = useState<string[]>(["quality"]);
   const quality = resolveShadowQuality(state.shadowQuality);
   const isUltraQuality = quality === SHADOW_QUALITY.ULTRA;
+  const sunlightTint = state.sunlightTint ?? DEFAULT_SHADOW_SUNLIGHT_TINT;
   const isTiled =
     resolveShadowRenderQuality(state, quality).shadowBufferLayout ===
     SHADOW_BUFFER_LAYOUT.TILED;
@@ -253,45 +255,14 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                 },
                 {
                   key: "map-style",
-                  label: (
-                    // The group only has meaning with the vector base map: a
-                    // raster background has no separable content to switch.
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <span>Kartenstil</span>
-                      <span
-                        className="flex items-center gap-2"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <Typography.Text type="secondary">
-                          Vektor-Basiskarte
-                        </Typography.Text>
-                        <Switch
-                          size="small"
-                          checked={
-                            state.overrideBaseMapWithVectorStyle === true
-                          }
-                          onChange={(checked) =>
-                            setState({
-                              ...state,
-                              overrideBaseMapWithVectorStyle: checked,
-                            })
-                          }
-                          data-test-id="shadow-simulation-vector-base-override"
-                          aria-label="Vektor-Basiskarte statt Rasterkarte verwenden"
-                        />
-                      </span>
-                    </div>
-                  ),
+                  // The boxes show what the map shows under the shadows: the
+                  // base map and its labels on, the base map's contour lines
+                  // and elevation numbers as without shadows.
+                  label: "Kartenstil",
                   children: (
                     <div className="flex flex-col gap-1">
                       <Checkbox
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true)
-                        }
-                        checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
-                          (state.showMapStyleContent ?? true)
-                        }
+                        checked={state.showMapStyleContent ?? true}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -305,14 +276,10 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       </Checkbox>
                       <Checkbox
                         checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
                           (state.showMapStyleContent ?? true) &&
                           (state.showMapStyleLabels ?? true)
                         }
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true) ||
-                          !(state.showMapStyleContent ?? true)
-                        }
+                        disabled={!(state.showMapStyleContent ?? true)}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -326,14 +293,10 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       </Checkbox>
                       <Checkbox
                         checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
                           (state.showMapStyleContent ?? true) &&
-                          (state.showMapStyleElevationLines ?? false)
+                          (state.showMapStyleElevationLines ?? true)
                         }
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true) ||
-                          !(state.showMapStyleContent ?? true)
-                        }
+                        disabled={!(state.showMapStyleContent ?? true)}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -346,14 +309,10 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       </Checkbox>
                       <Checkbox
                         checked={
-                          state.overrideBaseMapWithVectorStyle === true &&
                           (state.showMapStyleContent ?? true) &&
-                          (state.showMapStyleElevationLabels ?? false)
+                          (state.showMapStyleElevationLabels ?? true)
                         }
-                        disabled={
-                          !(state.overrideBaseMapWithVectorStyle === true) ||
-                          !(state.showMapStyleContent ?? true)
-                        }
+                        disabled={!(state.showMapStyleContent ?? true)}
                         onChange={(event) =>
                           setState({
                             ...state,
@@ -491,6 +450,43 @@ export const ShadowSimulationDisplaySettingsPanel = ({
                       >
                         Sky-Irradianz-LUT
                       </Checkbox>
+                      <div className="flex w-full min-w-0 items-center gap-2">
+                        <Typography.Text style={{ whiteSpace: "nowrap" }}>
+                          Rotanteil{" "}
+                          <Tooltip
+                            trigger={["hover", "focus", "click"]}
+                            title="Farbe des direkten Sonnenlichts aus der Atmosphäre. 100 %: physikalischer Farbton, bei tiefer Sonne rötlich. 0 %: neutrales Licht gleicher Helligkeit."
+                          >
+                            <Button
+                              type="text"
+                              size="small"
+                              aria-label="Info zum Rotanteil"
+                              icon={<FontAwesomeIcon icon={faCircleInfo} />}
+                            />
+                          </Tooltip>
+                        </Typography.Text>
+                        {/* AntD 5.19 forwards rc-slider handle ARIA props but omits their types. */}
+                        <Slider
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={sunlightTint}
+                          onChange={(value) =>
+                            setState({ ...state, sunlightTint: value })
+                          }
+                          tooltip={{ formatter: null }}
+                          className="!m-0 min-w-0 flex-1"
+                          {...{
+                            ariaLabelForHandle: "Rotanteil des Sonnenlichts",
+                          }}
+                        />
+                        <Typography.Text
+                          type="secondary"
+                          className="w-10 whitespace-nowrap text-right tabular-nums"
+                        >
+                          {Math.round(sunlightTint * 100)}%
+                        </Typography.Text>
+                      </div>
                     </div>
                   ),
                 },

@@ -1,5 +1,5 @@
 /* eslint-disable */
-export default {
+module.exports = {
   displayName: "fuzzy-search-lib-playground",
   preset: "../../jest.preset.js",
   transform: {

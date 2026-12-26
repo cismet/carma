@@ -7,12 +7,14 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 
 import {
+  faCircleNotch,
   faPause,
   faPlay,
   faTimes,
   faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Tooltip } from "antd";
 import Icon from "react-cismap/commons/Icon";
 
 import { useMapMeasurementsContext } from "@carma-commons/measurements";
@@ -22,28 +24,32 @@ import {
   useAnnotationsRuntime,
 } from "@carma-mapping/annotations/runtime";
 import { useMeasurements } from "@carma-mapping/measurements";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import {
-  ShadowTextureHeaderControls,
+  SHADOW_TOOLS_INTERACTION_ID,
   useAddonState,
   MEASUREMENT3D_LAYER_ID,
   useMeasurement3dRuntimeServices,
 } from "@carma-mapping/addons";
 import { MEASUREMENT_SERVICE_NAME } from "../../helper/adhoc-feature-utils";
 import { useLibreMapEnabled } from "../../hooks/useLibreMapEnabled";
+import { useShadowCompletionPending } from "../../hooks/useShadowCompletionPending";
+import { useLibreContext } from "@carma-mapping/contexts";
 
 import { geoportalAnnotationModeText } from "../../config/geoportalTextConfig";
 
 import {
+  changeVisibility,
+  getActiveInteractionButtonID,
+  getActiveInteractionLayerID,
   getSelectedLayerIndex,
   removeLayer,
+  setActiveInteractionButtonID,
+  setActiveInteractionLayerID,
   setSelectedLayerIndexNoSelection,
 } from "../../store/slices/mapping";
+import { getUIShowLayerHideButtons } from "../../store/slices/ui";
 import type { AppDispatch } from "../../store";
-import {
-  CESIUM_ANNOTATION_LAYER_ID,
-  CESIUM_ANNOTATION_SAVE_INTERACTION_ID,
-} from "../annotations/cesium-annotations.constants";
+import { resolveGeoportalLayerButtonCloseIcon } from "../../hooks/use-geoportal-layer-button-actions";
 import { MeasurementDeleteConfirmationModal } from "../annotations/MeasurementDeleteConfirmationModal";
 import { MEASUREMENT_LAYER_ID } from "../../hooks/useMeasurementLayerButton";
 import {
@@ -52,10 +58,7 @@ import {
   SHADOW_TEXTURE_LAYER_ID,
 } from "../../hooks/useShadowSimulationLayerButton";
 import { formatShadowSelection } from "@carma-mapping/shadow-simulation/core";
-import {
-  AdhocModelFlyToLayerbarAction,
-  AdhocModelLayerbarActions,
-} from "./AdhocModelLayerbarControls";
+import { AdhocModelFlyToLayerbarAction } from "./AdhocModelLayerbarControls";
 import GeoportalLayerButton, {
   type GeoportalLayerButtonProps,
 } from "./GeoportalLayerButton";
@@ -63,20 +66,14 @@ import {
   LayerbarActionGroup,
   type LayerbarAction,
 } from "./LayerbarActionGroup";
-import { AnnotationLayerButton } from "./AnnotationLayerButton";
+import { getGeoportalLayerToolActionButtonClassName } from "./layer-tool-action-button-style";
 import { Measurement3dLayerButton } from "./Measurement3dLayerButton";
-import type { LayerbarInteractionTarget } from "./use-layerbar-interaction-toggle";
 import { LayerAddonTriggerButtons } from "./LayerAddonTriggerButtons";
 import {
   normalizeAnnotationsRuntimeGeoJsonFeatureCollection,
   parseStyleObject,
   resolveAdhocFocusObjectLabel,
 } from "./measurement-import-utils";
-
-const CESIUM_ANNOTATION_SAVE_LAYERBAR_INTERACTION = {
-  layerId: CESIUM_ANNOTATION_LAYER_ID,
-  buttonId: CESIUM_ANNOTATION_SAVE_INTERACTION_ID,
-} as const satisfies LayerbarInteractionTarget;
 
 const useMeasurementLayerbarActions = (
   setShowDeleteConfirmation: (show: boolean) => void
@@ -118,13 +115,12 @@ const useSavedMeasurementLayerbarActions = ({
   layerId: string;
   focusObjectLabel?: string | null;
 }) => {
-  // The saved set lives in the runtime of the view on screen: the Cesium
-  // provider, or the 3D measurement addon of the MapLibre view.
-  const cesiumRuntime = useAnnotationsRuntime();
+  // The saved set lives in the 3D measurement addon's runtime while the
+  // MapLibre 3D view is on, in the app's runtime otherwise.
+  const appRuntime = useAnnotationsRuntime();
   const measurement3dRuntime = useMeasurement3dRuntimeServices();
-  const { isCesium } = useMapFrameworkSwitcherContext();
   const { annotationEntries, nodes, engine, setSelectedAnnotationId } =
-    !isCesium && measurement3dRuntime ? measurement3dRuntime : cesiumRuntime;
+    measurement3dRuntime ?? appRuntime;
   const {
     layerbar: { adhocModel },
   } = geoportalAnnotationModeText;
@@ -223,23 +219,6 @@ const resolveSavedMeasurementAnnotationsGeoJson = (
   return null;
 };
 
-const CesiumAnnotationLayerButton = (props: GeoportalLayerButtonProps) => {
-  const runtime = useAnnotationsRuntime();
-  const { cesiumAnnotations } = geoportalAnnotationModeText.layerbar;
-  return (
-    <AnnotationLayerButton
-      {...props}
-      source={runtime}
-      saveInteraction={CESIUM_ANNOTATION_SAVE_LAYERBAR_INTERACTION}
-      texts={{
-        focusAll: cesiumAnnotations.focusAll,
-        save: cesiumAnnotations.exportAllGeoJson,
-        deleteAll: cesiumAnnotations.deleteAll,
-      }}
-    />
-  );
-};
-
 const MeasurementLayerButton = (props: GeoportalLayerButtonProps) => {
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const { actions, measurementCount, clearMeasurements } =
@@ -264,12 +243,49 @@ const MeasurementLayerButton = (props: GeoportalLayerButtonProps) => {
   );
 };
 
+export const SHADOW_INCOMPLETE_TEXT = "Schatten werden noch vervollständigt";
+
+/** In place of the sun while the shadow is still being completed. */
+const ShadowIncompleteIcon = () => (
+  <Tooltip title={SHADOW_INCOMPLETE_TEXT}>
+    <span
+      role="status"
+      aria-label={SHADOW_INCOMPLETE_TEXT}
+      className="flex items-center"
+    >
+      <FontAwesomeIcon
+        icon={faCircleNotch}
+        spin
+        className="text-base"
+        style={{ color: "#d97706" }}
+      />
+    </span>
+  </Tooltip>
+);
+
+/**
+ * The shadow row, the shadow texture row and a style that launches the
+ * texture. A click on the row opens the layer info view like on every other
+ * layer; the date and time readout opens the attached panel with the sun's
+ * settings (`ADDON-UI.md`, surface 3).
+ */
 const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
   const dispatch = useDispatch<AppDispatch>();
   const [shadowState, setShadowState] = useAddonState("shadowSimulation");
   const [shadowDate] = useAddonState("shadowDate");
   const selectedLayerIndex = useSelector(getSelectedLayerIndex);
+  const activeInteractionLayerID = useSelector(getActiveInteractionLayerID);
+  const activeInteractionButtonID = useSelector(getActiveInteractionButtonID);
+  const showLayerHideButtons = useSelector(getUIShowLayerHideButtons);
   const infoViewOpen = selectedLayerIndex === props.index;
+  const panelOpen =
+    activeInteractionLayerID === props.id &&
+    activeInteractionButtonID === SHADOW_TOOLS_INTERACTION_ID;
+  const { map } = useLibreContext();
+  const shadowIncomplete = useShadowCompletionPending(
+    map,
+    !!shadowState?.enabled && !shadowState.isAnimating
+  );
 
   const handleClose = useCallback(
     (event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -284,30 +300,76 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
       if (infoViewOpen) {
         dispatch(setSelectedLayerIndexNoSelection());
       }
+      if (panelOpen) {
+        dispatch(setActiveInteractionLayerID(null));
+        dispatch(setActiveInteractionButtonID(null));
+      }
       dispatch(removeLayer(props.id));
     },
-    [dispatch, infoViewOpen, setShadowState, shadowState]
+    [dispatch, infoViewOpen, panelOpen, props.id, setShadowState, shadowState]
+  );
+
+  // Held Shift turns the ✕ into the eye, as on every other row. It does what
+  // the eye in the info view does: the row's visibility goes first, so the
+  // hidden row stays when the shadows go off (useShadowSimulationLayerButton).
+  // A launching style's eye hides the style only, like in the info view.
+  const switchesShadows =
+    props.id === SHADOW_SIMULATION_LAYER_ID ||
+    props.id === SHADOW_TEXTURE_LAYER_ID;
+  const handleToggleVisibility = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      const nextVisible = !props.layer.visible;
+      dispatch(changeVisibility({ id: props.id, visible: nextVisible }));
+      if (switchesShadows && shadowState) {
+        setShadowState({ ...shadowState, enabled: nextVisible });
+      }
+    },
+    [
+      dispatch,
+      props.id,
+      props.layer.visible,
+      setShadowState,
+      shadowState,
+      switchesShadows,
+    ]
   );
 
   return (
     <GeoportalLayerButton
       {...props}
       title={props.title}
+      iconSlot={shadowIncomplete ? <ShadowIncompleteIcon /> : undefined}
       actionSlot={
-        // the texture row, or a style that launched the texture
-        props.id !== SHADOW_SIMULATION_LAYER_ID ? (
-          <div
-            className="shrink-0 px-1"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <ShadowTextureHeaderControls compact />
-          </div>
-        ) : shadowState && shadowDate ? (
+        shadowState && shadowDate ? (
           <div className="flex items-center">
             <span className="mx-1.5 h-5 w-px bg-neutral-200" />
-            <span className="whitespace-nowrap px-1.5 text-sm tabular-nums text-neutral-600">
+            <button
+              type="button"
+              id={`layerInteractionButton-${props.id}-${SHADOW_TOOLS_INTERACTION_ID}`}
+              className={getGeoportalLayerToolActionButtonClassName(
+                panelOpen,
+                "whitespace-nowrap tabular-nums"
+              )}
+              title={
+                panelOpen ? "Sonnenstand ausblenden" : "Sonnenstand einstellen"
+              }
+              aria-expanded={panelOpen}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                dispatch(
+                  setActiveInteractionLayerID(panelOpen ? null : props.id)
+                );
+                dispatch(
+                  setActiveInteractionButtonID(
+                    panelOpen ? null : SHADOW_TOOLS_INTERACTION_ID
+                  )
+                );
+              }}
+            >
               {formatShadowSelection(shadowDate)}
-            </span>
+            </button>
             <LayerbarActionGroup
               actions={[
                 {
@@ -333,7 +395,17 @@ const ShadowSimulationLayerButton = (props: GeoportalLayerButtonProps) => {
           </div>
         ) : null
       }
-      closeButton={{ icon: faTimes, onClick: handleClose }}
+      closeButton={
+        showLayerHideButtons
+          ? {
+              icon: resolveGeoportalLayerButtonCloseIcon({
+                showLayerHideButtons,
+                visible: props.layer.visible,
+              }),
+              onClick: handleToggleVisibility,
+            }
+          : { icon: faTimes, onClick: handleClose }
+      }
       closeButtonVariant="compact"
       overflowVisible
     />
@@ -369,10 +441,6 @@ const SavedMeasurementLayerButton = (
 
 const GeoportalLayerButtonSlot = (props: GeoportalLayerButtonProps) => {
   const shadowTextureLauncherId = useSelector(getShadowTextureLauncherId);
-
-  if (props.id === CESIUM_ANNOTATION_LAYER_ID) {
-    return <CesiumAnnotationLayerButton {...props} />;
-  }
 
   if (props.id === MEASUREMENT_LAYER_ID) {
     return <MeasurementLayerButton {...props} />;
@@ -431,9 +499,6 @@ const GeoportalLayerButtonSlot = (props: GeoportalLayerButtonProps) => {
           )}
           <LayerAddonTriggerButtons target={props.layer} />
           {props.actionSlot}
-          {isAdhocModelLayer && !isSavedMeasurementLayer && (
-            <AdhocModelLayerbarActions layer={props.layer} />
-          )}
         </>
       }
     />

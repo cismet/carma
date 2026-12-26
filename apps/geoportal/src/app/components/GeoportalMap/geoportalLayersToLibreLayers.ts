@@ -48,6 +48,30 @@ export const layerIsStandaloneMesh = (layer: Layer): boolean => {
 };
 
 /**
+ * What a drawn layer that shows `semanticIdentifier` covers: the whole city,
+ * or the area of the GeoJSON its style names as `semanticFootprint`. Null for
+ * a layer that is off or shows something else.
+ */
+export const layerSemanticCover = (
+  layer: Layer,
+  semanticIdentifier: string
+): "all" | { footprint: string } | null => {
+  if (!layer.visible) return null;
+  const style = (layer.props as { style?: unknown } | undefined)?.style;
+  const styleConf = (
+    style as { metadata?: { carmaConf?: Record<string, unknown> } } | undefined
+  )?.metadata?.carmaConf;
+  const conf = {
+    ...(layer.conf as Record<string, unknown> | undefined),
+    ...styleConf,
+  };
+  if (conf.semanticIdentifier !== semanticIdentifier) return null;
+  return typeof conf.semanticFootprint === "string" && conf.semanticFootprint
+    ? { footprint: conf.semanticFootprint }
+    : "all";
+};
+
+/**
  * App-owned rows (vehicle animation, measurements, shadow) sit in the layer
  * stack with a `__` id; they are not user content that needs a basemap.
  */
@@ -209,8 +233,7 @@ export const geoportalLayersToLibreLayers = (
         continue;
       }
       const buttonsFilterConfig =
-        layer.filterConfig &&
-        layer.filterConfig.filterType !== FILTER_TYPES.POI
+        layer.filterConfig && layer.filterConfig.filterType !== FILTER_TYPES.POI
           ? layer.filterConfig
           : null;
       const userFilter =

@@ -12,6 +12,7 @@ import {
   buildGenericLayer,
   buildOverlayLayer,
   syncGenericLayerFromSource,
+  recolorGenericLayer,
   buildLatheInstances,
   buildLoftMeshes,
   buildExtrusionMeshes,
@@ -36,11 +37,13 @@ import type {
 
 import { MAPLIBRE_EVENT } from "../constants/mapEvents";
 import { useLibreContext } from "../contexts/LibreContext";
+import { useMapThreeColorField } from "../utils/mapThreeParams";
 import {
   notifyGenericThreeLayerContentChanged,
   registerGenericThreeLayer,
   unregisterGenericThreeLayer,
 } from "../lib/runtime/integrations/generic-three-layer-registry";
+import { hostGenericLayerInSharedScene } from "../lib/runtime/integrations/generic-three-layer-shared-scene";
 import { getMapLibreLayerOpacityProperties } from "../lib/runtime/integrations/map-style-layer-suppression";
 import {
   getSharedThreeTerrainElevation,
@@ -128,6 +131,13 @@ function applyBuildingAppearance(
   }
 }
 
+/** The config with its feature colour field replaced; as it is without a field. */
+const withColorField = (
+  cfg: Carma3dConfig,
+  colorField: string | undefined
+): Carma3dConfig =>
+  colorField == null ? cfg : { ...cfg, fields: { ...cfg.fields, colorField } };
+
 const EMPTY_PERF: ThreePerfData = {
   mode: "",
   treeCount: 0,
@@ -154,6 +164,11 @@ export function ThreeLayerManager({
   );
   const buildingColorsRef = useRef<BuildingColors | undefined>(undefined);
 
+  // A running time series steps the crowns through colour columns; without one
+  // the style's own colorField stands. Only a series of the layer that brought
+  // these crowns reaches them, see setMapThreeColorField.
+  const colorFieldOverride = useMapThreeColorField(map, config.ownerLayerId);
+
   // The playground flips the crown shape at run time. Without that switch the
   // style decides: `renderMode: "loft"` lofts the real crown outlines.
   const useLoft =
@@ -166,10 +181,18 @@ export function ThreeLayerManager({
       ? runtimeParams.viewportPadding
       : undefined;
 
-  const effectiveConfig = useMemo(
+  const paddedConfig = useMemo(
     () => (viewportPadding != null ? { ...config, viewportPadding } : config),
     [config, viewportPadding]
   );
+  const effectiveConfig = useMemo(
+    () => withColorField(paddedConfig, colorFieldOverride),
+    [paddedConfig, colorFieldOverride]
+  );
+  // Read when the layer is built; a colour field change alone repaints the
+  // crowns that stand instead of setting the layer up again.
+  const effectiveConfigRef = useRef(effectiveConfig);
+  effectiveConfigRef.current = effectiveConfig;
 
   useEffect(() => {
     if (!map) return;
@@ -210,13 +233,23 @@ export function ThreeLayerManager({
   }, [map]);
 
   useEffect(() => {
-    if (!layerRef.current) {
+    const layer = layerRef.current;
+    if (!layer) {
       return;
     }
 
-    layerRef.current._config = config;
+    layer._config = effectiveConfig;
+    // A year or index switch of a time series: repaint in place. Without
+    // crowns to repaint, the next source sync builds them in the new colours.
+    if (
+      map &&
+      effectiveConfig.fields?.colorField !== layer._lastColorField &&
+      recolorGenericLayer(layer)
+    ) {
+      notifyGenericThreeLayerContentChanged(map);
+    }
     map?.triggerRepaint();
-  }, [config, map]);
+  }, [effectiveConfig, map]);
 
   useEffect(() => {
     if (!map) return;
@@ -346,7 +379,7 @@ export function ThreeLayerManager({
 
       // Compile any inline JS profiles before the first synchronous rebuild (trees only)
       if (!isExtrusion && !profilesEnsuredRef.current) {
-        await ensureProfiles(effectiveConfig);
+        await ensureProfiles(effectiveConfigRef.current);
         profilesEnsuredRef.current = true;
       }
 
@@ -356,10 +389,17 @@ export function ThreeLayerManager({
         ? "3d-generic-loft"
         : "3d-generic";
       const customLayer = buildGenericLayer(
-        effectiveConfig,
+        effectiveConfigRef.current,
         rebuildFn,
         layerId
       );
+      // Crowns join the shared scene's pass, so a mesh ground does not wipe them.
+      if (!isExtrusion) {
+        customLayer._sceneHost = hostGenericLayerInSharedScene(
+          map,
+          customLayer
+        );
+      }
       layerRef.current = customLayer;
 
       try {
@@ -831,13 +871,14 @@ export function ThreeLayerManager({
     };
 
     /** Sync trees: queries source features and rebuilds tree geometry. */
-    const syncTrees = () => {
+    const syncTrees = (sourceChanged: boolean) => {
       if (!layerRef.current || !map.getSource(config.sourceId)) return;
 
       const result = syncGenericLayerFromSource(
         map,
         layerRef.current,
-        radiusMix
+        radiusMix,
+        sourceChanged
       );
       if (result) notifyGenericThreeLayerContentChanged(map);
       if (result && perfRef) {
@@ -848,7 +889,10 @@ export function ThreeLayerManager({
       }
     };
 
-    let extrusionSyncPending = isExtrusion;
+    // Set by arriving tiles, terrain changes and (re)adding the layer: the next
+    // sync has to read the source again. A plain move leaves it clear, so trees
+    // keep their crowns while the view stays inside the area they cover.
+    let sourceSyncPending = true;
     let syncInFlight = false;
     let rerunRequested = false;
     let sourceSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -873,11 +917,13 @@ export function ThreeLayerManager({
         if (!layerRef.current || !map.getSource(config.sourceId)) return;
 
         if (isExtrusion) {
-          if (!extrusionSyncPending) return;
-          extrusionSyncPending = false;
+          if (!sourceSyncPending) return;
+          sourceSyncPending = false;
           syncBuildings();
         } else {
-          syncTrees();
+          const sourceChanged = sourceSyncPending;
+          sourceSyncPending = false;
+          syncTrees(sourceChanged);
         }
       } finally {
         syncInFlight = false;
@@ -886,16 +932,12 @@ export function ThreeLayerManager({
     };
 
     const requestSync = () => {
-      if (isExtrusion) extrusionSyncPending = true;
+      sourceSyncPending = true;
       void trySync();
     };
 
     const scheduleSourceSync = () => {
-      if (!isExtrusion) {
-        void trySync();
-        return;
-      }
-      extrusionSyncPending = true;
+      sourceSyncPending = true;
       if (sourceSyncTimer) clearTimeout(sourceSyncTimer);
       sourceSyncTimer = setTimeout(() => {
         sourceSyncTimer = null;
@@ -903,13 +945,24 @@ export function ThreeLayerManager({
       }, 500);
     };
 
-    map.on(MAPLIBRE_EVENT.MOVE_END, requestSync);
+    // Buildings are built anew after every move; trees only once the view
+    // leaves the area their crowns cover. A move ends before the frame that
+    // brings the tiles of the new view, and tiles coming back from the tile
+    // cache fire no sourcedata, so trees read after that frame.
+    const syncAfterFrame = () => void trySync();
+    const handleMoveEnd = isExtrusion
+      ? requestSync
+      : () => {
+          map.off(MAPLIBRE_EVENT.RENDER, syncAfterFrame);
+          map.once(MAPLIBRE_EVENT.RENDER, syncAfterFrame);
+        };
+    map.on(MAPLIBRE_EVENT.MOVE_END, handleMoveEnd);
 
     // Idle also follows unrelated style/light changes. Use it only to flush
     // source work that was explicitly marked dirty.
     const handleIdle = isExtrusion
       ? () => {
-          if (extrusionSyncPending && !sourceSyncTimer) void trySync();
+          if (sourceSyncPending && !sourceSyncTimer) void trySync();
         }
       : undefined;
     if (handleIdle) map.on(MAPLIBRE_EVENT.IDLE, handleIdle);
@@ -969,7 +1022,8 @@ export function ThreeLayerManager({
 
     return () => {
       if (sourceSyncTimer) clearTimeout(sourceSyncTimer);
-      map.off(MAPLIBRE_EVENT.MOVE_END, requestSync);
+      map.off(MAPLIBRE_EVENT.MOVE_END, handleMoveEnd);
+      map.off(MAPLIBRE_EVENT.RENDER, syncAfterFrame);
       if (handleIdle) map.off(MAPLIBRE_EVENT.IDLE, handleIdle);
       map.off("sourcedata", handleSourceData);
       map.off(MAPLIBRE_EVENT.TERRAIN, handleTerrain);
@@ -979,7 +1033,7 @@ export function ThreeLayerManager({
         perfRef.current = EMPTY_PERF;
       }
     };
-  }, [map, useLoft, radiusMix, config, effectiveConfig, perfRef]);
+  }, [map, useLoft, radiusMix, config, paddedConfig, perfRef]);
 
   const buildingColor =
     typeof runtimeParams.buildingColor === "string"

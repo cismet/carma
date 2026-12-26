@@ -64,7 +64,8 @@ export {
   type CismapRuntimeAnnotationInfoBoxProps,
 } from "./lib/components/CismapRuntimeAnnotationInfoBox";
 export { GenericInfoBoxFromFeature } from "./lib/components/GenericInfoBoxFromFeature.tsx";
-export { ContactMailButton } from "./lib/components/ContactMailButton.tsx";
+// moved to @carma-mapping/components; re-exported so existing imports keep working
+export { ContactMailButton } from "@carma-mapping/components";
 export { FeatureInfobox } from "./lib/components/FeatureInfobox.tsx";
 export type { FeatureInfoboxActions } from "./lib/components/FeatureInfobox.tsx";
 export { PanoramaLightBox } from "./lib/components/PanoramaLightBox.tsx";
@@ -186,7 +187,6 @@ export { TopicMapSelectionContent } from "./lib/components/TopicMapSelectionCont
 export { ProgressIndicator } from "./lib/components/ProgressIndicator";
 
 export { useSelectionTopicMap } from "./lib/hooks/useSelectionTopicMap";
-export { useSelectionCesium } from "./lib/hooks/useSelectionCesium";
 export { useSelectionLibreMap } from "./lib/hooks/useSelectionLibreMap";
 export {
   useShareUrl,
@@ -195,18 +195,8 @@ export {
   type ShareExtraConfig,
 } from "./lib/hooks/useShareUrl";
 export { useProgress } from "./lib/hooks/useProgress";
-export {
-  useAdhocCesiumFeatureDisplay,
-  type AdhocCesiumModelShaderOptions,
-} from "./lib/hooks/useAdhocCesiumFeatureDisplay";
 export { useUrlFeatureSelection } from "./lib/hooks/useUrlFeatureSelection";
 export { useHashLaunchMode } from "./lib/hooks/useHashLaunchMode";
-export {
-  useCesiumMapFrameworkHost,
-  type CesiumMapFrameworkHost,
-  type CesiumMapFrameworkTerrainProviders,
-  type UseCesiumMapFrameworkHostOptions,
-} from "./lib/hooks/useCesiumMapFrameworkHost";
 export {
   useAppSearchParams,
   type AppSearchParamsCustomStateSnapshot,
@@ -217,6 +207,8 @@ export {
 } from "./lib/hooks/useAppSearchParams";
 export { useRegisterDefaultMapHashClearStateKeySets } from "./lib/hooks/useRegisterDefaultMapHashClearStateKeySets";
 export {
+  CONTINUOUS_CAMERA_MOVE,
+  isContinuousCameraMove,
   useMapHashRouting,
   type LatLngZoom,
   type Map2DView,

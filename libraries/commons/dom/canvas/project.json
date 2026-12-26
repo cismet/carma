@@ -3,16 +3,20 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/commons/dom/canvas/src",
   "projectType": "library",
-  "tags": ["type:util", "scope:commons", "scope:dom"],
+  "tags": [
+    "type:util",
+    "scope:commons",
+    "scope:dom"
+  ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/dom/canvas"
+      ],
       "options": {
-        "outputPath": "dist/libraries/commons/dom/canvas"
+        "outDir": "../../../../dist/libraries/commons/dom/canvas"
       }
     }
   }

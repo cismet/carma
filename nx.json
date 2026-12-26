@@ -1,16 +1,31 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "targetDefaults": {
-    "build": {
-      "cache": true,
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "production",
-        "^production"
-      ]
-    },
+    "build": [
+      {
+        "cache": true,
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "production",
+          "^production"
+        ]
+      },
+      {
+        "filter": {
+          "plugin": "@nx/storybook/plugin"
+        },
+        "configurations": {
+          "ci": {
+            "quiet": true
+          }
+        },
+        "options": {
+          "config-dir": ".storybook"
+        }
+      }
+    ],
     "e2e": {
       "cache": true,
       "inputs": [
@@ -18,60 +33,43 @@
         "^production"
       ]
     },
-    "@nx/vite:test": {
-      "cache": true,
-      "inputs": [
-        "default",
-        "^production"
-      ],
-      "options": {
-        "passWithNoTests": true
-      }
-    },
-    "build-storybook": {
-      "cache": true,
-      "options": {
-        "loglevel": "verbose"
+    "build-storybook": [
+      {
+        "cache": true,
+        "options": {
+          "loglevel": "debug"
+        },
+        "inputs": [
+          "default",
+          "^production",
+          "{projectRoot}/.storybook/**/*",
+          "{projectRoot}/tsconfig.json",
+          "{projectRoot}/tsconfig.storybook.json"
+        ]
       },
-      "inputs": [
-        "default",
-        "^production",
-        "{projectRoot}/.storybook/**/*",
-        "{projectRoot}/tsconfig.json",
-        "{projectRoot}/tsconfig.storybook.json"
-      ]
-    },
-    "@nx/eslint:lint": {
-      "cache": true,
-      "options": {
-        "eslintConfig": "{workspaceRoot}/eslint.config.cjs"
-      }
-    },
-    "@nx/vite:build": {
-      "cache": true,
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "production",
-        "^production"
-      ]
-    },
-    "@nx/jest:jest": {
-      "cache": true,
-      "inputs": [
-        "default",
-        "^production",
-        "{workspaceRoot}/jest.preset.js"
-      ],
-      "options": {
-        "passWithNoTests": true
-      },
-      "configurations": {
-        "ci": {
-          "ci": true,
-          "codeCoverage": true
+      {
+        "filter": {
+          "plugin": "@nx/storybook/plugin"
+        },
+        "options": {
+          "config-dir": ".storybook"
         }
+      }
+    ],
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/eslint.config.cjs",
+        "{workspaceRoot}/scripts/eslint/**/*",
+        "{workspaceRoot}/tsconfig.eslint.json",
+        "{workspaceRoot}/tsconfig.base.json",
+        { "externalDependencies": ["eslint", "typescript-eslint"] }
+      ],
+      "options": {
+        "command": "eslint --config eslint.config.cjs {projectRoot}"
       }
     },
     "@nx/esbuild:esbuild": {
@@ -81,7 +79,11 @@
       ],
       "inputs": [
         "production",
-        "^production"
+        "^production",
+        {
+          "dependentTasksOutputFiles": "**/*",
+          "transitive": true
+        }
       ]
     },
     "@nx/js:tsc": {
@@ -93,7 +95,40 @@
         "production",
         "^production"
       ]
-    }
+    },
+    "test": [
+      {
+        "filter": {
+          "plugin": "@nx/jest/plugin"
+        },
+        "configurations": {
+          "ci": {
+            "ci": true,
+            "coverage": true
+          }
+        },
+        "options": {
+          "passWithNoTests": true
+        }
+      }
+    ],
+    "storybook": [
+      {
+        "filter": {
+          "plugin": "@nx/storybook/plugin"
+        },
+        "configurations": {
+          "ci": {
+            "args": [
+              "--quiet"
+            ]
+          }
+        },
+        "options": {
+          "config-dir": ".storybook"
+        }
+      }
+    ]
   },
   "namedInputs": {
     "default": [
@@ -151,8 +186,261 @@
     }
   },
   "nxCloudAccessToken": "OTZiNTQ5MjMtM2NjZi00ZTg0LTlhMjYtYWYwNzU3NDlkOTNjfHJlYWQ=",
-
   "useInferencePlugins": false,
-  "defaultBase": "dev"
-
+  "defaultBase": "dev",
+  "affected": {
+    "legacy": true
+  },
+  "plugins": [
+    {
+      "plugin": "@nx/js/typescript",
+      "options": {
+        "typecheck": {
+          "targetName": "typecheck"
+        }
+      }
+    },
+    {
+      "plugin": "@nx/vite/plugin",
+      "options": {
+        "devTargetName": "dev",
+        "typecheckTargetName": "typecheck",
+        "buildTargetName": "build",
+        "serveTargetName": "serve",
+        "previewTargetName": "preview",
+        "serveStaticTargetName": "serve-static"
+      },
+      "include": [
+        "apps/belis/desktop/**/*",
+        "apps/belis/online/**/*",
+        "apps/cage-showcase/**/*",
+        "apps/geoportal/**/*",
+        "apps/lagis/desktop/**/*",
+        "apps/legals/**/*",
+        "apps/pm-remote/**/*",
+        "apps/topicmaps/baederkarte/**/*",
+        "apps/topicmaps/bplan-auskunft/**/*",
+        "apps/topicmaps/e-auto-ladestation/**/*",
+        "apps/topicmaps/e-bikes/**/*",
+        "apps/topicmaps/ehrenamtskarte/**/*",
+        "apps/topicmaps/fnp-inspektor/**/*",
+        "apps/topicmaps/generic/**/*",
+        "apps/topicmaps/hitzeinderstadt/**/*",
+        "apps/topicmaps/kita-finder/**/*",
+        "apps/topicmaps/klimaorte/**/*",
+        "apps/topicmaps/kulturstadtplan/**/*",
+        "apps/topicmaps/luftmessstationen/**/*",
+        "apps/topicmaps/ng-stadtplan/**/*",
+        "apps/topicmaps/stadtplan/**/*",
+        "apps/topicmaps/tz-baumbewirtschaftung/**/*",
+        "apps/topicmaps/tz-leerstandsmanagement/**/*",
+        "apps/topicmaps/vorhabenkarte/**/*",
+        "apps/topicmaps/x-and-ride/**/*",
+        "apps/verdis/desktop/**/*",
+        "apps/verdis/online/**/*",
+        "apps/wunda/potenzialflaechen/**/*",
+        "apps/wunda/umweltalarm/**/*",
+        "apps/wunda/verkehrszeichenkataster/**/*",
+        "envirometrics/emsdetten/rainhazardmap/**/*",
+        "envirometrics/euskirchen/rainhazardmap/**/*",
+        "envirometrics/haltern/rainhazardmap/**/*",
+        "envirometrics/huerth/rainhazardmap/**/*",
+        "envirometrics/korschenbroich/rainhazardmap/**/*",
+        "envirometrics/meschede/rainhazardmap/**/*",
+        "envirometrics/mettmann/rainhazardmap/**/*",
+        "envirometrics/olpe/rainhazardmap/**/*",
+        "envirometrics/paderborn/rainhazardmap/**/*",
+        "envirometrics/saarlouis/rainhazardmap/**/*",
+        "envirometrics/saarlouis/solarpotentialmap/**/*",
+        "envirometrics/tholey/rainhazardmap/**/*",
+        "envirometrics/werl/rainhazardmap/**/*",
+        "envirometrics/wuppertal/floodingmap/**/*",
+        "envirometrics/wuppertal/rainhazardmap/**/*",
+        "envirometrics/xanten/rainhazardmap/**/*",
+        "libraries/appframeworks/envirometrics/**/*",
+        "libraries/appframeworks/portals/**/*",
+        "libraries/appframeworks/topicmaps/**/*",
+        "libraries/collaboration/carma-pecher-collab/**/*",
+        "libraries/collaboration/carma-wuppertal-collab/**/*",
+        "libraries/commons/camera/model/**/*",
+        "libraries/commons/cismap/**/*",
+        "libraries/commons/dom/canvas/**/*",
+        "libraries/commons/dom/document/**/*",
+        "libraries/commons/dom/window/**/*",
+        "libraries/commons/interaction/drag/**/*",
+        "libraries/commons/interaction/rotation/**/*",
+        "libraries/commons/math/**/*",
+        "libraries/commons/resources/**/*",
+        "libraries/commons/sandbox-eval/**/*",
+        "libraries/commons/svg/**/*",
+        "libraries/commons/ui/components/**/*",
+        "libraries/commons/utils/**/*",
+        "libraries/commons/worker-scaling/**/*",
+        "libraries/geo/helpers/**/*",
+        "libraries/geo/proj/**/*",
+        "libraries/geo/utils/**/*",
+        "libraries/mapping/annotations/builtin-tools/**/*",
+        "libraries/mapping/annotations/core/**/*",
+        "libraries/mapping/annotations/maplibre/**/*",
+        "libraries/mapping/annotations/runtime/**/*",
+        "libraries/mapping/annotations/ui/**/*",
+        "libraries/mapping/components/**/*",
+        "libraries/mapping/contexts/**/*",
+        "libraries/mapping/core/**/*",
+        "libraries/mapping/engines/leaflet/**/*",
+        "libraries/mapping/engines/maplibre/**/*",
+        "libraries/mapping/engines/maplibre-gl/utils/**/*",
+        "libraries/mapping/engines/three/primitives/**/*",
+        "libraries/mapping/engines/threejs/**/*",
+        "libraries/mapping/engines-interop/navigation-controls/**/*",
+        "libraries/mapping/engines-interop/view-state/**/*",
+        "libraries/mapping/gizmo/core/**/*",
+        "libraries/mapping/lightbox/**/*",
+        "libraries/mapping/map-controls-layout/**/*",
+        "libraries/mapping/measurements/**/*",
+        "libraries/mapping/print-core/**/*",
+        "libraries/mapping/routing/**/*",
+        "libraries/mapping/test-controls-layout/**/*",
+        "libraries/mapping/utils/**/*",
+        "libraries/providers/auth/**/*",
+        "libraries/providers/feature-flag/**/*",
+        "libraries/providers/hash-state/**/*",
+        "libraries/providers/label-overlay/**/*",
+        "libraries/providers/locking/**/*",
+        "libraries/providers/syncing/**/*",
+        "libraries/units/**/*",
+        "playgrounds/alkis-renderer-playground/**/*",
+        "playgrounds/catalog-filter-playground/**/*",
+        "playgrounds/cismap/**/*",
+        "playgrounds/corona-praeventation/**/*",
+        "playgrounds/docviewer/**/*",
+        "playgrounds/feature-info-playground/**/*",
+        "playgrounds/fuzzy-search-lib-playground/**/*",
+        "playgrounds/fuzzy-search-playground/**/*",
+        "playgrounds/generic-topicmaps/**/*",
+        "playgrounds/geoportal-playground/**/*",
+        "playgrounds/map-control-playground/**/*",
+        "playgrounds/measurements-playground/**/*",
+        "playgrounds/ng-topicmap-playground/**/*",
+        "playgrounds/parkscheinautomaten/**/*",
+        "playgrounds/tailwind/**/*",
+        "playgrounds/techdemo/**/*",
+        "playgrounds/vector/**/*",
+        "playgrounds/vectorlayer-filtering-playground/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testMode": "run",
+        "cwd": "workspaceRoot",
+        "testTargetName": "test"
+      },
+      "include": [
+        "apps/geoportal/**/*",
+        "apps/lagis/desktop/**/*",
+        "apps/pm-remote/**/*",
+        "apps/topicmaps/bplan-auskunft/**/*",
+        "apps/topicmaps/e-bikes/**/*",
+        "apps/topicmaps/klimaorte/**/*",
+        "apps/topicmaps/kulturstadtplan/**/*",
+        "apps/topicmaps/luftmessstationen/**/*",
+        "apps/topicmaps/ng-stadtplan/**/*",
+        "apps/topicmaps/stadtplan/**/*",
+        "apps/topicmaps/vorhabenkarte/**/*",
+        "apps/topicmaps/x-and-ride/**/*",
+        "apps/verdis/desktop/**/*",
+        "apps/verdis/online/**/*",
+        "apps/wunda/potenzialflaechen/**/*",
+        "apps/wunda/umweltalarm/**/*",
+        "apps/wunda/verkehrszeichenkataster/**/*",
+        "envirometrics/emsdetten/rainhazardmap/**/*",
+        "envirometrics/euskirchen/rainhazardmap/**/*",
+        "envirometrics/haltern/rainhazardmap/**/*",
+        "envirometrics/huerth/rainhazardmap/**/*",
+        "envirometrics/korschenbroich/rainhazardmap/**/*",
+        "envirometrics/meschede/rainhazardmap/**/*",
+        "envirometrics/mettmann/rainhazardmap/**/*",
+        "envirometrics/olpe/rainhazardmap/**/*",
+        "envirometrics/paderborn/rainhazardmap/**/*",
+        "envirometrics/saarlouis/rainhazardmap/**/*",
+        "envirometrics/tholey/rainhazardmap/**/*",
+        "envirometrics/werl/rainhazardmap/**/*",
+        "envirometrics/wuppertal/floodingmap/**/*",
+        "envirometrics/wuppertal/rainhazardmap/**/*",
+        "envirometrics/xanten/rainhazardmap/**/*",
+        "libraries/appframeworks/envirometrics/**/*",
+        "libraries/appframeworks/topicmaps/**/*",
+        "libraries/collaboration/carma-pecher-collab/**/*",
+        "libraries/collaboration/carma-wuppertal-collab/**/*",
+        "libraries/commons/image-pyramid/**/*",
+        "libraries/commons/sandbox-eval/**/*",
+        "libraries/commons/svg/**/*",
+        "libraries/commons/utils/**/*",
+        "libraries/commons/worker-scaling/**/*",
+        "libraries/geo/helpers/**/*",
+        "libraries/geo/proj/**/*",
+        "libraries/geo/utils/**/*",
+        "libraries/mapping/addons/**/*",
+        "libraries/mapping/components/**/*",
+        "libraries/mapping/contexts/**/*",
+        "libraries/mapping/core/**/*",
+        "libraries/mapping/engines/leaflet/**/*",
+        "libraries/mapping/engines/maplibre/**/*",
+        "libraries/mapping/engines/maplibre-gl/utils/**/*",
+        "libraries/mapping/engines/three/primitives/**/*",
+        "libraries/mapping/engines/threejs/**/*",
+        "libraries/mapping/engines-interop/navigation-controls/**/*",
+        "libraries/mapping/engines-interop/view-state/**/*",
+        "libraries/mapping/layers/**/*",
+        "libraries/mapping/routing/**/*",
+        "libraries/mapping/shadow-simulation/**/*",
+        "libraries/mapping/show-remote/**/*",
+        "libraries/mapping/tile-diagnostics-ui/**/*",
+        "libraries/mapping/utils/**/*",
+        "libraries/providers/auth/**/*",
+        "libraries/providers/hash-state/**/*",
+        "libraries/providers/label-overlay/**/*",
+        "libraries/providers/syncing/**/*",
+        "playgrounds/cismap/**/*",
+        "playgrounds/feature-info-playground/**/*",
+        "playgrounds/fuzzy-search-playground/**/*",
+        "playgrounds/geoportal-playground/**/*",
+        "playgrounds/measurements-playground/**/*",
+        "playgrounds/ng-topicmap-playground/**/*",
+        "playgrounds/tailwind/**/*",
+        "playgrounds/vectorlayer-filtering-playground/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/playwright/plugin",
+      "options": {
+        "targetName": "e2e",
+        "ciTargetName": "e2e-ci"
+      }
+    },
+    {
+      "plugin": "@nx/jest/plugin",
+      "options": {
+        "targetName": "test"
+      },
+      "include": [
+        "playgrounds/alkis-renderer-playground/**/*",
+        "playgrounds/fuzzy-search-lib-playground/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/storybook/plugin",
+      "options": {
+        "buildStorybookTargetName": "build-storybook",
+        "serveStorybookTargetName": "storybook",
+        "staticStorybookTargetName": "static-storybook",
+        "testStorybookTargetName": "test-storybook"
+      },
+      "include": [
+        "libraries/mapping/map-controls-layout/**/*",
+        "playgrounds/map-control-playground/**/*"
+      ]
+    }
+  ]
 }

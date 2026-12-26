@@ -839,6 +839,22 @@ export function LibFuzzySearch({
     }
   }, [selection, fuseInstance]);
 
+  // A term typed before the address list was there found nothing to search in:
+  // answer it as soon as the list is. A picked entry is left alone.
+  const pendingSearchRef = useRef<(() => void) | null>(null);
+  pendingSearchRef.current =
+    value !== "" &&
+    cleanBtnDisable &&
+    !isDynamicMode &&
+    searchMode !== PARCEL_MODE
+      ? () => handleSearchAutoComplete(value)
+      : null;
+  useEffect(() => {
+    if (fuseInstance) {
+      pendingSearchRef.current?.();
+    }
+  }, [fuseInstance]);
+
   useEffect(() => {
     if (selection) {
       handleOnSelect(selection, true);

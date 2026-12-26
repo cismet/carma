@@ -29,8 +29,11 @@ const arrays = (t: Topology) => [
 const bytes = (t: Topology) =>
   arrays(t).reduce((sum, a) => sum + a.byteLength, 0);
 const digest = async (data: Uint8Array) =>
-  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), (b) =>
-    b.toString(16).padStart(2, "0")
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>)
+    ),
+    (b) => b.toString(16).padStart(2, "0")
   ).join("");
 
 const store = () =>

@@ -79,6 +79,7 @@ export {
   instantToZonedYearDayTime,
   zonedYearDayTimeToInstant,
 } from "./lib/zoned-date-time";
+export { ensureTemporal } from "./lib/temporal";
 
 export {
   extractCarmaConfig,

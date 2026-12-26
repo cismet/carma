@@ -29,11 +29,14 @@ export {
   buildGenericLayer,
   buildOverlayLayer,
   syncGenericLayerFromSource,
+  recolorGenericLayer,
   resolveOrigin,
 } from "./GenericThreeLayer";
 export type {
   RebuildFn,
   GenericCustomLayer,
+  GenericLayerArea,
+  GenericLayerSceneHost,
   RaycastDebugResult,
   SourceFeatureData,
 } from "./GenericThreeLayer";

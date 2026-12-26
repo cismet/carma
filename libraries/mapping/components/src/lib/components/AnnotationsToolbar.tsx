@@ -35,7 +35,6 @@ const checkTailwindPresence = () => {
   }
 
   hasWarnedTailwindMissing = true;
-  // eslint-disable-next-line no-console
   console.error(
     "[mapping-components] Tailwind CSS utilities were not detected. Components like AnnotationsToolbar require Tailwind in the host app."
   );

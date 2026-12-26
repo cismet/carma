@@ -18,7 +18,7 @@ import {
   useFeatureFlags,
   type FeatureFlagConfig,
 } from "@carma-providers/feature-flag";
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
+import { useCatalogIs3d } from "../context/CatalogViewSwitchContext";
 
 import type {
   ActiveLayers,
@@ -130,7 +130,7 @@ const LayerCatalogView = ({
 }: LayerCatalogProps) => {
   const catalogConfig = useLayerCatalogConfig();
   const categoryDefinitions = useCategoryDefinitions();
-  const { isCesium } = useMapFrameworkSwitcherContext();
+  const is3d = useCatalogIs3d();
   const [preview, setPreview] = useState(false);
   const { serviceCategories, loadingCapabilities, setCatalogItems } =
     useCatalogData();
@@ -195,9 +195,9 @@ const LayerCatalogView = ({
         customCategoryDefinitions,
         favorites,
         savedCollections ?? [],
-        isCesium
+        is3d
       ),
-    [customCategoryDefinitions, favorites, savedCollections, isCesium]
+    [customCategoryDefinitions, favorites, savedCollections, is3d]
   );
   const [showItems, setShowItems] = useState(false);
 
@@ -382,11 +382,11 @@ const LayerCatalogView = ({
       categoryDefinitions.map((definition) => ({
         ...definition,
         disabled:
-          (!!definition.disabledIn3D && isCesium) ||
+          (!!definition.disabledIn3D && is3d) ||
           (!!definition.disableWhenEmpty &&
             !mainCategoryHasResults(allCategories, definition.id)),
       })),
-    [allCategories, categoryDefinitions, isCesium]
+    [allCategories, categoryDefinitions, is3d]
   );
 
   const disabledCategoryIds = useMemo(
@@ -682,7 +682,7 @@ const LayerCatalogView = ({
       (acc, category) => acc + category.layers.length,
       0
     );
-    if (numOfCustomLayers === 0 && selectedNavItemIndex === 0 && !isCesium) {
+    if (numOfCustomLayers === 0 && selectedNavItemIndex === 0 && !is3d) {
       const mapLayersIndex = categoryDefinitions.findIndex(
         (definition) => definition.source === "serviceLayers"
       );

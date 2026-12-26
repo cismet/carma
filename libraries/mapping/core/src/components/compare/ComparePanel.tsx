@@ -1,8 +1,6 @@
 import { useCallback } from "react";
 import maplibregl from "maplibre-gl";
-import {
-  SelectionProvider,
-} from "@carma-appframeworks/portals";
+import { SelectionProvider } from "@carma-appframeworks/portals";
 import {
   LibreContextProvider,
   type LibreLayer,
@@ -37,8 +35,8 @@ interface ComparePanelProps {
  * > `CarmaMap`), so each panel has its own isolated map ref and selection
  * state while still sharing the outer `TopicMapContextProvider` from main.tsx.
  *
- * `CarmaMap` already wraps its subtree in `HashStateProvider` and
- * `MapFrameworkSwitcherProvider`, so no extra plumbing is needed here.
+ * `CarmaMap` already wraps its subtree in `HashStateProvider`, so no extra
+ * plumbing is needed here.
  */
 export function ComparePanel({
   config,

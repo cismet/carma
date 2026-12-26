@@ -5,15 +5,15 @@
   "projectType": "library",
   "tags": [],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/commons/sandbox-eval"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/commons/sandbox-eval"
+        "outDir": "../../../dist/libraries/commons/sandbox-eval"
       },
       "configurations": {
         "development": {
@@ -25,10 +25,13 @@
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/commons/sandbox-eval"
+      ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/commons/sandbox-eval"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/commons/sandbox-eval"
       }
     }
   }

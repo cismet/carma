@@ -1,6 +1,9 @@
 import type { Tile } from "3d-tiles-renderer/core";
 
-import { TILES_CACHE_CEILING_BYTES } from "../../core/tile-cache-policy";
+import {
+  TILES_CACHE_CEILING_BYTES,
+  resolveTilesCacheMaximum,
+} from "../../core/tile-cache-policy";
 
 import {
   resolveTileDownloadConcurrency,
@@ -42,6 +45,7 @@ export function createThreeTilesRequestConcurrency(
     | "payloadAwareConcurrency"
     | "requestConcurrency"
     | "ceilingBytes"
+    | "deviceProfile"
     | "bytesPredictor"
     | "meshBaseCoverageReady"
   >,
@@ -70,7 +74,8 @@ export function createThreeTilesRequestConcurrency(
       const normalParseConcurrency =
         runtimeState.options.providesTerrain &&
         runtimeState.shadowView &&
-        runtimeState.ceilingBytes >= TILES_CACHE_CEILING_BYTES.desktopDefault
+        resolveTilesCacheMaximum(runtimeState.deviceProfile) >=
+          TILES_CACHE_CEILING_BYTES.windowBudget
           ? MESH_DESKTOP_SHADOW_PARSE_CONCURRENCY
           : runtimeState.normalParseConcurrency;
       runtimeState.tiles.parseQueue.maxJobs = resolveTileParseConcurrency({

@@ -2,7 +2,12 @@ import {
   prepareEqualLevelTerrainShell,
   stitchEqualLevelTerrainBoundaries,
 } from "./terrain-equal-level-boundaries";
-import { BufferAttribute, BufferGeometry, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Vector3,
+  type Vector3Tuple,
+} from "three";
 import { clamp } from "@carma-commons/math";
 import { computeMeshVertexNormals } from "@carma-mapping/engines/three/primitives/core";
 import { terrainTileKey, type TerrainTileId } from "../../core/raster-dem-tile";
@@ -166,6 +171,26 @@ export type TerrainStitchInput = {
   boundaryBaseHeights: Record<TerrainBoundarySide, Float32Array>;
 };
 
+/**
+ * One stitched tile. Declared rather than inferred: the inferred shape carries
+ * `Float32Array<ArrayBuffer>` from some branches and `Float32Array` from
+ * others, which TypeScript 5.9 no longer unifies.
+ */
+export type TerrainStitchUpdate = {
+  key: string;
+  positions: Float32Array;
+  normals: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  box: { min: Vector3Tuple; max: Vector3Tuple };
+  sphere: { center: Vector3Tuple; radius: number };
+  boundaryState?: Float32Array;
+};
+
+export type TerrainBoundaryStitchResult = {
+  updates: TerrainStitchUpdate[];
+  shells?: TerrainStitchInput[];
+};
+
 export type TerrainBoundaryStitchOptions = {
   sameLevelOnly?: boolean;
   prepareEqualLevelShells?: boolean;
@@ -181,7 +206,7 @@ export type TerrainBoundaryStitchOptions = {
 export const stitchTerrainBoundaries = (
   inputs: TerrainStitchInput[],
   options: TerrainBoundaryStitchOptions = {}
-) => {
+): TerrainStitchUpdate[] => {
   const meshes = new Map<string, StitchTerrainRecord>(
     inputs.map((input) => {
       const geometry = new BufferGeometry();
@@ -760,8 +785,6 @@ export const stitchTerrainBoundaries = (
   });
 };
 
-type TerrainStitchUpdate = ReturnType<typeof stitchTerrainBoundaries>[number];
-
 // All faces incident to a boundary vertex are retained in their original order.
 // Consequently its normal accumulates exactly the same Float32 contributions
 // as the full mesh. Interior shell normals are not used as neighbor references.
@@ -825,7 +848,7 @@ const createTerrainBoundaryShell = (
 export const executeTerrainBoundaryStitch = (
   inputs: TerrainStitchInput[],
   options: TerrainBoundaryStitchOptions = {}
-) => {
+): TerrainBoundaryStitchResult => {
   if (options.prepareEqualLevelShells)
     return { updates: [], shells: inputs.map(prepareEqualLevelTerrainShell) };
   if (options.sameLevelOnly)

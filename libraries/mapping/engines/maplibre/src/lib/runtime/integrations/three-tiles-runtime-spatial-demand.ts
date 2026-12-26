@@ -7,6 +7,7 @@ import {
 } from "../../core/tile-camera-demand";
 import { resolveTileRequestPriority } from "../../core/tile-scheduling-policy";
 import { readOrientedTileBounds } from "./three-tiles-bounds";
+import { createTileCutAwayQuery } from "./three-tiles-runtime-cutout";
 import { createRootTileDomainClip } from "./three-tiles-root-domain";
 import {
   createMeshRegionCutQuery,
@@ -24,6 +25,7 @@ export function createThreeTilesSpatialDemand(
   runtimeState: Pick<
     ThreeTilesRuntimeState,
     | "committedMeshCasterFrontier"
+    | "cutoutTiles"
     | "displayedMeshFrontier"
     | "effectiveErrorTarget"
     | "memoryErrorTarget"
@@ -49,6 +51,9 @@ export function createThreeTilesSpatialDemand(
   const clipRootDomain = createRootTileDomainClip(
     () => runtimeState.tiles?.root
   );
+  // The loader refuses cut-away tiles, so counting them as wanted would leave
+  // the view waiting for content that never comes.
+  const isTileCutAway = createTileCutAwayQuery(runtimeState);
   const cameraBounds = new THREE.Box3();
   const cameraBoundsTransform = new THREE.Matrix4();
   const noCameraDemand = {
@@ -85,6 +90,7 @@ export function createThreeTilesSpatialDemand(
       )
         return noCameraDemand;
       if (runtimeState.options.providesTerrain) {
+        if (isTileCutAway(tile)) return noCameraDemand;
         const demand = meshCameras.demand(tile, includeObserver);
         if (includeObserver && demand.required)
           cameraErrors.values.set(
@@ -164,6 +170,12 @@ export function createThreeTilesSpatialDemand(
   >();
   const getTileObserverDemand: ThreeTilesRuntimeServices["getTileObserverDemand"] =
     (tile, includeVisibleArea = false) => {
+      if (isTileCutAway(tile))
+        return {
+          intersects: false,
+          errorPixels: Number.POSITIVE_INFINITY,
+          ...(includeVisibleArea ? { visibleAreaPixels: 0 } : {}),
+        };
       const volume = tile.engineData?.boundingVolume;
       const rootRevision = clipRootDomain.revision();
       if (observerRootRevision !== rootRevision) {

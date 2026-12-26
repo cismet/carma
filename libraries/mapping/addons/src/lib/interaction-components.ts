@@ -35,9 +35,17 @@ import {
   SPOT_HIGHLIGHTS_TOOLS_INTERACTION_ID,
 } from "../addons/SpotHighlights";
 import {
+  ShadowInteractionPanel,
+  SHADOW_TOOLS_INTERACTION_ID,
+} from "../addons/ShadowSimulation/ShadowInteractionPanel";
+import {
   TiltShiftInteractionPanel,
   TILT_SHIFT_TOOLS_INTERACTION_ID,
 } from "../addons/TiltShift";
+import {
+  ObliqueInteractionPanel,
+  OBLIQUE_TOOLS_INTERACTION_ID,
+} from "../addons/ObliqueViewer";
 
 /**
  * Panels addons contribute to the host's interaction view, keyed by the id of
@@ -58,5 +66,8 @@ export const ADDON_INTERACTION_COMPONENTS: Record<
   // opened from the readout on the button of the layer that launched it
   [TRAFFIC_TOOLS_INTERACTION_ID]: TrafficInteractionPanel,
   [SPOT_HIGHLIGHTS_TOOLS_INTERACTION_ID]: SpotHighlightsPanel,
+  // opened from the date and time readout on a shadow row
+  [SHADOW_TOOLS_INTERACTION_ID]: ShadowInteractionPanel,
+  [OBLIQUE_TOOLS_INTERACTION_ID]: ObliqueInteractionPanel,
   [TILT_SHIFT_TOOLS_INTERACTION_ID]: TiltShiftInteractionPanel,
 };

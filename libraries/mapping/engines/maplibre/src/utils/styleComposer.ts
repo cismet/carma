@@ -47,6 +47,7 @@ import {
   styleProvidesTerrain,
   withTerrainProviderMetadata,
 } from "./terrainProviderMetadata";
+import { resolveStyleCutouts } from "./resolveStyleCutouts";
 import { styleFetchInit } from "./forcedCache";
 
 /**
@@ -272,10 +273,12 @@ export class StyleComposer {
 
     let styleJson;
     try {
-      styleJson =
+      styleJson = resolveStyleCutouts(
         typeof vectorLayer.style === "string"
           ? await (await fetch(vectorLayer.style, styleFetchInit())).json()
-          : JSON.parse(JSON.stringify(vectorLayer.style));
+          : JSON.parse(JSON.stringify(vectorLayer.style)),
+        typeof vectorLayer.style === "string" ? vectorLayer.style : undefined
+      );
     } catch (err) {
       if (vectorLayer.carmaLayerId) {
         this.loadingTracker.markFailed(vectorLayer.carmaLayerId);

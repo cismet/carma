@@ -8,8 +8,6 @@ Current internal folders:
   React-free DOM/SVG helpers for compass needles and the minimal control block
 - `mount/`
   host/container mounting for the shared overlay controls
-- `runtime/cesium/`
-  thin Cesium-to-`NavigationMethods` adapter only
 
 Planned next folders:
 
@@ -23,12 +21,6 @@ Current public seam:
 - `NavigationMethods<TView>`
 - `runNavigationAction(methods, action)`
 - `mountNavigationControlsOverlay(host, options)`
-- `createCesiumNavigationMethods(...)`
-
-Cesium-specific low-level helpers now live one layer lower in:
-
-- `@carma-cesium`
-- `src/lib/carma-helpers/controls/*`
 
 Compass-specific interaction is handled semantically:
 
@@ -39,4 +31,4 @@ Compass-specific interaction is handled semantically:
 That gives consumers two levels:
 
 - bind framework/runtime-specific methods once
-- let DOM buttons or other callers trigger generic actions without hardcoding Leaflet/MapLibre GL JS/Cesium branches in the button layer
+- let DOM buttons or other callers trigger generic actions without hardcoding Leaflet/MapLibre GL JS branches in the button layer

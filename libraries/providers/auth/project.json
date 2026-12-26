@@ -6,22 +6,23 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
-      "options": {
-        "outputPath": "dist/libraries/providers/auth"
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
-    "test": {
-      "executor": "@nx/vite:test",
       "outputs": [
-        "{options.reportsDirectory}"
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/providers/auth"
       ],
       "options": {
-        "reportsDirectory": "../../../coverage/libraries/providers/auth"
+        "outDir": "../../../dist/libraries/providers/auth"
+      }
+    },
+    "lint": {},
+    "test": {
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/providers/auth"
+      ],
+      "options": {
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/providers/auth"
       }
     }
   }

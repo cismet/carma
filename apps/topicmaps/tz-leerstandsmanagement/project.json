@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/topicmaps/tz-leerstandsmanagement"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/apps/topicmaps/tz-leerstandsmanagement"
+        "outDir": "../../../dist/apps/topicmaps/tz-leerstandsmanagement"
       },
       "configurations": {
         "development": {
@@ -22,40 +24,19 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "tz-leerstandsmanagement:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "tz-leerstandsmanagement:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "tz-leerstandsmanagement:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "tz-leerstandsmanagement:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "tz-leerstandsmanagement:build:development"
-        },
-        "production": {
-          "buildTarget": "tz-leerstandsmanagement:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

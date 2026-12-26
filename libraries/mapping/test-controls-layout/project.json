@@ -5,15 +5,15 @@
   "projectType": "library",
   "tags": [],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/test-controls-layout"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/libraries/mapping/test-controls-layout"
+        "outDir": "../../../dist/libraries/mapping/test-controls-layout"
       },
       "configurations": {
         "development": {

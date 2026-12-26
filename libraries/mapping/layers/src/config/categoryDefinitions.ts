@@ -155,10 +155,10 @@ export const resolveCustomCategories = (
   definitions: CustomCategoryDefinition[],
   favorites: Item[],
   savedCollections: Array<Item | SavedLayerConfig>,
-  isCesium: boolean
+  is3d: boolean
 ): CatalogSubCategory[] =>
   definitions
-    .filter((definition) => !(definition.hiddenIn3D && isCesium))
+    .filter((definition) => !(definition.hiddenIn3D && is3d))
     .map((definition) => {
       const items =
         definition.source.kind === "favorites"

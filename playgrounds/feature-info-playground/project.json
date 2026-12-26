@@ -6,11 +6,13 @@
   "tags": [],
   "targets": {
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/playgrounds/feature-info-playground"
+      ],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/playgrounds/feature-info-playground"
+        "outDir": "../../dist/playgrounds/feature-info-playground"
       },
       "configurations": {
         "development": {
@@ -22,48 +24,33 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "feature-info-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "feature-info-playground:build:development",
-          "hmr": true
-        },
-        "production": {
-          "buildTarget": "feature-info-playground:build:production",
-          "hmr": false
-        }
+        "development": {},
+        "production": {}
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
       "defaultConfiguration": "development",
-      "options": {
-        "buildTarget": "feature-info-playground:build"
-      },
       "configurations": {
-        "development": {
-          "buildTarget": "feature-info-playground:build:development"
-        },
-        "production": {
-          "buildTarget": "feature-info-playground:build:production"
-        }
-      },
-      "dependsOn": ["build"]
+        "development": {},
+        "production": {}
+      }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/playgrounds/feature-info-playground"
+      ],
       "options": {
-        "reportsDirectory": "../../coverage/playgrounds/feature-info-playground"
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../coverage/playgrounds/feature-info-playground"
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "outputs": [
+        "{options.outputFile}"
+      ]
     }
   }
 }

@@ -26,11 +26,6 @@ High-level package split and runtime-line policy for the annotations stack.
 - visual defaults and generic info-box layout/components
 - no scene/render/runtime orchestration
 
-### `cesium`
-- Cesium adapter of the runtime's `AnnotationEngine` contract (`createCesiumAnnotationEngine`, `useCesiumAnnotationEngine`)
-- projection, picking, pointer tracking, polyline/ring/disc/ground primitives, the Cesium point query and point-move gizmo hooks
-- the only annotations package that imports Cesium
-
 ### `maplibre`
 - MapLibre + Three.js adapter of the same contract (`useMapLibreAnnotationEngine`, `useMapLibreAnnotationOverlayHost`)
 - draws lines, discs and fills inside the shared Three.js scene of the map (`acquireSharedThreeScene`), depth-tested against meshes and tilesets, with the occluded part of a line as a dashed depth-fail pass on top
@@ -47,9 +42,8 @@ High-level package split and runtime-line policy for the annotations stack.
 
 - semantic measurement meaning belongs in `core`
 - runtime authoring, persistence wiring, and UI/workflow orchestration belong in the active runtime line
-- engine-specific scene/query/render code belongs in an adapter package (`cesium`, `maplibre`); the `AnnotationEngine` contract lives in `core/src/lib/engine/` (among the annotations packages, `cesium` depends on `core` only)
+- engine-specific scene/query/render code belongs in an adapter package (`maplibre`); the `AnnotationEngine` contract lives in `core/src/lib/engine/`
 - ECEF geometry is `THREE.Vector3`; geodesy comes from `@carma-geo/proj`, generic vector and plane maths from `@carma-commons/math`, annotation disc derivations from `core`
-- generic Cesium math belongs in `@carma-cesium`
 
 ## Internal Seam Rules
 

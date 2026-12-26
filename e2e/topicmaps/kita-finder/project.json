@@ -4,21 +4,17 @@
   "sourceRoot": "e2e/topicmaps/kita-finder/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["kita-finder"],
+  "implicitDependencies": [
+    "kita-finder"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/kita-finder/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "kita-finder:serve:production"
+          "dev-server-target": "kita-finder:serve:production"
         }
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

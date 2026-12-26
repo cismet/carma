@@ -83,16 +83,6 @@
         "http://localhost:4200/src/*": "${workspaceFolder}/apps/topicmaps/generic/src/*"
       }
     },
-    {
-      "type": "chrome",
-      "request": "launch",
-      "name": "Cesium Reference orig:4200",
-      "url": "http://localhost:4200/#/measurements",
-      "webRoot": "${workspaceFolder}",
-      "sourceMapPathOverrides": {
-        "http://localhost:4200/src/*": "${workspaceFolder}/playgrounds/cesium-reference/src/*"
-      }
-    },
    ,
 
   ]

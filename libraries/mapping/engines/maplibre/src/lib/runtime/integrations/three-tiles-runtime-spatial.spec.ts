@@ -223,6 +223,62 @@ describe("current-camera screen error before native traversal", () => {
     }
   });
 
+  it("counts a view without anything to draw as complete, not as still loading", () => {
+    const { state, tiles, camera, receiver, spatial } = fixture();
+    const prepare = () => {
+      camera.updateMatrixWorld(true);
+      spatial.prepareViewFrustums(camera);
+      state.tileCameraDemand = createTileCameraDemand(
+        snapshotTileCameraViews([
+          {
+            id: TILE_MAIN_OBSERVER_ID,
+            camera,
+            viewport: [1000, 1000],
+            errorTargetPixels: state.effectiveErrorTarget,
+            role: "receiver",
+          },
+        ])
+      );
+    };
+    let revision = 0;
+    let cut = false;
+    state.cutoutTiles = {
+      isActive: () => true,
+      isBoxCutAway: () => cut,
+      getRevision: () => revision,
+    };
+    const setCut = (next: boolean) => {
+      cut = next;
+      revision++;
+    };
+    try {
+      expect(state.displayedMeshFrontier.size).toBe(0);
+      prepare();
+      // No root yet: nothing is known about this view.
+      expect(spatial.mainViewWithinErrorFactor(1, false)).toBe(false);
+      Object.assign(tiles, { rootTileset: { root: receiver } });
+      expect(spatial.mainViewWithinErrorFactor(1, false)).toBe(false);
+      expect(spatial.getTileObserverDemand(receiver).intersects).toBe(true);
+
+      setCut(true);
+      expect(spatial.getTileObserverDemand(receiver).intersects).toBe(false);
+      expect(spatial.getTileCameraDemand(receiver, true).required).toBe(false);
+      expect(spatial.mainViewWithinErrorFactor(1, false)).toBe(true);
+      expect(spatial.isMainViewReady()).toBe(true);
+
+      setCut(false);
+      expect(spatial.mainViewWithinErrorFactor(1, false)).toBe(false);
+      camera.position.x = 100;
+      prepare();
+      expect(spatial.mainViewWithinErrorFactor(1, false)).toBe(true);
+      camera.position.x = 0;
+      prepare();
+      expect(spatial.mainViewWithinErrorFactor(1, false)).toBe(false);
+    } finally {
+      tiles.dispose();
+    }
+  });
+
   it("refreshes retained coverage proofs after content and traversal changes", () => {
     const { state, tiles, camera, receiver, spatial } = fixture();
     const child: RuntimeTile = {

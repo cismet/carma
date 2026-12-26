@@ -156,4 +156,33 @@ describe("atmospheric sky", () => {
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
   });
+
+  it("stays hidden while held and on release follows its last update", () => {
+    const sky = buildAtmosphericSky(new THREE.Color("#d8d1c4"));
+    const frame = {
+      directionToSunECEF: new THREE.Vector3(1, 2, 3).normalize(),
+      ecefToSceneMatrix: new THREE.Matrix4(),
+      ellipsoidCenterECEF: new THREE.Vector3(-EARTH_RADIUS, 0, 0),
+    };
+    const textures = {
+      transmittanceTexture: new THREE.DataTexture(),
+      irradianceTexture: new THREE.DataTexture(),
+      scatteringTexture: new THREE.Data3DTexture(),
+    };
+
+    sky.setHeld(true);
+    expect(sky.update(frame, textures)).toBe(true);
+    expect(sky.mesh.visible).toBe(false);
+
+    sky.setHeld(false);
+    expect(sky.mesh.visible).toBe(true);
+
+    sky.setHeld(true);
+    expect(sky.mesh.visible).toBe(false);
+    expect(sky.update(frame, null)).toBe(false);
+    sky.setHeld(false);
+    expect(sky.mesh.visible).toBe(false);
+
+    sky.dispose();
+  });
 });

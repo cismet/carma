@@ -29,6 +29,8 @@ describe("buildRasterDemTerrainRuntime frontier publication", () => {
     const makeTile = (id: (typeof ids)[number]) => ({
       id,
       heightMeters: new Float32Array([100]),
+      byteLength: 256,
+      indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
       westIndices: new Uint32Array(),
       southIndices: new Uint32Array(),
       eastIndices: new Uint32Array(),

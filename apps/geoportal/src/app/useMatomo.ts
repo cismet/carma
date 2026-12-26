@@ -11,6 +11,32 @@ export const MATOMO_MODE = {
 
 export type MatomoModeType = (typeof MATOMO_MODE)[keyof typeof MATOMO_MODE];
 
+/**
+ * Address keys that only hold the camera: position, zoom, turn, tilt, height.
+ * A change in them alone is a map move, not a new page, and is not tracked.
+ */
+const CAMERA_HASH_KEYS = [
+  "lat",
+  "lng",
+  "zoom",
+  "b",
+  "bearing",
+  "p",
+  "pitch",
+  "h",
+  "altitude",
+];
+
+/** The address without its camera keys: what makes a page a different page. */
+export const pageAddressOf = (href: string): string => {
+  const url = new URL(href);
+  const [route, query = ""] = url.hash.replace(/^#/, "").split("?");
+  const params = new URLSearchParams(query);
+  CAMERA_HASH_KEYS.forEach((key) => params.delete(key));
+  const page = `${url.origin}${url.pathname}${url.search}`;
+  return `${page}#${route}?${params.toString()}`;
+};
+
 // Create a context to expose tracking functions to other components
 interface MatomoContextType {
   trackPageView: () => void;
@@ -156,18 +182,22 @@ export const useMatomo = (
   useEffect(() => {
     // Always track URL changes since we're only using CONSOLE or ONLINE modes
 
-    // Keep track of the last URL to avoid duplicate tracking
+    // Keep track of the last page to avoid duplicate tracking. Map moves
+    // change only the camera keys of the address and do not count.
     let lastUrl = window.location.href;
+    let lastPage = pageAddressOf(lastUrl);
 
     // Function to check if the URL has changed
     const checkUrlChange = () => {
       const currentUrl = window.location.href;
-      if (currentUrl !== lastUrl) {
+      const currentPage = pageAddressOf(currentUrl);
+      if (currentPage !== lastPage) {
         console.log("📈 URL changed from:", lastUrl);
         console.log("📈 URL changed to:", currentUrl);
-        lastUrl = currentUrl;
+        lastPage = currentPage;
         trackPageView();
       }
+      lastUrl = currentUrl;
     };
 
     // Listen for hashchange events

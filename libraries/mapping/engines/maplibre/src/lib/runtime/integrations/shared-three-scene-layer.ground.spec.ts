@@ -48,6 +48,99 @@ describe("shared three scene layer.ground", () => {
     }
   );
 
+  it("keeps a held ground out of the frame and leaves MapLibre's ground", () => {
+    const host = createProgressiveHost();
+    const clearColor = vi.fn();
+    Object.assign(host.gl, {
+      COLOR_BUFFER_BIT: 0x4000,
+      COLOR_CLEAR_VALUE: 0x0c22,
+      clearColor,
+    });
+    host.gl.getParameter.mockImplementation((parameter) =>
+      parameter === 0x0b70
+        ? [0, 0.985]
+        : parameter === 0x0c22
+        ? [0, 0, 0, 0]
+        : host.hostFramebuffer
+    );
+    host.layer.setAccumulationController(null);
+    host.layer.setMapStyleProjectionVisible(false);
+    const root = new THREE.Group();
+    const update = vi.fn();
+    host.layer.addRuntime({
+      id: "shadow-ground",
+      originLngLat: [7.15, 51.25],
+      root,
+      providesTerrain: true,
+      update,
+      dispose: vi.fn(),
+    });
+    host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+    const drawnVisible: boolean[] = [];
+    const renderer = host.layer.getRenderer!()!;
+    vi.mocked(renderer.render).mockImplementation(() => {
+      drawnVisible.push(root.visible);
+    });
+    try {
+      host.render();
+      // held: still updated, but MapLibre's frame stays and the ground is
+      // hidden for the draw only
+      expect(update).toHaveBeenCalled();
+      expect(clearColor).not.toHaveBeenCalled();
+      expect(drawnVisible).not.toHaveLength(0);
+      expect(drawnVisible).not.toContain(true);
+      expect(root.visible).toBe(true);
+
+      host.map.triggerRepaint.mockClear();
+      host.layer.setRuntimePresentationHeld!("shadow-ground", false);
+      expect(host.map.triggerRepaint).toHaveBeenCalled();
+      drawnVisible.length = 0;
+      host.render();
+      expect(clearColor).toHaveBeenCalledTimes(2);
+      expect(drawnVisible).toContain(true);
+    } finally {
+      host.layer.onRemove!(host.map as never, host.gl as never);
+    }
+  });
+
+  it("starts the shadow display transform with the shadow view, not while it is held", () => {
+    const host = createProgressiveHost();
+    const renderer = host.layer.getRenderer!()!;
+    const addGround = () =>
+      host.layer.addRuntime({
+        id: "shadow-ground",
+        originLngLat: [7.15, 51.25],
+        root: new THREE.Group(),
+        update: vi.fn(),
+        dispose: vi.fn(),
+      });
+    try {
+      expect(renderer.toneMapping).toBe(THREE.AgXToneMapping);
+      addGround();
+      host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+      // The plain view is still on screen: its baked colours stay as they are.
+      expect(renderer.toneMapping).toBe(THREE.NoToneMapping);
+      host.layer.setAccumulationController(null);
+      host.layer.setAccumulationController(host.controller);
+      expect(renderer.toneMapping).toBe(THREE.NoToneMapping);
+
+      host.layer.setRuntimePresentationHeld!("shadow-ground", false);
+      expect(renderer.toneMapping).toBe(THREE.AgXToneMapping);
+
+      host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+      host.layer.removeRuntime("shadow-ground");
+      expect(renderer.toneMapping).toBe(THREE.AgXToneMapping);
+
+      addGround();
+      host.layer.setRuntimePresentationHeld!("shadow-ground", true);
+      host.layer.setAccumulationController(null);
+      host.layer.setRuntimePresentationHeld!("shadow-ground", false);
+      expect(renderer.toneMapping).toBe(THREE.NoToneMapping);
+    } finally {
+      host.layer.onRemove!(host.map as never, host.gl as never);
+    }
+  });
+
   it("projects the captured MapLibre ground pass before terrain lighting", () => {
     const material = new THREE.MeshLambertMaterial();
     const texture = new THREE.Texture();

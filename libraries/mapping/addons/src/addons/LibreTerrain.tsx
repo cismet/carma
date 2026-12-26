@@ -67,7 +67,7 @@ const setTerrainEnabled = (
  * loading is asked again on `styledata`; a restriction coming back takes the
  * terrain away with it, and so does the addon leaving the route.
  */
-const useTerrainWhileCameraFree = (
+export const useTerrainWhileCameraFree = (
   map: MaplibreMap | null,
   enabled: boolean,
   source: string,

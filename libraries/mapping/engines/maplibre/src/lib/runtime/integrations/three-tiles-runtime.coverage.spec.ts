@@ -204,6 +204,7 @@ describe("coverage runtime integration", () => {
       content: { uri: "child.b3dm" },
       internal: {
         basePath: "https://example.test/tiles",
+        hasContent: true,
         loadingState: -1,
       },
       traversal: { inFrustum: true },
@@ -284,7 +285,11 @@ describe("coverage runtime integration", () => {
     // A missing tile is never retried at all.
     const missingTile = {
       content: { uri: "missing.b3dm" },
-      internal: { basePath: "https://example.test/tiles", loadingState: -1 },
+      internal: {
+        basePath: "https://example.test/tiles",
+        hasContent: true,
+        loadingState: -1,
+      },
       traversal: { inFrustum: true },
     };
     renderer!.stats.failed = 1;

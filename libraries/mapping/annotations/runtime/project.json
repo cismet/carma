@@ -9,16 +9,14 @@
     "scope:annotations-runtime"
   ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "dependsOn": ["^build"],
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/annotations/runtime"
+      ],
       "options": {
-        "buildLibsFromSource": false,
-        "outputPath": "dist/libraries/mapping/annotations/runtime"
+        "outDir": "../../../../dist/libraries/mapping/annotations/runtime"
       }
     }
   }

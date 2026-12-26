@@ -1,5 +1,5 @@
 import React, { ReactNode, useEffect, forwardRef, ForwardedRef } from "react";
-import { useControlContext } from "../map-control";
+import { useControlContext } from "../control-context";
 import ControlRenderer from "./ControlRenderer";
 import { DEFAULT_CONTROL_STYLE_OPTIONS } from "./control-styles";
 
@@ -11,7 +11,7 @@ const ControlLayoutCanvas = forwardRef(function ControlLayoutCanvas(
   { children }: ControlLayoutCanvasProps,
   ref?: ForwardedRef<HTMLDivElement>
 ) {
-  const { registry, addCanvas, removeCanvas } = useControlContext();
+  const { registry, boxes, addCanvas, removeCanvas } = useControlContext();
   const { mapContentZIndex } = DEFAULT_CONTROL_STYLE_OPTIONS.layout;
 
   useEffect(() => {
@@ -54,7 +54,7 @@ const ControlLayoutCanvas = forwardRef(function ControlLayoutCanvas(
         {children}
       </div>
 
-      <ControlRenderer registry={registry} />
+      <ControlRenderer registry={registry} boxes={boxes} />
     </div>
   );
 });

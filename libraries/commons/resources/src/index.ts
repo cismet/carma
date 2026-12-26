@@ -65,6 +65,8 @@ export {
   OBLIQUE_2024_FPRFC_GEOJSON_URI,
   OBLIQUE_2024_ORIENTATIONS_CRS,
   OBLIQUE_2024_PREVIEW_PATH,
+  OBLIQUE_2026_CATALOG_URI,
+  OBLIQUE_2026_PATH,
 } from "./lib/de.nrw.wuppertal/oblique";
 export { WUPPERTAL } from "./lib/de.nrw.wuppertal/positions";
 export {

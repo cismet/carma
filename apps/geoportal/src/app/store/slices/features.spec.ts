@@ -4,8 +4,10 @@ import type { FeatureInfo } from "@carma-mapping/utils";
 
 import reducer, {
   dropInfoElementsOfLayers,
+  findOverlappingIndex,
   setSecondaryInfoBoxElements,
   setSelectedFeature,
+  type VectorFeatureInfo,
 } from "./features";
 
 const featureOf = (id: string, sourceLayerId?: string) =>
@@ -52,5 +54,30 @@ describe("dropInfoElementsOfLayers", () => {
     const next = reducer(state, dropInfoElementsOfLayers(["kwp"]));
 
     expect(next).toBe(state);
+  });
+});
+
+describe("findOverlappingIndex", () => {
+  const vectorFeature = (vectorId: string | number | undefined) =>
+    ({
+      id: "lod2",
+      vectorId,
+      properties: {},
+      sourceFeature: { source: "" },
+    }) as unknown as VectorFeatureInfo;
+
+  it("finds the feature with the same layer, id and source", () => {
+    expect(
+      findOverlappingIndex(
+        [vectorFeature("house-1"), vectorFeature("house-2")],
+        vectorFeature("house-2")
+      )
+    ).toBe(1);
+  });
+
+  it("never takes two features without an id of their own for the same one", () => {
+    expect(
+      findOverlappingIndex([vectorFeature(undefined)], vectorFeature(undefined))
+    ).toBe(-1);
   });
 });

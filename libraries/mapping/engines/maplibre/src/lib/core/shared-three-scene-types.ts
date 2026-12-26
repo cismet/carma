@@ -158,6 +158,13 @@ export interface SharedThreeSceneRuntime {
    * reference, local-frame fit and refits included. Null until mounted.
    */
   getEcefFrame?: () => THREE.Object3D | null;
+  /**
+   * Opacity, 0..1, this runtime draws its surfaces at right now, for a
+   * runtime whose surfaces can be translucent. Such a surface still writes
+   * full depth, so an overlay that wants to show through it by that degree
+   * cannot read it from the depth buffer and asks here.
+   */
+  getOpacity?: () => number;
   /** Draw live after accumulation using world depth; the root tag excludes its subtree from shadows. */
   renderAsOverlay?: boolean;
   /** Optional scoped drawing for an overlay; the host retains its render guards. */
@@ -206,6 +213,12 @@ export interface SharedThreeSceneRuntime {
   setTileBoundsVisible?: (visible: boolean) => void;
   /** Outstanding work required before a fixed-state render can converge. */
   getRequestDemand?: () => number;
+  /**
+   * Whether the surface along these world-space rays is drawn finely enough to
+   * read its height, whatever the rest of the view still loads. False when that
+   * cannot be proven; `getRequestDemand` then decides for the whole view.
+   */
+  isSurfaceReadyAlong?: (rays: readonly THREE.Ray[]) => boolean;
   /** Optional zoom-ahead work: one shared pool, spare capacity only, abortable.
    * The camera is a cropped focus view; levels are relative to normal target LOD. */
   prefetchZoom?: (
@@ -267,6 +280,8 @@ export type SharedThreeSceneShadowStyle = Readonly<{
   uniformColorMix?: number;
   /** 0 removes all source-texture saturation, 1 preserves it. */
   textureSaturation?: number;
+  /** Gain on textured albedo while shadows are on; absent or 1 keeps it. */
+  textureBrightness?: number;
   textureColorCorrection?: boolean;
 }>;
 
@@ -328,6 +343,12 @@ export interface SharedThreeSceneLayer extends CustomLayerInterface {
   /** Suspend shared scene updates and drawing without releasing resident data. */
   setRenderingPaused: (paused: boolean) => void;
   isRenderingPaused: () => boolean;
+  /**
+   * Custom layer to mount right above the ground layers (see
+   * `isMeshGroundLayer`); it lifts them out of the frame and this layer draws
+   * them back beneath the meshes.
+   */
+  getMeshGroundCaptureLayer?: () => CustomLayerInterface;
   /** Upsert by ID; mutable camera poses are sampled before each scene update. */
   setTileCameraView: (view: TileCameraView) => void;
   /** Remove only this source's demand, never another camera's residency. */
@@ -344,6 +365,13 @@ export interface SharedThreeSceneLayer extends CustomLayerInterface {
   addRuntime: (runtime: SharedThreeSceneRuntime) => void;
   removeRuntime: (runtimeId: string) => void;
   hasRuntime: (runtimeId: string) => boolean;
+  /**
+   * Keep an attached runtime out of the picture while it prepares: it is
+   * updated and loads as usual, but it is not drawn, and a held terrain does
+   * not take the ground from MapLibre yet. Releasing the hold shows it in the
+   * next frame, so a new ground replaces the old one in a single step.
+   */
+  setRuntimePresentationHeld?: (runtimeId: string, held: boolean) => void;
   getScene: () => THREE.Scene;
   /** Runtimes currently attached to the shared scene, including local terrain. */
   getRuntimes: () => readonly SharedThreeSceneRuntime[];

@@ -69,6 +69,7 @@ describe("buildRasterDemTerrainRuntime missing coverage", () => {
           id.x === zeroSourceId.x
             ? new Float32Array([0, 0, 0, 0])
             : new Float32Array([123, 123, 123, 0]),
+        byteLength: 256,
         indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
         westIndices: new Uint32Array(),
         southIndices: new Uint32Array(),
@@ -182,6 +183,7 @@ describe("buildRasterDemTerrainRuntime missing coverage", () => {
         u: new Float32Array([0, 0, 1, 1]),
         v: new Float32Array([0, 1, 0, 1]),
         heightMeters: new Float32Array([100, 100, 100, 100]),
+        byteLength: 256,
         indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
         westIndices: new Uint32Array(),
         southIndices: new Uint32Array(),
@@ -311,6 +313,7 @@ describe("buildRasterDemTerrainRuntime missing coverage", () => {
                 u: new Float32Array([0, 0, 1, 1]),
                 v: new Float32Array([0, 1, 0, 1]),
                 heightMeters: new Float32Array([100, 100, 100, 100]),
+                byteLength: 256,
                 indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
                 westIndices: new Uint32Array(),
                 southIndices: new Uint32Array(),
@@ -387,11 +390,11 @@ describe("buildRasterDemTerrainRuntime missing coverage", () => {
 
     viewEast = 7.3;
     renderAt(100);
-    await flush();
-    expect(pendingResolvers).toHaveLength(1);
+    // Selection dispatch is asynchronous beyond one macrotask.
+    await vi.waitFor(() => expect(pendingResolvers).toHaveLength(1));
     viewEast = 7.45;
     renderAt(200);
-    await flush();
+    await vi.waitFor(() => expect(pendingResolvers).toHaveLength(2));
     // The overlapping second tile keeps its existing preparation job instead
     // of being fetched/projected again for the superseding camera selection.
     expect(pendingResolvers).toHaveLength(2);

@@ -97,14 +97,17 @@ describe("buildRasterDemTerrainRuntime setup, cache and motion", () => {
   });
 
   it("keeps published coverage but stops optional warming when the byte budget is full", async () => {
-    const f = createIdlePrefetchFixture("byte-budget", 12, {
-      maxCachedMeshBytes: 1,
-    });
+    const f = createIdlePrefetchFixture("byte-budget", 12);
     try {
       await f.start();
       await vi.waitFor(() => expect(f.source.trimCache).toHaveBeenCalled());
       const visible = f.runtime.root.children.filter((node) => node.visible);
       expect(visible.length).toBeGreaterThan(0);
+      // New terrain must fit the grant, the first cut included (78e2ce601).
+      // A grant of exactly the resident bytes is a full budget.
+      const { cachedMeshBytes } = f.runtime.getTerrainCacheStats!();
+      expect(cachedMeshBytes).toBeGreaterThan(0);
+      f.runtime.setCacheBudget!(cachedMeshBytes);
       const [camera] = snapshotTileCameraViews([
         {
           id: "focus",

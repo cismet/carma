@@ -3,23 +3,27 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libraries/geo/proj/src",
   "projectType": "library",
-  "tags": ["type:util", "scope:geo"],
+  "tags": [
+    "type:util",
+    "scope:geo"
+  ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/geo/proj"
+      ],
       "options": {
-        "outputPath": "dist/libraries/geo/proj"
+        "outDir": "../../../dist/libraries/geo/proj"
       }
     },
     "test": {
-      "executor": "@nx/vite:test",
-      "outputs": ["{workspaceRoot}/dist/.vite/proj"],
+      "outputs": [
+        "{workspaceRoot}/dist/.vite/proj",
+        "{workspaceRoot}/coverage/libraries/geo/proj"
+      ],
       "options": {
-        "config": "libraries/geo/proj/vite.config.ts",
         "passWithNoTests": false
       }
     }

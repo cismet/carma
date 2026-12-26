@@ -1,25 +1,3 @@
-.shadow-simulation-secondary-container {
-  container: shadow-secondary / inline-size;
-}
-
-.shadow-simulation-header-slot {
-  display: flex;
-  flex: 1 1 480px;
-  min-width: 0;
-}
-
-.shadow-simulation-layer-title {
-  flex: 0 0 auto;
-  min-width: 24px;
-  max-width: 160px;
-}
-
-@container shadow-secondary (max-width: 480px) {
-  .shadow-simulation-layer-title {
-    flex-shrink: 1;
-  }
-}
-
 .shadow-simulation-header-controls {
   container: shadow-header / inline-size;
   flex: 1;

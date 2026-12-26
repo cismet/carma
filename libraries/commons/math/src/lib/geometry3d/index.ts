@@ -1,4 +1,3 @@
-/* eslint-disable carma/allowlist-math-library-(dependency-free) */
 // Intentionally depends on three.js:
 // CARMA adopts three.js vectors/rays as native geometry interaction types.
 

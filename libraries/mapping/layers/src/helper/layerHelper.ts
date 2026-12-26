@@ -189,7 +189,6 @@ export const parseDescription = (description: string) => {
 };
 
 export const flattenLayer = (
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   layer: any,
   parentTitles: string[] = [],
   url: string

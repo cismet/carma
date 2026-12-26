@@ -22,11 +22,7 @@ import {
   isHttpCacheForced,
   useDeployment,
 } from "@carma-commons/utils";
-import {
-  MapFrameworkSwitcherProvider,
-  MobileWarningMessage,
-} from "@carma-mapping/components";
-import { useCesiumDevConsoleTrigger } from "@carma-mapping/engines/cesium/react/interactions";
+import { MobileWarningMessage } from "@carma-mapping/components";
 import {
   HASH_ZOOM_CONVENTION,
   type ShareableViewStateHashCodecOptions,
@@ -50,6 +46,7 @@ import {
 import { MeasurementsProvider as LibreMeasurementsProvider } from "@carma-mapping/measurements";
 
 import { type AddonEntry, type AddonKind } from "@carma-mapping/addons";
+import { whenFirstMapIdle } from "@carma-mapping/engines/maplibre";
 
 // Local Modules
 import AppErrorFallback from "./components/AppErrorFallback";
@@ -59,7 +56,6 @@ import LoginForm from "./components/LoginForm";
 
 // import MapMeasurement from "./components/map-measure/MapMeasurement";
 import TopNavbar from "./components/TopNavbar";
-import { ObliqueProvider } from "./oblique/components/ObliqueProvider";
 import { MatomoTracker } from "./MatomoTracker";
 import { LayerUsageTracking, MapModeTracking } from "./tracking";
 
@@ -83,20 +79,16 @@ import { APP_KEY, STORAGE_PREFIX, layerMap } from "./config";
 import { layerCatalogConfig } from "./constants/discover";
 import { geoportalCategoryDefinitions } from "./constants/fachzwillinge";
 import { geoportalMapStyleConfig } from "./config/mapStyleConfig";
-import { defaultCesiumState } from "./config/cesium/store.config";
 
 import {
-  CESIUM_CONFIG,
   CONFIG_BASE_URL,
   DEFAULT_CAMERA_FOV_DEG,
   withDefaultAddons,
 } from "./config/app.config";
-import store, { geoportalInitialHashState } from "./store";
+import store from "./store";
 import { STORE_APP_KEY } from "./store/app-key";
 import { getFeatureFlagConfig } from "./config/featureFlags";
 import { routeFeatureFlagConfig } from "./config/availability";
-
-import { OBLIQUE_CONFIG, CAMERA_ID_TO_DIRECTION } from "./oblique/config";
 
 import { getCustomFeatureFlags } from "./store/slices/layers";
 import {
@@ -130,19 +122,15 @@ const LIBRE_MEASUREMENTS_STORAGE_KEY =
 const VIEW_STATE_HASH_CODEC_OPTIONS: ShareableViewStateHashCodecOptions = {
   defaultFovDeg: DEFAULT_CAMERA_FOV_DEG,
   zoomConvention: HASH_ZOOM_CONVENTION.LEAFLET_256,
-  cameraLimiterOptions: CESIUM_CONFIG.camera,
 };
+
+// The address search data (gazetteer, ~5.6 MB) starts loading once the map has
+// drawn its first view, so it does not compete with the startup tiles.
+const GAZ_DATA_LOAD_AFTER = whenFirstMapIdle(10000);
 
 const MAP_OVERLAY_OPTIONS = {
   background: backgroundSettings,
 };
-
-function CesiumDevConsoleIntegration() {
-  const flags = useFeatureFlags();
-  // Explicitly pass through flag; hook no longer performs URL inference
-  useCesiumDevConsoleTrigger({ isDeveloperMode: flags.isDeveloperMode });
-  return null;
-}
 
 function AdhocFeatureRehydration() {
   useAdhocFeatureRehydrate();
@@ -275,8 +263,6 @@ function App({
       : all;
   }, [routeAddons, excludeDefaultAddons, httpCacheForced]);
 
-  const { initialMapFramework } = geoportalInitialHashState;
-
   if (isLoadingConfig !== false) {
     // null: the loading state is not determined yet, waiting prevents a
     // re-render. true: a ?config= is being fetched, and rendering now would
@@ -297,102 +283,82 @@ function App({
           legacyFavoritesKey={`persist:@${APP_KEY}.${STORAGE_PREFIX}.app.layers`}
         >
           <MatomoTracker>
-            <CesiumDevConsoleIntegration />
-            <MapFrameworkSwitcherProvider
-              initialFramework={initialMapFramework}
+            <CarmaMapProviderWrapper
+              overlayOptions={MAP_OVERLAY_OPTIONS}
+              mapStyleConfig={geoportalMapStyleConfig}
+              store={store}
+              gazDataLoadAfter={GAZ_DATA_LOAD_AFTER}
+              topicMapConfig={{ appKey: APP_KEY }}
+              addons={mergedAddons}
+              addonScope={routePath}
             >
-              <CarmaMapProviderWrapper
-                cesiumOptions={CESIUM_CONFIG}
-                overlayOptions={MAP_OVERLAY_OPTIONS}
-                mapStyleConfig={geoportalMapStyleConfig}
-                store={store}
-                defaultRuntimeState={defaultCesiumState}
-                topicMapConfig={{ appKey: APP_KEY }}
-                addons={mergedAddons}
-                addonScope={routePath}
+              <GeoportalAppSearchParamsIntegration />
+              <MapModeTracking />
+              <LayerUsageTracking />
+              <MeasurementsWrapper
+                externalMode={mode}
+                setModeExternal={handleSetMode}
+                baseConfig={MEASUREMENTS_BASE_CONFIG}
               >
-                <ObliqueProvider
-                  config={OBLIQUE_CONFIG}
-                  fallbackDirectionConfig={CAMERA_ID_TO_DIRECTION}
-                >
-                  <GeoportalAppSearchParamsIntegration />
-                  <MapModeTracking />
-                  <LayerUsageTracking />
-                  <MeasurementsWrapper
-                    externalMode={mode}
-                    setModeExternal={handleSetMode}
-                    baseConfig={MEASUREMENTS_BASE_CONFIG}
-                  >
-                    <AnnotationProvider>
-                      <MeasurementLayerSyncInner />
-                      <ShadowSimulationLayerSyncInner />
-                      <ErrorBoundary FallbackComponent={AppErrorFallback}>
-                        <AdhocFeatureRehydration />
-                        <CatalogLayersLoader
-                          ids={pendingCatalogLayerIds}
-                          onDone={clearPendingCatalogLayerIds}
-                        />
-                        <div className={TAILWIND_CLASSNAMES_FULLSCREEN_FIXED}>
-                          {isLoadingConfig && (
-                            <div
-                              id="loading"
-                              className="absolute flex flex-col items-center text-white justify-center h-screen w-full bg-black/50 z-[9999999999999]"
-                            >
-                              <h2>Lade Konfiguration</h2>
-                              <FontAwesomeIcon
-                                size="2x"
-                                icon={faSpinner}
-                                spin
-                              />
-                            </div>
-                          )}
-                          {!published && <TopNavbar />}
-                          <ViewStateProvider>
-                            <ViewStateNavigationManagerProvider
-                              shareableHashOptions={
-                                VIEW_STATE_HASH_CODEC_OPTIONS
-                              }
-                              replace={true}
-                            >
-                              <MapWrapper />
-                            </ViewStateNavigationManagerProvider>
-                          </ViewStateProvider>
-                          <MobileWarningMessage
-                            headerText={mobileInfo.headerText}
-                            bodyText={mobileInfo.bodyText}
-                            confirmButtonText={mobileInfo.confirmButtonText}
-                          />
-
-                          <Modal
-                            open={showLoginModal}
-                            closable={false}
-                            footer={null}
-                            styles={{
-                              content: {
-                                padding: "0px",
-                                width:
-                                  window.innerWidth < 600 ? "100%" : "450px",
-                              },
-                            }}
-                          >
-                            <LoginForm
-                              onSuccess={() =>
-                                dispatch(setShowLoginModal(false))
-                              }
-                              closeLoginForm={() =>
-                                dispatch(setShowLoginModal(false))
-                              }
-                              showHelpText={false}
-                              style={{ padding: "20px" }}
-                            />
-                          </Modal>
+                <AnnotationProvider>
+                  <MeasurementLayerSyncInner />
+                  <ShadowSimulationLayerSyncInner />
+                  <ErrorBoundary FallbackComponent={AppErrorFallback}>
+                    <AdhocFeatureRehydration />
+                    <CatalogLayersLoader
+                      ids={pendingCatalogLayerIds}
+                      onDone={clearPendingCatalogLayerIds}
+                    />
+                    <div className={TAILWIND_CLASSNAMES_FULLSCREEN_FIXED}>
+                      {isLoadingConfig && (
+                        <div
+                          id="loading"
+                          className="absolute flex flex-col items-center text-white justify-center h-screen w-full bg-black/50 z-[9999999999999]"
+                        >
+                          <h2>Lade Konfiguration</h2>
+                          <FontAwesomeIcon size="2x" icon={faSpinner} spin />
                         </div>
-                      </ErrorBoundary>
-                    </AnnotationProvider>
-                  </MeasurementsWrapper>
-                </ObliqueProvider>
-              </CarmaMapProviderWrapper>
-            </MapFrameworkSwitcherProvider>
+                      )}
+                      {!published && <TopNavbar />}
+                      <ViewStateProvider>
+                        <ViewStateNavigationManagerProvider
+                          shareableHashOptions={VIEW_STATE_HASH_CODEC_OPTIONS}
+                          replace={true}
+                        >
+                          <MapWrapper />
+                        </ViewStateNavigationManagerProvider>
+                      </ViewStateProvider>
+                      <MobileWarningMessage
+                        headerText={mobileInfo.headerText}
+                        bodyText={mobileInfo.bodyText}
+                        confirmButtonText={mobileInfo.confirmButtonText}
+                      />
+
+                      <Modal
+                        open={showLoginModal}
+                        closable={false}
+                        footer={null}
+                        styles={{
+                          content: {
+                            padding: "0px",
+                            width: window.innerWidth < 600 ? "100%" : "450px",
+                          },
+                        }}
+                      >
+                        <LoginForm
+                          onSuccess={() => dispatch(setShowLoginModal(false))}
+                          closeLoginForm={() =>
+                            dispatch(setShowLoginModal(false))
+                          }
+                          showHelpText={false}
+                          style={{ padding: "20px" }}
+                        />
+                      </Modal>
+                    </div>
+                  </ErrorBoundary>
+                </AnnotationProvider>
+              </MeasurementsWrapper>
+            </CarmaMapProviderWrapper>
           </MatomoTracker>
         </LayerCatalogProvider>
       </FeatureFlagProvider>

@@ -28,13 +28,17 @@ export type MapLoadingWork = Readonly<{
 export type MapLoadingProgress = Readonly<{
   active: boolean;
   percent: number;
+  /** Every phase taking part in the current cycle, finished ones included. */
   phases: readonly MapLoadingPhase[];
+  /** The phases with work still open, for indicators tied to one phase. */
+  pendingPhases: readonly MapLoadingPhase[];
 }>;
 
 export const EMPTY_MAP_LOADING_PROGRESS: MapLoadingProgress = {
   active: false,
   percent: 100,
   phases: [],
+  pendingPhases: [],
 };
 
 export const updateMapLoadingWork = (
@@ -78,10 +82,14 @@ export const getCombinedMapLoadingProgress = (
           durations[phase]
       );
     }, 0) / phases.reduce((sum, phase) => sum + durations[phase], 0);
-  const active = work.some((task) => task.fraction < 1);
+  const pendingPhases = phases.filter((phase) =>
+    work.some((task) => task.phase === phase && task.fraction < 1)
+  );
+  const active = pendingPhases.length > 0;
   return {
     active,
     percent: active ? Math.min(99, Math.round(fraction * 100)) : 100,
     phases,
+    pendingPhases,
   };
 };

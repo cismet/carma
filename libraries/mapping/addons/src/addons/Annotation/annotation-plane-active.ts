@@ -70,7 +70,6 @@ let logging = false;
 
 export const planeLog = (tag: string, data: Record<string, unknown>) => {
   if (logging) {
-    // eslint-disable-next-line no-console
     console.log(`[annotation-plane] ${tag}`, data);
   }
 };

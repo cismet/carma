@@ -1,4 +1,4 @@
-import { starkregenConstants } from "@cismet-dev/react-cismap-envirometrics-maps/constants";
+import { starkregenConstants } from "@carma-appframeworks/envirometrics";
 
 import citymapBG from "../assets/map-bg/citymap.png";
 import mixedBG from "../assets/map-bg/mixed.png";

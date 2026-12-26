@@ -23,6 +23,7 @@ import type {
 import type { RuntimeTile } from "./three-tiles-runtime-types";
 import { createCasterVolumeDemand } from "./three-tiles-runtime-caster-demand";
 import { createThreeTilesShadowPublication } from "./three-tiles-runtime-shadow-publication";
+import { publishShadowCasterLoading } from "./three-tiles-runtime-caster-loading";
 
 export type ThreeTilesShadowsState = Pick<
   ThreeTilesRuntimeState,
@@ -74,6 +75,8 @@ export type ThreeTilesShadowsState = Pick<
   | "cameraSet"
   | "shadowSignatureDirection"
   | "meshDemandSweepPending"
+  | "map"
+  | "layerId"
 >;
 
 export function createThreeTilesShadows(
@@ -112,6 +115,8 @@ export function createThreeTilesShadows(
       runtimeState.shadowSelectionRefreshPending = false;
       runtimeState.committedMeshReceiverFrontier.clear();
       runtimeState.committedMeshCasterFrontier.clear();
+      // No shadow, no caster work left; a cancel is not a learned duration.
+      publishShadowCasterLoading(runtimeState, 1, false);
     };
 
   const setShadowSelectionEnabled: ThreeTilesRuntimeServices["setShadowSelectionEnabled"] =

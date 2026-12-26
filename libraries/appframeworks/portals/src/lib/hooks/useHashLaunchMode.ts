@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-import { useMapFrameworkSwitcherContext } from "@carma-mapping/components";
 import {
   DEFAULT_HASH_LAUNCH_FLAG_2D_KEY,
   DEFAULT_HASH_LAUNCH_FLAG_3D_KEY,
@@ -16,7 +15,10 @@ import { useHashState } from "@carma-providers/hash-state";
 export type UseHashLaunchModeOptions = Pick<
   HashLaunchModeConfig,
   "defaultMode"
->;
+> & {
+  /** Called once when the page was opened with a 3D link. */
+  onLaunch3d?: () => void;
+};
 
 const HASH_LAUNCH_FLAG_KEYS = [
   DEFAULT_HASH_LAUNCH_FLAG_2D_KEY,
@@ -27,16 +29,12 @@ const HASH_LAUNCH_FLAG_KEYS = [
 
 /**
  * Reads the launch-mode hint (`2d` / `3d`) from the URL hash on mount,
- * activates the corresponding map framework, then strips the consumed
- * flags from the hash so they don't linger.
- *
- * Returns the resolved launch mode so the caller can act on it.
+ * calls `onLaunch3d` for a 3D launch, then strips the consumed flags from
+ * the hash so they don't linger.
  */
 export const useHashLaunchMode = (
   options: UseHashLaunchModeOptions = {}
 ): void => {
-  const { setActiveFrameworkCesium, setActiveFrameworkLeaflet } =
-    useMapFrameworkSwitcherContext();
   const { updateHashState } = useHashState();
 
   useEffect(() => {
@@ -46,9 +44,7 @@ export const useHashLaunchMode = (
     });
 
     if (launchMode === HASH_LAUNCH_MODE.THREE_D) {
-      setActiveFrameworkCesium();
-    } else {
-      setActiveFrameworkLeaflet();
+      options.onLaunch3d?.();
     }
 
     if (HASH_LAUNCH_FLAG_KEYS.some((key) => hashParams[key] !== undefined)) {

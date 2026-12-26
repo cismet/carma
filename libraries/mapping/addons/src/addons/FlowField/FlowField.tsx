@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWater } from "@fortawesome/free-solid-svg-icons";
 import { Tooltip } from "antd";
 
+import { claimClick } from "@carma-mapping/engines/maplibre";
 import {
   Control,
   ControlButtonStyler,
@@ -12,6 +13,7 @@ import {
 import {
   useCreateFlowLayer,
   type FlowLayerHandle,
+  type FlowVolumeTuning,
 } from "../../lib/caged-addons";
 import type { AddonComponentProps } from "../../lib/registry";
 import { placeAtSlot, useStyleSlot } from "../../lib/style-slot";
@@ -24,6 +26,7 @@ import {
   createFlowSlotLayer,
   type FlowSlotLayerHandle,
 } from "./flow-slot-layer";
+import { attachToSharedScene } from "./flow-scene-host";
 import { getSharedRasterCache } from "./raster-cache";
 import {
   hasFlowFieldSource,
@@ -110,6 +113,9 @@ const SLOT_LAYER_IDS = [
 /** the name of the placeholder a style marks the particles' place with */
 const FLOW_FIELD_SLOT = "flowField";
 
+/** a press that moved further than this, in CSS pixels, was a drag */
+const CLICK_TOLERANCE_PX = 3;
+
 const ON_COLOR = "#1677ff";
 const OFF_COLOR = "#000000";
 
@@ -129,11 +135,16 @@ export const FlowField = ({
     viewportBuffer: configViewportBuffer,
     debounceMs: configDebounceMs,
     occlusion: configOcclusion,
+    altitudeM: configAltitudeM,
+    levels: configLevels,
+    levelSpacingM: configLevelSpacingM,
+    renderer: configRenderer,
     maxFps: configMaxFps,
     params: configParams,
     backdrop: configBackdrop,
     fallback: configFallback,
     preload: configPreload,
+    volume: configVolume,
     permanent: configPermanent,
     anchorLayerId: configAnchorLayerId,
     startEnabled = true,
@@ -157,16 +168,25 @@ export const FlowField = ({
     viewportBuffer,
     debounceMs,
     occlusion,
+    altitudeM,
+    levels,
+    levelSpacingM,
+    renderer,
     maxFps,
     params,
     backdrop,
     fallback,
     preload,
+    volume,
     anchorLayerId,
     isHidden,
     setOn,
     setActive,
     setLoading,
+    setVolumeState,
+    pickedVolume,
+    setPickedVolume,
+    volumeZoomRequest,
   } = useFlowFieldActions();
 
   const { startField } = useFlowFieldLauncher();
@@ -175,6 +195,28 @@ export const FlowField = ({
   // same files does not count as a change and rebuild the layer
   const preloadU = preload?.u;
   const preloadV = preload?.v;
+  // the same for the volume: its file, its colours and its height range, as
+  // values. Only the file reaches the mount effect; the rest goes to the
+  // running layer (`setVolume`), so trying a colour does not load the file
+  // again.
+  const volumeUrl = volume?.url;
+  const volumeColors = volume?.heightColors?.join("|");
+  const volumeMinHeightM = volume?.minHeightM;
+  const volumeMaxHeightM = volume?.maxHeightM;
+  const volumeColorBy = volume?.colorBy;
+  const volumeSpeedColors = volume?.speedColors?.join("|");
+  const volumeMaxSpeedMps = volume?.maxSpeedMps;
+  /** the volume's tuning rebuilt from the values above */
+  const volumeTuning = (): FlowVolumeTuning => ({
+    heightColors: volumeColors ? volumeColors.split("|") : undefined,
+    minHeightM: volumeMinHeightM,
+    maxHeightM: volumeMaxHeightM,
+    colorBy: volumeColorBy,
+    speedColors: volumeSpeedColors ? volumeSpeedColors.split("|") : undefined,
+    maxSpeedMps: volumeMaxSpeedMps,
+  });
+  const volumeTuningRef = useRef(volumeTuning);
+  volumeTuningRef.current = volumeTuning;
 
   // the flag-aware factory, so `?ff=nocage` exercises the absent case without
   // unlinking the cage submodule
@@ -211,6 +253,14 @@ export const FlowField = ({
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
+  // And for the height, which only the webgl drawing has and takes on a
+  // running layer (`setAltitudeM`). The canvas draws on the ground.
+  const altitudeRef = useRef(altitudeM);
+  altitudeRef.current = altitudeM;
+  // The stacked copies of the field go the same way (`setLevels`).
+  const levelsRef = useRef({ levels, levelSpacingM });
+  levelsRef.current = { levels, levelSpacingM };
+
   /**
    * A route that declares its scenario in full gets it on the map at mount;
    * the teardown takes it off again, so suspending the kind in the addon
@@ -238,11 +288,16 @@ export const FlowField = ({
       viewportBuffer: configViewportBuffer,
       debounceMs: configDebounceMs,
       occlusion: configOcclusion,
+      altitudeM: configAltitudeM,
+      levels: configLevels,
+      levelSpacingM: configLevelSpacingM,
+      renderer: configRenderer,
       maxFps: configMaxFps,
       params: configParams,
       backdrop: configBackdrop,
       fallback: configFallback,
       preload: configPreload,
+      volume: configVolume,
       permanent: configPermanent,
       anchorLayerId: configAnchorLayerId,
     });
@@ -260,11 +315,16 @@ export const FlowField = ({
     configViewportBuffer,
     configDebounceMs,
     configOcclusion,
+    configAltitudeM,
+    configLevels,
+    configLevelSpacingM,
+    configRenderer,
     configMaxFps,
     configParams,
     configBackdrop,
     configFallback,
     configPreload,
+    configVolume,
     configPermanent,
     configAnchorLayerId,
     startField,
@@ -339,10 +399,27 @@ export const FlowField = ({
       viewportBuffer,
       debounceMs,
       occlusion,
+      altitudeM: altitudeRef.current,
+      levels: levelsRef.current.levels,
+      levelSpacingM: levelsRef.current.levelSpacingM,
+      renderer,
+      // the shared scene clears its depth when it is done, so the particles
+      // are only hidden by buildings when drawn from inside its frame; a
+      // volume is always drawn in the 3D frame
+      attach:
+        renderer === "webgl" || volumeUrl
+          ? attachToSharedScene(libreMap)
+          : undefined,
       params: paramsRef.current,
       id: PARTICLES_CANVAS_CLASS,
       fetchBuffer: cacheRasters ? getSharedRasterCache() : undefined,
       preload: preloadU && preloadV ? { u: preloadU, v: preloadV } : undefined,
+      volume: volumeUrl
+        ? { url: volumeUrl, ...volumeTuningRef.current() }
+        : undefined,
+      onVolumeState: (next) => {
+        if (!disposed) setVolumeState(next);
+      },
       onActiveChange: (active) => {
         if (!disposed) setActive(active);
       },
@@ -372,6 +449,8 @@ export const FlowField = ({
       // the gate state belongs to a layer that no longer exists
       setActive(false);
       setLoading(false);
+      setVolumeState(null);
+      setPickedVolume(null);
     };
   }, [
     libreMap,
@@ -386,11 +465,15 @@ export const FlowField = ({
     viewportBuffer,
     debounceMs,
     occlusion,
+    renderer,
     cacheRasters,
     preloadU,
     preloadV,
+    volumeUrl,
     setActive,
     setLoading,
+    setVolumeState,
+    setPickedVolume,
   ]);
 
   /**
@@ -404,6 +487,28 @@ export const FlowField = ({
   }, [params]);
 
   useEffect(() => {
+    layerRef.current?.setAltitudeM?.(altitudeM);
+  }, [altitudeM]);
+
+  useEffect(() => {
+    layerRef.current?.setLevels?.(levels, levelSpacingM);
+  }, [levels, levelSpacingM]);
+
+  // A volume's colours and height range, on the running layer. Sent whole,
+  // like the parameters: a key that goes back to its default has to arrive
+  // as absent.
+  useEffect(() => {
+    layerRef.current?.setVolume?.(volumeTuningRef.current());
+  }, [
+    volumeColors,
+    volumeMinHeightM,
+    volumeMaxHeightM,
+    volumeColorBy,
+    volumeSpeedColors,
+    volumeMaxSpeedMps,
+  ]);
+
+  useEffect(() => {
     slotLayerRef.current?.setMaxFps(maxFps);
   }, [maxFps]);
 
@@ -413,6 +518,63 @@ export const FlowField = ({
     layerRef.current?.setVisible(!isHidden);
     slotLayerRef.current?.setVisible(!isHidden);
   }, [isHidden]);
+
+  // The box looks selected for as long as the host shows the picked volume.
+  const isVolumePicked = pickedVolume !== null;
+  const pickedRef = useRef(isVolumePicked);
+  pickedRef.current = isVolumePicked;
+  useEffect(() => {
+    particles?.setVolumeSelected?.(isVolumePicked);
+  }, [particles, isVolumePicked]);
+
+  // A click anywhere in a volume's box is answered here, before MapLibre
+  // dispatches it, so the engine's own selection (WMS feature info and all)
+  // leaves it alone. Like any other object on the map, the first click
+  // selects it (the host's info box gets the volume) and a click on the
+  // selected box zooms to it: the whole box in view.
+  // A capture listener on the canvas container runs ahead of MapLibre's own;
+  // a press that moved is a drag ending on the canvas, not a click.
+  useEffect(() => {
+    if (!libreMap || !particles?.pickVolumeAt) return undefined;
+    const container = libreMap.getCanvasContainer();
+    let pressedAt: { x: number; y: number } | null = null;
+    const onPointerDown = (event: PointerEvent): void => {
+      pressedAt = { x: event.clientX, y: event.clientY };
+    };
+    const onClick = (event: MouseEvent): void => {
+      if (
+        pressedAt &&
+        Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) >
+          CLICK_TOLERANCE_PX
+      ) {
+        return;
+      }
+      const rect = libreMap.getCanvas().getBoundingClientRect();
+      const info = particles.pickVolumeAt?.({
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      });
+      if (!info) return;
+      claimClick(event);
+      if (pickedRef.current) particles.zoomToVolume?.();
+      else setPickedVolume(info);
+    };
+    container.addEventListener("pointerdown", onPointerDown, true);
+    container.addEventListener("click", onClick, true);
+    return () => {
+      container.removeEventListener("pointerdown", onPointerDown, true);
+      container.removeEventListener("click", onClick, true);
+    };
+  }, [libreMap, particles, setPickedVolume]);
+
+  // The host's zoom link on the picked volume; only a new request zooms, not
+  // the count a remounted layer finds in the channel.
+  const zoomRequestRef = useRef(volumeZoomRequest);
+  useEffect(() => {
+    if (volumeZoomRequest === zoomRequestRef.current) return;
+    zoomRequestRef.current = volumeZoomRequest;
+    particles?.zoomToVolume?.();
+  }, [particles, volumeZoomRequest]);
 
   // Push opacity down separately, so changing it never rebuilds the layer.
   useEffect(() => {
@@ -447,8 +609,10 @@ export const FlowField = ({
   // in the layer order. Without one it stays the overlay it always was: a
   // layer placed nowhere would sit wherever it was added, under every layer
   // added after it. If cage ever stops putting the canvas where it is looked
-  // for, the particles stay the overlay as well.
-  const hasSlot = placeholderId !== undefined;
+  // for, the particles stay the overlay as well. The webgl drawing has no
+  // canvas: its place is the 3D scene, whatever the slot says.
+  const hasSlot =
+    placeholderId !== undefined && renderer !== "webgl" && !volumeUrl;
   useEffect(() => {
     if (!libreMap || !particles || !hasSlot) {
       return undefined;

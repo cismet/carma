@@ -1,0 +1,38 @@
+
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { rootTsconfigPaths } from '../../../scripts/vite/root-tsconfig-paths';
+
+export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
+  root: __dirname,
+  cacheDir: '../../../node_modules/.vite/libraries/providers/feature-flag',
+  plugins: [rootTsconfigPaths(), react()],
+  build: {
+    lib: {
+      entry: 'src/index.ts',
+      name: 'feature-flag',
+      formats: ['es'],
+      fileName: () => 'index.js',
+    },
+    outDir: '../../../dist/libraries/providers/feature-flag',
+    emptyOutDir: true,
+    rolldownOptions: {
+      external: [/^react(\/.*)?$/, /^react-dom(\/.*)?$/],
+    },
+  },
+  // Uncomment this if you are using workers.
+  // worker: {
+  //  plugins: [ nxViteTsPaths() ],
+  // },
+  test: {
+    'watch': false,
+    'globals': true,
+    'environment': "jsdom",
+    'include': ["src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
+    'reporters': ["default"],
+    'coverage': {"reportsDirectory":"../../../coverage/libraries/providers/feature-flag","provider":"v8"},
+  },
+});

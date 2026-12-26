@@ -736,7 +736,6 @@ export const useLassoHighlight = ({
     if (shiftRefineArmed) shiftRefine?.activate();
     else shiftRefine?.deactivate();
     managerRef.current?.setSkipWhenModifiers(skipForToolbar(shiftRefineArmed));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shiftRefineArmed]);
 
   // Activate/deactivate when active prop changes.

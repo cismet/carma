@@ -6,12 +6,8 @@
   "tags": ["scope:geo", "type:data-structures"],
   "targets": {
     "lint": {
-      "executor": "@nx/eslint:lint",
       "options": {
-        "lintFilePatterns": [
-          "libraries/geo/gcg2016/src/**/*.ts",
-          "libraries/geo/gcg2016/src/**/*.d.ts"
-        ]
+        "command": "eslint --config eslint.config.cjs 'libraries/geo/gcg2016/src/**/*.ts'"
       }
     }
   }

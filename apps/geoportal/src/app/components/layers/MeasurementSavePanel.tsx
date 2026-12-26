@@ -1,8 +1,5 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Button, Checkbox, Input, Popover } from "antd";
-import Picker from "@emoji-mart/react";
-import emojiData from "@emoji-mart/data/sets/15/twitter.json";
-import i18nDe from "@emoji-mart/data/i18n/de.json";
 
 import { twemojiUrl } from "@carma-mapping/utils";
 
@@ -10,6 +7,10 @@ import {
   DEFAULT_MEASUREMENT_EMOJI_UNIFIED,
   type MeasurementSaveValues,
 } from "./measurement-save-utils";
+import type { PickedEmoji } from "./MeasurementEmojiPicker";
+
+// loaded when the picker opens, not with the app
+const MeasurementEmojiPicker = lazy(() => import("./MeasurementEmojiPicker"));
 
 const strings = {
   title: "Messungen speichern",
@@ -22,12 +23,6 @@ const strings = {
   portalSaveButton: "Im Portal speichern",
   fileSaveButton: "Datei speichern",
 } as const;
-
-type PickedEmoji = {
-  native: string;
-  unified: string;
-  id: string;
-};
 
 type MeasurementSavePanelProps = {
   disabled: boolean;
@@ -79,19 +74,9 @@ const MeasurementSavePanel = ({
   };
 
   const emojiPicker = (
-    <Picker
-      data={emojiData}
-      i18n={i18nDe}
-      set="twitter"
-      theme="light"
-      previewPosition="none"
-      skinTonePosition="none"
-      maxFrequentRows={1}
-      perLine={8}
-      emojiButtonSize={32}
-      emojiSize={22}
-      onEmojiSelect={handleEmojiSelect}
-    />
+    <Suspense fallback={null}>
+      <MeasurementEmojiPicker onEmojiSelect={handleEmojiSelect} />
+    </Suspense>
   );
 
   return (

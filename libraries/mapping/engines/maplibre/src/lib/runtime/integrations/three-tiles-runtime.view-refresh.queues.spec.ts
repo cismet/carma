@@ -479,6 +479,9 @@ describe("queues runtime integration", () => {
 
   it("does not cancel at move start and waits for new-camera preparation", () => {
     const mounted = mount();
+    // Mesh cancellation runs inside publication planning for the current
+    // frame, which needs a loaded root tileset.
+    Object.assign(mounted.renderer, { rootTileset: { root: buildTile(40) } });
     const pending = buildTile(1);
     pending.internal.loadingState = 2;
     const disposed = vi.fn();

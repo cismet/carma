@@ -1,4 +1,7 @@
-import type { EndpointOptions } from "@carma-mapping/engines/cesium/core";
+export type EndpointOptions = {
+  crs: string;
+  host: string;
+};
 
 export enum ENDPOINT {
   ADRESSEN = "adressen",

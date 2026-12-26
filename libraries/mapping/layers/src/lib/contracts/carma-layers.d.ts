@@ -13,6 +13,12 @@ export type InteractionButton = {
   id: string;
   tooltip?: string;
   onClick?: () => void;
+  /**
+   * For a button that switches something on and off itself, e.g. a preview:
+   * true draws it switched on, with a blue background like the header's mode
+   * switches. Left out, the host lights the button only while its tool is open.
+   */
+  switchedOn?: boolean;
 };
 
 export type DynamicStylingOption = {
@@ -29,6 +35,8 @@ type DynamicStylingOptionsConfigBase = {
   options: DynamicStylingOption[];
   targets: Record<string, string[]>;
   showIcon?: boolean;
+  /** The layer's title carries the selected option's title, e.g. "… NDVI". */
+  showSelectionInTitle?: boolean;
   /**
    * Greys out this control while the config with `label` has one of `ids`
    * selected, e.g. a direction toggle while the point cloud is switched off.

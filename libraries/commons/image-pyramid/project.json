@@ -1,0 +1,22 @@
+{
+  "name": "image-pyramid",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libraries/commons/image-pyramid/src",
+  "projectType": "library",
+  "tags": [
+    "scope:commons",
+    "type:feature"
+  ],
+  "targets": {
+    "test": {
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/libraries/commons/image-pyramid"
+      ],
+      "options": {
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../coverage/libraries/commons/image-pyramid"
+      }
+    }
+  }
+}

@@ -15,11 +15,6 @@ import additionalObjectConfig from "../test/fixtures/additionalObjectConfig.json
 import discoverItems from "../test/fixtures/discoverItems.json";
 
 vi.mock("@carma-mapping/components", () => ({
-  useMapFrameworkSwitcherContext: () => ({
-    isCesium: false,
-    requestTransitionToCesium: vi.fn(),
-    requestTransitionToLeaflet: vi.fn(),
-  }),
   LayerButton: ({ children }: { children?: ReactNode }) =>
     createElement("div", null, children),
   LayerIcon: () => null,

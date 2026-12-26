@@ -11,6 +11,8 @@ const addonMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@carma-mapping/addons", () => ({
+  ADDON_MAP_VIEW: { FLAT: "2d", THREE_D: "3d" },
+  RELAY_PARAM: "relay",
   isAlwaysOnTop: () => false,
   normalizeAddonEntries: (entries?: unknown[]) => entries ?? [],
   useModelCollectionLayerButton: addonMock.useLayerButton,

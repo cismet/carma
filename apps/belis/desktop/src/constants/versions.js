@@ -2,7 +2,6 @@ const BELISVERSION = "%BELIS_VERSION%";
 const BELISHASH = "#%BELIS_HASH%";
 
 export const getBelisVersion = () => {
-  /*eslint-disable no-useless-concat*/
   if (BELISVERSION === "%BELIS" + "_" + "VERSION%") {
     return "dev-hot-reload";
   } else {

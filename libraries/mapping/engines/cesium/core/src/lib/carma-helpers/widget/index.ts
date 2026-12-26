@@ -1,1 +1,0 @@
-export { createMinimalCesiumWidget } from "./MinimalWidget";

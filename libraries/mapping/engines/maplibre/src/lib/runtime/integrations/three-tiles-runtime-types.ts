@@ -19,6 +19,8 @@ import type {
 import type { ThreeTilesRuntimeCoverageStatus } from "./three-tiles-runtime-coverage";
 import type { TilesRuntimeDebugState } from "../diagnostics/tile-diagnostic-state";
 import type { TileDrawStatus } from "./three-tiles-draw-observer";
+import type { TilesetSourceFormat } from "./tileset-source-formats";
+import type { TilesetCutout } from "./three-tiles-runtime-cutout";
 
 export type RuntimePriorityQueue = PriorityQueue & {
   items: Tile[];
@@ -182,6 +184,14 @@ export type ImageProjector =
       viewProj: THREE.Matrix4;
       texture: THREE.Texture;
       opacity: number;
+    }
+  // LAYER LAB (throwaway branch): viewProj maps scene world space straight
+  // to the image, kept by reference so its owner can move it every frame
+  | {
+      kind: "world";
+      viewProj: THREE.Matrix4;
+      texture: THREE.Texture;
+      opacity: number;
     };
 
 export interface ThreeTilesRuntime {
@@ -205,7 +215,14 @@ export interface ThreeTilesRuntime {
     setOutlineVisible: (visible: boolean) => void;
     /** Restyle loaded outlines and the ones parsed from now on. */
     setOutlineStyle: (style: OutlineStyleOptions) => void;
+    /**
+     * Let this tileset show through other geometry that lies up to `meters`
+     * in front of it along the view ray; zero (the default) switches it off.
+     */
+    setDepthTolerance: (meters: number) => void;
     setProjector: (projector: ImageProjector | null) => void;
+    /** Draw and pick only one side of a polygon; null draws everything. */
+    setCutout: (cutout: TilesetCutout | null | undefined) => void;
   };
   readonly debug: {
     /** Read-only, live diagnostic view. Never serialize its Three.js objects to workers. */
@@ -251,6 +268,8 @@ export interface ThreeTilesRuntime {
   };
   readonly placement: {
     setHeightOffset: (offsetMeters: number) => void;
+    /** metres the tileset is moved up (negative: down) to meet the map plane */
+    getHeightOffset: () => number;
     originMerc: MercatorCoordinate;
     mScale: number;
   };
@@ -320,6 +339,17 @@ export interface ThreeTilesRuntimeOptions {
   /** Opt-in local ECEF reprojection during native parse, including tile bounds.
    * Not global support; source geometry must fall inside the LUT domain. */
   mercatorProjection?: MeshMercatorLut;
+  /**
+   * What the tileset URL serves. Anything but 3D Tiles goes through the reader
+   * registered for the format (`tileset-source-formats.ts`), which also turns
+   * off the hierarchy cache and the persisted base, both of which fetch the
+   * URL as tileset JSON themselves.
+   */
+  sourceFormat?: TilesetSourceFormat;
+  /** Metres a format reader adds to every height. */
+  sourceHeightOffset?: number;
+  /** Draw and pick only one side of a polygon, see `TilesetCutout`. */
+  cutout?: TilesetCutout;
   /** Optional worker-backed static hierarchy cache; false uses native JSON loading. */
   hierarchyCache?: boolean;
   /** Restore a complete, source/build-versioned base from local render records. */
@@ -333,6 +363,8 @@ export interface ThreeTilesRuntimeOptions {
   cacheBudgetBytes?: number;
   /** Bytes allowed beyond the eviction budget before downloads pause. */
   cacheOverflowBytes?: number;
+  /** Weight of this tileset's guaranteed part of the window budget (default 1). */
+  cachePriority?: number;
   requestConcurrency?: number;
   onRequestStateChange?: () => void;
   onContentChanged?: (
@@ -394,6 +426,14 @@ export interface ThreeTilesRuntimeOptions {
    * Outlines always follow their declared visibility.
    */
   shadowBuildingStyle?: boolean;
+  /**
+   * The tileset's colours are light and shade computed in advance (vertex
+   * colours of an unlit material). While shadow mode is active they would
+   * double the sun, so the buildings are drawn as plain white lit clay
+   * instead, or in the shadow controls' uniform colour with
+   * `shadowBuildingStyle`. Geometry and cache stay; only materials change.
+   */
+  bakedLighting?: boolean;
 }
 
 export type ClayMaterialState = {

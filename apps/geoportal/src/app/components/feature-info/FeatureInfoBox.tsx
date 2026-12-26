@@ -25,6 +25,7 @@ import { useLibreContext } from "@carma-mapping/contexts";
 import {
   resolveInfoBoxImageUrl,
   useAddonState,
+  useFlowFieldActions,
   useVehicleAnimationActions,
 } from "@carma-mapping/addons";
 
@@ -49,6 +50,7 @@ import {
 } from "../../store/slices/features";
 import { getLayers } from "../../store/slices/mapping";
 import { VEHICLE_FEATURE_ID } from "../../hooks/useVehicleAnimationInfoBox";
+import { FLOW_VOLUME_FEATURE_ID } from "../../hooks/useFlowFieldInfoBox";
 import { truncateString } from "./featureInfoHelper";
 
 import "../infoBox.css";
@@ -123,6 +125,7 @@ const FeatureInfoBox = ({
     isRiding: isRidingVehicle,
     setRiding: setRidingVehicle,
   } = useVehicleAnimationActions();
+  const { requestVolumeZoom } = useFlowFieldActions();
   const previewOpacity = useMemo(
     () =>
       readPreviewOpacity(
@@ -302,6 +305,16 @@ const FeatureInfoBox = ({
         icon={isRidingVehicle ? faRightFromBracket : faTrain}
       />,
     ];
+  }
+
+  // A wind volume of the flow field has no geometry for the generic zoom;
+  // its zoom brings the whole box into view
+  if (selectedFeature?.id === FLOW_VOLUME_FEATURE_ID) {
+    links = getActionLinksForFeature(selectedFeature, {
+      entityClassName: "Windfeld",
+      displayZoomToFeature: true,
+      zoomToFeature: requestVolumeZoom,
+    });
   }
 
   const loadingRef = useRef(loadingFeatureInfo);

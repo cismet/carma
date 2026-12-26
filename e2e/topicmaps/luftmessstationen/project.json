@@ -4,21 +4,17 @@
   "sourceRoot": "e2e/topicmaps/luftmessstationen/src",
   "projectType": "application",
   "tags": [],
-  "implicitDependencies": ["luftmessstationen"],
+  "implicitDependencies": [
+    "luftmessstationen"
+  ],
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "options": {
-        "config": "e2e/topicmaps/luftmessstationen/playwright.config.ts"
-      },
       "configurations": {
         "production": {
-          "devServerTarget": "luftmessstationen:serve:production"
+          "dev-server-target": "luftmessstationen:serve:production"
         }
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    }
+    "lint": {}
   }
 }

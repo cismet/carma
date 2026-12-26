@@ -117,7 +117,7 @@ jobs:
           fi
 
           echo "Running tests with pattern: $GREP_PATTERN"
-          PW_CHANNEL=chrome npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep="$GREP_PATTERN" --skip-nx-cache --skipInstall --parallel=1 2>&1 | tee test_output.log
+          PW_CHANNEL=chrome npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep="$GREP_PATTERN" --skip-nx-cache --parallel=1 2>&1 | tee test_output.log
       - name: Report the live test failure
         if: failure() && !cancelled()
         run: |
@@ -138,6 +138,6 @@ jobs:
             echo ""
             echo "### 🔁 Run locally:"
             echo '```bash'
-            echo "npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep=\"$GREP_PATTERN\" --skip-nx-cache --skipInstall --parallel=1"
+            echo "npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep=\"$GREP_PATTERN\" --skip-nx-cache --parallel=1"
             echo '```'
           } >> $GITHUB_STEP_SUMMARY

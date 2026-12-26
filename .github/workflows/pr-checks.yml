@@ -323,7 +323,7 @@ jobs:
           echo "This corresponds to the E2E test job for ${{ matrix.project }}"
 
       - name: Run E2E tests
-        run: PW_CHANNEL=chrome npx nx e2e ${{ matrix.project }} --grep="smoke/" --skip-nx-cache --skipInstall
+        run: PW_CHANNEL=chrome npx nx e2e ${{ matrix.project }} --grep="smoke/" --skip-nx-cache
 
       - name: Upload Playwright artifacts
         if: always()
@@ -343,13 +343,13 @@ jobs:
             echo "### 🔁 Run locally via command"
             echo ""
             echo '```bash'
-            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache --skipInstall"
+            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache"
             echo '```'
             echo ""
             echo "### ⚡ Re-run only the last failed"
             echo ""
             echo '```bash'
-            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache --skipInstall --last-failed"
+            echo "npx nx e2e ${{ matrix.project }} --grep=smoke/ --skip-nx-cache --last-failed"
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
 

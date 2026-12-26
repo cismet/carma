@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSearchParamsCustomStateSnapshot } from "@carma-appframeworks/portals";
 import { HASH_LAUNCH_MODE } from "@carma-commons/utils";
-import { CARMA_MAP_FRAMEWORKS } from "@carma-mapping/components";
 
 import type { GeoportalCustomHashState } from "../helper/geoportal-custom-hash-state";
 
@@ -42,6 +41,8 @@ const libreContextMock = vi.hoisted(() => ({
 
 vi.mock("@carma-mapping/addons", () => {
   return {
+    ADDON_MAP_VIEW: { FLAT: "2d", THREE_D: "3d" },
+    RELAY_PARAM: "relay",
     normalizeAddonEntries: (entries: unknown[]) => entries,
     resolveAddonEntries: (entries?: unknown[]) => entries ?? [],
     useRouteAddons: () => addonStateMock.routeAddons,
@@ -108,7 +109,6 @@ const createCustomHashState = ({
   measurementModeRequested: false,
   shadowSimulationSelection: selection,
   launchMode: HASH_LAUNCH_MODE.TWO_D,
-  initialMapFramework: CARMA_MAP_FRAMEWORKS.LEAFLET,
   source,
   version,
 });
@@ -172,7 +172,10 @@ describe("useGeoportalShadowSimulationHash", () => {
       { kind: "shadowTexture", config: { startEnabled: true } },
     ];
     addonStateMock.shadowState = createShadowState({ enabled: true });
-    addonStateMock.shadowDate = createShadowDate({ minutes: 391, dayOfYear: 269 });
+    addonStateMock.shadowDate = createShadowDate({
+      minutes: 391,
+      dayOfYear: 269,
+    });
     addonStateMock.textureState = {};
 
     renderHook(() => useGeoportalShadowSimulationHash({ customHashState }));

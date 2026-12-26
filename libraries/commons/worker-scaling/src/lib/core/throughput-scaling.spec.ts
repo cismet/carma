@@ -122,6 +122,18 @@ describe("absolute pool throughput scaling", () => {
       relieveWorkerPressure({ ...state, concurrency: 7 }, 100).concurrency
     ).toBe(4);
   });
+  it("keeps two workers through main-thread stalls unless the hardware has one", () => {
+    expect(
+      relieveWorkerPressure(createThroughputScalingState(8), 100).concurrency
+    ).toBe(2);
+    expect(
+      relieveWorkerPressure(createThroughputScalingState(1), 100).concurrency
+    ).toBe(1);
+    expect(
+      relieveWorkerPressure(createThroughputScalingState(8), 100, true)
+        .concurrency
+    ).toBe(1);
+  });
   it.each([
     [1, 1],
     [2, 1],

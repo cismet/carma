@@ -1,13 +1,16 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
+import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../../node_modules/.vite/libraries/mapping/layers",
 
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [rootTsconfigPaths(), react()],
 
   test: {
     globals: true,

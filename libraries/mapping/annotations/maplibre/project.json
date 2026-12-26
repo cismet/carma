@@ -9,15 +9,14 @@
     "scope:annotations-maplibre"
   ],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
+    "lint": {},
     "build": {
-      "executor": "@nx/vite:build",
-      "dependsOn": ["^build"],
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/libraries/mapping/annotations/maplibre"
+      ],
       "options": {
-        "outputPath": "dist/libraries/mapping/annotations/maplibre"
+        "outDir": "../../../../dist/libraries/mapping/annotations/maplibre"
       }
     }
   }

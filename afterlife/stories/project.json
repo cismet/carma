@@ -1,0 +1,41 @@
+{
+  "name": "stories",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "playgrounds/stories/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "lint": {},
+    "storybook": {
+      "options": {
+        "port": 4400
+      }
+    },
+    "build": {
+      "options": {
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/playgrounds/stories",
+        "forwardAllArgs": false
+      }
+    },
+    "build-storybook": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/storybook/stories"],
+      "options": {
+        "cwd": "playgrounds/stories",
+        "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/stories",
+        "forwardAllArgs": false
+      },
+      "configurations": {
+        "ci": {
+          "command": "storybook build --config-dir=.storybook --output-dir=../../dist/storybook/stories --quiet"
+        }
+      }
+    },
+    "test-storybook": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "test-storybook -c playgrounds/stories/.storybook --url=http://localhost:4400"
+      }
+    }
+  }
+}

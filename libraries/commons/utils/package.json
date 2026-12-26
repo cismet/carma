@@ -25,6 +25,11 @@
       "import": "./promise.mjs",
       "require": "./promise.js"
     },
+    "./temporal": {
+      "types": "./temporal.d.ts",
+      "import": "./temporal.mjs",
+      "require": "./temporal.js"
+    },
     "./window": {
       "types": "./window.d.ts",
       "import": "./window.mjs",

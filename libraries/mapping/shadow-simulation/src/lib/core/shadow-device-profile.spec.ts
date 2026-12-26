@@ -3,6 +3,7 @@ import {
   constrainMobileShadowTerrain,
   constrainMobileShadowRendering,
   resolveShadowDeviceClass,
+  SHADOW_DEVICE_CLASS,
 } from "./shadow-device-profile";
 import type { ShadowTerrainOptions } from "../contracts/shadow-simulation";
 import { createInitialShadowSimulationState } from "./create-shadow-simulation-state";
@@ -42,11 +43,26 @@ describe("mobile shadow admission", () => {
       maxzoom: 16,
       minzoom: 8,
     } as ShadowTerrainOptions;
+    expect(
+      constrainMobileShadowTerrain(terrain, true, SHADOW_DEVICE_CLASS.TABLET)
+    ).toMatchObject({
+      requestConcurrency: 12,
+      minimumWorkerConcurrency: 6,
+      maxSelectionTiles: 32,
+      maxCachedMeshBytes: 48 * 1024 ** 2,
+    });
+    expect(
+      constrainMobileShadowTerrain(terrain, true, SHADOW_DEVICE_CLASS.PHONE)
+    ).toMatchObject({
+      requestConcurrency: 2,
+      maxSelectionTiles: 32,
+      maxCachedMeshBytes: 32 * 1024 ** 2,
+    });
     expect(constrainMobileShadowTerrain(terrain, true)).toEqual({
       ...terrain,
-      meshSegments: 128,
-      maximumMeshSegments: 128,
-      maxSelectionTiles: 48,
+      meshSegments: 64,
+      maximumMeshSegments: 64,
+      maxSelectionTiles: 32,
       maxCachedMeshes: 64,
       maxCachedMeshBytes: 32 * 1024 ** 2,
       maxCacheBytes: 16 * 1024 ** 2,

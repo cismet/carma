@@ -1,12 +1,41 @@
-/// <reference types='vitest' />
+/// <reference types='vitest/config' />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nxViteTsPaths } from "@nx/vite/plugins/nx-tsconfig-paths.plugin";
-import { viteStaticCopy } from "vite-plugin-static-copy";
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { rootTsconfigPaths } from "../../scripts/vite/root-tsconfig-paths";
 
-const CESIUM_PATHNAME = "__cesium__";
+// Vendor chunks by load priority for better initial load and caching.
+const vendorChunks: Record<string, string[]> = {
+  'vendor-react-core': [
+    'react',
+    'react-dom',
+    'react-redux',
+    '@reduxjs/toolkit',
+    'redux-persist',
+    'localforage',
+    'react-router-dom'
+  ],
+  'vendor-ui': ['antd', '@ant-design/icons'],
+  'vendor-ui-icons': [
+    '@fortawesome/react-fontawesome',
+    '@fortawesome/fontawesome-svg-core',
+    '@fortawesome/free-solid-svg-icons',
+    '@fortawesome/free-regular-svg-icons',
+  ],
+  'vendor-leaflet': [
+    'leaflet',
+    'react-leaflet',
+    'leaflet-draw',
+    'leaflet-editable',
+  ],
+  'vendor-cismap': ['react-cismap'],
+  'vendor-maplibre': ['maplibre-gl'],
+};
 
 export default defineConfig({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: __dirname,
   cacheDir: "../../node_modules/.vite/apps/geoportal",
 
@@ -31,46 +60,12 @@ export default defineConfig({
     cors: true,
   },
 
-  plugins: [
-    react(),
-    nxViteTsPaths(),
-    viteStaticCopy({
-      targets: [
-        {
-          src: "../../node_modules/cesium/Build/Cesium/*",
-          dest: CESIUM_PATHNAME,
-        },
-      ],
-      silent: false,
-    }),
-  ],
+  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
 
   worker: {
     // Module workers need ES output for their dynamically imported chunks.
     format: "es",
-    plugins: () => [nxViteTsPaths()],
-  },
-
-  // Terra-draw (used by @carma-mapping/measurements) ships class field
-  // declarations. Without telling esbuild they're natively supported, esbuild
-  // rewrites them through a `__publicField` helper that isn't reliably bundled
-  // here — which surfaces at runtime as "__publicField is not defined". The
-  // measurements-playground sets the same supported flags for the same reason.
-  optimizeDeps: {
-    esbuildOptions: {
-      target: "es2022",
-      supported: {
-        "class-field": true,
-        "class-static-field": true,
-      },
-    },
-  },
-
-  esbuild: {
-    supported: {
-      "class-field": true,
-      "class-static-field": true,
-    },
+    plugins: () => [rootTsconfigPaths()],
   },
 
   build: {
@@ -82,42 +77,31 @@ export default defineConfig({
     minify: process.env.NODE_ENV === 'production' ? 'esbuild' : false,
     // Reduce memory pressure during build
     chunkSizeWarningLimit: 1000,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Optimize chunks by load priority for better initial load & caching
-        manualChunks: {
-          'vendor-react-core': [
-            'react',
-            'react-dom',
-            'react-redux',
-            '@reduxjs/toolkit',
-            'redux-persist',
-            'localforage',
-            'react-router-dom'
-          ],
-          'vendor-ui': ['antd', '@ant-design/icons'],
-          'vendor-ui-icons': [
-            '@fortawesome/react-fontawesome',
-            '@fortawesome/fontawesome-svg-core',
-            '@fortawesome/free-solid-svg-icons',
-            '@fortawesome/free-regular-svg-icons',
-          ],
-          'vendor-leaflet': [
-            'leaflet',
-            'react-leaflet',
-            'leaflet-draw',
-            'leaflet-editable',
-          ],
-          'vendor-cismap': ['react-cismap'],
-          'vendor-cesium': ['cesium'],
-          'vendor-maplibre': ['maplibre-gl'],
+        // Rolldown has no object form of manualChunks; each vendor chunk is a
+        // codeSplitting group matching the listed packages in node_modules.
+        codeSplitting: {
+          groups: Object.entries(vendorChunks).map(([name, packages]) => ({
+            name,
+            test: new RegExp(
+              `[\\\\/]node_modules[\\\\/](${packages
+                .map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+                .join("|")})[\\\\/]`
+            ),
+          })),
         },
-        // Exclude vendor chunks from sourcemaps to save memory, but keep Cesium for debugging
+        // Run module bodies in source import order. Without it Rolldown runs
+        // leaflet-draw (a plain script that reads the global L) at the top of
+        // vendor-leaflet, before the lazily wrapped CommonJS leaflet has set
+        // window.L: "L is not defined" and the whole UI fails to mount.
+        strictExecutionOrder: true,
+        // Exclude vendor chunks from sourcemaps to save memory
         sourcemapExcludeSources: true,
         sourcemapIgnoreList: (relativeSourcePath) => {
-          // Exclude all node_modules EXCEPT cesium from sourcemaps
-          return relativeSourcePath.includes('node_modules') && 
-                 !relativeSourcePath.includes('node_modules/cesium') &&
+          // Exclude node_modules from sourcemaps, except the ones we debug into
+          return relativeSourcePath.includes('node_modules') &&
                  !relativeSourcePath.includes('node_modules/leaflet') &&
                  !relativeSourcePath.includes('node_modules/react-cismap');
         },

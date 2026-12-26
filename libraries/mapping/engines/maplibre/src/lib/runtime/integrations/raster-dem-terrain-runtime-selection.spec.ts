@@ -68,6 +68,68 @@ describe("buildRasterDemTerrainRuntime selection dispatch", () => {
     }
   });
 
+  it("does not complete a quadrant the plan already covers with finer pieces", async () => {
+    const f = createIdlePrefetchFixture("completion-covered", 12);
+    let worker: { mockRestore: () => void } | undefined;
+    try {
+      await f.start();
+      await vi.waitFor(() => expect(f.source.trimCache).toHaveBeenCalledOnce());
+      vi.stubGlobal("Worker", class {});
+      // 11/1065/437 is refined into four level-12 pieces; only its siblings
+      // 11/1064/437 and 11/1065/436 are missing from the parent's footprint.
+      const entries = [
+        { level: 11, x: 1064, y: 436 },
+        { level: 12, x: 2130, y: 874 },
+        { level: 12, x: 2131, y: 874 },
+        { level: 12, x: 2130, y: 875 },
+        { level: 12, x: 2131, y: 875 },
+      ].map((id) => ({ id, kind: "source" as const }));
+      worker = vi
+        .spyOn(terrainWorkers, "runTerrainWorkerTask")
+        .mockImplementation((task, signal) => {
+          if (task.kind !== "select")
+            return executeTerrainWorkerTask(structuredClone(task), signal);
+          return Promise.resolve({
+            kind: "select",
+            selection: {
+              entries,
+              viewportStages: [entries],
+              loadEntries: entries,
+              signature: "completion-covered",
+              viewportElevationSignature: "completion-covered",
+            },
+          });
+        });
+      f.frame.lodCamera.position.x += 10;
+      f.runtime.update(f.frame);
+      await vi.waitFor(() =>
+        expect(f.source.trimCache).toHaveBeenCalledTimes(2)
+      );
+      const requested = (level: number) =>
+        f.source.requestTile.mock.calls
+          .filter(([id]) => id.level === level)
+          .map(([id]) => `${id.x}/${id.y}`)
+          .sort();
+      expect(requested(11)).toEqual(["1064/436", "1064/437", "1065/436"]);
+      expect(requested(12)).toEqual([
+        "2130/874",
+        "2130/875",
+        "2131/874",
+        "2131/875",
+      ]);
+      expect(
+        f.runtime
+          .getPublishedTerrainTiles()
+          .map(({ tile }) => tile.id.level)
+          .sort()
+      ).toEqual([11, 11, 11, 12, 12, 12, 12]);
+    } finally {
+      f.runtime.dispose();
+      worker?.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("does not reselect terrain on DPR-only changes and sends CSS dimensions to workers", async () => {
     const f = createIdlePrefetchFixture("css-terrain-demand");
     let worker: { mockRestore: () => void } | undefined;

@@ -15,6 +15,11 @@ import { degToRadNumeric } from "@carma-units";
 import { MAPLIBRE_EVENT } from "../../../constants/mapEvents";
 import { Gltf1UpgradePlugin } from "./gltf1-upgrade-plugin";
 import { createThreeTilesDracoLoader } from "./three-tiles-draco-loader";
+import { DRACO_DECODER_PATH } from "./three-wasm-decoders";
+import {
+  acquireTilesetKtx2Loader,
+  readCanvasGlContext,
+} from "./tileset-ktx2-textures";
 import { subscribeSharedThreeTerrainLoading } from "./shared-three-terrain-registry";
 import { isExtentFloorTile } from "../../core/mesh-error-policy";
 import type { MeshBaseCachePlugin } from "./mesh-base-cache-plugin";
@@ -43,10 +48,12 @@ import {
 import { TilesetDeferredMaterialsPlugin } from "./tileset-deferred-materials-plugin";
 import { TilesetHierarchyPlugin } from "./tileset-hierarchy-plugin";
 import { TilesetMercatorProjectionPlugin } from "./tileset-mercator-projection-plugin";
+import { getTilesetSourceReader } from "./tileset-source-formats";
 
 export type ThreeTilesRuntimeAttachmentState = Pick<
   ThreeTilesRuntimeState,
   | "bytesPredictor"
+  | "cutoutTiles"
   | "ceilingBytes"
   | "loadedResidentBytes"
   | "cameraSet"
@@ -57,12 +64,14 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
   | "committedMeshReceiverFrontier"
   | "disposed"
   | "dracoLoader"
+  | "ktx2Lease"
   | "effectiveErrorTarget"
   | "kickstartTimer"
   | "litTextureMaterialStates"
   | "mainViewProjectionChanged"
   | "mainViewSourceTiles"
   | "map"
+  | "layerId"
   | "memoryAdmissionPaused"
   | "memoryErrorTarget"
   | "loadingPaused"
@@ -113,6 +122,7 @@ export type ThreeTilesRuntimeAttachmentState = Pick<
 export type ThreeTilesRuntimeAttachmentDependencies = Pick<
   ThreeTilesRuntimeServices,
   | "applyCacheBudget"
+  | "joinWindowPool"
   | "applyMaterialFlags"
   | "applyRequestConcurrency"
   | "applyTileDeferral"
@@ -270,10 +280,19 @@ export function createThreeTilesRuntimeAttachment(
           notifyTileResponse(runtimeState.tiles, { url, decodedBytes });
       },
     });
-    baseCache = registerMeshBaseCache(runtimeState, (url, options) =>
-      sourceFetch.fetchData(url, options)
+    // A tileset in another format is presented as 3D Tiles by its reader,
+    // which answers the root URL itself. The hierarchy cache and the persisted
+    // base both fetch that URL as tileset JSON on their own, past the reader.
+    const sourceReader = getTilesetSourceReader(
+      runtimeState.options.sourceFormat
     );
+    baseCache = sourceReader
+      ? null
+      : registerMeshBaseCache(runtimeState, (url, options) =>
+          sourceFetch.fetchData(url, options)
+        );
     if (
+      !sourceReader &&
       runtimeState.options.hierarchyCache !== false &&
       typeof Worker !== "undefined"
     ) {
@@ -292,12 +311,52 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.tiles.registerPlugin(sourceFetch);
     // Draco-compressed glTF payloads need an explicit decoder
     runtimeState.dracoLoader = createThreeTilesDracoLoader();
-    runtimeState.dracoLoader.setDecoderPath(
-      "https://www.gstatic.com/draco/versioned/decoders/1.5.6/"
+    runtimeState.dracoLoader.setDecoderPath(DRACO_DECODER_PATH);
+    // KTX2 / Basis textures (glTF KHR_texture_basisu) are transcoded on the
+    // loader the host registered. Without one such tiles fail like any other
+    // unreadable payload.
+    runtimeState.ktx2Lease ??= acquireTilesetKtx2Loader(() =>
+      readCanvasGlContext(mapInstance.getCanvas())
     );
+    const ktxLoader = runtimeState.ktx2Lease?.loader ?? null;
+    if (sourceReader) {
+      const dracoLoader = runtimeState.dracoLoader;
+      runtimeState.tiles.registerPlugin(
+        sourceReader({
+          url: runtimeState.tilesetUrl,
+          decodeDraco: (buffer) =>
+            new Promise((resolve, reject) => {
+              dracoLoader.parse(
+                buffer,
+                (geometry) => {
+                  const uv = geometry.getAttribute("uv");
+                  resolve({
+                    position: geometry.getAttribute("position")
+                      .array as Float32Array,
+                    uv: uv ? (uv.array as Float32Array) : undefined,
+                    index: geometry.index?.array as
+                      | Uint16Array
+                      | Uint32Array
+                      | undefined,
+                  });
+                  geometry.dispose();
+                },
+                reject
+              );
+            }),
+          fetch: (url, init) => sourceFetch.fetchData(url, init ?? {}),
+          heightOffset: runtimeState.options.sourceHeightOffset,
+          ktx2Textures: ktxLoader !== null,
+        })
+      );
+    }
     runtimeState.tiles.registerPlugin(
       new GLTFExtensionsPlugin({
         dracoLoader: runtimeState.dracoLoader,
+        ktxLoader,
+        // Both loaders are released by the runtime's disposal; the KTX2
+        // loader is shared and must outlive this renderer.
+        autoDispose: false,
         plugins: [
           deferredMaterials.createGltfPlugin,
           (parser: unknown) =>
@@ -333,6 +392,7 @@ export function createThreeTilesRuntimeAttachment(
     runtimeState.tiles.processNodeQueue.maxJobs = 4;
     // 1,000 nodes delayed input/publication; 64 advances the cut between frames.
     runtimeState.tiles.maxTilesProcessed = 64;
+    dependencies.joinWindowPool();
     dependencies.applyCacheBudget();
     runtimeState.effectiveErrorTarget =
       dependencies.initialEffectiveErrorTarget();

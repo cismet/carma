@@ -56,12 +56,10 @@ A full build is worth it before you open the pull request, since that is what CI
 
 Some rules are enforced by the custom ESLint plugin in `scripts/eslint/carma.eslint.plugin.js` and will fail the lint target:
 
-- Import Cesium through `@carma/cesium`, not directly. Only `libraries/mapping/engines/cesium/api/` may import `cesium`.
 - Import proj4 through `@carma/geo/proj`, not directly. Only `libraries/commons/geo/proj/` may import `proj4`.
 - Libraries must not import `react-redux`. State is injected through props and callbacks; Redux stays in the applications.
 - `geo/`, `math/`, `units/` and `engines-interop/` must not import React.
 - `@carma/math` has no external dependencies at all.
-- `libraries/mapping/engines/cesium/api/` may import only `cesium`, `@carma/units/*`, `@carma/geo/*` and `@carma/math`.
 
 Beyond that: use the path aliases from `tsconfig.base.json` rather than long relative paths, import types with `import type` (verbatim module syntax is on), and put a shared concern into a library instead of copying it between applications. New production libraries should extend `tsconfig.strict.base.json`.
 
@@ -111,7 +109,7 @@ Basiszweig ist `dev`, nicht `main`. Feature-Zweige heißen `feature/<Issue-Numme
 
 Befehle laufen über `npx nx`, für Zwischenstände reicht ein Typecheck mit `tsc --noEmit` statt eines vollen Builds. Vor dem Pull Request lohnt der Build, weil CI genau das tut.
 
-Die Architekturgrenzen im ESLint-Plugin unter `scripts/eslint/carma.eslint.plugin.js` sind verbindlich: Cesium nur über `@carma/cesium`, proj4 nur über `@carma/geo/proj`, kein `react-redux` in Bibliotheken, kein React in `geo/`, `math/`, `units/` und `engines-interop/`, keine externen Abhängigkeiten in `@carma/math`. Ein `localStorage`-Schlüssel aus einer Bibliothek bekommt immer das Präfix der aufrufenden Anwendung. Die im englischen Abschnitt genannten Versionen sind bewusst festgehalten und werden nicht angehoben.
+Die Architekturgrenzen im ESLint-Plugin unter `scripts/eslint/carma.eslint.plugin.js` sind verbindlich: proj4 nur über `@carma/geo/proj`, kein `react-redux` in Bibliotheken, kein React in `geo/`, `math/`, `units/` und `engines-interop/`, keine externen Abhängigkeiten in `@carma/math`. Ein `localStorage`-Schlüssel aus einer Bibliothek bekommt immer das Präfix der aufrufenden Anwendung. Die im englischen Abschnitt genannten Versionen sind bewusst festgehalten und werden nicht angehoben.
 
 Commit-Nachrichten werden auf Englisch geschrieben, auch wenn Issue und Umfeld deutsch sind. Große Änderungen werden in Commits aufgeteilt, die einzeln baubar bleiben. Hinweise auf KI-Mitautorschaft gehören weder in Commits noch in Pull Requests.
 

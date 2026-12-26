@@ -61,3 +61,13 @@ export {
 } from "./AddonStateContext";
 
 export type { AddonStateRecord, AddonStateSet } from "./AddonStateContext";
+
+export {
+  AddonHeaderSlotContext,
+  createAddonHeaderSlotRegistry,
+} from "./AddonHeaderSlotContext";
+
+export type {
+  AddonHeaderEntry,
+  AddonHeaderSlotRegistry,
+} from "./AddonHeaderSlotContext";

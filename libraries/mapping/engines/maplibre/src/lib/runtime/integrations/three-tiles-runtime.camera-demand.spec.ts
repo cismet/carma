@@ -125,8 +125,10 @@ describe("shared 3D Tiles camera demand", () => {
       expect(observerError.required).toBe(true);
       expect(observerError.errorRatio).toBeGreaterThan(0);
       expect(observerError.errorRatio).toBeLessThanOrEqual(1);
-      // The fixed fine receiver needs a finer caster generation than the
-      // exhausted offscreen terminal source can supply. No work can finish it.
+      // The offscreen terminal caster is coarser than the fine receiver but is
+      // the finest geometry its source has, so it is wanted. Until it streams
+      // in, the caster corridor stays incomplete.
+      f.caster.internal.loadingState = 0;
       const casters = selectMeshShadowRetrieval(
         f.root,
         state.displayedMeshFrontier,
@@ -140,8 +142,8 @@ describe("shared 3D Tiles camera demand", () => {
         }),
         (tile) => observerObjectives.demand(tile as RuntimeTile, true).required
       );
-      expect(casters.blocked.has(f.caster)).toBe(true);
-      expect(casters.requests.size).toBe(0);
+      expect(casters.blocked.size).toBe(0);
+      expect([...casters.requests]).toEqual([f.caster]);
       state.shadowReceiverMaskConverged = casters.converged;
       expect(state.shadowView).not.toBeNull();
       expect(state.shadowReceiverMaskConverged).toBe(false);

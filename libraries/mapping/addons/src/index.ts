@@ -1,4 +1,17 @@
 export { AddonHost } from "./lib/AddonHost";
+export {
+  ADDON_MAP_VIEW,
+  isAddonInMapView,
+  type AddonMapView,
+} from "./lib/addon-map-views";
+export {
+  ADDON_CAMERA_RESTRICTION_PRIORITY,
+  setAddonCameraRestriction,
+} from "./lib/camera-restriction-overrides";
+export {
+  useLibre3dToggle,
+  type Libre3dToggleState,
+} from "./lib/use-libre-3d-toggle";
 export { ShadowTextureHeaderControls } from "./addons/ShadowTexture";
 export { useShadowTextureWorkflow } from "./addons/ShadowTexture/use-shadow-texture-workflow";
 export {
@@ -17,6 +30,7 @@ export {
 export { useModelCollectionLayerButton } from "./addons/ModelCollection/use-model-collection-layer-button";
 export type { ModelCollectionLayerBridge } from "./addons/ModelCollection/use-model-collection-layer-button";
 export { TargetAddonHost } from "./lib/TargetAddonHost";
+export { AppHeaderControl, AppHeaderControls } from "./lib/AppHeaderControl";
 export {
   getTargetAddonsWithTrigger,
   hasTargetAddonsWithTrigger,
@@ -70,6 +84,9 @@ export {
   useIsCagedAvailable,
   useCageDisabled,
   useCreateBlendLayer,
+  useCreateFlowLayer,
+  useCreateRunoffWater,
+  RunoffWaterTuningPanel,
   FLOW_FIELD_OPTION_DEFAULTS,
   FLOW_FIELD_PARAM_DEFAULTS,
   NO_CAGE_FLAG,
@@ -80,6 +97,15 @@ export type {
   CageIndicatorBadgeConfig,
   FlowFieldParams,
   FlowFieldZoomProfileEntry,
+  FlowLayerHandle,
+  FlowLayerOptions,
+  FlowVolumeInfo,
+  RippleSim,
+  RunoffWaterEngine,
+  RunoffWaterHandle,
+  RunoffWaterOptions,
+  RunoffWaterParams,
+  RunoffWaterTuningControl,
   UvCorrection,
 } from "./lib/caged-addons";
 export { ADMIN_MODE_FLAG, useIsAdminMode } from "./lib/admin-mode";
@@ -97,6 +123,7 @@ export {
 export type { AlwaysOnTopConfig } from "./addons/AlwaysOnTop";
 export {
   getLayerLaunchedAddons,
+  keepUnchangedLaunchedEntries,
   withLayerLaunchedAddons,
   type LayerLaunchedAddon,
 } from "./lib/layer-launched-addons";
@@ -153,6 +180,7 @@ export {
   TIME_SLIDER_PLAY_TOGGLE_ID,
   TIME_SLIDER_TOOLS_INTERACTION_ID,
   TIME_SLIDER_STATE_DEFAULT,
+  type ColorFieldSet,
   type TimeSeriesDefinition,
   type TimeSliderConfig,
   type TimeSliderState,
@@ -161,6 +189,7 @@ export {
 
 export {
   FlowField,
+  attachToSharedScene,
   FlowFieldTuningPanel,
   FlowFieldTuningInteractionPanel,
   useFlowFieldActions,
@@ -169,8 +198,10 @@ export {
   hasFlowFieldSource,
   FLOW_FIELD_LAYER,
   FLOW_FIELD_LAYER_ID,
+  FLOW_FIELD_ICON_COLOR,
   FLOW_FIELD_STATUS_ID,
   FLOW_FIELD_TUNING_INTERACTION_ID,
+  FLOW_FIELD_COLOR_BY_ID,
   FLOW_FIELD_STATE_DEFAULT,
   type FlowFieldBackdrop,
   type FlowFieldConfig,
@@ -225,6 +256,9 @@ export {
   formatLevel,
   resolveLook,
   resolveTerrainSource,
+  sampleTerrainHeight,
+  createFloodLayer,
+  mountStaffGauge,
   floodStateStorageKey,
   NRW_DGM1_TERRAIN,
   FLOOD_ICON_COLOR,
@@ -236,12 +270,21 @@ export {
   FLOOD_STATE_DEFAULT,
   FLOOD_STATE_STORAGE_KEY,
   FLOOD_TOOLS_INTERACTION_ID,
+  WATER_LOOK_DEFAULT,
+  WATER_SKIES,
+  type WaterLook,
+  type WaterSky,
   type FloodDefinition,
   type FloodLook,
   type FloodRange,
+  type FloodLayerHandle,
+  type FloodLayerOptions,
   type FloodSimulationConfig,
   type FloodState,
+  type FloodSurfaceSource,
   type FloodTerrainSource,
+  type StaffGaugeHandle,
+  type StaffGaugePlacement,
   type UseFloodLayerRowOptions,
 } from "./addons/FloodSimulation";
 export {
@@ -276,6 +319,38 @@ export {
   type TrafficAnimationState,
   type UseTrafficAnimationLayerRowOptions,
 } from "./addons/TrafficAnimation";
+
+export {
+  ObliqueViewer,
+  ObliquePanel,
+  ObliqueInteractionPanel,
+  useObliqueViewerActions,
+  useObliqueLayerRow,
+  formatImageLabel,
+  resolveBackdropLook,
+  resolveDatasets as resolveObliqueDatasets,
+  obliqueStateStorageKey,
+  WUPPERTAL_OBLIQUE_2024,
+  WUPPERTAL_OBLIQUE_2026,
+  WUPPERTAL_OBLIQUE_DATASETS,
+  BACKDROP_LOOK_BOUNDS as OBLIQUE_BACKDROP_LOOK_BOUNDS,
+  BACKDROP_LOOK_DEFAULT as OBLIQUE_BACKDROP_LOOK_DEFAULT,
+  OBLIQUE_ICON_COLOR,
+  OBLIQUE_LAYER,
+  OBLIQUE_LAYER_ID,
+  OBLIQUE_FLY_TOGGLE_ID,
+  OBLIQUE_TOOLS_INTERACTION_ID,
+  OBLIQUE_STATE_DEFAULT,
+  OBLIQUE_STATE_STORAGE_KEY,
+  type ObliqueBackdropLook,
+  type ObliqueDataset,
+  type ObliqueHeightDatum,
+  type ObliqueCommand,
+  type ObliqueRequest,
+  type ObliqueViewerConfig,
+  type ObliqueViewerState,
+  type UseObliqueLayerRowOptions,
+} from "./addons/ObliqueViewer";
 
 export { useHasAddonStateProducer } from "./lib/addon-channels";
 export {
@@ -391,7 +466,11 @@ export {
   LayerVisibility,
   type LayerVisibilityConfig,
 } from "./addons/LayerVisibility";
-export { LibreTerrain, type LibreTerrainConfig } from "./addons/LibreTerrain";
+export {
+  LibreTerrain,
+  useTerrainWhileCameraFree,
+  type LibreTerrainConfig,
+} from "./addons/LibreTerrain";
 export { TiltedModels, type TiltedModelsConfig } from "./addons/TiltedModels";
 export {
   MEASUREMENT3D_LAYER_ID,
@@ -408,9 +487,11 @@ export {
 export {
   ShadowSimulation,
   ShadowSimulationHeaderControls,
+  ShadowIntensityHeaderControls,
   type ShadowSimulationConfig,
   type ShadowSimulationState,
 } from "./addons/ShadowSimulation";
+export { SHADOW_TOOLS_INTERACTION_ID } from "./addons/ShadowSimulation/ShadowInteractionPanel";
 export {
   MapRelay,
   RELAY_PARAM,
@@ -477,10 +558,7 @@ export {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
 } from "./addons/ZoomToExtent";
-export {
-  cameraOrbitTrigger,
-  type CameraOrbitConfig,
-} from "./addons/CameraOrbit";
+export { CameraOrbit, type CameraOrbitConfig } from "./addons/CameraOrbit";
 export {
   StatsReadout,
   VisibleFeatureStatsPanel,

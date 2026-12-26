@@ -9,7 +9,6 @@ import {
 } from "@turf/turf";
 import type { ArbeitsauftragTileFeature } from "../store/slices/arbeitsauftraege";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function classifyStatus(bezeichnung: string | null | undefined): string {
   if (!bezeichnung) return "offen";
   const b = bezeichnung.toLowerCase();
@@ -94,7 +93,6 @@ function computeConvexHull(aa: any): GeoJSON.Geometry | undefined {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function transformGqlToTileFeatures(
   arbeitsauftraege: any[] // eslint-disable-line @typescript-eslint/no-explicit-any
 ): ArbeitsauftragTileFeature[] {
@@ -107,7 +105,6 @@ export function transformGqlToTileFeatures(
     const total = protokolle.length;
     const counts = { offen: 0, in_bearbeitung: 0, erledigt: 0, fehlmeldung: 0 };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const p of protokolle) {
       const status = classifyStatus(p.arbeitsprotokollstatus?.bezeichnung);
       if (status in counts) {

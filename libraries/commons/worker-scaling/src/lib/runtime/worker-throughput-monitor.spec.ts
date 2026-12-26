@@ -57,7 +57,7 @@ describe("worker pool instrumentation", () => {
     expect(changed).toHaveBeenCalledOnce();
     monitor.dispose();
   });
-  it("backs off delayed main-thread ticks and a hidden tab", () => {
+  it("backs off delayed main-thread ticks to two workers and a hidden tab to one", () => {
     vi.useFakeTimers();
     let now = 0;
     let hidden = false;
@@ -72,7 +72,7 @@ describe("worker pool instrumentation", () => {
     monitor.setLoad(2, 100, true);
     now = 200;
     vi.advanceTimersByTime(100);
-    expect(monitor.concurrency).toBe(1);
+    expect(monitor.concurrency).toBe(2);
     hidden = true;
     now = 300;
     vi.advanceTimersByTime(100);

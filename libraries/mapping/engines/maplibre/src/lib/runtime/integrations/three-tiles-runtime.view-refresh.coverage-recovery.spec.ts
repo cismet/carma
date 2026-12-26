@@ -64,6 +64,11 @@ describe("coverage recovery runtime integration", () => {
         const outside = buildTile(40);
         root.children = [covered, missing, outside];
         for (const tile of root.children) tile.parent = root;
+        // Payload admission requires native content with a URI; the root stays
+        // a structural container.
+        const payloads = { covered, refinement, missing, missingDetail, outside };
+        for (const [name, tile] of Object.entries(payloads))
+          tile.content = { uri: `${name}.b3dm` } as Tile["content"];
         let expanded = false;
         mockTileViews(
           mounted.renderer,

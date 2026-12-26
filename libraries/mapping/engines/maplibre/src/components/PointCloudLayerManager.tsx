@@ -7,10 +7,9 @@ import { MAPLIBRE_EVENT } from "../constants/mapEvents";
 import { add3dPresence, remove3dPresence } from "../utils/threeDPresence";
 import { registerSharedThreeSceneRuntime } from "../lib/runtime/integrations/shared-three-scene-content-registry";
 import { acquireSharedThreeScene } from "../lib/runtime/integrations/shared-three-scene-registry";
-import {
-  createPointTilesetRuntime,
-  type PointTilesetRuntime,
-} from "../lib/runtime/integrations/point-tileset-runtime";
+import type { PointTilesetRuntime } from "../lib/runtime/integrations/point-tileset-runtime";
+import { pointTilesetRuntimeModule } from "../lib/runtime/integrations/tiles-runtime-loaders";
+import { useTilesRuntimeModule } from "../hooks/useTilesRuntimeModule";
 import {
   isPointCloudZoomInRange,
   type PointCloudLayerConfig,
@@ -59,7 +58,9 @@ const resolveOrigin = (
   return [longitude, latitude];
 };
 
-export function PointCloudLayerManager({ config }: PointCloudLayerManagerProps) {
+export function PointCloudLayerManager({
+  config,
+}: PointCloudLayerManagerProps) {
   const { map } = useLibreContext();
   const runtimeRef = useRef<PointTilesetRuntime | null>(null);
   // Read while building, which happens after an async anchor lookup, so the
@@ -70,11 +71,14 @@ export function PointCloudLayerManager({ config }: PointCloudLayerManagerProps) 
   // The class mask last derived from the filter state, kept here so a runtime
   // built later (a new url, e.g. another colouring) starts filtered.
   const classMaskRef = useRef<Uint8Array | null>(null);
+  // Loaded with the first point cloud; until then nothing is mounted.
+  const runtimeModule = useTilesRuntimeModule(pointTilesetRuntimeModule, true);
 
   useEffect(() => {
-    if (!map || !mapIsUsable(map)) {
+    if (!map || !mapIsUsable(map) || !runtimeModule) {
       return;
     }
+    const { createPointTilesetRuntime } = runtimeModule;
 
     const runtimeId = `pointcloud-${url.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
     const center = map.getCenter();
@@ -156,7 +160,7 @@ export function PointCloudLayerManager({ config }: PointCloudLayerManagerProps) 
       teardown?.();
       lease.release();
     };
-  }, [map, url]);
+  }, [map, url, runtimeModule]);
 
   // A changed carrier layer zoom range or visibility re-gates without waiting
   // for a move. Hiding only deactivates the runtime: the cloud stays mounted,

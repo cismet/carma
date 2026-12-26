@@ -44,7 +44,10 @@ export const convertLayerStringToLayers = (
   const layers = layerString.split("|");
   return layers.map((layer) => {
     const [layerConfigName, opacity] = layer.split("@");
-    const config = defaultLayerConf.namedLayers[layerConfigName];
+    // the route's own named services first, like the map itself does
+    const config =
+      backgroundConfig.namedLayers?.[layerConfigName] ??
+      defaultLayerConf.namedLayers[layerConfigName];
     return {
       ...config,
       visible,

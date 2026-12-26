@@ -193,7 +193,9 @@ describe("vectorStylesToMapLibreStyle remote style deadline", () => {
       expect(result.failedLayerIds).toEqual(["stalled-layer"]);
       expect(result.style.layers).toHaveLength(2);
       expect(result.style.layers[0].id).toBe("background");
-      expect(result.style.layers[1].metadata?.["carma-layer-id"]).toBe("ready-layer");
+      expect(result.style.layers[1].metadata?.["carma-layer-id"]).toBe(
+        "ready-layer"
+      );
       expect(vi.getTimerCount()).toBe(0);
       const options = fetchMock.mock.calls[0][1] as RequestInit;
       expect(options.signal?.aborted).toBe(true);
@@ -237,6 +239,86 @@ describe("vectorStylesToMapLibreStyle remote style deadline", () => {
     for (const [, options] of fetchMock.mock.calls) {
       expect((options as RequestInit).signal?.aborted).toBe(false);
     }
+  });
+});
+
+describe("vectorStylesToMapLibreStyle boot style", () => {
+  const backgroundStyle = {
+    version: 8,
+    sources: {},
+    layers: [],
+  } as StyleSpecification;
+  const styleWith = (bootStyle?: string) =>
+    ({
+      version: 8,
+      ...(bootStyle ? { metadata: { carmaConf: { bootStyle } } } : {}),
+      sources: {
+        base: {
+          type: "vector",
+          tiles: ["https://example.test/{z}/{x}/{y}.pbf"],
+        },
+      },
+      layers: [
+        { id: "fill", type: "fill", source: "base", "source-layer": "x" },
+      ],
+    } as StyleSpecification);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("resolves a relative boot style against the style url", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => styleWith("boot.style.json"),
+      }))
+    );
+    const { layerSources } = await vectorStylesToMapLibreStyle({
+      layers: [
+        {
+          type: "vector",
+          name: "stadtplan",
+          carmaLayerId: "base",
+          style: "https://example.test/stadtplan/style.json",
+        },
+      ],
+      backgroundStyle,
+    });
+    expect(layerSources[0].bootStyle).toBe(
+      "https://example.test/stadtplan/boot.style.json"
+    );
+  });
+
+  it("keeps an absolute boot style of an inline style", async () => {
+    const { layerSources } = await vectorStylesToMapLibreStyle({
+      layers: [
+        {
+          type: "vector",
+          name: "inline",
+          carmaLayerId: "base",
+          style: styleWith("https://example.test/boot.json"),
+        },
+      ],
+      backgroundStyle,
+    });
+    expect(layerSources[0].bootStyle).toBe("https://example.test/boot.json");
+  });
+
+  it("records no boot style when the style names none", async () => {
+    const { layerSources } = await vectorStylesToMapLibreStyle({
+      layers: [
+        {
+          type: "vector",
+          name: "inline",
+          carmaLayerId: "base",
+          style: styleWith(),
+        },
+      ],
+      backgroundStyle,
+    });
+    expect(layerSources[0]).not.toHaveProperty("bootStyle");
   });
 });
 
@@ -336,11 +418,7 @@ describe("vectorStylesToMapLibreStyle beneath a base raster layer", () => {
       backgroundStyle,
     });
 
-    expect(drawingOrder(style)).toEqual([
-      "r1",
-      "stadtplan-ohne-schrift",
-      "r2",
-    ]);
+    expect(drawingOrder(style)).toEqual(["r1", "stadtplan-ohne-schrift", "r2"]);
   });
 
   it("appends the vector layer after all base layers without beneathBaseLayerId", async () => {
@@ -356,10 +434,6 @@ describe("vectorStylesToMapLibreStyle beneath a base raster layer", () => {
       backgroundStyle,
     });
 
-    expect(drawingOrder(style)).toEqual([
-      "r1",
-      "r2",
-      "stadtplan-ohne-schrift",
-    ]);
+    expect(drawingOrder(style)).toEqual(["r1", "r2", "stadtplan-ohne-schrift"]);
   });
 });

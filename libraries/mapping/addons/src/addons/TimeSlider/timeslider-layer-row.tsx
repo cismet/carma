@@ -100,11 +100,19 @@ export const getTimeSliderRowSeed = (
       getToolEntryKind(tool) === "timeSlider"
   );
   const config = entry?.config;
-  if (!config?.wmsUrl || !config.layers?.length) return undefined;
+  const hasColorFields = (config?.colorFields?.length ?? 0) > 0;
+  const hasColorFieldSets = (config?.colorFieldSets?.length ?? 0) > 0;
+  const isVector = hasColorFields || hasColorFieldSets;
+  if (!config || (!isVector && (!config.wmsUrl || !config.layers?.length))) {
+    return undefined;
+  }
   return {
     title: config.title ?? "Zeitreihe",
-    wmsUrl: config.wmsUrl,
-    layers: config.layers,
+    wmsUrl: config.wmsUrl ?? "",
+    layers: config.layers ?? [],
+    colorFields: hasColorFields ? config.colorFields : undefined,
+    colorFieldSets: hasColorFieldSets ? config.colorFieldSets : undefined,
+    initialColorFieldSet: config.initialColorFieldSet,
     labels: config.labels ?? [],
     styles: config.styles ?? "",
     intermediateValuesCount: config.intermediateValuesCount,
@@ -179,7 +187,8 @@ export const useTimeSliderLayerRow = ({
     setPanelOpen,
     wmsUrl,
     layers: seriesLayers,
-    labels,
+    baseColorFields: seriesColorFields,
+    baseLabels: labels,
     styles,
     intermediateValuesCount,
     opacity,
@@ -191,6 +200,8 @@ export const useTimeSliderLayerRow = ({
     permanent,
     isHidden,
     setHidden,
+    colorFieldSets,
+    colorFieldSetIndex,
   } = useTimeSliderActions();
   const { startSeries } = useTimeSeriesLauncher();
 
@@ -260,26 +271,35 @@ export const useTimeSliderLayerRow = ({
       // The row's rebirth config, in the encoding a workflow card uses. The
       // row is what the host persists (the rehydrate filter keeps mode rows
       // that carry tools), so a reload finds the series right here.
-      tools: wmsUrl
-        ? [
-            {
-              kind: "timeSlider",
-              config: {
-                title,
-                wmsUrl,
-                layers: seriesLayers,
-                labels,
-                styles,
-                intermediateValuesCount,
-                opacity,
-                initialStep: stepIndex,
-                description,
-                metaDataText,
-                links,
-              } satisfies TimeSliderConfig,
-            },
-          ]
-        : undefined,
+      tools:
+        wmsUrl || seriesColorFields.length > 0 || colorFieldSets.length > 0
+          ? [
+              {
+                kind: "timeSlider",
+                config: {
+                  title,
+                  wmsUrl: wmsUrl || undefined,
+                  layers: seriesLayers,
+                  colorFields:
+                    seriesColorFields.length > 0
+                      ? seriesColorFields
+                      : undefined,
+                  colorFieldSets:
+                    colorFieldSets.length > 0 ? colorFieldSets : undefined,
+                  initialColorFieldSet:
+                    colorFieldSets.length > 0 ? colorFieldSetIndex : undefined,
+                  labels,
+                  styles,
+                  intermediateValuesCount,
+                  opacity,
+                  initialStep: stepIndex,
+                  description,
+                  metaDataText,
+                  links,
+                } satisfies TimeSliderConfig,
+              },
+            ]
+          : undefined,
     }),
     [
       title,
@@ -291,6 +311,9 @@ export const useTimeSliderLayerRow = ({
       togglePlay,
       wmsUrl,
       seriesLayers,
+      seriesColorFields,
+      colorFieldSets,
+      colorFieldSetIndex,
       labels,
       styles,
       intermediateValuesCount,

@@ -39,6 +39,10 @@ const flatPlanes = (count: number) => {
   return planes;
 };
 
+// WebGPU uploads are typed for ArrayBuffer-backed arrays (TS 5.9 lib types);
+// every array here is one, so the upload calls only relabel it.
+type UploadArray = Float32Array<ArrayBuffer>;
+
 const readPlanes = (data: Float32Array, planes?: Float32Array) => {
   const count = data.length / PRIMITIVE_FLOATS;
   if (
@@ -214,10 +218,10 @@ export const createTileDiagnosticRenderer = async (
     let groups: GPUBindGroup[] = [];
     let opaqueBundles: GPURenderBundle[] = [];
     let transparentBundles: GPURenderBundle[] = [];
-    let base = new Float32Array();
-    let basePlanes = new Float32Array();
-    let previousSelection = new Float32Array();
-    let previousPlanes = new Float32Array();
+    let base: Float32Array = new Float32Array();
+    let basePlanes: Float32Array = new Float32Array();
+    let previousSelection: Float32Array = new Float32Array();
+    let previousPlanes: Float32Array = new Float32Array();
     let lastCount = -1;
     let uploads = 0;
     const byteStride = d.sizeOf(DiagnosticPrimitive);
@@ -263,8 +267,8 @@ export const createTileDiagnosticRenderer = async (
         const buffer = root.unwrap(instanceBuffer);
         const poses = root.unwrap(planeBuffer);
         if (changed && base.byteLength) {
-          device.queue.writeBuffer(buffer, 0, base);
-          device.queue.writeBuffer(poses, 0, basePlanes);
+          device.queue.writeBuffer(buffer, 0, base as UploadArray);
+          device.queue.writeBuffer(poses, 0, basePlanes as UploadArray);
           uploads += 2;
         }
         const selectionChanged =
@@ -276,11 +280,19 @@ export const createTileDiagnosticRenderer = async (
           planes.length !== previousPlanes.length ||
           planes.some((value, index) => value !== previousPlanes[index]);
         if (selectionChanged && selection.byteLength) {
-          device.queue.writeBuffer(buffer, base.byteLength, selection);
+          device.queue.writeBuffer(
+            buffer,
+            base.byteLength,
+            selection as UploadArray
+          );
           uploads++;
         }
         if (planesChanged && planes.byteLength) {
-          device.queue.writeBuffer(poses, basePlanes.byteLength, planes);
+          device.queue.writeBuffer(
+            poses,
+            basePlanes.byteLength,
+            planes as UploadArray
+          );
           uploads++;
         }
         previousSelection = selection;

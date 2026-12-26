@@ -1,8 +1,7 @@
 {
   "extends": "../../../tsconfig.legacy.base.json",
   "compilerOptions": {
-    "strict": false,
-    "moduleResolution": "node"
+    "strict": false
   },
   "exclude": ["**/*.stories.tsx"]
 }

@@ -4,6 +4,7 @@ import {
   TILE_PRESENTATION_MODE,
   type TilePresentationMode,
 } from "../../core/tile-presentation-mode";
+import type { ThreeTilesRuntimeState } from "./three-tiles-runtime-context";
 import {
   FAILED_LOADING_STATE,
   LOADED_LOADING_STATE,
@@ -525,3 +526,14 @@ export const createThreeTilesRuntimeCoverageDiagnostics = () => {
     getCoverageStatus: (): ThreeTilesRuntimeCoverageStatus => status,
   };
 };
+
+/** The mesh is loaded far enough to know that this view holds none of it. */
+export const isMeshViewEmpty = (
+  runtimeState: Pick<
+    ThreeTilesRuntimeState,
+    "displayedMeshFrontier" | "meshBaseCoverageReady" | "options"
+  >
+): boolean =>
+  runtimeState.options.providesTerrain === true &&
+  runtimeState.meshBaseCoverageReady &&
+  runtimeState.displayedMeshFrontier.size === 0;

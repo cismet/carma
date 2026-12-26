@@ -1,5 +1,5 @@
 /* eslint-disable */
-export default {
+module.exports = {
   displayName: "alkis-renderer-playground",
   preset: "../../jest.preset.js",
   transform: {

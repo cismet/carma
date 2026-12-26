@@ -7,10 +7,11 @@
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": [
-    "vite.config.ts",
+    "vite.config.mts",
     "src/**/*.spec.ts",
     "src/**/*.test.ts",
     "src/**/*.test-support.ts",
-    "src/**/*.test-mocks.ts"
+    "src/**/*.test-mocks.ts",
+    "src/**/*.fixture.ts"
   ]
 }

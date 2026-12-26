@@ -5,33 +5,6 @@
   gap: 8px;
   padding: 4px 0 0;
 }
-.secondary-view.shadow-texture-secondary-container {
-  container: shadow-secondary / inline-size;
-  padding-inline: 16px;
-}
-.shadow-texture-secondary-container .shadow-texture-secondary-header {
-  padding-inline: 16px;
-  min-height: 36px;
-  cursor: pointer;
-}
-.shadow-texture-secondary-header .shadow-texture-visibility-toggle {
-  margin-inline-start: auto;
-}
-.shadow-texture-secondary-header .shadow-simulation-header-slot {
-  flex: 0 1 auto;
-}
-@container shadow-secondary (max-width: 520px) {
-  .shadow-texture-secondary-container .shadow-texture-secondary-header {
-    flex-wrap: wrap;
-  }
-  .shadow-texture-secondary-header .shadow-simulation-header-slot {
-    order: 1;
-    flex-basis: 100%;
-  }
-}
-.shadow-texture-secondary-container .shadow-texture-secondary-body {
-  padding-inline: 0;
-}
 .shadow-texture-panel > .ant-radio-group {
   align-self: flex-start;
 }
