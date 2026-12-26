@@ -271,6 +271,49 @@ jobs:
           ${{ env.ADDITIONAL_ENVS }} $TIME_CMD npx nx run ${{ matrix.project }}:build --configuration=production --base="${{ env.BASE_URL }}" --output-style=stream-without-prefixes
         shell: bash
 
+  # Unit tests of the map engine, on every PR: its behaviour also depends on
+  # packages and shared libraries that a change may touch from elsewhere.
+  engineUnitTests:
+    needs: determine_projects
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      - name: Initialise submodules
+        uses: ./.github/actions/init-submodules
+        with:
+          cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
+          remote: "true"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: add cismet-dev registry secret to .npmrc
+        shell: bash
+        run: |
+          touch .npmrc
+          echo "${{ secrets.CISMET_DEV_REGISTRY_SECRET_4_DOT_NPMRC }}" >> .npmrc
+
+      - name: Restore node_modules from cache
+        id: engine-tests-node-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ needs.determine_projects.outputs.node-modules-cache-key }}
+
+      - name: Install dependencies
+        if: steps.engine-tests-node-cache.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Run the map engine unit tests
+        run: npx nx run engines-maplibre:test --skip-nx-cache
+
   smokeTestPr:
     needs: [determine_projects]
     runs-on: ubuntu-latest
