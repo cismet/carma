@@ -71,6 +71,7 @@ import { resolveProvidedClickHits } from "../utils/clickHitProviders";
 import {
   queryClickFeatures,
   queryDrawnFeatures,
+  queryFeaturesAt,
   queryNearbyLines,
 } from "../utils/queryClickFeatures";
 import { isSelectableHit } from "../utils/selectableHits";
@@ -2907,8 +2908,10 @@ export const LibreMap = ({
 
     if (ready) {
       // Query rendered features at the gazetteer position (no synthetic click needed)
-      const point = mapInstance.project([selectedPos[0], selectedPos[1]]);
-      const hits = mapInstance.queryRenderedFeatures(point);
+      const hits = queryFeaturesAt(mapInstance, [
+        selectedPos[0],
+        selectedPos[1],
+      ]);
       const filteredHits = hits.filter(isSelectableHit);
 
       // Stamp effective sourceLayer on geojson hits (same convention as

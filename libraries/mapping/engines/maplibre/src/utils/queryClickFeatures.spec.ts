@@ -12,6 +12,7 @@ vi.mock("maplibre-gl", () => ({
 import {
   queryClickFeatures,
   queryDrawnFeatures,
+  queryFeaturesAt,
   queryNearbyLines,
 } from "./queryClickFeatures";
 
@@ -106,9 +107,9 @@ describe("queryClickFeatures", () => {
   });
 });
 
-describe("queryDrawnFeatures", () => {
-  type Box = { id: string; x1: number; y1: number; x2: number; y2: number };
+type Box = { id: string; x1: number; y1: number; x2: number; y2: number };
 
+describe("queryDrawnFeatures", () => {
   const createSymbolMap = (boxes: Box[], fail = false) => {
     const gridOf = (content: Box[]) => ({ query: () => content });
     const collisionIndex = { grid: gridOf(boxes), ignoredGrid: gridOf([]) };
@@ -147,6 +148,42 @@ describe("queryDrawnFeatures", () => {
     const { query } = collisionIndex.grid;
     expect(() => queryDrawnFeatures(map, click)).toThrow("query failed");
     expect(collisionIndex.grid.query).toBe(query);
+  });
+});
+
+describe("queryFeaturesAt", () => {
+  it("finds the street at the place, not the ones behind the camera", () => {
+    // MapLibre's boxes for two street arrows behind the camera, map tilted by
+    // 55 degrees at 51.25857 / 7.145082, and one arrow at the place itself
+    const boxes: Box[] = [
+      { id: "6347", x1: -13662487, y1: -5017295, x2: 32524526, y2: 11906292 },
+      { id: "5321", x1: -5433711, y1: -1676314, x2: 2212486, y2: 684293 },
+      { id: "6589", x1: 630, y1: 390, x2: 650, y2: 410 },
+      { id: "elsewhere", x1: 10, y1: 10, x2: 30, y2: 30 },
+    ];
+    const grid = {
+      query: (x: number, y: number) =>
+        boxes.filter(
+          ({ x1, y1, x2, y2 }) => x1 <= x && x <= x2 && y1 <= y && y <= y2
+        ),
+    };
+    const map = {
+      transform: { width: 1280, height: 800 },
+      style: {
+        placement: {
+          collisionIndex: { grid, ignoredGrid: { query: () => [] } },
+        },
+      },
+      project: ([lng, lat]: [number, number]) =>
+        lng === 7.145082 && lat === 51.25857
+          ? { x: 640, y: 400 }
+          : { x: 0, y: 0 },
+      queryRenderedFeatures: ({ x, y }: Point) =>
+        grid.query(x, y).map(({ id }) => hitOf(id, "symbol")),
+    } as unknown as MaplibreMap;
+
+    const hits = queryFeaturesAt(map, [7.145082, 51.25857]);
+    expect(hits.map((hit) => hit.id)).toEqual(["6589"]);
   });
 });
 

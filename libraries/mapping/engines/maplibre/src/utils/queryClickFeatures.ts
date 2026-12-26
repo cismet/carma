@@ -67,6 +67,15 @@ export const queryDrawnFeatures = (
 };
 
 /**
+ * The features drawn at a place, e.g. the one an address search found, topmost
+ * first.
+ */
+export const queryFeaturesAt = (
+  map: MaplibreMap,
+  lngLat: [number, number]
+): MapGeoJSONFeature[] => queryDrawnFeatures(map, map.project(lngLat));
+
+/**
  * Queries extruded areas as if the ground were flat: with terrain on,
  * MapLibre tests them against matrices that carry the terrain's height and
  * misses. Terrain is taken off for the query, the click moved to where its
