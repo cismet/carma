@@ -197,9 +197,9 @@ function getCarmaConfigs(baseConfig) {
     noReactConfig(baseConfig, [
       "libraries/mapping/engines-interop/**/*.ts",
       "libraries/mapping/engines/threejs/**/*.ts",
-      "libraries/commons/geo/**/*.ts",
+      "libraries/geo/**/*.ts",
       "libraries/commons/math/**/*.ts",
-      "libraries/commons/units/**/*.ts",
+      "libraries/units/**/*.ts",
       "libraries/commons/utils/**/*.ts",
     ]),
     // Allow React imports in hooks directories (React-specific by nature)
