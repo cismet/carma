@@ -37,6 +37,8 @@ export function createThreeTilesAppearance(
     | "depthToleranceUniforms"
     | "mapStyleProjectionVersion"
     | "materialRevision"
+    | "cutoutUniforms"
+    | "cutoutTiles"
     | "tiles"
     | "outlineColor"
     | "outlineOpacity"

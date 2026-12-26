@@ -49,6 +49,14 @@ export function buildThreeTilesRuntime(
     uniforms: state.cutoutUniforms,
     getEcefFrame: () => state.tiles?.group ?? null,
     requestRepaint: () => state.map?.triggerRepaint(),
+    // shadows are kept until the content changes, and the cut houses throw some
+    onMaskChanged: () => {
+      if (state.disposed) return;
+      appearance.refreshRenderedMaterials(state.orientationGroup);
+      state.meshContentRevision += 1;
+      shadows.invalidateShadowRegionRevisions();
+      state.options.onContentChanged?.();
+    },
   });
   cutout.setCutout(options.cutout);
   state.cutoutTiles.isBoxCutAway = cutout.isBoxCutAway;

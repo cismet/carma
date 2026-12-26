@@ -603,16 +603,11 @@ export function Tiles3dLayerManager({
     runtimeRef.current?.appearance.setOutlineVisible(config.outline ?? true);
   }, [config.outline]);
 
-  const cutoutUrl = config.cutout?.url;
-  const cutoutKeep = config.cutout?.keep;
-  const cutoutOverlap = config.cutout?.overlap;
+  // the config is a new object after every style build; the runtime leaves a
+  // cutout alone that asks for the same
   useEffect(() => {
-    runtimeRef.current?.appearance.setCutout(
-      cutoutUrl && cutoutKeep
-        ? { url: cutoutUrl, keep: cutoutKeep, overlap: cutoutOverlap }
-        : null
-    );
-  }, [cutoutUrl, cutoutKeep, cutoutOverlap]);
+    runtimeRef.current?.appearance.setCutout(config.cutout);
+  }, [config.cutout]);
 
   useEffect(() => {
     runtimeRef.current?.appearance.setOutlineStyle({

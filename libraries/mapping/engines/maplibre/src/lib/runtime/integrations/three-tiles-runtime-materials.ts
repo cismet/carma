@@ -7,6 +7,7 @@ import {
   getTileShadowRole,
   setTileShadowMaterialReceiver,
 } from "./three-tiles-shadow-role";
+import { createCutoutDepthMaterial } from "./three-tiles-runtime-cutout";
 import type {
   ThreeTilesRuntimeServices,
   ThreeTilesRuntimeState,
@@ -45,6 +46,8 @@ export function createThreeTilesMaterialManagement(
     | "opacity"
     | "wireframe"
     | "materialRevision"
+    | "cutoutUniforms"
+    | "cutoutTiles"
   >,
   dependencies: Pick<
     ThreeTilesRuntimeServices,
@@ -341,6 +344,27 @@ export function createThreeTilesMaterialManagement(
     });
   };
 
+  // One for the whole tileset; three sets side and visibility per draw.
+  let cutoutDepthMaterial: THREE.MeshDepthMaterial | null = null;
+  const syncCutoutShadow = (mesh: THREE.Mesh) => {
+    const cut =
+      runtimeState.cutoutTiles.isActive() &&
+      // three keeps a depth material per alpha-tested texture (foliage); such
+      // a mesh goes on casting its own outline
+      dependencies
+        .asMaterialArray(mesh.material)
+        .every((material) => material.alphaTest === 0);
+    if (cut) {
+      mesh.customDepthMaterial = cutoutDepthMaterial ??=
+        createCutoutDepthMaterial(runtimeState.cutoutUniforms);
+    } else if (
+      cutoutDepthMaterial &&
+      mesh.customDepthMaterial === cutoutDepthMaterial
+    ) {
+      mesh.customDepthMaterial = undefined;
+    }
+  };
+
   const applyMaterialFlags: ThreeTilesRuntimeServices["applyMaterialFlags"] = (
     root: THREE.Object3D
   ) => {
@@ -404,6 +428,7 @@ export function createThreeTilesMaterialManagement(
       // an offscreen chimney remains a caster when it intersects the light.
       // Disabling this submits the whole loaded city for every solar sample.
       mesh.frustumCulled = true;
+      syncCutoutShadow(mesh);
       const role = getTileShadowRole(mesh);
       for (const material of dependencies.asMaterialArray(mesh.material))
         setTileShadowMaterialReceiver(material, true);

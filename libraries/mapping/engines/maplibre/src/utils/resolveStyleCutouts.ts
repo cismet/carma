@@ -14,8 +14,8 @@
  *
  * `source` names a GeoJSON source of the same style, so the polygon is part
  * of the style and can be drawn by its layers as well. Instead of `source` a
- * `url` may point at the GeoJSON directly; a relative one is read against the
- * style's url. After the merge the sources are renamed, so the reference is
+ * `url` may point at the GeoJSON directly, or at several that count as one
+ * area; a relative one is read against the style's url. After the merge the sources are renamed, so the reference is
  * turned into an absolute `url` (what `TilesetCutout` carries) right after
  * the style is fetched. `overlap` (metres, optional) lets the kept side
  * reach that far across the edge, to hide cracks where two meshes meet.
@@ -49,7 +49,11 @@ const resolveCutout = (
   cutout: StyleCutout,
   style: StyleWithCutouts,
   styleUrl: string | undefined
-): { url: string; keep: "inside" | "outside"; overlap?: number } | null => {
+): {
+  url: string | string[];
+  keep: "inside" | "outside";
+  overlap?: number;
+} | null => {
   const keep = cutout.keep;
   if (keep !== "inside" && keep !== "outside") {
     console.warn("[style-cutout] keep must be inside or outside", { cutout });
@@ -61,6 +65,14 @@ const resolveCutout = (
       : {};
   if (typeof cutout.url === "string") {
     return { url: absoluteUrl(cutout.url, styleUrl), keep, ...overlap };
+  }
+  if (
+    Array.isArray(cutout.url) &&
+    cutout.url.length > 0 &&
+    cutout.url.every((url) => typeof url === "string")
+  ) {
+    const url = cutout.url.map((one: string) => absoluteUrl(one, styleUrl));
+    return { url, keep, ...overlap };
   }
   if (typeof cutout.source === "string") {
     const source = style.sources?.[cutout.source];

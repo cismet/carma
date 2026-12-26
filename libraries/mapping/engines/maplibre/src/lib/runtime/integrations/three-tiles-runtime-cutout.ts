@@ -13,9 +13,9 @@ import type { RuntimeTile } from "./three-tiles-runtime-types";
 export interface TilesetCutout {
   /**
    * GeoJSON in WGS84 lon/lat: a Polygon, MultiPolygon, Feature or
-   * FeatureCollection of those.
+   * FeatureCollection of those. Several files count as one area.
    */
-  url: string;
+  url: string | readonly string[];
   keep: "inside" | "outside";
   /**
    * Metres the kept side reaches across the polygon edge. Two meshes cut
@@ -60,6 +60,41 @@ export const CUTOUT_FRAGMENT_GLSL = `if (uCutoutMode > 0.5) {
   }
   if (cutoutKept < 0.5) discard;
 }`;
+
+/**
+ * Depth material for the shadow maps of a cut tileset: what the cutout does
+ * not draw must not throw a shadow either. Three's own depth material knows
+ * nothing of the cutout.
+ */
+export const createCutoutDepthMaterial = (
+  uniforms: ThreeTilesCutoutUniforms
+): THREE.MeshDepthMaterial => {
+  const material = new THREE.MeshDepthMaterial();
+  material.name = "tileset-cutout-shadow";
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vProjWorld;"
+      )
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\nvProjWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;"
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>\nvarying vec3 vProjWorld;\n${CUTOUT_FRAGMENT_PARS_GLSL}`
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>\n${CUTOUT_FRAGMENT_GLSL}`
+      );
+  };
+  material.customProgramCacheKey = () => "carma-cutout-depth-v1";
+  return material;
+};
 
 /** Longer side of the mask texture in texels. */
 const MASK_SIZE = 4096;
@@ -147,18 +182,23 @@ const readPolygons = (geojson: unknown): number[][][][] => {
 };
 
 const buildMask = (
-  geojson: unknown,
+  geojsons: readonly unknown[],
   keep: TilesetCutout["keep"],
   overlap: number
 ): CutoutMask | null => {
-  const polygons = readPolygons(geojson);
-  const lonLatRings = polygons.flat().filter((ring) => ring.length >= 3);
-  if (lonLatRings.length === 0) return null;
+  const lonLatAreas = geojsons
+    .map((geojson) =>
+      readPolygons(geojson)
+        .flat()
+        .filter((ring) => ring.length >= 3)
+    )
+    .filter((area) => area.length > 0);
+  if (lonLatAreas.length === 0) return null;
 
   let lonSum = 0;
   let latSum = 0;
   let count = 0;
-  for (const ring of lonLatRings) {
+  for (const ring of lonLatAreas.flat()) {
     for (const [lon, lat] of ring) {
       lonSum += lon;
       latSum += lat;
@@ -166,18 +206,20 @@ const buildMask = (
     }
   }
   const enuFromEcef = enuFromEcefAt(lonSum / count, latSum / count);
-  const rings: Ring[] = lonLatRings.map((ring) =>
-    ring.map(([lon, lat]) => {
-      const enu = ecefFromLonLat(lon, lat).applyMatrix4(enuFromEcef);
-      return [enu.x, enu.y];
-    })
+  const areas: Ring[][] = lonLatAreas.map((area) =>
+    area.map((ring) =>
+      ring.map(([lon, lat]) => {
+        const enu = ecefFromLonLat(lon, lat).applyMatrix4(enuFromEcef);
+        return [enu.x, enu.y];
+      })
+    )
   );
 
   let minE = Infinity;
   let minN = Infinity;
   let maxE = -Infinity;
   let maxN = -Infinity;
-  for (const ring of rings) {
+  for (const ring of areas.flat()) {
     for (const [e, n] of ring) {
       minE = Math.min(minE, e);
       maxE = Math.max(maxE, e);
@@ -206,24 +248,28 @@ const buildMask = (
   const keptInside = keep === "inside";
   context.fillStyle = keptInside ? "#000" : "#fff";
   context.fillRect(0, 0, width, height);
-  context.beginPath();
-  for (const ring of rings) {
-    ring.forEach(([e, n], index) => {
-      const x = ((e - minE) / spanE) * width;
-      const y = (1 - (n - minN) / spanN) * height;
-      if (index === 0) context.moveTo(x, y);
-      else context.lineTo(x, y);
-    });
-    context.closePath();
-  }
-  context.fillStyle = keptInside ? "#fff" : "#000";
-  context.fill("evenodd");
-  if (overlap > 0) {
-    // a stroke centred on the edge reaches `overlap` into the cut side
-    context.strokeStyle = "#fff";
-    context.lineWidth = 2 * overlap * scale;
-    context.lineJoin = "round";
-    context.stroke();
+  // one path per file: where two files overlap, an even-odd fill of all rings
+  // at once would leave a hole
+  for (const area of areas) {
+    context.beginPath();
+    for (const ring of area) {
+      ring.forEach(([e, n], index) => {
+        const x = ((e - minE) / spanE) * width;
+        const y = (1 - (n - minN) / spanN) * height;
+        if (index === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      });
+      context.closePath();
+    }
+    context.fillStyle = keptInside ? "#fff" : "#000";
+    context.fill("evenodd");
+    if (overlap > 0) {
+      // a stroke centred on the edge reaches `overlap` into the cut side
+      context.strokeStyle = "#fff";
+      context.lineWidth = 2 * overlap * scale;
+      context.lineJoin = "round";
+      context.stroke();
+    }
   }
 
   // one channel is enough; RGBA would take four times the GPU memory
@@ -331,26 +377,30 @@ const loadPolygon = (url: string): Promise<unknown> => {
   return polygon;
 };
 
+const urlsOf = ({ url }: TilesetCutout): readonly string[] =>
+  typeof url === "string" ? [url] : url;
+
 const maskKey = (cutout: TilesetCutout): string =>
-  `${cutout.keep}|${cutout.overlap ?? 0}|${cutout.url}`;
+  `${cutout.keep}|${cutout.overlap ?? 0}|${urlsOf(cutout).join(" ")}`;
 
 const loadMask = (cutout: TilesetCutout): Promise<CutoutMask | null> => {
   const key = maskKey(cutout);
   let mask = masks.get(key);
   if (!mask) {
-    mask = loadPolygon(cutout.url)
-      .then((geojson) =>
-        buildMask(geojson, cutout.keep, Math.max(0, cutout.overlap ?? 0))
+    // a file that does not load leaves the others in force; the next cutout
+    // that asks for it tries again
+    mask = Promise.all(
+      urlsOf(cutout).map((url) =>
+        loadPolygon(url).catch((error: unknown) => {
+          console.warn("[tiles3d-cutout] polygon not loaded", { url, error });
+          polygons.delete(url);
+          masks.delete(key);
+          return null;
+        })
       )
-      .catch((error: unknown) => {
-        console.warn("[tiles3d-cutout] polygon not loaded", {
-          url: cutout.url,
-          error,
-        });
-        polygons.delete(cutout.url);
-        masks.delete(key);
-        return null;
-      });
+    ).then((geojsons) =>
+      buildMask(geojsons, cutout.keep, Math.max(0, cutout.overlap ?? 0))
+    );
     masks.set(key, mask);
   }
   return mask;
@@ -407,6 +457,11 @@ export function createThreeTilesCutout(dependencies: {
   /** the group whose local space is ECEF, `tiles.group` */
   getEcefFrame: () => THREE.Object3D | null;
   requestRepaint: () => void;
+  /**
+   * The drawn side changed: a mask took effect or was dropped. Never called
+   * from within the first `setCutout`, there is nothing to drop yet.
+   */
+  onMaskChanged?: () => void;
 }) {
   const { uniforms } = dependencies;
   let current: TilesetCutout | null = null;
@@ -422,12 +477,14 @@ export function createThreeTilesCutout(dependencies: {
     const next = cutout ?? null;
     if ((current && maskKey(current)) === (next && maskKey(next))) return;
     current = next;
+    const dropped = mask !== null;
     mask = null;
     cutTiles = new WeakMap();
     revision++;
     uniforms.uCutoutMode.value = CUTOUT_MODE.OFF;
     uniforms.tCutout.value = null;
     dependencies.requestRepaint();
+    if (dropped) dependencies.onMaskChanged?.();
     if (!next) return;
     void loadMask(next).then((loaded) => {
       if (current !== next || !loaded) return;
@@ -441,6 +498,7 @@ export function createThreeTilesCutout(dependencies: {
           : CUTOUT_MODE.KEEP_OUTSIDE;
       sync();
       dependencies.requestRepaint();
+      dependencies.onMaskChanged?.();
     });
   };
 
