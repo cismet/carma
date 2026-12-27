@@ -495,9 +495,10 @@ export const EnvirometricsMap = ({
     config.backgrounds[state.selectedBackground] ?? config.backgrounds[0];
 
   // as in geoportal 1.5: entering or leaving, the 3D layers lie on the 2D
-  // background so the map never goes blank; in 3D they replace it
+  // background so the map never goes blank; in 3D they replace it. A 3D link
+  // enters without the 2D background: there is nothing on screen to keep
   const show3dLayers = is3d || transition3d;
-  const keep2dBackground = !is3d || transition3d;
+  const keep2dBackground = !is3d || (transition3d && !view3d?.enteringFromLink);
 
   // the query cell is 2D only, and so are the model layers unless the app
   // keeps them in 3D; otherwise the app shows the model its own way in 3D

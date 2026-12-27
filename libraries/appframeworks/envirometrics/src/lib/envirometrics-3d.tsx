@@ -38,6 +38,12 @@ export type Envirometrics3dContextValue = {
    * camera has tilted (or is flat again)
    */
   transition: boolean;
+  /**
+   * entering 3D from a link: no 2D map is on screen yet, so the 2D background
+   * stays out. The tilt waits for every tile on the map, and a base map
+   * server that does not answer would keep the view top down.
+   */
+  enteringFromLink: boolean;
   /** the tilt limit of the 3D view (the top of the ramp, if there is one) */
   maxPitch: number;
   /** the one MapLibre map, 2D and 3D */
@@ -86,7 +92,12 @@ const useTiltRamp = (
   const fromZoom = ramp?.fromZoom;
   const rampMaxPitch = ramp?.maxPitch;
   useEffect(() => {
-    if (!map || !active || fromZoom === undefined || rampMaxPitch === undefined) {
+    if (
+      !map ||
+      !active ||
+      fromZoom === undefined ||
+      rampMaxPitch === undefined
+    ) {
       return;
     }
     const limitAt = (zoom: number) => {
@@ -195,6 +206,11 @@ export const Envirometrics3dProvider = ({
   const [is3d, setIs3d] = useState(initial3d);
   // a 3D link enters like the button does: 3D layers first, then the tilt
   const [transition, setTransition] = useState(initial3d);
+  const [enteringFromLink, setEnteringFromLink] = useState(initial3d);
+  // over once the 3D view is there, or left before it was
+  useEffect(() => {
+    if (!is3d || !transition) setEnteringFromLink(false);
+  }, [is3d, transition]);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const { updateHashState } = useHashState();
 
@@ -278,12 +294,13 @@ export const Envirometrics3dProvider = ({
     () => ({
       is3d,
       transition,
+      enteringFromLink,
       maxPitch,
       map,
       setMap: handleSetMap,
       toggle3d: toggle,
     }),
-    [is3d, transition, maxPitch, map, handleSetMap, toggle]
+    [is3d, transition, enteringFromLink, maxPitch, map, handleSetMap, toggle]
   );
 
   return (
