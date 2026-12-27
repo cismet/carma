@@ -67,6 +67,9 @@
       "@carma-mapping/engines/maplibre/boot": [
         "libraries/mapping/engines/maplibre/src/boot/index.ts"
       ],
+      "@carma-mapping/engines/maplibre/boot/first-paint": [
+        "libraries/mapping/engines/maplibre/src/boot/first-paint.ts"
+      ],
       "@carma-mapping/addons/attribution": [
         "libraries/mapping/addons/src/addons/Attribution/index.tsx"
       ],
