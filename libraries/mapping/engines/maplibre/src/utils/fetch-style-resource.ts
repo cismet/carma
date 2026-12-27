@@ -82,3 +82,35 @@ export const fetchStyleResource = async <T>(
     cancelDeadline?.();
   }
 };
+
+/**
+ * How long one download of a style's JSON answers for every caller. The stack
+ * is composed several times while a page starts (background, layers, 3D), each
+ * time from the urls, and the server sends style files without cache headers.
+ */
+const SHARED_STYLE_MS = 30_000;
+
+const sharedStyles = new Map<string, { at: number; json: Promise<unknown> }>();
+
+/** Each caller gets its own copy: the composing code writes into it. */
+export const fetchStyleJson = async <T = unknown>(url: string): Promise<T> => {
+  let shared = sharedStyles.get(url);
+  if (!shared || Date.now() - shared.at > SHARED_STYLE_MS) {
+    const next = {
+      at: Date.now(),
+      json: fetchStyleResource<unknown>(url, (response) => response.json()),
+    };
+    // A failed download must not answer the next attempt.
+    next.json.catch(() => {
+      if (sharedStyles.get(url) === next) sharedStyles.delete(url);
+    });
+    sharedStyles.set(url, next);
+    shared = next;
+  }
+  return structuredClone(await shared.json) as T;
+};
+
+/** For tests: the next call downloads again. */
+export const forgetSharedStyles = (): void => {
+  sharedStyles.clear();
+};

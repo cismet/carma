@@ -3,7 +3,10 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { STYLE_RESOURCE_TIMEOUT_MS } from "./fetch-style-resource";
+import {
+  forgetSharedStyles,
+  STYLE_RESOURCE_TIMEOUT_MS,
+} from "./fetch-style-resource";
 import { vectorStylesToMapLibreStyle } from "./styleBuilder";
 
 vi.hoisted(() => {
@@ -11,6 +14,10 @@ vi.hoisted(() => {
     configurable: true,
     value: () => "blob:vitest-maplibre-worker",
   });
+});
+
+beforeEach(() => {
+  forgetSharedStyles();
 });
 
 describe("vectorStylesToMapLibreStyle 3D terrain metadata", () => {

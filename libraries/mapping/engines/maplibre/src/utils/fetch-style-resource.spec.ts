@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { startRunningDeadline } from "./fetch-style-resource";
+import {
+  fetchStyleJson,
+  forgetSharedStyles,
+  startRunningDeadline,
+} from "./fetch-style-resource";
 
 /** a long task: nothing else on the page runs meanwhile */
 const blockMainThread = (ms: number) => {
@@ -51,5 +55,35 @@ describe("startRunningDeadline", () => {
     expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(2_000);
     expect(onExpire).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchStyleJson", () => {
+  afterEach(() => {
+    forgetSharedStyles();
+    vi.unstubAllGlobals();
+  });
+
+  it("downloads a style once and gives each caller its own copy", async () => {
+    const download = vi.fn(async () => new Response('{"layers":[]}'));
+    vi.stubGlobal("fetch", download);
+    const [first, second] = await Promise.all([
+      fetchStyleJson<{ layers: string[] }>("https://tiles.example/style.json"),
+      fetchStyleJson<{ layers: string[] }>("https://tiles.example/style.json"),
+    ]);
+    first.layers.push("changed");
+    expect(second.layers).toEqual([]);
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again after a failed download", async () => {
+    const download = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(new Response("{}"));
+    vi.stubGlobal("fetch", download);
+    const url = "https://tiles.example/style.json";
+    await expect(fetchStyleJson(url)).rejects.toThrow("503");
+    await expect(fetchStyleJson(url)).resolves.toEqual({});
   });
 });

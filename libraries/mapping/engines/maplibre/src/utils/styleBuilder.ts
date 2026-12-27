@@ -43,7 +43,7 @@ import {
   type SpriteNamespace,
   type SpriteRegistration,
 } from "./spriteNamespace";
-import { fetchStyleResource } from "./fetch-style-resource";
+import { fetchStyleJson, fetchStyleResource } from "./fetch-style-resource";
 import { scaleOpacity } from "./scaleOpacity";
 
 // Inlined from @carma-mapping/layers to avoid circular dependency through portals
@@ -323,7 +323,7 @@ export const getVectorMapping = async (
       try {
         const styleJson: any =
           typeof vectorStyle.style === "string"
-            ? await fetchJson(vectorStyle.style)
+            ? await fetchStyleJson<any>(vectorStyle.style)
             : vectorStyle.style;
         fetchedStyleJson = styleJson;
 
@@ -642,9 +642,6 @@ const dropInvalidLayers = (
   return [...failed];
 };
 
-const fetchJson = (url: string): Promise<any> =>
-  fetchStyleResource(url, (response) => response.json());
-
 /**
  * Convert vector styles and GeoJSON layers to a MapLibre style specification
  */
@@ -727,7 +724,7 @@ export const vectorStylesToMapLibreStyle = async ({
               return null;
             }
             if (typeof layer.style === "string") {
-              const fetched = await fetchJson(layer.style);
+              const fetched = await fetchStyleJson<any>(layer.style);
               const transformed = layer.userStyleTransform
                 ? layer.userStyleTransform(fetched) ?? fetched
                 : fetched;
