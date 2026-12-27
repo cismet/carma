@@ -602,7 +602,6 @@ export const filterAddonsByAvailability = (
  * store does not mount them, and their switch is locked there.
  */
 export type StoreAddonKind =
-  | "assistantBridge"
   | "comparingControl"
   | "dataLayersApi"
   | "measurementsApi"
@@ -1014,7 +1013,6 @@ export const addonRegistry: {
   assistantBridge: {
     Component: AssistantBridge,
     blockAgents: true,
-    needsStore: true,
   },
   measurementsApi: {
     Component: lazyAddon(() =>
