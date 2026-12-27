@@ -13,8 +13,6 @@ const REPLAY_SPECS = "**/replay/**/*.spec.ts";
 export default defineConfig({
   testDir: "./src/e2e",
   outputDir: "./test-results",
-  // Pulls the recordings listed in recordings.json (see README.md).
-  globalSetup: "./src/global-setup.ts",
   expect: {
     // threshold is the per-pixel colour distance. At the default 0.2 a fully
     // blank base map differed in only 3.4 % of the pixels (pale map colours
@@ -38,7 +36,13 @@ export default defineConfig({
     { ...chromeProject, testIgnore: REPLAY_SPECS },
     // The replay specs compare screenshots of the map, so they always draw in
     // software (see softwareChromeProject).
-    { ...softwareChromeProject, testMatch: REPLAY_SPECS },
+    {
+      ...softwareChromeProject,
+      testMatch: REPLAY_SPECS,
+      dependencies: ["recordings"],
+    },
+    // Runs only when replay specs run (see README.md).
+    { name: "recordings", testDir: "./src", testMatch: "recordings.setup.ts" },
   ],
   webServer: appWebServer({
     command: "npx nx dev geoportal --port=4222",

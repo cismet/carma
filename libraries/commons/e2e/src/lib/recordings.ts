@@ -68,7 +68,7 @@ export function recordingPath(
     const gzPath = join(dir, entry.file);
     if (!existsSync(gzPath)) {
       throw new Error(
-        `[e2e recordings] "${name}" is listed in ${manifestPath} but ${gzPath} is missing; globalSetup downloads it.`
+        `[e2e recordings] "${name}" is listed in ${manifestPath} but ${gzPath} is missing; the "recordings" step downloads it.`
       );
     }
     return unpack(gzPath);

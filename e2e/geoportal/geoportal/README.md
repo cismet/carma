@@ -22,7 +22,7 @@ The replay specs run in their own browser project, `chrome-software` (`softwareC
 
 - One recording per test, a HAR file with the response bodies embedded.
 - Published gzipped on `https://assets.cismet.de/cache/e2e-recordings/<app>-<name>-<sha256, first 12>.har.gz`. File names carry the hash and are never overwritten, so older commits keep finding their recording.
-- `recordings.json` (committed) lists name, file, sha256, size and recording date. `src/global-setup.ts` downloads every listed file into `recordings/` (git-ignored) before the tests run and checks its sha256.
+- `recordings.json` (committed) lists name, file, sha256, size and recording date. `src/recordings.setup.ts` downloads every listed file into `recordings/` (git-ignored) before the replay tests run and checks its sha256. It is a Playwright project that only the replay specs depend on, so a run without them, such as the smoke test in CI, downloads nothing.
 - A name that `recordings.json` does not list yet is replayed from `recordings/<name>.har`. Once it is listed, replay always takes the listed file, also right after a new recording run.
 
 ### What a failing replay test tells you
