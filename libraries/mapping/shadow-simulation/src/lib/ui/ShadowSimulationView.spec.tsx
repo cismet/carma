@@ -64,7 +64,9 @@ afterEach(cleanup);
 const render = (ui: ReactNode) =>
   renderComponent(ui, {
     wrapper: ({ children }) => (
-      <StyleProvider mock="server">{children}</StyleProvider>
+      <StyleProvider mock="server">
+        <ControlLayout>{children}</ControlLayout>
+      </StyleProvider>
     ),
   });
 
@@ -133,6 +135,35 @@ describe("shadow display panel integration", () => {
     );
     expect(setSharedState).toHaveBeenCalledTimes(1);
     expect(setSharedDateState).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the sun button before the map exists, disabled until then", () => {
+    const setSharedState = vi.fn();
+    const props = {
+      targeted: false,
+      sharedState: createInitialShadowSimulationState(undefined),
+      setSharedState,
+      sharedDateState: createInitialShadowDateState(
+        undefined,
+        DEFAULT_SHADOW_SIMULATION_LOCATION
+      ),
+      setSharedDateState: vi.fn(),
+    };
+    const { getByRole, rerender } = render(
+      <ShadowSimulationView {...props} libreMap={null} />
+    );
+    const button = () =>
+      getByRole("button", {
+        name: "Schattensimulation einschalten",
+      }) as HTMLButtonElement;
+    expect(button().disabled).toBe(true);
+    const libreMap = {
+      getCenter: () => ({ lng: 7.15, lat: 51.25 }),
+      on: vi.fn(),
+      off: vi.fn(),
+    } as unknown as MaplibreMap;
+    rerender(<ShadowSimulationView {...props} libreMap={libreMap} />);
+    expect(button().disabled).toBe(false);
   });
 
   it("opens curves from display settings without replacing quick controls", async () => {
@@ -316,17 +347,15 @@ describe("shadow display panel integration", () => {
       state: ShadowSimulationState,
       debugEnabled = true
     ) => (
-      <ControlLayout>
-        <ShadowSimulationView
-          libreMap={libreMap}
-          debugEnabled={debugEnabled}
-          targeted={false}
-          sharedState={state}
-          setSharedState={vi.fn()}
-          sharedDateState={dateState}
-          setSharedDateState={vi.fn()}
-        />
-      </ControlLayout>
+      <ShadowSimulationView
+        libreMap={libreMap}
+        debugEnabled={debugEnabled}
+        targeted={false}
+        sharedState={state}
+        setSharedState={vi.fn()}
+        sharedDateState={dateState}
+        setSharedDateState={vi.fn()}
+      />
     );
     const { findByRole, queryByRole, rerender } = render(
       viewForState(
