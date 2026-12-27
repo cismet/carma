@@ -9,12 +9,15 @@ import {
   type Positions,
 } from "@carma-mapping/map-controls-layout";
 
+import { registerApiFunctions } from "@carma-api";
+
 import type { AddonComponentProps } from "../../lib/registry";
 import {
   useFloodActions,
   useFloodLauncher,
   type FloodDefinition,
 } from "./flood-actions";
+import { createFloodFunctions } from "./flood-functions";
 import { createFloodLayer, type FloodLayerHandle } from "./flood-layer";
 import { resolveTerrainSource } from "./terrain-patch";
 
@@ -87,6 +90,7 @@ export const FloodSimulation = ({
     animate = true,
   } = config;
 
+  const flood = useFloodActions();
   const {
     isOn,
     toggle,
@@ -97,8 +101,22 @@ export const FloodSimulation = ({
     setOn,
     setRangeFromGround,
     setLoading,
-  } = useFloodActions();
+  } = flood;
   const { startFlood } = useFloodLauncher();
+
+  // what the API functions read when they are called, between renders
+  const latest = useRef({ flood, libreMap });
+  latest.current = { flood, libreMap };
+  useEffect(
+    () =>
+      registerApiFunctions(
+        createFloodFunctions({
+          flood: () => latest.current.flood,
+          hasMap: () => latest.current.libreMap !== null,
+        })
+      ),
+    []
+  );
 
   const layerRef = useRef<FloodLayerHandle | null>(null);
 
@@ -178,7 +196,15 @@ export const FloodSimulation = ({
       layerRef.current = null;
       setLoading(false);
     };
-  }, [libreMap, isOn, terrain, beforeId, animate, setRangeFromGround, setLoading]);
+  }, [
+    libreMap,
+    isOn,
+    terrain,
+    beforeId,
+    animate,
+    setRangeFromGround,
+    setLoading,
+  ]);
 
   useEffect(() => {
     if (level !== null) {

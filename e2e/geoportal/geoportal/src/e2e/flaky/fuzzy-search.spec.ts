@@ -1,100 +1,54 @@
-import { setupAllMocks, mockGeoportalServices } from "@carma-commons/e2e";
-import { test, expect } from "@playwright/test";
+import type { CoreApiCalls } from "@carma-api";
+import { carmaPage, setupAllMocks } from "@carma-commons/e2e";
+import { expect, test } from "@playwright/test";
+
+import { expectMapAt } from "../utils/map-position";
+
+/** where the mocked address list of `setupAllMocks` has "Achenbachstr. 1" */
+const ACHENBACHSTR_1 = { lat: 51.266114, lng: 7.123711, zoom: 18 };
+
+/**
+ * Not `mockGeoportalServices`: it answers every request to
+ * wupp-digitaltwin-assets with an empty list, and the search then finds
+ * nothing at all.
+ */
+const EMPTY_LISTS = [
+  "**/data/additionalLayerConfig.json*",
+  "https://wupp-3d-data.cismet.de/**",
+  "https://wupptomo.cismet.de/**",
+];
 
 test.describe("geoportal fuzzy search test", () => {
   test.beforeEach(async ({ context, page }) => {
     await setupAllMocks(context);
-    // await mockGeoportalServices(context);
-    // ---- Log browser console to CI output ----
-    // page.on("console", (msg) => {
-    //   console.log(`[browser:${msg.type()}] ${msg.text()}`);
-    // });
-
-    // ---- Log ALL requests/responses to help spot wrong patterns ----
-    // page.on("request", (r) => console.log("[req]", r.method(), r.url()));
-    // page.on("response", async (r) =>
-    //   console.log("[res]", r.status(), r.url())
-    // );
-
-    // Mock the additionalLayerConfig.json endpoint
-    await context.route("**/data/additionalLayerConfig.json*", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: "[]",
-      })
-    );
-
-    await context.route("https://wupp-3d-data.cismet.de/**", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: "[]",
-      })
-    );
-
-    await context.route("https://cesium-wupp-terrain.cismet.de/**", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: "[]",
-      })
-    );
-
-    await context.route("https://wupptomo.cismet.de/**", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: "[]",
-      })
-    );
-
+    for (const url of EMPTY_LISTS) {
+      await context.route(url, (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: "[]",
+        })
+      );
+    }
     await page.goto("/");
-    await page.waitForLoadState("networkidle");
   });
 
-  test("Map loads with key controls and buttons", async ({ page }) => {
-    const searchInput = page.locator(".ant-select-selection-search-input");
-    await expect(searchInput).toBeVisible();
-
-    await searchInput.click();
-    // Use keyboard.type so AntD AutoComplete gets key events (triggers onSearch reliably)
-    await page.keyboard.type("A", { delay: 20 });
-
-    // Retry briefly in case Fuse index/gaz data is still initializing in CI
-    await expect
-      .poll(
-        async () => {
-          const dropdownCount = await page
-            .locator(".fuzzy-dropdownwrapper")
-            .count();
-          if (dropdownCount === 0) {
-            // retrigger input to fire onSearch again
-            await searchInput.click();
-            await page.keyboard.press("Backspace");
-            await page.keyboard.type("A", { delay: 20 });
-          }
-          return dropdownCount;
-        },
-        { timeout: 15000 }
-      )
-      .toBeGreaterThan(0);
-
-    await page.waitForSelector(".fuzzy-dropdownwrapper", {
-      state: "attached",
-      timeout: 15000,
-    });
+  test("Picking an address takes the map there", async ({ page }) => {
+    const twin = await carmaPage<CoreApiCalls>(page);
+    const input = page.locator(".ant-select-selection-search-input");
     const dropdown = page.locator(".fuzzy-dropdownwrapper");
-    await expect(dropdown).toBeVisible();
+    const address = (name: string) => dropdown.getByText(name, { exact: true });
 
-    await expect(
-      page.getByText("Achenbachstr. 1", { exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByText("Achenbachstr. 9", { exact: true })
-    ).toBeVisible();
+    // The address list arrives after the map. A term typed before that is not
+    // searched until the next key, so type until the list answers.
+    await expect(async () => {
+      await input.fill("");
+      await input.pressSequentially("Achenbachstr");
+      await expect(address("Achenbachstr. 9")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
 
-    await page.getByText("Achenbachstr. 1", { exact: true }).click();
-    await expect(dropdown).not.toBeVisible();
+    await address("Achenbachstr. 1").click();
+    await expect(dropdown).toBeHidden();
+    await expectMapAt(twin, ACHENBACHSTR_1);
   });
 });

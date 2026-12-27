@@ -6,18 +6,24 @@ import {
 } from "./registry";
 
 /**
- * What the `addonManager` may change about the route's addon list at runtime,
- * and what `AddonHost` applies before mounting. Only the on/off decision, never
- * a config: a suspended addon that is switched back on is mounted from its
- * route entry again, with the config the route declares. The state lives in the
- * addon state map, which `AddonProvider` resets on route switch, and survives a
- * reload through `addon-overrides-storage`.
+ * What the `addonManager` and `useAddonControl` may change about the route's
+ * addon list at runtime, and what `AddonHost` applies before mounting. The
+ * on/off decision, plus the settings of an addon the route does not declare. A
+ * declared config is never touched: a suspended addon that is switched back on
+ * is mounted from its route entry again. The state lives in the addon state
+ * map, which `AddonProvider` resets on route switch, and survives a reload
+ * through `addon-overrides-storage` where the route declares a manager.
  */
 export type AddonOverridesState = {
   /** declared kinds the user switched off */
   readonly suspended: readonly AddonKind[];
   /** undeclared kinds the user switched on, mounted with their defaults */
   readonly enabled: readonly AddonKind[];
+  /**
+   * settings for kinds in `enabled`, brought by whoever switched them on;
+   * ignored for a kind the route declares
+   */
+  readonly configs?: Readonly<Partial<Record<AddonKind, unknown>>>;
 };
 
 export const EMPTY_ADDON_OVERRIDES: AddonOverridesState = {
@@ -63,6 +69,8 @@ export const SWITCHABLE_KINDS = [
   "tiltShift",
   "tiltShiftControl",
   "cageIndicatorBadge",
+  "measurementsApi",
+  "dataLayersApi",
 ] as const satisfies readonly BareAddonKind[];
 
 export const isSwitchableKind = (kind: AddonKind): boolean =>
@@ -96,23 +104,30 @@ export const isImplementedKind = (kind: AddonKind): boolean => {
  * every switch: switching a declared kind off suspends it, switching it on
  * again only has to drop that suspension, and the same in reverse for an
  * undeclared kind. Keeping both in one update avoids a kind that is suspended
- * and enabled at once.
+ * and enabled at once. `config` counts for an undeclared kind being switched
+ * on; without one, settings brought earlier are dropped.
  */
 export const toggleAddonOverride = (
   previous: AddonOverridesState,
   kind: AddonKind,
-  on: boolean
+  on: boolean,
+  config?: unknown
 ): AddonOverridesState => {
   const suspended = new Set(previous.suspended);
   const enabled = new Set(previous.enabled);
+  const configs: Partial<Record<AddonKind, unknown>> = { ...previous.configs };
+  delete configs[kind];
   if (on) {
     suspended.delete(kind);
     enabled.add(kind);
+    if (config !== undefined) {
+      configs[kind] = config;
+    }
   } else {
     enabled.delete(kind);
     suspended.add(kind);
   }
-  return { suspended: [...suspended], enabled: [...enabled] };
+  return { suspended: [...suspended], enabled: [...enabled], configs };
 };
 
 /** the route's entries as the host should mount them, overrides applied */
@@ -123,15 +138,20 @@ export const applyAddonOverrides = (
   if (!overrides) {
     return entries;
   }
-  const { suspended, enabled } = overrides;
+  const { suspended, enabled, configs = {} } = overrides;
 
   const kept = entries.filter(
     ({ kind }) => kind === UNSUSPENDABLE_KIND || !suspended.includes(kind)
   );
   const declared = new Set(kept.map(({ kind }) => kind));
+  // without settings only a kind that can do without them is mounted
   const added = enabled
-    .filter((kind) => !declared.has(kind) && isSwitchableKind(kind))
-    .map((kind) => ({ kind } as ResolvedAddon));
+    .filter(
+      (kind) =>
+        !declared.has(kind) &&
+        (isSwitchableKind(kind) || configs[kind] !== undefined)
+    )
+    .map((kind) => ({ kind, config: configs[kind] } as ResolvedAddon));
 
   return added.length ? [...kept, ...added] : kept;
 };

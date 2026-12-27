@@ -12,6 +12,7 @@ import {
   type AddonComponentProps,
   type AddonEntry,
 } from "./registry";
+import { AddonApi } from "./AddonApi";
 import { isAddonInMapView, type AddonMapView } from "./addon-map-views";
 import { applyAddonOverrides } from "./addon-overrides";
 import { usePersistedAddonOverrides } from "./addon-overrides-storage";
@@ -62,9 +63,9 @@ const warnOnUnmetRequirements = (addons?: readonly AddonEntry[]) => {
  */
 export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
   const addons = useRouteAddons();
-  // what the `addonManager` switched on or off, from this session or from the
-  // last one; undefined when it never wrote, and always undefined on a route
-  // that declares no manager, both of which mount the plain route list
+  // what the `addonManager` or `useAddonControl` switched on or off, from this
+  // session or, on a route with a manager, from the last one; undefined while
+  // nothing was switched, which mounts the plain route list
   const [overrides] = usePersistedAddonOverrides();
   const topicMap = useContext<typeof TopicMapContext>(TopicMapContext);
   const { map: libreMap } = useLibreContext();
@@ -92,9 +93,6 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
       ),
     [addons, overrides, mapView]
   );
-  if (!entries.length) {
-    return null;
-  }
 
   /**
    * Keys are counted per kind, not by position in the list: switching one addon
@@ -106,6 +104,7 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
 
   return (
     <>
+      <AddonApi />
       {entries.map((addon) => {
         const ordinal = seenPerKind.get(addon.kind) ?? 0;
         seenPerKind.set(addon.kind, ordinal + 1);

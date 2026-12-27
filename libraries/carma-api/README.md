@@ -1,11 +1,94 @@
 # carma-api
 
 Public, imperative `carma.*` surface callable from app code and from the browser
-devtools console (`window.carma` in dev).
+devtools console (`window.carma`; the geoportal sets it everywhere but on live).
 
 This library is a **stateless leaf**: it holds no state and has **zero
 `@carma-*` runtime deps**. Apps register adapters per namespace at bootstrap;
-the facades delegate every call into the registered adapter.
+the facades delegate every call into the registered adapter. Its one outside
+runtime dependency is `zod`, for describing API functions (below).
+
+## Described functions: `carma.call`, `carma.list`, `carma.help`
+
+Every API function that tests, the console or an AI should reach is described
+once: name, title, description, input and output as zod schemas, whether an AI
+may call it (`ai`, default no), whether it only reads (`readOnly`), and when it
+can run (`isAvailable`). Everything else is read from that description.
+
+```ts
+await carma.call("mapping2D.flyTo", { lat, lng, zoom: 16 }); // input checked first
+await carma.call("mapping2D.getLayerIDs");                    // input {} may be left out
+carma.list();          // [{ name, title, description, ai, readOnly, available, input, output }], schemas as JSON Schema
+carma.help("layer");   // the same as text in the console, filtered by name
+```
+
+`carma.call` rejects with a `CarmaApiError` whose `code` says why: `unknown`
+(no such function), `unavailable` (no map yet, or the addon that brings it is
+off; the message names the addon and how to switch it on), `invalid-input` (the message lists the fields),
+`not-for-ai` (the caller passed `{ caller: "ai" }` and the function is not
+marked `ai`), `invalid-output` (an AI called and the result does not fit the
+function's description; other callers get the result and a warning in the
+console). The AI bridge passes `caller: "ai"`, so the AI rules hold in the page.
+
+The functions the page has without any addon are in `src/lib/core-api.ts`
+(`coreApiFunctions`). A feature that brings its own registers them while it is
+mounted and removes them on unmount:
+
+```ts
+const remove = registerApiFunctions([
+  defineApiFunction({
+    name: "<group>.<function>",
+    title: "...",
+    description: "...",
+    input: z.object({ ... }),
+    output: z.boolean(),
+    ai: true,
+    run: (input) => ...,
+  }),
+]);
+```
+
+A description can also stand alone, without the code, as an
+`ApiFunctionDescription` (`{ ... } as const satisfies ApiFunctionDescription`),
+and `defineApiFunction({ ...description, run })` adds the code where it runs.
+Two things are made from such descriptions:
+
+- `declareApiFunctions([{ ...description, addon }])` makes a function known
+  before anything carries it out. `carma.list()` shows it with
+  `available: false` and the `addon` it needs, and a call is answered with
+  `unavailable` naming that addon instead of `unknown`.
+- `api.json` carries it (next paragraph), so a program knows it while the addon
+  is off.
+
+The functions of the geoportal's addons work this way; how an addon brings its
+own is in `libraries/mapping/addons/README.md`.
+
+`vite-plugin-api-json.ts` puts the same descriptions next to an app's
+`index.html` as `api.json` (served in dev, written into the build), so a
+program can read an app's API without opening it. `carmaApiJson(more)` takes
+the descriptions the app has besides the core ones; Vite loads its config
+without the `@carma-*` aliases, so the files they come from may import only
+`zod`, types and relative files. The geoportal uses it with `addonApiFunctions`.
+
+### In e2e tests
+
+`carmaPage` from `@carma-commons/e2e` waits until the page has its API and a map
+that answers, then calls functions by name. Set up and check through the API,
+click only what the test is about:
+
+```ts
+import { carmaPage } from "@carma-commons/e2e";
+import type { CoreApiCalls } from "@carma-api";
+
+const twin = await carmaPage<CoreApiCalls>(page);
+await twin.call("mapping2D.flyTo", { lat: 51.2565, lng: 7.1495, zoom: 16 });
+```
+
+`CoreApiCalls` gives names, input and output their types,
+`CoreApiCalls & AddonApiCalls` (from `@carma-mapping/addons`) those of the
+addons as well. The page has to set
+`window.carma`: the geoportal does on dev servers and in builds on localhost
+(`E2E_DIST_DIR`), the dev deployment and PR previews, not on live.
 
 ## Using it
 
@@ -19,7 +102,8 @@ carma.mapping.setHomeOverride(null);         // hand the home position back to t
 // 2D (leaflet)
 carma.mapping2D.activate();
 carma.mapping2D.getPosition();               // { lat, lng, zoom } | null
-carma.mapping2D.flyTo(lat, lng, zoom?);
+carma.mapping2D.flyTo(lat, lng, zoom?);       // starts the flight; carma.call("mapping2D.flyTo", …) answers on arrival
+carma.mapping2D.whenStill();                 // Promise: the map stands still
 carma.mapping2D.zoomIn();
 carma.mapping2D.zoomOut();
 carma.mapping2D.hasLayer(id);
@@ -31,7 +115,11 @@ carma.mapping2D.getBackgroundLayers();        // [{ id, title, group }] — poss
 carma.mapping2D.setBackgroundLayer(id);      // switch base map, e.g. "stadtplan"
 
 // 3D (the MapLibre 3D view)
-carma.mapping3D.activate();
+carma.mapping3D.activate();                  // like the 3D button; carma.mapping2D.activate() goes back
+carma.mapping3D.isSupported();               // false on routes and devices without a 3D view
+carma.mapping3D.isEnabled();
+await carma.mapping3D.setEnabled(true);      // { enabled, ready }: answers when the view is loaded and tilted;
+                                             // ready is false when that takes longer than 15 seconds
 carma.mapping3D.toggleOrbit();               // turn around the middle of the view; nothing in 2D
 carma.mapping3D.startOrbit();                // input on the map, any other camera move or leaving 3D stops it
 carma.mapping3D.stopOrbit();
@@ -94,8 +182,9 @@ await carma.camera.lookAt(eye, target, { durationMs: 2000, fovY }); // upright l
 carma.camera.stop();                         // stop a flight where it is
 ```
 
-In dev, the same object is attached to `window.carma` so you can poke at it
-from the browser console.
+The geoportal attaches the same object to `window.carma`, so you can poke at it
+from the browser console: on dev servers and in builds on localhost, the dev
+deployment and PR previews (`apps/geoportal/src/app/carma-global.ts`).
 
 ## Namespaces
 

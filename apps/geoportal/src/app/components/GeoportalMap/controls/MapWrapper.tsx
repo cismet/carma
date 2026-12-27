@@ -137,8 +137,12 @@ const MapWrapper = () => {
   const { libre3d, toggle: toggleLibre3d } = useLibre3dToggle(libreMap);
   // addons limited to one view (`mapViews`) are mounted only while it is on
   const mapView = libre3d ? ADDON_MAP_VIEW.THREE_D : ADDON_MAP_VIEW.FLAT;
+  const visibleControls = useSelector(getUIVisibleControls);
+  // the leaflet map has no 3D view
+  const allow3d = visibleControls.allow3d && hasGPU && showLibreMap;
   useLibre3dMapModeController({
     enabled: showLibreMap,
+    allow3d,
     libre3d,
     toggle: toggleLibre3d,
   });
@@ -170,9 +174,6 @@ const MapWrapper = () => {
   const libreDrawMode = useSelector(getLibreDrawMode);
   const showFullscreenButton = useSelector(getShowFullscreenButton);
   const showLocatorButton = useSelector(getShowLocatorButton);
-  const visibleControls = useSelector(getUIVisibleControls);
-  // the leaflet map has no 3D view
-  const allow3d = visibleControls.allow3d && hasGPU && showLibreMap;
   const zenMode = useSelector(getZenMode);
   const configSelection = useSelector(getConfigSelection);
 

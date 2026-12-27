@@ -5,6 +5,15 @@
   "projectType": "library",
   "tags": [],
   "targets": {
-    "lint": {}
+    "lint": {},
+    "test": {
+      "outputs": [
+        "{workspaceRoot}/dist/.vite/carma-api",
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "passWithNoTests": false
+      }
+    }
   }
 }
