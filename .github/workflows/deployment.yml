@@ -594,7 +594,8 @@ jobs:
             core.info(`Requested cancellation of workflow run ${run_id} due to smoke test failure.`)
 
   # The release action of a collab repository always starts this workflow on dev. A live release
-  # of texts must not ship unreleased code, so it is restarted on the app's live branch if there is one.
+  # of texts must not ship unreleased code, so it is restarted on the app's live branch. Without
+  # such a branch it stops here: new app versions go live only through a deploy started in carma.
   hand_over_to_live_branch:
     if: github.event_name == 'repository_dispatch' && github.event.client_payload.target == 'live' && github.event.client_payload['project-name'] != '*'
     runs-on: ubuntu-latest
@@ -616,9 +617,9 @@ jobs:
           found=$(gh api "repos/$GH_REPO/git/matching-refs/heads/$branch" \
             --jq "[.[] | select(.ref == \"refs/heads/$branch\")] | length")
           if [ "$found" = "0" ]; then
-            echo "No branch $branch, building from $GITHUB_REF_NAME."
-            echo "handed_over=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::Stopped, nothing was deployed: $PROJECT_NAME has no branch $branch. Text releases build from that branch, never from $GITHUB_REF_NAME. Ask the carma developers to create it."
+            echo "**Stopped, nothing was deployed.** $PROJECT_NAME has no branch \`$branch\`. Ask the carma developers to create it, then start the release again." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           gh workflow run deployment.yml --ref "$branch" -f project-name="$PROJECT_NAME" \
             -f target=live -f version-manipulator="$VERSION_MANIPULATOR"
