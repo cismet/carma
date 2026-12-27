@@ -13,6 +13,7 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 import { BOOT_MAP_HINT_KEY } from "../../../boot/boot-map-config";
+import { LAST_FRAME } from "../../../boot/first-paint-config";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
 import { Button, Tooltip } from "antd";
@@ -834,6 +835,8 @@ const LibreGeoportalMap = () => {
           mapEngine="maplibre"
           // the next start's boot map shows this map's base map, see main.tsx
           bootMapHintKey={BOOT_MAP_HINT_KEY}
+          // and a reload shows the picture of this very view until then
+          lastFrame={LAST_FRAME}
           // Do not turn MapLibre's default 4096px ceiling into blurry HiDPI
           // output. Its drawing-buffer/GL-limit fallback remains authoritative.
           maxCanvasSize={[Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY]}

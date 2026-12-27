@@ -10,6 +10,7 @@ import {
   isWebGLUnavailableError,
 } from "@carma-commons/dom/window";
 import { getApplicationVersion } from "@carma-commons/utils";
+import { releaseUiShell } from "@carma-mapping/engines/maplibre/boot";
 import versionData from "../../version.json";
 import store from "../store";
 import LostGraphicsNotice, { type GraphicsProblem } from "./LostGraphicsNotice";
@@ -138,6 +139,9 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
     ("ontouchstart" in window || navigator.maxTouchPoints > 0);
 
   const version = getApplicationVersion(versionData);
+
+  // the greyed out controls of the page's start would lie over this page
+  useEffect(() => releaseUiShell({ atOnce: true }), []);
 
   useEffect(() => {
     StackTrace.fromError(error).then((stack) => {
