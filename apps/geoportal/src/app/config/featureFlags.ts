@@ -68,6 +68,13 @@ export const featureFlagConfig: FeatureFlagConfig = {
     default: false,
     alias: "tiltShift",
   },
+  // what the arrow key navigation measures: dots on the objects, lines with
+  // numbers to the candidates and the readout at the bottom of the map. The
+  // keys themselves work without it
+  featureFlagKeyboardNavExplain: {
+    default: false,
+    alias: "keyboardNavExplain",
+  },
   // the Stadtplan styles as published (`stadtplan/`) instead of the variants
   // on the lean ALKIS test tileset (`stadtplanX/`); read once at load, see
   // stadtplanStyles.ts. TECH-DEBT(2027-01-20): goes with the stadtplanX trial,

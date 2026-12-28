@@ -60,6 +60,7 @@ so the second folder is the list of what actually exists:
 | `addons/TiltShift/`         | tilt-shift ("miniature") look for the 3D view: blurred bands above and below a sharp strip, a CSS backdrop filter over the map, drawn only while the camera is free. On while mounted, so switched like any addon; `tiltShiftControl` adds a button that does so, `?ff=debug` the sliders |
 | `addons/ObliqueViewer/`     | Schrägluftbilder on the maplibre map: the image nearest the centre, its footprint, and a preview aligned with the camera |
 | `addons/TiltShift/`         | tilt-shift ("miniature") look for the 3D view: blurred bands above and below a sharp strip, a CSS backdrop filter over the map; the bands are caged (`TiltShiftOverlay`), so without cage it draws nothing and the button stays away. On while mounted, so switched like any addon; `tiltShiftControl` adds a button that does so, `?ff=debug` the sliders |
+| `addons/FeatureKeyboardNav.tsx` | arrow-key navigation over vector features (`feature-keyboard-nav/` holds its parts); `?ff=keyboardNavExplain` shows what it measures: dots, lines with numbers, the readout |
 
 An addon that needs more than one file gets its own folder there
 (`addons/CameraTour/index.tsx` plus its parts).
@@ -151,6 +152,16 @@ seeded from there on the next load, the way the comparison
 running addon is the bug, not a stale row to clean up. Session-only state is not
 an option for anything a workflow card can launch; a tool that has nothing else
 to restore still stores that it is on and what it was launched with.
+
+### Layer tools
+
+A single layer entry carries `tools` the same way, from its catalog item or from
+the `carmaConf` of its vector style (`parseToMapLayer` in
+`@carma-mapping/utils`). The geoportal mounts those through the same
+`TargetAddonHost`, with the layer as the target, so one kind can be declared on a
+route, on a workflow's group and on a single layer without knowing the
+difference. `FeatureKeyboardNav` is written that way: its scope is whatever its
+declaration site gives it, and its picking core never learns which one that was.
 
 ## Where an addon's UI ends up
 
