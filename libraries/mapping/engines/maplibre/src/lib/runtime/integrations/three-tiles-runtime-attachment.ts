@@ -46,6 +46,7 @@ import {
   tilesQueuePriorityCallback,
 } from "./three-tiles-runtime-vendor";
 import { TilesetDeferredMaterialsPlugin } from "./tileset-deferred-materials-plugin";
+import { createTileContentStore } from "./tile-content-store";
 import { TilesetHierarchyPlugin } from "./tileset-hierarchy-plugin";
 import { TilesetMercatorProjectionPlugin } from "./tileset-mercator-projection-plugin";
 import { getTilesetSourceReader } from "./tileset-source-formats";
@@ -273,7 +274,9 @@ export function createThreeTilesRuntimeAttachment(
     }
     if (runtimeState.options.providesTerrain)
       runtimeState.tiles.registerPlugin(deferredMaterials);
+    const contentStore = createTileContentStore();
     const sourceFetch = new Gltf1UpgradePlugin({
+      contentStore,
       onResponse: dependencies.handleWireBytes,
       onBody: (url, decodedBytes) => {
         if (runtimeState.options.diagnostics && runtimeState.tiles)
@@ -298,9 +301,12 @@ export function createThreeTilesRuntimeAttachment(
     ) {
       const hierarchy = new TilesetHierarchyPlugin(runtimeState.tilesetUrl, {
         entry: runtimeState.options.entry,
-        onRootLoaded: baseCache
-          ? (document) => baseCache!.initialize(document)
-          : undefined,
+        onRootLoaded: async (document) => {
+          await Promise.all([
+            contentStore.initialize(document),
+            baseCache?.initialize(document),
+          ]);
+        },
       });
       runtimeState.tiles.registerPlugin(hierarchy);
       if (runtimeState.options.entry?.prefetch?.length)

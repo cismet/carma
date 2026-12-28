@@ -154,41 +154,40 @@ export const ShadowSimulationView = ({
 
   return (
     <>
-      {libreMap && (
-        <Control position={controlPosition} order={controlOrder}>
-          <Tooltip
-            title={
+      <Control position={controlPosition} order={controlOrder}>
+        <Tooltip
+          title={
+            state.enabled
+              ? "Schattensimulation ausschalten"
+              : "Schattensimulation einschalten"
+          }
+          placement="right"
+        >
+          <ControlButtonStyler
+            disabled={!libreMap}
+            onClick={() =>
+              setSharedState({
+                ...state,
+                enabled: !state.enabled,
+              })
+            }
+            dataTestId="shadow-simulation-control-button"
+            aria-label={
               state.enabled
                 ? "Schattensimulation ausschalten"
                 : "Schattensimulation einschalten"
             }
-            placement="right"
+            aria-pressed={state.enabled}
           >
-            <ControlButtonStyler
-              onClick={() =>
-                setSharedState({
-                  ...state,
-                  enabled: !state.enabled,
-                })
+            <FontAwesomeIcon
+              icon={faSun}
+              style={
+                state.enabled ? { color: ACTIVE_CONTROL_COLOR } : undefined
               }
-              dataTestId="shadow-simulation-control-button"
-              aria-label={
-                state.enabled
-                  ? "Schattensimulation ausschalten"
-                  : "Schattensimulation einschalten"
-              }
-              aria-pressed={state.enabled}
-            >
-              <FontAwesomeIcon
-                icon={faSun}
-                style={
-                  state.enabled ? { color: ACTIVE_CONTROL_COLOR } : undefined
-                }
-              />
-            </ControlButtonStyler>
-          </Tooltip>
-        </Control>
-      )}
+            />
+          </ControlButtonStyler>
+        </Tooltip>
+      </Control>
       <ShadowSimulationRuntime
         tiledShadows={experimentalTiledShadows}
         libreMap={libreMap}

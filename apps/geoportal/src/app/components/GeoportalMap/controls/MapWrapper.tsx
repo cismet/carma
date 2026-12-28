@@ -74,6 +74,7 @@ import {
 import { useMapStyleReduxSync } from "../../../hooks/useMapStyleReduxSync";
 import { useTourRefCollabLabels } from "../../../hooks/useTourRefCollabLabels.tsx";
 import { useWindowSize } from "../../../hooks/useWindowSize.ts";
+import { useUiShell } from "../../../hooks/use-ui-shell";
 import { useGeoportalHomeValues } from "../../../hooks/useGeoportalInitialValues.ts";
 
 import { cancelOngoingRequests } from "../topicmap.utils";
@@ -106,10 +107,9 @@ import {
 let hasGPU = false;
 const setHasGPU = (flag: boolean) => (hasGPU = flag);
 const testGPU = () => detectWebGLContext(setHasGPU);
-// The app module loads after the boot map, usually after the page's `load`
-// event: a listener added then never fires and 3D stays off.
-if (document.readyState === "complete") testGPU();
-else window.addEventListener("load", testGPU, false);
+// Before the first render: a result that comes later is not rendered on its
+// own, and the compass and the 3D switch would be missing until then.
+testGPU();
 
 const MapWrapper = () => {
   const dispatch = useDispatch();
@@ -231,6 +231,8 @@ const MapWrapper = () => {
   useAnnotationModeSync();
   useClearSelectionOnEscape();
   const { hasSelection, clearFeatureSelection } = useClearFeatureSelection();
+
+  useUiShell();
 
   const tourRefLabels = useTourRefCollabLabels();
   const { gazData } = useGazData();

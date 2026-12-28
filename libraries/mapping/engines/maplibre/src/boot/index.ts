@@ -18,13 +18,35 @@
  *   (`metadata.carmaConf.bootStyle`); the hint then holds that style's url.
  *   The boot map shows it until the app map has drawn the full style (its
  *   first idle), then the app map fades in over it.
+ * - When the page already shows a picture of this very view (`first-paint.ts`),
+ *   that picture takes the boot map's place (`coverWithPicture`): it is there
+ *   earlier and shows everything, 3D included. The app map fades in over it
+ *   once it looks the same.
  *
- * This module may import nothing but `maplibre-gl` and the tileset runtime
- * loaders (which hold only dynamic imports): the entry loads it before the app
- * and every static import here is on the path to the first map.
+ * This module may import nothing but `maplibre-gl`, the small modules of this
+ * folder and the tileset runtime loaders (which hold only dynamic imports):
+ * the entry loads it before the app and every static import here is on the
+ * path to the first map.
  */
 import maplibregl from "maplibre-gl";
 import type { SourceSpecification, StyleSpecification } from "maplibre-gl";
+
+import { routeOfHash } from "./first-paint";
+import {
+  createSteadyCheck,
+  frameDifference,
+  sampleFrame,
+  type FrameSample,
+} from "./frame-compare";
+
+export { getFirstPaint } from "./first-paint";
+export { keepLastFrame, type KeepLastFrameOptions } from "./last-frame";
+export {
+  keepUiShell,
+  releaseUiShell,
+  type KeepUiShellOptions,
+  type ReleaseUiShellOptions,
+} from "./ui-shell";
 
 /**
  * Starts loading the tileset runtimes during boot, for an entry that knows the
@@ -73,7 +95,8 @@ const MAX_HINT_CHARS = 250_000;
 const BOOT_CONTAINER_ID = "carma-boot-map";
 
 interface BootState {
-  map: maplibregl.Map;
+  /** null while a picture stands in for the boot map */
+  map: maplibregl.Map | null;
   container: HTMLElement;
   /** `tilesOf` each source of the boot map's style, once it has loaded */
   sourceTiles: Set<string>;
@@ -92,10 +115,15 @@ let boot: BootState | null = null;
 const pendingHints = new Map<string, Partial<StoredHint>>();
 /** whether the page was opened without a view in the url, see `writeBootMapHint` */
 let startedWithoutHashView: boolean | undefined;
+/** the hash the page was opened with, before the app writes the view into it */
+let startHash: string | undefined;
+
+/** the hash the page was opened with, when it named no view */
+export const startHashWithoutView = (): string | undefined =>
+  startedWithoutHashView ? startHash : undefined;
 
 /** the route of a hash router url: `#/gesundheit?lat=..` is `/gesundheit` */
-export const bootMapRoute = (hash = window.location.hash): string =>
-  hash.replace(/^#/, "").split("?")[0] || "/";
+export const bootMapRoute = routeOfHash;
 
 const storageKey = (hintKey: string, route: string) => `${hintKey}:${route}`;
 
@@ -284,11 +312,12 @@ export const releaseBootMap = (): void => {
   onRelease?.();
   performance.mark("carma:boot-map:released");
   const remove = () => {
-    map.remove();
+    map?.remove();
     container.remove();
   };
   // once the app map's frame that covers it is on screen (or has faded in)
-  if (light) window.setTimeout(remove, LIGHT_FADE_MS + 50);
+  if (!map) window.setTimeout(remove, PICTURE_FADE_MS + 50);
+  else if (light) window.setTimeout(remove, LIGHT_FADE_MS + 50);
   else requestAnimationFrame(remove);
 };
 
@@ -299,6 +328,7 @@ export const releaseBootMap = (): void => {
 export const startBootMap = (options: StartBootMapOptions): boolean => {
   const hashView = readHashView();
   startedWithoutHashView = hashView === null;
+  startHash = window.location.hash;
   const route = bootMapRoute();
   if (boot || options.skipRoutes?.includes(route)) return false;
 
@@ -380,6 +410,24 @@ export const startBootMap = (options: StartBootMapOptions): boolean => {
   return true;
 };
 
+/**
+ * Let a picture of the start view (`first-paint.ts`) stand in for the boot
+ * map: nothing is drawn twice and the app can start right away.
+ */
+export const coverWithPicture = (container: HTMLElement): void => {
+  startedWithoutHashView = readHashView() === null;
+  startHash = window.location.hash;
+  boot = {
+    map: null,
+    container,
+    sourceTiles: new Set(),
+    light: false,
+    released: false,
+    timeout: window.setTimeout(releaseBootMap, PICTURE_MAX_LIFETIME_MS),
+  };
+  settle();
+};
+
 /** the boot map is still on screen */
 export const isBootMapActive = (): boolean => boot !== null;
 
@@ -387,6 +435,101 @@ export const isBootMapActive = (): boolean => boot !== null;
 const RASTER_FADE_MS = 350;
 /** the app map fading in over a light boot map */
 const LIGHT_FADE_MS = 400;
+/** the app map fading in over the picture, which looks nearly the same */
+const PICTURE_FADE_MS = 200;
+/** a picture never stays longer, also over a map that fails to load */
+const PICTURE_MAX_LIFETIME_MS = 15_000;
+/** how often the app map is compared with the picture while it loads */
+const COMPARE_INTERVAL_MS = 120;
+/** share of pixels that may differ for the two to count as the same */
+const SAME_VIEW = 0.01;
+/** a loaded map that has not changed for this long shows its final view */
+const COMPLETE_AFTER_MS = 1500;
+/** camera change from which the picture no longer shows the map's view */
+const MOVED_PIXELS = 3;
+const MOVED_DEGREES = 0.5;
+
+/** Hidden, but still taking the pointer: the map can be moved before it shows. */
+const hideCanvas = (canvas: HTMLCanvasElement) => {
+  canvas.style.opacity = "0";
+};
+
+const fadeInCanvas = (canvas: HTMLCanvasElement, durationMs: number) => {
+  requestAnimationFrame(() => {
+    canvas.style.transition = `opacity ${durationMs}ms ease-out`;
+    canvas.style.opacity = "1";
+    window.setTimeout(() => {
+      canvas.style.transition = "";
+      canvas.style.opacity = "";
+    }, durationMs + 50);
+  });
+};
+
+/**
+ * Let `appMap` take over from the picture: as soon as it shows the same, once
+ * it is complete although it does not (the content has changed since), and at
+ * once when it is moved away from the pictured view.
+ */
+const handOverPicture = (state: BootState, appMap: maplibregl.Map): void => {
+  const canvas = appMap.getCanvas();
+  const image = state.container.querySelector("canvas");
+  let pictured: FrameSample | null = image && sampleFrame(image);
+  let comparedAt = 0;
+  let completeTimer: number | undefined;
+  const steady = createSteadyCheck(COMPLETE_AFTER_MS);
+  const startCenter = appMap.getCenter();
+  const startBearing = appMap.getBearing();
+  const startPitch = appMap.getPitch();
+  hideCanvas(canvas);
+
+  const releaseWhenLoaded = () => {
+    if (appMap.loaded()) releaseBootMap();
+    else
+      completeTimer = window.setTimeout(releaseWhenLoaded, COMPLETE_AFTER_MS);
+  };
+  const onRender = () => {
+    // a map that has gone quiet; one with moving vehicles never does
+    window.clearTimeout(completeTimer);
+    completeTimer = window.setTimeout(releaseWhenLoaded, COMPLETE_AFTER_MS);
+    const now = performance.now();
+    if (!pictured || now - comparedAt < COMPARE_INTERVAL_MS) return;
+    comparedAt = now;
+    const current = sampleFrame(canvas, state.container.style.backgroundColor);
+    if (!current) {
+      pictured = null;
+      return;
+    }
+    if (frameDifference(pictured, current) < SAME_VIEW) {
+      performance.mark("carma:last-frame:matched");
+      releaseBootMap();
+    } else if (steady.isSteady(current, now) && appMap.loaded()) {
+      performance.mark("carma:last-frame:replaced");
+      releaseBootMap();
+    }
+  };
+  const onMove = (e: { originalEvent?: unknown }) => {
+    const moved = appMap
+      .project(startCenter)
+      .dist(appMap.project(appMap.getCenter()));
+    if (
+      e.originalEvent ||
+      moved > MOVED_PIXELS ||
+      Math.abs(appMap.getBearing() - startBearing) > MOVED_DEGREES ||
+      Math.abs(appMap.getPitch() - startPitch) > MOVED_DEGREES
+    )
+      releaseBootMap();
+  };
+  state.onRelease = () => {
+    appMap.off("render", onRender);
+    appMap.off("move", onMove);
+    appMap.off("remove", releaseBootMap);
+    window.clearTimeout(completeTimer);
+    fadeInCanvas(canvas, PICTURE_FADE_MS);
+  };
+  appMap.on("render", onRender);
+  appMap.on("move", onMove);
+  appMap.on("remove", releaseBootMap);
+};
 
 /**
  * Let `appMap` take over from the boot map. Its canvas stays hidden until
@@ -400,9 +543,13 @@ const LIGHT_FADE_MS = 400;
  */
 export const handOverBootMap = (appMap: maplibregl.Map): void => {
   if (!boot) return;
+  if (!boot.map) {
+    handOverPicture(boot, appMap);
+    return;
+  }
   const { sourceTiles } = boot;
   const canvas = appMap.getCanvas();
-  canvas.style.visibility = "hidden";
+  hideCanvas(canvas);
   let fadeTimer: number | undefined;
 
   // matched by tile url: the app map namespaces the source ids of a style
@@ -430,20 +577,11 @@ export const handOverBootMap = (appMap: maplibregl.Map): void => {
     appMap.off("remove", releaseBootMap);
     window.clearTimeout(fadeTimer);
     if (!light) {
-      canvas.style.visibility = "";
+      canvas.style.opacity = "";
       return;
     }
     // the full style differs from the light one: fade instead of a jump
-    canvas.style.opacity = "0";
-    canvas.style.visibility = "";
-    requestAnimationFrame(() => {
-      canvas.style.transition = `opacity ${LIGHT_FADE_MS}ms ease-out`;
-      canvas.style.opacity = "1";
-      window.setTimeout(() => {
-        canvas.style.transition = "";
-        canvas.style.opacity = "";
-      }, LIGHT_FADE_MS + 50);
-    });
+    fadeInCanvas(canvas, LIGHT_FADE_MS);
   };
   const onRender = () => {
     if (!boot) return;

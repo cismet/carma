@@ -1,5 +1,6 @@
 // Converts the glTF 1 payloads in the 2020 b3dm mesh to glTF 2 for GLTFLoader.
 import { fetchTileResponse } from "./fetch-tile-response";
+import type { TileContentStore } from "./tile-content-store";
 
 interface Gltf1Json {
   asset?: Record<string, unknown>;
@@ -315,6 +316,8 @@ export interface Gltf1UpgradePluginOptions {
   onResponse?: (url: string, response: Response) => void;
   /** Raw B3DM bytes after HTTP decompression, before any glTF upgrade. No copy. */
   onBody?: (url: string, decodedBytes: number) => void;
+  /** Files kept from an earlier page load; they never reach `onResponse`. */
+  contentStore?: TileContentStore;
 }
 
 export class Gltf1UpgradePlugin {
@@ -322,25 +325,34 @@ export class Gltf1UpgradePlugin {
   private readonly onBody: Gltf1UpgradePluginOptions["onBody"];
   private readonly onResponse: Gltf1UpgradePluginOptions["onResponse"];
   private readonly requestTimeoutMs: number;
+  private readonly contentStore: Gltf1UpgradePluginOptions["contentStore"];
 
   constructor(options: Gltf1UpgradePluginOptions = {}) {
     this.onResponse = options.onResponse;
     this.onBody = options.onBody;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+    this.contentStore = options.contentStore;
   }
 
   async fetchData(url: string | URL, options: RequestInit): Promise<Response> {
-    const response = await fetchTileResponse(
-      url,
-      options,
-      this.requestTimeoutMs
-    );
-    this.onResponse?.(String(url), response);
+    const stored = this.contentStore
+      ? await this.contentStore.read(String(url), options.signal)
+      : null;
+    const response =
+      stored ?? (await fetchTileResponse(url, options, this.requestTimeoutMs));
+    if (!stored) {
+      this.onResponse?.(String(url), response);
+      this.contentStore?.observe(String(url), response);
+    }
     if (!/\.b3dm(\?|$)/.test(String(url)) || !response.ok) return response;
 
     const buffer = await response.arrayBuffer();
     this.onBody?.(String(url), buffer.byteLength);
     const upgraded = upgradeB3dmGltf1(buffer);
     return new Response(upgraded ?? buffer, { status: 200 });
+  }
+
+  dispose() {
+    this.contentStore?.dispose();
   }
 }

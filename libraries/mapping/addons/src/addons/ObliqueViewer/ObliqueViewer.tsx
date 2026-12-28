@@ -1136,10 +1136,7 @@ export const ObliqueViewer = ({
     [selectedRecord, dataset]
   );
 
-  if (!libreMap) {
-    return null;
-  }
-
+  // without a map yet only the button shows, disabled
   return (
     <>
       {running && previewVisible && droppedImage && (
@@ -1197,6 +1194,7 @@ export const ObliqueViewer = ({
             <Button
               type={isOn ? "primary" : "default"}
               onClick={toggle}
+              disabled={!libreMap}
               className="select-none"
               data-test-id="oblique-viewer-header-control"
             >
@@ -1214,6 +1212,7 @@ export const ObliqueViewer = ({
           >
             <ControlButtonStyler
               onClick={toggle}
+              disabled={!libreMap}
               dataTestId="oblique-viewer-control"
             >
               <FontAwesomeIcon

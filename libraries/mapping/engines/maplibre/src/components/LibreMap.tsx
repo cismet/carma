@@ -154,7 +154,10 @@ import { markStartupTimings } from "../utils/startupTimings";
 import {
   extractBaseMapStyle,
   handOverBootMap,
+  keepLastFrame,
+  startHashWithoutView,
   writeBootMapHint,
+  type KeepLastFrameOptions,
 } from "../boot";
 
 const buildGazetteerRouteInfobox = (pos: number[], label: string) => ({
@@ -414,6 +417,12 @@ export interface LibreMapProps {
    * Without it nothing is stored; a boot map on screen is handed over anyway.
    */
   bootMapHintKey?: string;
+  /**
+   * Keep a picture of the map per view, which the next start of the page shows
+   * until its map is built up, see `boot/last-frame.ts`. Read once, when the
+   * map is created.
+   */
+  lastFrame?: Pick<KeepLastFrameOptions, "cacheName" | "skipRoutes">;
   /** Re-request tiles once the server's Cache-Control/Expires marks them stale
    * (default: true, MapLibre's own default). Each refresh repaints the tile
    * through the raster fade, so a window that is being screen-captured or
@@ -595,6 +604,7 @@ export const LibreMap = ({
   logErrors = false,
   exposeMapToWindow = false,
   bootMapHintKey,
+  lastFrame,
   refreshExpiredTiles = true,
   hashWriteEnabled = true,
   hashKeepLaunchFlag3d = false,
@@ -1239,6 +1249,13 @@ export const LibreMap = ({
       map.current = mapInstance;
       markStartupTimings(mapInstance);
       handOverBootMap(mapInstance);
+      if (lastFrame) {
+        keepLastFrame(mapInstance, {
+          ...lastFrame,
+          backgroundColor: canvasColorRef.current,
+          startHash: startHashWithoutView(),
+        });
+      }
       if (bootMapHintKey) {
         writeBootMapHint(bootMapHintKey, {
           defaultView: { center: [lng, lat], zoom, bearing, pitch },

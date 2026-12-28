@@ -361,6 +361,7 @@ const CarmaMapContent = (props: CarmaMapProps) => {
               logErrors={props.logErrors}
               exposeMapToWindow={props.exposeMapToWindow}
               bootMapHintKey={miniMap ? undefined : props.bootMapHintKey}
+              lastFrame={miniMap ? undefined : props.lastFrame}
               hashWriteEnabled={miniMap ? false : props.hashWriteEnabled}
               hashKeepLaunchFlag3d={props.hashKeepLaunchFlag3d}
               refreshExpiredTiles={props.refreshExpiredTiles}
