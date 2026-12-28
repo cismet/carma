@@ -779,18 +779,9 @@ export const useLibreMapSelectionHandler = (
     const layer = getLayers(store.getState()).find(
       (entry) => entry.id === layerId
     );
-    console.info("[SELECTION_SYNC] building infobox feature", {
-      layerId,
-      layerFound: !!layer,
-      propertyKeys: Object.keys(hit.properties ?? {}),
-      infoboxMapping: Array.isArray(layer?.conf?.infoboxMapping)
-        ? (layer.conf.infoboxMapping as string[]).join("\n")
-        : layer?.conf?.infoboxMapping,
-    });
     if (!layer) return;
 
     void createVectorFeature(layer, hit, map, latlng).then((feature) => {
-      console.info("[SELECTION_SYNC] built", { hasFeature: !!feature });
       if (feature) dispatch(setSelectedFeature(feature));
     });
     // `mapSelectionVersion` stands for a reselection of the same feature object
