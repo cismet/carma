@@ -88,6 +88,12 @@ const isUsableConfig = (value: unknown): value is Config =>
   value !== null &&
   Array.isArray((value as { layers?: unknown }).layers);
 
+/** the ids an entry puts on the map: its own and, for a group, its members' */
+const entryIds = (entry: LayerStackEntry): string[] =>
+  isLayerGroup(entry)
+    ? [entry.id, ...entry.layers.map((member) => member.id)]
+    : [entry.id];
+
 /**
  * Append the configuration's entries to the stack the visitor already has.
  * Nothing else in the configuration is read: no base map, no view, no
@@ -95,16 +101,17 @@ const isUsableConfig = (value: unknown): value is Config =>
  * the same link twice does not stack it twice. A workflow row (a `__` id, see
  * `persisted-layer-stack.ts`) replaces the one already there instead: its
  * engine holds one workflow at a time, and the link's is the one asked for.
- * A group brings its members with it: a member already on the map on its own
- * is taken off, so the map shows it once, inside the group; the link is an
- * intentional act and the group's copy is the one asked for.
+ * A group brings its members with it: a member already on the map, on its own or
+ * in another group, is taken off there, so the map shows it once, inside the
+ * group; the link is an intentional act and the group's copy is the one asked
+ * for.
  */
-const applyAdditiveConfig = (
+export const applyAdditiveConfig = (
   config: Config,
   currentStack: LayerStackEntry[],
   dispatch: AppDispatch
 ) => {
-  const presentIds = new Set(currentStack.map((entry) => entry.id));
+  const presentIds = new Set(currentStack.flatMap(entryIds));
   const added: string[] = [];
   const skipped: string[] = [];
   console.info("[CONFIG] additive entries", { layers: config.layers });
@@ -127,7 +134,7 @@ const applyAdditiveConfig = (
       }
     }
     dispatch(appendLayer(entry));
-    presentIds.add(entry.id);
+    entryIds(entry).forEach((id) => presentIds.add(id));
     added.push(entry.title);
   }
   if (added.length > 0) {
