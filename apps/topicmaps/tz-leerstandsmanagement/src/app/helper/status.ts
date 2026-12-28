@@ -19,6 +19,12 @@ export const STATUS_STYLE: Record<LeerstandStatus, StatusStyle> = {
   },
 };
 
+export const DRAFT_STYLE: StatusStyle = {
+  label: "Entwurf (nicht gespeichert)",
+  fill: "#3b8eae",
+  stroke: "#235568",
+};
+
 export const STATUS_ORDER: LeerstandStatus[] = [
   "leer",
   "zwischennutzung",

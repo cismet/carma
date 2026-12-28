@@ -5,7 +5,8 @@ import type {
   LeerstandProperties,
 } from "../types/leerstand";
 import type { BuildingInfo, NearestAddress } from "../types/location";
-import { leerstandStatus, STATUS_STYLE } from "./status";
+import type { DraftMeta } from "../leerstandForm/draftStore";
+import { DRAFT_STYLE, leerstandStatus, STATUS_STYLE } from "./status";
 
 const EURO = new Intl.NumberFormat("de-DE", {
   style: "currency",
@@ -258,6 +259,48 @@ export const createLeerstandInfoBoxControlObject = (
  * opens the building datasheet (BuildingModal); the plus link opens the
  * capture dialog.
  */
+const formatDateTime = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("de-DE")} ${d.toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
+};
+
+export const createDraftInfoBoxControlObject = (
+  meta: DraftMeta,
+  onResume: () => void,
+  onDiscard: () => void
+) => {
+  const puretitle =
+    meta.kind === "edit"
+      ? "Entwurf: Änderungen an Leerstand"
+      : "Entwurf: neuer Leerstand";
+  const details = [
+    meta.adresse,
+    `${meta.photoCount} ${meta.photoCount === 1 ? "Foto" : "Fotos"}`,
+    meta.missingCount > 0
+      ? `${meta.missingCount} ${
+          meta.missingCount === 1 ? "Angabe fehlt" : "Angaben fehlen"
+        }`
+      : "vollständig",
+  ].filter(Boolean);
+  return {
+    headerColor: DRAFT_STYLE.fill,
+    header: DRAFT_STYLE.label,
+    puretitle,
+    title: '<html><h3 class="ls-infobox-title">' + puretitle + "</h3></html>",
+    subtitle: details.join(", "),
+    additionalInfo: `Zuletzt geändert am ${formatDateTime(meta.savedAt)}`,
+    modal: false,
+    leerstandActions: {
+      onEdit: onResume,
+      editTooltip: "Entwurf fortsetzen",
+      onDiscard,
+    },
+  };
+};
+
 export const createBuildingInfoBoxControlObject = (
   building: BuildingInfo,
   onErfassen: () => void

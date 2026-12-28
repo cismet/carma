@@ -1,11 +1,16 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faPenToSquare } from "@fortawesome/free-solid-svg-icons";
+import { faPenToSquare, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { nameMap } from "react-cismap/commons/Icon";
 
 const cismapIcons = nameMap as Record<string, IconDefinition>;
 
-type ActionIcon = "search-location" | "info" | "external-link-square" | "edit";
+type ActionIcon =
+  | "search-location"
+  | "info"
+  | "external-link-square"
+  | "edit"
+  | "trash";
 
 interface Glyph {
   icon: IconDefinition;
@@ -27,6 +32,7 @@ const GLYPHS: Record<ActionIcon, Glyph> = {
     fontSize: 18.3,
   },
   edit: { icon: faPenToSquare, fontSize: 19, dx: 1.6, dy: -1 },
+  trash: { icon: faTrashCan, fontSize: 18 },
 };
 
 interface ActionButtonProps {

@@ -123,12 +123,16 @@ export const useSave = ({
           removed,
           nachnutzungChanged(form.initialDraft, draft)
         );
+        await form.autosave.discard();
         onSaved(existing.id);
       } else {
-        onSaved(await saveLeerstand(jwt, user, { ...input, utm: point.utm }));
+        const id = await saveLeerstand(jwt, user, { ...input, utm: point.utm });
+        await form.autosave.discard();
+        onSaved(id);
       }
     } catch (e) {
       console.error("[LEERSTAND] save failed", e);
+      void form.autosave.saveNow();
       setSaveError({ ...describeErrorParts(e), report: errorReport(e) });
     } finally {
       setSaving(false);

@@ -4,6 +4,7 @@ import { useIsDesktop } from "../hooks/useIsDesktop";
 import type { StepKey } from "../types/form";
 import type { LeerstandProperties, PlacedPoint } from "../types/leerstand";
 import type { Lookups } from "../types/lookups";
+import type { RestoredDraft } from "./draftStore";
 import { DesktopWizard } from "./DesktopWizard";
 import { MobileWizard } from "./MobileWizard";
 import { PHOTO_GROUPS, trimmed } from "./draft";
@@ -22,8 +23,10 @@ interface LeerstandFormProps {
   point: PlacedPoint;
   lookups: Lookups;
   existing?: LeerstandProperties;
+  draftId: string;
+  restored?: RestoredDraft;
   onSaved: (id: number) => void;
-  onCancel: () => void;
+  onCancel: (kept: boolean) => void;
 }
 
 export const LeerstandForm = ({
@@ -32,10 +35,20 @@ export const LeerstandForm = ({
   point,
   lookups,
   existing,
+  draftId,
+  restored,
   onSaved,
   onCancel,
 }: LeerstandFormProps) => {
-  const form = useLeerstandForm({ jwt, point, lookups, existing });
+  const form = useLeerstandForm({
+    jwt,
+    user,
+    point,
+    lookups,
+    existing,
+    draftId,
+    restored,
+  });
   const save = useSave({ form, jwt, user, point, existing, onSaved });
   const isDesktop = useIsDesktop();
   const [step, setStep] = useState(0);
@@ -45,7 +58,7 @@ export const LeerstandForm = ({
   const cancel = () => {
     if (save.saving) return;
     if (form.dirty) setConfirmCancel(true);
-    else onCancel();
+    else void form.autosave.discard().then(() => onCancel(false));
   };
 
   const goTo = (index: number) =>
@@ -85,7 +98,11 @@ export const LeerstandForm = ({
     confirm: confirmCancel && (
       <ConfirmDiscard
         editing={editing}
-        onDiscard={onCancel}
+        canStore={!form.autosave.failed}
+        onDiscard={() =>
+          void form.autosave.discard().then(() => onCancel(false))
+        }
+        onStore={() => void form.autosave.keep().then(() => onCancel(true))}
         onKeep={() => setConfirmCancel(false)}
       />
     ),

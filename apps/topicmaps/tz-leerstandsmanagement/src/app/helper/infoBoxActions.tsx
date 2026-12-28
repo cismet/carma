@@ -4,6 +4,8 @@ import { InfoBoxActionButton } from "../components/InfoBoxActionButton";
 export interface LeerstandActions {
   link?: string;
   onEdit: () => void;
+  editTooltip?: string;
+  onDiscard?: () => void;
 }
 
 interface LeerstandInfoFeature {
@@ -44,8 +46,16 @@ export const getLeerstandActionLinks = (
     <InfoBoxActionButton
       key="edit"
       iconname="edit"
-      tooltip="Leerstand bearbeiten"
+      tooltip={actions.editTooltip ?? "Leerstand bearbeiten"}
       onClick={actions.onEdit}
     />,
+    actions.onDiscard && (
+      <InfoBoxActionButton
+        key="discard"
+        iconname="trash"
+        tooltip="Entwurf verwerfen"
+        onClick={actions.onDiscard}
+      />
+    ),
   ].filter((link): link is JSX.Element => !!link);
 };
