@@ -139,6 +139,10 @@ import type {
   ObliqueViewerConfig,
   ObliqueViewerState,
 } from "../addons/ObliqueViewer";
+import type {
+  SitePlanGeorefConfig,
+  SitePlanSelection,
+} from "../addons/SitePlanGeoref";
 import {
   zoomToExtentTrigger,
   type ZoomToExtentConfig,
@@ -279,6 +283,11 @@ export type AddonConfigMap = {
    * Open, no cage involved.
    */
   obliqueViewer: ObliqueViewerConfig;
+  /**
+   * A scanned site plan dropped on the map: a dialog to mark the part that is
+   * to be georeferenced. Flat map only, the oblique viewer takes the drops in 3D.
+   */
+  sitePlanGeoref: SitePlanGeorefConfig;
   zoomToExtent: ZoomToExtentConfig;
   /** turns the MapLibre camera around the middle of the current view */
   cameraOrbit: CameraOrbitConfig;
@@ -435,6 +444,8 @@ export type AddonStateMap = {
    * the host's tree, and written back by them for the user's choices.
    */
   obliqueViewer: ObliqueViewerState;
+  /** the marked part of the last dropped site plan; see `SitePlanGeoref` */
+  sitePlanGeoref: SitePlanSelection;
   /**
    * whether arrow-key navigation is running and whether its candidate set is
    * complete; see `FeatureKeyboardNav`
@@ -985,6 +996,13 @@ export const addonRegistry: {
       import("../addons/ObliqueViewer").then((m) => m.ObliqueViewer)
     ),
     provides: ["obliqueViewer"],
+  },
+  sitePlanGeoref: {
+    Component: lazyAddon(() =>
+      import("../addons/SitePlanGeoref").then((m) => m.SitePlanGeoref)
+    ),
+    provides: ["sitePlanGeoref"],
+    mapViews: [ADDON_MAP_VIEW.FLAT],
   },
   zoomToExtent: { trigger: zoomToExtentTrigger },
   cameraOrbit: {

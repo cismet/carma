@@ -370,6 +370,12 @@ export {
   type ObliqueViewerState,
   type UseObliqueLayerRowOptions,
 } from "./addons/ObliqueViewer";
+export {
+  SitePlanGeoref,
+  type CropRect as SitePlanCropRect,
+  type SitePlanGeorefConfig,
+  type SitePlanSelection,
+} from "./addons/SitePlanGeoref";
 
 export { useHasAddonStateProducer } from "./lib/addon-channels";
 export {
