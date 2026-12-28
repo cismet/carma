@@ -1,16 +1,23 @@
 import type { Size } from "./crop-rect";
+import { jpegDpi, scanDpi } from "./scan-dpi";
 
 /** one page of a dropped scan; whoever holds it revokes `src` */
-export type PlanImage = Size & { src: string; pageCount: number };
+export type PlanImage = Size & {
+  src: string;
+  element: HTMLImageElement;
+  pageCount: number;
+  /** resolution of the scan, when the file says it */
+  dpi?: number;
+};
 
-const decodedSize = async (src: string): Promise<Size> => {
+const decoded = async (src: string) => {
   const img = new Image();
   img.src = src;
   await img.decode();
   if (!img.naturalWidth || !img.naturalHeight) {
     throw new Error("The image has no size");
   }
-  return { width: img.naturalWidth, height: img.naturalHeight };
+  return { element: img, width: img.naturalWidth, height: img.naturalHeight };
 };
 
 /** browsers do not show TIFF, so the page is decoded here and handed on as PNG */
@@ -44,7 +51,16 @@ const tiffPageToPng = async (file: File, page: number) => {
   if (!png) {
     throw new Error("The TIFF page could not be converted");
   }
-  return { png, pageCount: await tiff.getImageCount() };
+  const directory = image.fileDirectory;
+  const resolution = (await directory.loadValue("XResolution")) ?? NaN;
+  // a fraction comes as numerator and denominator
+  const density =
+    typeof resolution === "number" ? resolution : resolution[0] / resolution[1];
+  return {
+    png,
+    pageCount: await tiff.getImageCount(),
+    dpi: scanDpi(density, await directory.loadValue("ResolutionUnit")),
+  };
 };
 
 /** `page` counts from 0 and only matters for TIFF */
@@ -52,13 +68,17 @@ export const loadPlanImage = async (
   file: File,
   page: number
 ): Promise<PlanImage> => {
-  const { png, pageCount } =
+  const { png, pageCount, dpi } =
     file.type === "image/tiff"
       ? await tiffPageToPng(file, page)
-      : { png: file, pageCount: 1 };
+      : {
+          png: file,
+          pageCount: 1,
+          dpi: jpegDpi(new DataView(await file.slice(0, 16).arrayBuffer())),
+        };
   const src = URL.createObjectURL(png);
   try {
-    return { src, pageCount, ...(await decodedSize(src)) };
+    return { src, pageCount, dpi, ...(await decoded(src)) };
   } catch (error) {
     URL.revokeObjectURL(src);
     throw error;
