@@ -242,7 +242,7 @@ export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
   sitePlanGeoref: {
     name: "Lagepläne georeferenzieren",
     description:
-      "Öffnet einen auf die Karte gezogenen Lageplan zur Auswahl des Kartenausschnitts; nur in der 2D-Ansicht.",
+      "Öffnet einen auf die Karte gezogenen Lageplan zur Auswahl des Kartenausschnitts und springt zum Flurstück aus dem Dateinamen; nur in der 2D-Ansicht.",
   },
   trafficAnimation: {
     name: "Verkehrs-Animation",
