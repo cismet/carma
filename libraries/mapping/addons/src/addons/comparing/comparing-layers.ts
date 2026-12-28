@@ -54,9 +54,10 @@ type StackLayer = {
  * are drawn in. Groups contribute their members, since that is the level the
  * map's own layers are keyed at. Ids beginning with `__` are the host's own
  * rows for modes like measurement and the comparison itself, which are not map
- * content and have nothing to assign.
+ * content and have nothing to assign. A hidden group is skipped whole: its
+ * members are off the map whatever their own flag says.
  */
-const collectLayers = (
+export const collectLayers = (
   entries: LayerStackEntry[] | undefined,
   into: StackLayer[]
 ) => {
@@ -64,7 +65,9 @@ const collectLayers = (
     // groups carry their members in `layers`
     const nested = (entry as { layers?: LayerStackEntry[] }).layers;
     if (nested) {
-      collectLayers(nested, into);
+      if (entry.visible !== false) {
+        collectLayers(nested, into);
+      }
       continue;
     }
     if (entry.id && entry.title && !entry.id.startsWith("__")) {

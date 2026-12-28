@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { faSliders } from "@fortawesome/free-solid-svg-icons";
 
-import { getStackLayers } from "@carma-mapping/layers";
+import { getStackLayers, isLayerGroup } from "@carma-mapping/layers";
 
 import type { AddonWorkflowSpec, WorkflowEngineProps } from "../../lib/workflow";
 import {
@@ -14,6 +14,7 @@ import {
 import {
   toCompareDefinition,
   useComparingActions,
+  type CompareAssignments,
   type CompareDefinition,
   type CompareState,
 } from "./comparing-actions";
@@ -47,6 +48,26 @@ export const COMPARING_WORKFLOW_KIND = "comparing";
 const seedKey = (definition: CompareDefinition | undefined): string | undefined =>
   definition === undefined ? undefined : JSON.stringify(definition);
 
+/** the assignment as stored, without entries or panels that cannot exist */
+const readAssignments = (
+  value: unknown,
+  panelCount: number
+): CompareAssignments | undefined => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const result: CompareAssignments = {};
+  Object.entries(value as Record<string, unknown>).forEach(([key, panels]) => {
+    if (!Array.isArray(panels)) {
+      return;
+    }
+    result[key] = panels.filter(
+      (panel) => Number.isInteger(panel) && panel >= 0 && panel < panelCount
+    );
+  });
+  return result;
+};
+
 /**
  * The definition a group's tool config carries, if it is complete enough to
  * launch. The config comes back from persisted state or a shared link, so the
@@ -65,11 +86,13 @@ export const seedCompareDefinition = (
     return undefined;
   }
   const mode = launch.mode as CompareMode;
+  const panelCount = clampPanelCount(mode, launch.panelCount);
+  const assignments = readAssignments(launch.assignments, panelCount);
   return {
     mode,
     orientation: launch.orientation === "vertical" ? "vertical" : "horizontal",
-    panelCount: clampPanelCount(mode, launch.panelCount),
-    ...(launch.assignments ? { assignments: launch.assignments } : {}),
+    panelCount,
+    ...(assignments ? { assignments } : {}),
     ...(typeof launch.spyglassRadius === "number"
       ? { spyglassRadius: launch.spyglassRadius }
       : {}),
@@ -89,7 +112,8 @@ export const seedCompareDefinition = (
  * launched.
  *
  * Leaving the active state, by hiding the group, by another group taking
- * over or by the group going away, switches the comparison off.
+ * over or by the group going away, switches the comparison off and drops its
+ * layout: the group keeps it, and the next comparison starts from its own layers.
  */
 const ComparingEngine = ({
   group,
@@ -100,6 +124,7 @@ const ComparingEngine = ({
   const {
     isOn,
     setOn,
+    resetLayout,
     startComparison,
     isComparisonRunning,
     definition: channelDefinition,
@@ -137,8 +162,9 @@ const ComparingEngine = ({
     }
     return () => {
       setOn(false);
+      resetLayout();
     };
-  }, [active, setOn]);
+  }, [active, setOn, resetLayout]);
 
   useEffect(() => {
     if (!active || !isOn || !channelDefinition) {
@@ -175,7 +201,8 @@ type CaptureSnapshot = { compareState?: CompareState };
  * and, as members, the layers on the stack that sit in at least one panel.
  * The background is never a member (a group cannot hold it); its assignment
  * stays in the definition and resolves against whatever background the map
- * has when the group comes back.
+ * has when the group comes back. A hidden group's layers are not on the map, so
+ * they are not taken out of it.
  */
 export const comparingWorkflow: AddonWorkflowSpec<
   CompareDefinition,
@@ -191,7 +218,10 @@ export const comparingWorkflow: AddonWorkflowSpec<
         .filter(([, panels]) => panels.length > 0)
         .map(([key]) => key)
     );
-    const members = getStackLayers([...stack]).filter(
+    const shown = stack.filter(
+      (entry) => !isLayerGroup(entry) || entry.visible !== false
+    );
+    const members = getStackLayers(shown).filter(
       (layer) => assigned.has(layer.id) && !layer.id.startsWith("__")
     );
     if (members.length === 0) {
