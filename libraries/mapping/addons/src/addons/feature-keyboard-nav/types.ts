@@ -87,6 +87,10 @@ export type FeatureKeyboardNavConfig = {
   /**
    * Helper geometry overlay. Default: "brief"
    *
+   * Drawn only while the feature flag `featureFlagKeyboardNavExplain`
+   * (`?ff=keyboardNavExplain`) is on; without it this reads as "off", and
+   * `showOrigins` draws nothing either.
+   *
    * The starting value, not a fixed one: with anything but "off" the readout
    * carries a switch that steps the picture through "brief", "hold" and "off"
    * while the mode runs. "off" here keeps the readout and the switch away

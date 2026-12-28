@@ -60,7 +60,7 @@ so the second folder is the list of what actually exists:
 | `addons/TiltShift/`         | tilt-shift ("miniature") look for the 3D view: blurred bands above and below a sharp strip, a CSS backdrop filter over the map, drawn only while the camera is free. On while mounted, so switched like any addon; `tiltShiftControl` adds a button that does so, `?ff=debug` the sliders |
 | `addons/ObliqueViewer/`     | Schrägluftbilder on the maplibre map: the image nearest the centre, its footprint, and a preview aligned with the camera |
 | `addons/TiltShift/`         | tilt-shift ("miniature") look for the 3D view: blurred bands above and below a sharp strip, a CSS backdrop filter over the map; the bands are caged (`TiltShiftOverlay`), so without cage it draws nothing and the button stays away. On while mounted, so switched like any addon; `tiltShiftControl` adds a button that does so, `?ff=debug` the sliders |
-| `addons/FeatureKeyboardNav.tsx` | arrow-key navigation over vector features (`feature-keyboard-nav/` holds its parts) |
+| `addons/FeatureKeyboardNav.tsx` | arrow-key navigation over vector features (`feature-keyboard-nav/` holds its parts); `?ff=keyboardNavExplain` shows what it measures: dots, lines with numbers, the readout |
 
 An addon that needs more than one file gets its own folder there
 (`addons/CameraTour/index.tsx` plus its parts).

@@ -15,6 +15,7 @@ import {
   ControlButtonStyler,
   type Positions,
 } from "@carma-mapping/map-controls-layout";
+import { useFeatureFlags } from "@carma-providers/feature-flag";
 
 import { useAddonState } from "../lib/AddonStateContext";
 import type { AddonComponentProps } from "../lib/registry";
@@ -41,6 +42,7 @@ import {
   DEFAULT_STRATEGY,
   DEFAULT_VERIFY_MAX_RETRIES,
   EDGE_PAN_SETTLE_TIMEOUT_MS,
+  EXPLAIN_FLAG,
   KEEP_IN_VIEW_INSET_FRACTION,
   nextExplainMode,
   resolveNavConstants,
@@ -383,7 +385,7 @@ export const FeatureKeyboardNav = ({
     edgeBehavior = DEFAULT_EDGE_BEHAVIOR,
     panStepFraction = DEFAULT_PAN_STEP_FRACTION,
     panDurationMs = DEFAULT_PAN_DURATION_MS,
-    explain = DEFAULT_EXPLAIN,
+    explain: configuredExplain = DEFAULT_EXPLAIN,
     explainMs = DEFAULT_EXPLAIN_MS,
     showOrigins = false,
     originDotOpacity = DEFAULT_ORIGIN_DOT_OPACITY,
@@ -397,6 +399,11 @@ export const FeatureKeyboardNav = ({
     maxCandidates = DEFAULT_MAX_CANDIDATES,
     candidateDebounceMs = DEFAULT_CANDIDATE_DEBOUNCE_MS,
   } = config;
+
+  // the drawing and the readout are ours, not the visitor's: whatever a route
+  // configures stays away until the flag asks for it
+  const isExplainEnabled = Boolean(useFeatureFlags()[EXPLAIN_FLAG]);
+  const explain: NavExplainMode = isExplainEnabled ? configuredExplain : "off";
 
   const isToolShape = target !== null;
   const [mode, setMode] = useAddonState("featureNavigationMode");
@@ -456,11 +463,11 @@ export const FeatureKeyboardNav = ({
   /**
    * The picture mode as it stands.
    *
-   * `config.explain` seeds it and decides whether the readout exists at all;
-   * from there the switch on the readout owns it, so the picture can be dropped
-   * while walking a dataset and brought back to explain a single step, without
-   * a config change and without leaving the mode. A config that changed under
-   * us wins again, since it is the deployment talking.
+   * `config.explain`, behind its feature flag, seeds it and decides whether the
+   * readout exists at all; from there the switch on the readout owns it, so the
+   * picture can be dropped while walking a dataset and brought back to explain
+   * a single step, without a config change and without leaving the mode. A
+   * config that changed under us wins again, since it is the deployment talking.
    */
   const [explainMode, setExplainMode] = useState<NavExplainMode>(explain);
   useEffect(() => {
@@ -1057,8 +1064,8 @@ export const FeatureKeyboardNav = ({
       <ExplainOverlay map={libreMap} snapshot={snapshot} faded={faded} />
       {/* the readout belongs to the mode, not to a keypress: on for as long as
           the mode runs, and carrying the switch that turns the picture itself
-          off. `config.explain: "off"` keeps both away, so a deployment that
-          wants no debug chrome gets none */}
+          off. Without the feature flag, or with `config.explain: "off"`,
+          both stay away */}
       {isActive && explain !== "off" && (
         <Control position="bottomcenter" order={LEGEND_CONTROL_ORDER}>
           <ExplainLegend

@@ -44,6 +44,12 @@ export const DEFAULT_VERIFY_MAX_RETRIES = 3;
 export const DEFAULT_EDGE_BEHAVIOR = "pan";
 export const DEFAULT_PAN_STEP_FRACTION = 0.5;
 export const DEFAULT_PAN_DURATION_MS = 300;
+/**
+ * The feature flag the drawing (dots, lines, numbers) and the readout wait for.
+ * The host app lists it in its flag config; an app that does not never shows
+ * them.
+ */
+export const EXPLAIN_FLAG = "featureFlagKeyboardNavExplain";
 export const DEFAULT_EXPLAIN = "brief";
 export const DEFAULT_EXPLAIN_MS = 1200;
 
