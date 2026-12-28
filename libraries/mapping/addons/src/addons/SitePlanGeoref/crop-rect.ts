@@ -4,6 +4,14 @@ export type Size = { width: number; height: number };
 /** a rectangle in pixels of the original image */
 export type CropRect = Point & Size;
 
+/** the way each arrow key points, y down */
+export const ARROWS: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
 export const RESIZE_HANDLES = [
   "nw",
   "n",

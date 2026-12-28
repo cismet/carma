@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LngLatBounds } from "maplibre-gl";
 import { message, Modal, Pagination, Spin } from "antd";
 import { useGazData } from "@carma-appframeworks/portals";
 import {
@@ -6,14 +7,26 @@ import {
   type GroupedOptions,
   type LandParcelDataStructure,
 } from "@carma-mapping/fuzzy-search";
-import type { LngLatBounds } from "@carma-mapping/utils";
+import {
+  DEFAULT_MAPLIBRE_TILESIZE,
+  getPixelResolutionFromZoomAtLatitudeRad,
+} from "@carma-geo/proj";
+import { degToRad, type Degrees } from "@carma-units";
+import type { LngLatBounds as ParcelBounds } from "@carma-mapping/utils";
 import { useAddonState } from "../../lib/AddonStateContext";
 import type { AddonComponentProps } from "../../lib/registry";
 import { stageHostOf } from "../comparing/stage/stage-host";
 import { AreaSelector } from "./AreaSelector";
-import { fullRect, type CropRect } from "./crop-rect";
+import { fullRect, type CropRect, type Size } from "./crop-rect";
 import { loadPlanImage, type PlanImage } from "./load-plan-image";
 import { findParcel, parcelsOfFileName } from "./parcels";
+import { metersPerScannedPixel, toUtm, type PlanPlacement } from "./placement";
+import {
+  cropToCanvas,
+  mapCorners,
+  showPlan,
+  type PlacedPlan,
+} from "./plan-overlay";
 
 export type SitePlanGeorefConfig = Record<string, never>;
 
@@ -24,6 +37,8 @@ export type SitePlanSelection = {
   page: number;
   /** in pixels of the original image; the file itself is never cropped */
   rect: CropRect;
+  /** where that part lies, as the user has left it */
+  placement: PlanPlacement;
 };
 
 /** catalog ids of the ALKIS parcel maps; the first is the one added */
@@ -37,7 +52,26 @@ const ALKIS_LAYER_IDS = [
 
 /** close enough for a small parcel, with its neighbours still in view */
 const PARCEL_MAX_ZOOM = 19;
-const PARCEL_PADDING_PX = 80;
+const VIEW_PADDING_PX = 80;
+/** room for the header, the layer bar and the rotate handle above the plan */
+const PLAN_VIEW_PADDING = { top: 170, right: 80, bottom: 80, left: 80 };
+/** what site plans are usually printed in; the user scales from there */
+const DEFAULT_PLAN_SCALE = 500;
+
+/** for a scan without a resolution: as large as fits into the view */
+const metersPerPixelToFit = (
+  plan: Size,
+  { clientWidth, clientHeight }: HTMLElement,
+  latitude: number,
+  zoom: number
+): number =>
+  Math.min(
+    Math.max(clientWidth - 2 * VIEW_PADDING_PX, 1) / plan.width,
+    Math.max(clientHeight - 2 * VIEW_PADDING_PX, 1) / plan.height
+  ) *
+  getPixelResolutionFromZoomAtLatitudeRad(zoom, degToRad(latitude as Degrees), {
+    tileSize: DEFAULT_MAPLIBRE_TILESIZE,
+  });
 
 const imageOfDrop = (event: DragEvent): File | undefined =>
   Array.from(event.dataTransfer?.files ?? []).find((file) =>
@@ -45,10 +79,11 @@ const imageOfDrop = (event: DragEvent): File | undefined =>
   );
 
 /**
- * First step of georeferencing a scanned site plan: an image dropped on the
+ * First steps of georeferencing a scanned site plan: an image dropped on the
  * map opens a dialog to mark the part that holds the map and to say which parcel
- * the map is to show, by default the one in the file name. The scans name the
- * owners, so the image never leaves the browser.
+ * the map is to show, by default the one in the file name. That part is then
+ * laid over the parcel, to be moved, scaled and rotated there. The scans name the owners, so the
+ * image never leaves the browser.
  */
 export const SitePlanGeoref = ({
   carma,
@@ -60,6 +95,7 @@ export const SitePlanGeoref = ({
   );
   const [image, setImage] = useState<PlanImage | null>(null);
   const [rect, setRect] = useState<CropRect | null>(null);
+  const [placedPlan, setPlacedPlan] = useState<PlacedPlan | null>(null);
   // outlives `image`: a pager unmounted while the next page loads drops the
   // keyboard focus, and Esc no longer reaches the dialog
   const [pageCount, setPageCount] = useState(1);
@@ -158,6 +194,16 @@ export const SitePlanGeoref = ({
     };
   }, [source]);
 
+  useEffect(
+    () =>
+      libreMap && placedPlan
+        ? showPlan(libreMap, placedPlan, (placement) =>
+            setSelection((previous) => ({ ...previous!, placement }))
+          )
+        : undefined,
+    [libreMap, placedPlan, setSelection]
+  );
+
   const showAlkis = async () => {
     const present = ALKIS_LAYER_IDS.filter((id) =>
       carma.mapping2D.hasLayer(id)
@@ -177,21 +223,51 @@ export const SitePlanGeoref = ({
   };
 
   const accept = () => {
-    if (!source || !rect) {
+    if (!source || !image || !rect || !libreMap) {
       return;
     }
-    setSelection({ ...source, rect });
-    void message.success(
-      `Kartenausschnitt übernommen (${rect.width} × ${rect.height} Pixel)`
-    );
-    const bounds = parcel?.parcelData?.bounds as LngLatBounds | undefined;
+    const bounds = parcel?.parcelData?.bounds as ParcelBounds | undefined;
+    const parcelZoom =
+      bounds &&
+      libreMap.cameraForBounds(bounds, {
+        padding: VIEW_PADDING_PX,
+        maxZoom: PARCEL_MAX_ZOOM,
+      })?.zoom;
+    const center = bounds
+      ? LngLatBounds.convert(bounds).getCenter()
+      : libreMap.getCenter();
+    const placement: PlanPlacement = {
+      center: toUtm(center),
+      metersPerPixel: image.dpi
+        ? metersPerScannedPixel(image.dpi, DEFAULT_PLAN_SCALE)
+        : metersPerPixelToFit(
+            rect,
+            libreMap.getCanvas(),
+            center.lat,
+            parcelZoom ?? libreMap.getZoom()
+          ),
+      rotation: 0,
+    };
+    try {
+      setPlacedPlan({
+        canvas: cropToCanvas(image.element, rect),
+        size: rect,
+        placement,
+      });
+    } catch (error) {
+      console.error("[SITE PLAN] the plan could not be placed", error);
+      void message.error("Der Plan lässt sich nicht auf die Karte legen");
+      return;
+    }
+    setSelection({ ...source, rect, placement });
+    void message.success("Der Plan liegt auf der Karte");
     if (bounds) {
       void showAlkis();
-      libreMap?.fitBounds(bounds, {
-        padding: PARCEL_PADDING_PX,
-        maxZoom: PARCEL_MAX_ZOOM,
-      });
     }
+    // the whole plan rather than the parcel, so that every handle is in reach
+    const planBounds = new LngLatBounds();
+    mapCorners(placement, rect).forEach((corner) => planBounds.extend(corner));
+    libreMap.fitBounds(planBounds, { padding: PLAN_VIEW_PADDING });
     setSource(null);
   };
 
@@ -230,7 +306,7 @@ export const SitePlanGeoref = ({
         />
         {parcelIndex && parcelText !== "" && !parcel && (
           <span role="status" className="text-gray-500">
-            Kein bekanntes Flurstück, die Karte bleibt stehen
+            Kein bekanntes Flurstück, der Plan kommt in die Kartenmitte
           </span>
         )}
       </div>

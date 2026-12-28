@@ -5,6 +5,7 @@ import {
   type PointerEvent,
 } from "react";
 import {
+  ARROWS,
   dragRect,
   isFullRect,
   RESIZE_HANDLES,
@@ -24,13 +25,6 @@ const HANDLE_LABELS: Record<ResizeHandle, string> = {
   s: "Untere Kante",
   sw: "Ecke unten links",
   w: "Linke Kante",
-};
-
-const ARROWS: Record<string, Point> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
 };
 
 /** an arrow key moves by this share of the image's longer side */
