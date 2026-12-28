@@ -192,6 +192,7 @@ export {
   useShareUrl,
   storeMappingConfig,
   SHORTENER_URL,
+  type ShareConfigMode,
   type ShareExtraConfig,
 } from "./lib/hooks/useShareUrl";
 export { useProgress } from "./lib/hooks/useProgress";

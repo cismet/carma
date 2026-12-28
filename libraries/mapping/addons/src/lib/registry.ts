@@ -145,8 +145,13 @@ import type { CompareArenaConfig } from "../addons/comparing/CompareArena";
 import type { CompareSpyglassConfig } from "../addons/comparing/CompareSpyglass";
 import type { CompareSwipeConfig } from "../addons/comparing/CompareSwipe";
 import type { ComparingControlConfig } from "../addons/comparing/ComparingControl";
-import type { CompareState } from "../addons/comparing/comparing-actions";
+import type {
+  CompareDefinition,
+  CompareState,
+} from "../addons/comparing/comparing-actions";
 import type { CompareLayerEntry } from "../addons/comparing/comparing-layers";
+import { comparingWorkflow } from "../addons/comparing/comparing-workflow";
+import type { AddonWorkflowSpec, WorkflowActivityState } from "./workflow";
 
 export type AddonConfigMap = {
   /** the map in the carma API; every host mounts it, see `MapBasics` */
@@ -157,6 +162,11 @@ export type AddonConfigMap = {
   cameraRestriction: CameraRestrictionConfig;
   freeCamera: FreeCameraConfig;
   comparingControl: ComparingControlConfig;
+  /**
+   * A comparison as a workflow layer: declared on a group, with the
+   * definition as its config. See `lib/workflow.ts`.
+   */
+  comparing: CompareDefinition;
   compareSwipe: CompareSwipeConfig;
   compareArena: CompareArenaConfig;
   compareSpyglass: CompareSpyglassConfig;
@@ -403,6 +413,12 @@ export type AddonStateMap = {
    * sit in the host's tree rather than in the addon's.
    */
   tiltShift: TiltShiftState;
+  /**
+   * which workflow groups run and which are paused, keyed by group id; see
+   * `WorkflowGroupHost`. Read by the layer buttons and by the mode rows,
+   * which step aside while a group of their kind runs.
+   */
+  workflowActivity: WorkflowActivityState;
 };
 
 export type AddonStateKey = keyof AddonStateMap;
@@ -601,6 +617,13 @@ export type AddonRegistryEntry<K extends AddonKind = AddonKind> = {
    * a button, the assistant). An entry's own `mapViews` wins.
    */
   mapViews?: readonly AddonMapView[];
+  /**
+   * The kind can be captured into a workflow layer: a group carrying the
+   * kind's config as its definition, bound to the engine by
+   * `WorkflowGroupHost`. Like a trigger, it keeps the kind out of the
+   * route-wide addon switching. See `lib/workflow.ts`.
+   */
+  workflow?: AddonWorkflowSpec<AddonConfigMap[K], Partial<AddonStateMap>>;
   /** state channels this addon writes (headless producers declare these) */
   provides?: readonly AddonStateKey[];
   /**
@@ -667,6 +690,9 @@ export const addonRegistry: {
     ),
     requires: ["compareState"],
   },
+  // no trigger and no panel: a saved comparison is a layer the user cannot
+  // edit for now, its button opens the info view like any layer's
+  comparing: { workflow: comparingWorkflow },
   annotationOverlay: {
     Component: lazyAddon(() =>
       import("../addons/Annotation").then((m) => m.AnnotationOverlay)

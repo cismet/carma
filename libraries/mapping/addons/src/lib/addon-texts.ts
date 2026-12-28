@@ -41,6 +41,11 @@ export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
     description:
       "Schaltet den Layer-Vergleich ein: die obersten zwei Layer, je einer pro Seite.",
   },
+  comparing: {
+    name: "Gespeicherter Vergleich",
+    description:
+      "Startet einen als Karteninhalt gespeicherten Layer-Vergleich wieder.",
+  },
   compareSwipe: {
     name: "Vergleich mit Wischer",
     description:

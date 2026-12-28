@@ -87,6 +87,28 @@ export type FeatureSelector2D = (
 ) => Promise<FeatureSelection>;
 
 /**
+ * A workflow layer to put on the map: a group carrying the layers it acts on
+ * and one tool entry with the addon's definition. `memberIds` name layers
+ * already on the map; the host moves them into the group.
+ */
+export type WorkflowGroupSpec = {
+  id: string;
+  title: string;
+  /** what the group's info view says; a group without one opens no info view */
+  description?: string;
+  icon?: string;
+  memberIds: string[];
+  tool: { addon: string; config: unknown };
+};
+
+/** what `updateStackEntry` may change on a layer or a group */
+export type StackEntryPatch = {
+  title?: string;
+  visible?: boolean;
+  tools?: unknown[];
+};
+
+/**
  * Raw injection point. The bridge (in the app layer) provides these closures.
  * Primitive-only on purpose — carma-api never imports leaflet, cesium, redux,
  * or any @carma-* package. Optional methods may be left unimplemented; the
@@ -139,6 +161,8 @@ export interface MapLayersAdapter {
   getLayerIDs?: () => string[];
   setBackgroundLayer?: (id: string) => boolean;
   getBackgroundLayers?: () => BackgroundLayerInfo[];
+  createWorkflowGroup?: (spec: WorkflowGroupSpec) => boolean;
+  updateStackEntry?: (id: string, patch: StackEntryPatch) => boolean;
 }
 
 /** Public shape seen by callers of `carma.mapping`. */
@@ -189,6 +213,13 @@ export interface Mapping2DFacade {
   selectFeature: (
     request: SelectFeatureRequest
   ) => Promise<FeatureSelection | null>;
+  /**
+   * Put a workflow layer on the map: the named members leave the top level
+   * and become the group's layers. False when no host handles it.
+   */
+  createWorkflowGroup: (spec: WorkflowGroupSpec) => boolean;
+  /** Change a layer's or a group's title, visibility or tools in place. */
+  updateStackEntry: (id: string, patch: StackEntryPatch) => boolean;
 }
 
 /** what `mapping3D.setEnabled` left the map in */
@@ -333,6 +364,10 @@ export const mapping2D: Mapping2DFacade = {
   getBackgroundLayers: () => getLayers()?.getBackgroundLayers?.() ?? [],
   selectFeature: (request) =>
     featureSelectorRef.current?.(request) ?? Promise.resolve(null),
+  createWorkflowGroup: (spec) =>
+    getLayers()?.createWorkflowGroup?.(spec) ?? false,
+  updateStackEntry: (id, patch) =>
+    getLayers()?.updateStackEntry?.(id, patch) ?? false,
 };
 
 const isIn3d = () => getModeController()?.getMode() === "3d";

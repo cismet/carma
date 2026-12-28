@@ -14,6 +14,7 @@ import { applyAddonOverrides } from "./addon-overrides";
 import { usePersistedAddonOverrides } from "./addon-overrides-storage";
 import { useRouteAddons } from "./AddonStateContext";
 import { useAddonInputs } from "./use-addon-inputs";
+import { WorkflowGroupHost } from "./WorkflowGroupHost";
 
 /**
  * Dev-time wiring check: every channel a configured addon `requires` must be
@@ -114,6 +115,9 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
   return (
     <>
       <AddonApi />
+      {/* the workflow groups' engines, on every route: a group that arrives
+          from the persisted stack or a shared link finds its engine here */}
+      {inputs.store && <WorkflowGroupHost store={inputs.store} />}
       {entries.map((addon) => {
         const ordinal = seenPerKind.get(addon.kind) ?? 0;
         seenPerKind.set(addon.kind, ordinal + 1);
