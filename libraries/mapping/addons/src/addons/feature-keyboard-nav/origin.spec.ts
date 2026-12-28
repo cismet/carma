@@ -95,16 +95,19 @@ describe("origin strategies", () => {
     // the spine follows the length instead, so it lands near the middle
     expect(spine[0]).toBeGreaterThan(15);
     expect(spine[0]).toBeLessThan(25);
-    expect(booleanPointInPolygon(spine, corridor, { ignoreBoundary: true })).toBe(
-      true
-    );
+    expect(
+      booleanPointInPolygon(spine, corridor, { ignoreBoundary: true })
+    ).toBe(true);
   });
 
   it("falls back to the pole where the centroid lies outside", () => {
     // the C-shape has its centroid in its own concavity
     expect(booleanPointInPolygon(centroid(cShape), cShape)).toBe(false);
 
-    const fromCentroid = interiorPointOf(cShape.geometry, "centroid") as number[];
+    const fromCentroid = interiorPointOf(
+      cShape.geometry,
+      "centroid"
+    ) as number[];
     const pole = interiorPointOf(cShape.geometry, "pole") as number[];
 
     expect(fromCentroid).toEqual(pole);

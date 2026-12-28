@@ -36,11 +36,8 @@ import type {
   AnnotationOverlayConfig,
   AnnotationState,
 } from "../addons/Annotation";
-import {
-  FeatureKeyboardNav,
-  featureKeyboardNavTrigger,
-  type FeatureNavigationModeState,
-} from "../addons/FeatureKeyboardNav";
+import type { FeatureNavigationModeState } from "../addons/FeatureKeyboardNav";
+import { featureKeyboardNavTrigger } from "../addons/feature-keyboard-nav/trigger";
 import type { FeatureKeyboardNavConfig } from "../addons/feature-keyboard-nav/types";
 import { GazetteerMode } from "../addons/GazetteerMode";
 import {
@@ -925,7 +922,9 @@ export const addonRegistry: {
   // addon list and it draws its own control, while the trigger puts it on a
   // workflow group's or a single layer's button
   featureKeyboardNav: {
-    Component: FeatureKeyboardNav,
+    Component: lazyAddon(() =>
+      import("../addons/FeatureKeyboardNav").then((m) => m.FeatureKeyboardNav)
+    ),
     trigger: featureKeyboardNavTrigger,
     provides: ["featureNavigationMode"],
   },

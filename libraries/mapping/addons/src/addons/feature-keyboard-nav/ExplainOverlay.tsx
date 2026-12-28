@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
-import {
-  DEFAULT_ORIGIN_DOT_OPACITY,
-} from "./constants";
+import { DEFAULT_ORIGIN_DOT_OPACITY } from "./constants";
 import { rotate } from "./geometry";
 import type {
   NavExplainMode,
@@ -466,7 +464,9 @@ export const ExplainLegend = ({
           padding: "1px 6px",
           borderRadius: 4,
           background:
-            explainMode === "off" ? "rgba(0,0,0,0.08)" : "rgba(22,119,255,0.14)",
+            explainMode === "off"
+              ? "rgba(0,0,0,0.08)"
+              : "rgba(22,119,255,0.14)",
           color: explainMode === "off" ? "#888" : COLORS.origin,
           cursor: "pointer",
           pointerEvents: "auto",

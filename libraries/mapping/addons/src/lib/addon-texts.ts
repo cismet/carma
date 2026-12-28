@@ -265,4 +265,9 @@ export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
     description:
       "Lässt Programme und den Assistenten eigene Layer auf die Karte legen.",
   },
+  featureKeyboardNav: {
+    name: "Navigation mit Pfeiltasten",
+    description:
+      "Wählt mit den Pfeiltasten das nächste Objekt in der gedrückten Richtung aus.",
+  },
 };

@@ -17,7 +17,7 @@ import {
 } from "@carma-mapping/map-controls-layout";
 
 import { useAddonState } from "../lib/AddonStateContext";
-import type { AddonComponentProps, AddonTrigger } from "../lib/registry";
+import type { AddonComponentProps } from "../lib/registry";
 
 import {
   candidateKeyOf,
@@ -172,14 +172,6 @@ type NavPathEntry = {
  * what lay ahead, the way an edit after an undo does.
  */
 type NavPath = { entries: NavPathEntry[]; cursor: number };
-
-export const featureKeyboardNavTrigger: AddonTrigger<"featureKeyboardNav"> = {
-  icon: faArrowsUpDownLeftRight,
-  label: () => "Mit Pfeiltasten durch die Objekte navigieren",
-  // the two tool shapes always have a target; the global shape never renders a
-  // trigger, since `AddonHost` mounts it directly
-  isApplicable: ({ target }) => target !== null,
-};
 
 /** The origin of a step: an interior point of the selected feature. */
 type NavOrigin = {
@@ -537,7 +529,10 @@ export const FeatureKeyboardNav = ({
    */
   useEffect(() => {
     const selectedKey = rawFeature ? candidateKeyOf(rawFeature) : undefined;
-    if (selectedKey !== undefined && selectedKey === navSelectedKeyRef.current) {
+    if (
+      selectedKey !== undefined &&
+      selectedKey === navSelectedKeyRef.current
+    ) {
       return;
     }
     navSelectedKeyRef.current = undefined;
@@ -640,7 +635,6 @@ export const FeatureKeyboardNav = ({
       originMode,
     ]
   );
-
 
   useEffect(() => {
     if (explainMode !== "brief" || !snapshot) return;

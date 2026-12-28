@@ -385,9 +385,9 @@ export {
 } from "./addons/Annotation";
 export {
   FeatureKeyboardNav,
-  featureKeyboardNavTrigger,
   type FeatureNavigationModeState,
 } from "./addons/FeatureKeyboardNav";
+export { featureKeyboardNavTrigger } from "./addons/feature-keyboard-nav/trigger";
 export {
   NAV_AXES,
   type CandidateEvaluation,

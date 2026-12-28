@@ -207,10 +207,7 @@ export const buildCandidates = (
     const bbox = bboxOfParts(parts);
     if (!bbox) continue;
 
-    piecesByKey.set(
-      key,
-      new Set(signature === undefined ? [] : [signature])
-    );
+    piecesByKey.set(key, new Set(signature === undefined ? [] : [signature]));
     byKey.set(key, {
       key,
       styleLayerId: feature.layer?.id ?? "",

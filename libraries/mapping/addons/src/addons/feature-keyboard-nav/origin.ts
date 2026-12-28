@@ -298,7 +298,8 @@ export const originCandidatesOf = (
   };
 
   const spine = spineOfPart(rings);
-  if (spine) candidates.spine = { point: spine, inside: isInsideRings(rings, spine) };
+  if (spine)
+    candidates.spine = { point: spine, inside: isInsideRings(rings, spine) };
 
   const centroid = centroidOfPart(rings);
   if (centroid) {
