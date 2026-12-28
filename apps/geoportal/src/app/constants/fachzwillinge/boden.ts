@@ -73,9 +73,6 @@ export const bodenFachzwilling: FachzwillingRoute = {
         // much nearer to win (0.85: about 15%); 0 makes anything the centre ray
         // touches win outright, however far away it is
         centerRayBonus: 0.9,
-        // the mode is what this Fachzwilling is being built around right now,
-        // so it starts switched on rather than one click away
-        startActive: true,
         // to compare by hand: "pole" is furthest from any edge, "spine" the
         // middle along the shape, "centroid" the area centroid. The last two
         // fall back to the pole where their point lands outside the feature
