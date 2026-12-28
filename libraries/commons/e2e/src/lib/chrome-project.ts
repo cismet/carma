@@ -22,3 +22,27 @@ export const chromeProject: PlaywrightTestProject = {
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
 };
+
+/**
+ * `chromeProject` with WebGL always drawn in software (SwiftShader), also on a
+ * machine that has a GPU. For specs that compare screenshots of a map: the
+ * picture then comes from the same renderer on every machine and in CI.
+ *
+ * It also takes the GPU out of local runs. On a loaded machine with many
+ * Chromium GPU processes the headless browser left the geoportal page white on
+ * the GPU paths (17.12.2026: 0 of 6 runs), while software rendering drew it in
+ * 6 of 6.
+ *
+ * Give it the screenshot specs with `testMatch` and keep them away from
+ * `chromeProject` with `testIgnore`.
+ */
+export const softwareChromeProject: PlaywrightTestProject = {
+  ...chromeProject,
+  name: "chrome-software",
+  use: {
+    ...chromeProject.use,
+    launchOptions: {
+      args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    },
+  },
+};

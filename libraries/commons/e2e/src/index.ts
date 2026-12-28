@@ -1,5 +1,5 @@
-// Browser project shared by all E2E configs
-export { chromeProject } from "./lib/chrome-project";
+// Browser projects shared by all E2E configs
+export { chromeProject, softwareChromeProject } from "./lib/chrome-project";
 // Dev server by default, the built app when E2E_DIST_DIR is set
 export { appWebServer } from "./lib/app-web-server";
 
@@ -52,3 +52,34 @@ export {
   type CarmaPage,
   type CarmaPageOptions,
 } from "./lib/carma-page";
+
+// Recorded network (HAR zip record/replay)
+export {
+  useRecordedNetwork,
+  isRecordMode,
+  ANALYTICS_HOSTS,
+  type RecordedNetwork,
+  type RecordedNetworkOptions,
+} from "./lib/replay";
+
+// Recording manifest and download
+export {
+  ensureRecordings,
+  recordingPath,
+  readManifest,
+  sha256OfFile,
+  type RecordingEntry,
+  type RecordingManifest,
+} from "./lib/recordings";
+
+// MapLibre map state via window.__carmaMap
+export {
+  waitForMapIdle,
+  getMapState,
+  countRenderedFeatures,
+  getTilesetState,
+  waitForTilesetsSettled,
+  type MapState,
+  type MapLayerState,
+  type TilesetState,
+} from "./lib/map-state";

@@ -10,7 +10,11 @@ test.describe("geoportal layer group icon", () => {
 
   test("Toggle visibility of layer group button", async ({ page }) => {
     const btn = page.locator("#layer-karte").getByRole("button");
-    const slider = page.getByText("Transparenz:");
+    // The panel renders a desktop and a mobile copy of the label
+    // (SecondaryView.tsx); only one is visible per viewport.
+    const slider = page.locator('label[for="opacity-slider"]:visible', {
+      hasText: "Transparenz:",
+    });
     await expect(slider).toHaveCount(0);
 
     await expect(btn).toBeVisible();
