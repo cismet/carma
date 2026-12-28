@@ -31,7 +31,7 @@ import type { Store } from "redux";
 import { useCatalogDataOptional, type Layer } from "@carma-mapping/layers";
 
 import { CarmaApiBridge } from "./carma-api-bridge";
-import { findCatalogItemById } from "./carma-api-bridge/useMappingAdapter";
+import { findCatalogItemById } from "./carma-api-bridge/useMapLayersAdapter";
 
 // Selector factories for the legacy carma-map-api layer state operations.
 // Kept local to this (deprecated) provider; the carma-api bridge owns its own.
@@ -200,7 +200,11 @@ export const CarmaMapProviderWrapper = ({
                     <MapSelectionProvider>
                       <CarmaApiBridge store={store} />
                       <MapHighlightProvider>
-                        <AddonProvider addons={addons} scopeKey={addonScope}>
+                        <AddonProvider
+                          addons={addons}
+                          scopeKey={addonScope}
+                          store={store}
+                        >
                           <CarmaLightBox>{wrappedChildren}</CarmaLightBox>
                         </AddonProvider>
                       </MapHighlightProvider>

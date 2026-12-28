@@ -9,9 +9,10 @@ import {
 import { usePersistedAddonOverrides } from "./addon-overrides-storage";
 import { addonRows, NEEDS_CONFIG_HINT, type AddonRow } from "./addon-rows";
 import { ADDON_TEXTS } from "./addon-texts";
-import { useRouteAddons } from "./AddonStateContext";
+import { useAddonStore, useRouteAddons } from "./AddonStateContext";
 import {
   addonRegistry,
+  canRunKind,
   normalizeAddonEntries,
   type AddonEntry,
   type AddonKind,
@@ -69,13 +70,16 @@ export const DECLARED_CONFIG_HINT =
 type AddonView = {
   addons: readonly AddonEntry[] | undefined;
   overrides: AddonOverridesState | undefined;
+  /** whether the app has a Redux store, which some kinds need */
+  hasStore: boolean;
 };
 
 export const addonControlRows = ({
   addons,
   overrides,
+  hasStore,
 }: AddonView): AddonControlRow[] =>
-  addonRows(addons, overrides).map((row) => ({
+  addonRows(addons, overrides, hasStore).map((row) => ({
     ...row,
     ...ADDON_TEXTS[row.kind],
     blockAgents: addonRegistry[row.kind].blockAgents,
@@ -88,11 +92,15 @@ export const addonControlRows = ({
         : BRING_CONFIG_HINT,
   }));
 
-const channelsWritten = ({ addons, overrides }: AddonView): Set<string> =>
+const channelsWritten = ({
+  addons,
+  overrides,
+  hasStore,
+}: AddonView): Set<string> =>
   new Set(
-    applyAddonOverrides(normalizeAddonEntries(addons), overrides).flatMap(
-      ({ kind }) => addonRegistry[kind].provides ?? []
-    )
+    applyAddonOverrides(normalizeAddonEntries(addons), overrides)
+      .filter(({ kind }) => canRunKind(kind, hasStore))
+      .flatMap(({ kind }) => addonRegistry[kind].provides ?? [])
   );
 
 /** The switch as a calculation: the overrides afterwards, or why not. */
@@ -141,8 +149,9 @@ export const useAddonControl = (): AddonControl => {
   const addons = useRouteAddons();
   const [overrides, updateOverrides] = usePersistedAddonOverrides();
   // calls come in between renders, and several may come before the next one
-  const viewRef = useRef<AddonView>({ addons, overrides });
-  viewRef.current = { addons, overrides };
+  const hasStore = useAddonStore() !== undefined;
+  const viewRef = useRef<AddonView>({ addons, overrides, hasStore });
+  viewRef.current = { addons, overrides, hasStore };
 
   return useMemo<AddonControl>(
     () => ({
@@ -156,7 +165,7 @@ export const useAddonControl = (): AddonControl => {
           toggleAddonOverride(previous, result.kind, enabled, config)
         );
         const view: AddonView = {
-          addons: viewRef.current.addons,
+          ...viewRef.current,
           overrides: result.overrides,
         };
         viewRef.current = view;

@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import { rootTsconfigPaths } from "../../../scripts/vite/root-tsconfig-paths";
+import { carmaApiJson } from "../../../libraries/carma-api/vite-plugin-api-json";
+import { addonApiFunctions } from "../../../libraries/mapping/addons/src/lib/addon-api";
 
 const base = process.env.BASE_URL || "/";
 
@@ -27,7 +29,13 @@ export default defineConfig({
     host: "localhost",
   },
 
-  plugins: [rootTsconfigPaths(), react(), nxReadySignal()],
+  plugins: [
+    rootTsconfigPaths(),
+    react(),
+    nxReadySignal(),
+    // the description of the app's carma API, next to the app
+    carmaApiJson(addonApiFunctions),
+  ],
   base: base,
   worker: {
     // Module workers need ES output for their dynamically imported chunks.

@@ -1,13 +1,9 @@
-import { useContext, useEffect, useMemo, type ComponentType } from "react";
-import type { Map as LeafletMap } from "leaflet";
-import { useStore } from "react-redux";
-import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
-
-import { carma } from "@carma-api";
-import { useLibreContext } from "@carma-mapping/contexts";
+import { useEffect, useMemo, type ComponentType } from "react";
 
 import {
   addonRegistry,
+  ALWAYS_ON_KINDS,
+  canRunKind,
   resolveAddonEntries,
   type AddonComponentProps,
   type AddonEntry,
@@ -17,6 +13,7 @@ import { isAddonInMapView, type AddonMapView } from "./addon-map-views";
 import { applyAddonOverrides } from "./addon-overrides";
 import { usePersistedAddonOverrides } from "./addon-overrides-storage";
 import { useRouteAddons } from "./AddonStateContext";
+import { useAddonInputs } from "./use-addon-inputs";
 
 /**
  * Dev-time wiring check: every channel a configured addon `requires` must be
@@ -24,10 +21,22 @@ import { useRouteAddons } from "./AddonStateContext";
  * producer surfaces as a warning instead of a silently empty panel. A warning
  * rather than a throw: a half-configured route should still render its map.
  * Lives with the host rather than the provider, because the provider is the
- * generic core in `@carma-mapping/contexts` and has no registry access.
+ * generic core in `@carma-mapping/contexts` and has no registry access. An
+ * addon that needs a store the app does not have is named here as well.
  */
-const warnOnUnmetRequirements = (addons?: readonly AddonEntry[]) => {
-  const entries = resolveAddonEntries(addons);
+const warnOnUnmetRequirements = (
+  addons: readonly AddonEntry[] | undefined,
+  hasStore: boolean
+) => {
+  const declared = resolveAddonEntries(addons);
+  const entries = declared.filter(({ kind }) => canRunKind(kind, hasStore));
+  for (const { kind } of declared) {
+    if (!canRunKind(kind, hasStore)) {
+      console.warn(
+        `[ADDON STATE] addon "${kind}" works on the app's Redux store and is left out: the AddonProvider has none`
+      );
+    }
+  }
 
   const provided = new Set<string>();
   for (const entry of entries) {
@@ -53,10 +62,12 @@ const warnOnUnmetRequirements = (addons?: readonly AddonEntry[]) => {
  * Lookup host for the active route's addons: resolves each addon's kind in
  * `addonRegistry` and mounts the kind's component, handing it the shared
  * interaction inputs (carma api, leaflet map, maplibre map, redux store).
- * Must render inside `CarmaMapProviderWrapper` and the host app's react-redux
- * provider, so the map contexts, the carma api adapters and the store are
- * available. The addon list comes from the surrounding `AddonProvider`, so the
- * list is passed at exactly one place.
+ * Must render inside an `AddonProvider`, which brings the addon list and the
+ * app's store, and inside the map contexts. An app gets both from
+ * `CarmaMapProviderWrapper` (geoportal) or `CarmaMapWithAddons`. Without a
+ * store the kinds that need one (`needsStore`) are left out.
+ *
+ * The always-on kinds come first and with every list, an empty one too.
  *
  * `mapView` is the view on screen. Entries limited to other views (`mapViews`)
  * are not mounted; without it every entry is, as before map views existed.
@@ -67,31 +78,29 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
   // session or, on a route with a manager, from the last one; undefined while
   // nothing was switched, which mounts the plain route list
   const [overrides] = usePersistedAddonOverrides();
-  const topicMap = useContext<typeof TopicMapContext>(TopicMapContext);
-  const { map: libreMap } = useLibreContext();
-  const store = useStore();
-  // resolved per render; the context updates once the routed map ref is set
-  const leafletMap: LeafletMap | null =
-    topicMap?.routedMapRef?.leafletMap?.leafletElement ?? null;
+  const inputs = useAddonInputs();
+  const hasStore = inputs.store !== undefined;
 
   useEffect(() => {
     if (import.meta.env.DEV) {
-      warnOnUnmetRequirements(addons);
+      warnOnUnmetRequirements(addons, hasStore);
     }
-  }, [addons]);
+  }, [addons, hasStore]);
 
   const entries = useMemo(
-    () =>
-      applyAddonOverrides(resolveAddonEntries(addons), overrides).filter(
-        (entry) =>
+    () => [
+      ...ALWAYS_ON_KINDS.map((kind) => ({ kind, config: undefined })),
+      ...applyAddonOverrides(resolveAddonEntries(addons), overrides).filter(
+        ({ kind, mapViews }) =>
+          !addonRegistry[kind].alwaysOn &&
+          canRunKind(kind, hasStore) &&
           isAddonInMapView(
-            {
-              mapViews: entry.mapViews ?? addonRegistry[entry.kind].mapViews,
-            },
+            { mapViews: mapViews ?? addonRegistry[kind].mapViews },
             mapView
           )
       ),
-    [addons, overrides, mapView]
+    ],
+    [addons, overrides, mapView, hasStore]
   );
 
   /**
@@ -118,11 +127,8 @@ export const AddonHost = ({ mapView }: { mapView?: AddonMapView }) => {
         return (
           <Component
             key={`${addon.kind}_${ordinal}`}
+            {...inputs}
             config={addon.config}
-            carma={carma}
-            leafletMap={leafletMap}
-            libreMap={libreMap}
-            store={store}
             target={null}
           />
         );

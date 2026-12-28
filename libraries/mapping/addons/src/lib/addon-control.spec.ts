@@ -15,7 +15,12 @@ import {
   loadAddonOverrides,
   saveAddonOverrides,
 } from "./addon-overrides-storage";
-import { MANAGER_HINT, PER_LAYER_HINT } from "./addon-rows";
+import {
+  ALWAYS_ON_HINT,
+  MANAGER_HINT,
+  NEEDS_STORE_HINT,
+  PER_LAYER_HINT,
+} from "./addon-rows";
 import { normalizeAddonEntries, type AddonEntry } from "./registry";
 
 // the registry reaches the annotation addon, whose excalidraw wants a real
@@ -30,14 +35,25 @@ const addons: AddonEntry[] = [
   "assistantBridge",
 ];
 
-const rowOf = (kind: string, overrides?: AddonOverridesState) =>
-  addonControlRows({ addons, overrides }).find((row) => row.kind === kind);
+const rowOf = (
+  kind: string,
+  overrides?: AddonOverridesState,
+  hasStore = true
+) =>
+  addonControlRows({ addons, overrides, hasStore }).find(
+    (row) => row.kind === kind
+  );
 
 const switched = (
   overrides: AddonOverridesState | undefined,
   ...[kind, enabled, config]: [string, boolean, Record<string, unknown>?]
 ): AddonOverridesState => {
-  const result = switchAddon({ addons, overrides }, kind, enabled, config);
+  const result = switchAddon(
+    { addons, overrides, hasStore: true },
+    kind,
+    enabled,
+    config
+  );
   if (result.ok === false) {
     throw new Error(result.reason);
   }
@@ -66,10 +82,32 @@ describe("addonControlRows", () => {
     expect(rowOf("zoomToExtent")?.lockedReason).toBe(PER_LAYER_HINT);
     expect(rowOf("compareSwipe")?.lockedReason).toBe(BRING_CONFIG_HINT);
   });
+
+  it("has the map on every page, declared or not", () => {
+    expect(rowOf("map", undefined, false)).toMatchObject({
+      declared: false,
+      mounted: true,
+      lockedReason: ALWAYS_ON_HINT,
+    });
+  });
+
+  it("locks what works on the geoportal's store in an app without one", () => {
+    // declared, and still not running
+    expect(rowOf("assistantBridge", undefined, false)).toMatchObject({
+      declared: true,
+      mounted: false,
+      lockedReason: NEEDS_STORE_HINT,
+    });
+    expect(rowOf("dataLayersApi", undefined, false)?.lockedReason).toBe(
+      NEEDS_STORE_HINT
+    );
+    expect(rowOf("dataLayersApi")?.lockedReason).toBeUndefined();
+    expect(rowOf("cameraRestriction", undefined, false)?.mounted).toBe(true);
+  });
 });
 
 describe("switchAddon", () => {
-  const view = { addons, overrides: undefined };
+  const view = { addons, overrides: undefined, hasStore: true };
 
   it("switches a declared addon off and on again with the route's settings", () => {
     const off = switched(undefined, "cameraRestriction", false);
@@ -111,6 +149,10 @@ describe("switchAddon", () => {
     expect(reasonOf(view, "nope", true)).toContain("nope");
     expect(reasonOf(view, "alwaysOnTop", true, {})).toBe(PER_LAYER_HINT);
     expect(reasonOf(view, "addonManager", false)).toBe(MANAGER_HINT);
+    expect(reasonOf(view, "map", false)).toBe(ALWAYS_ON_HINT);
+    expect(
+      reasonOf({ ...view, hasStore: false }, "measurementsApi", true)
+    ).toBe(NEEDS_STORE_HINT);
   });
 });
 

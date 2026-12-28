@@ -49,7 +49,7 @@ export type { VectorStyle, LibreLayer };
 // Stadtplan (Nacht) basemap, so a gap while tiles load stays dark.
 const NIGHT_CANVAS_COLOR = "#424242";
 
-interface CarmaMapProps extends LibreMapProps {
+export interface CarmaMapProps extends LibreMapProps {
   mapEngine?: "leaflet" | "maplibre";
   /**
    * Application key used to scope localStorage keys (e.g. terrain setting).

@@ -11,7 +11,7 @@ import {
 } from "../../lib/addon-overrides";
 import { usePersistedAddonOverrides } from "../../lib/addon-overrides-storage";
 import { addonRows, type AddonRow } from "../../lib/addon-rows";
-import { useRouteAddons } from "../../lib/AddonStateContext";
+import { useAddonStore, useRouteAddons } from "../../lib/AddonStateContext";
 import type { AddonKind } from "../../lib/registry";
 
 const StatusDot = ({ on }: { on: boolean }) => (
@@ -98,7 +98,11 @@ const AddonRowView = ({
 export const AddonPanel = () => {
   const [overrides, updateOverrides] = usePersistedAddonOverrides();
   const addons = useRouteAddons();
-  const rows = useMemo(() => addonRows(addons, overrides), [addons, overrides]);
+  const hasStore = useAddonStore() !== undefined;
+  const rows = useMemo(
+    () => addonRows(addons, overrides, hasStore),
+    [addons, overrides, hasStore]
+  );
   const [search, setSearch] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
 

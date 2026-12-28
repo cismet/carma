@@ -1,9 +1,9 @@
 import type { Store } from "redux";
 
 import {
-  useMappingAdapter,
+  useMapLayersAdapter,
   type MappingPortalState,
-} from "./useMappingAdapter";
+} from "./useMapLayersAdapter";
 import { useUiAdapter } from "./useUiAdapter";
 import { useGazetteerAdapter } from "./useGazetteerAdapter";
 import { useNukeAdapter } from "./useNukeAdapter";
@@ -13,7 +13,7 @@ export const CarmaApiBridge = ({
 }: {
   store?: Store<MappingPortalState>;
 }) => {
-  useMappingAdapter(store);
+  useMapLayersAdapter(store);
   useUiAdapter();
   useGazetteerAdapter();
   useNukeAdapter(store);

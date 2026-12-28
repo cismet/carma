@@ -11,10 +11,15 @@ import { LibreContextProvider } from "@carma-mapping/engines/maplibre";
 import { CarmaLightBox } from "@carma-mapping/lightbox";
 import TopicMapContextProvider from "react-cismap/contexts/TopicMapContextProvider";
 import { defaultGazDataConfig } from "@carma-commons/resources";
-import { cjsGlobalShim } from "@carma-commons/utils";
+import { cjsGlobalShim, exposesCarmaGlobal } from "@carma-commons/utils";
+import { carma } from "@carma-api";
 import App from "./app/App";
 
 cjsGlobalShim();
+
+if (exposesCarmaGlobal(import.meta.env.DEV)) {
+  window.carma = carma;
+}
 
 const backgroundConfigurations = {
   lbk: {

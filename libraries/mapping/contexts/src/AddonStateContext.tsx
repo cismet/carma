@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { Store } from "redux";
 
 import {
   AddonHeaderSlotContext,
@@ -50,14 +51,23 @@ export const AddonListContext = createContext<readonly unknown[] | undefined>(
  */
 export const AddonScopeContext = createContext<string | undefined>(undefined);
 
+/**
+ * The host app's Redux store, for the addons that work on its state. Undefined
+ * on an app without one; the addon host leaves those addons out there.
+ */
+export const AddonStoreContext = createContext<Store | undefined>(undefined);
+
 export const AddonProvider = ({
   addons,
   scopeKey,
+  store,
   children,
 }: {
   addons?: readonly unknown[];
   /** route identity: resets the state map when it changes and scopes per-route storage */
   scopeKey?: string;
+  /** the app's Redux store, where it has one */
+  store?: Store;
   children: ReactNode;
 }) => {
   const scope: unknown = scopeKey !== undefined ? scopeKey : addons;
@@ -87,13 +97,15 @@ export const AddonProvider = ({
   return (
     <AddonListContext.Provider value={addons}>
       <AddonScopeContext.Provider value={scopeKey}>
-        <AddonStateSetterContext.Provider value={set}>
-          <AddonStateValueContext.Provider value={state}>
-            <AddonHeaderSlotContext.Provider value={headerSlot}>
-              {children}
-            </AddonHeaderSlotContext.Provider>
-          </AddonStateValueContext.Provider>
-        </AddonStateSetterContext.Provider>
+        <AddonStoreContext.Provider value={store}>
+          <AddonStateSetterContext.Provider value={set}>
+            <AddonStateValueContext.Provider value={state}>
+              <AddonHeaderSlotContext.Provider value={headerSlot}>
+                {children}
+              </AddonHeaderSlotContext.Provider>
+            </AddonStateValueContext.Provider>
+          </AddonStateSetterContext.Provider>
+        </AddonStoreContext.Provider>
       </AddonScopeContext.Provider>
     </AddonListContext.Provider>
   );

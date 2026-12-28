@@ -70,6 +70,9 @@
       "@carma-mapping/addons/attribution": [
         "libraries/mapping/addons/src/addons/Attribution/index.tsx"
       ],
+      "@carma-mapping/addons/carma-map": [
+        "libraries/mapping/addons/src/lib/CarmaMapWithAddons.tsx"
+      ],
       "@carma-mapping/*": ["libraries/mapping/*/src/index.ts"],
       "@carma-providers/*": ["libraries/providers/*/src/index.ts"],
       "@carma-collab/pecher/*": ["libraries/collaboration/carma-pecher-collab/src/*/index.jsx"],

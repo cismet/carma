@@ -11,6 +11,7 @@ import {
   registerApiFunctions,
 } from "./api";
 import {
+  registerMapLayers,
   registerMapModeController,
   registerMapping,
   type MapAdapter,
@@ -36,6 +37,7 @@ const rejection = async (promise: Promise<unknown>): Promise<CarmaApiError> => {
 
 afterEach(() => {
   registerMapping(null);
+  registerMapLayers(null);
   registerMapModeController(null);
 });
 
@@ -183,7 +185,8 @@ describe("carma.call", () => {
   });
 
   it("returns what the function returns", async () => {
-    registerMapping(fakeMap({ getLayerIDs: () => ["a", "b"] }));
+    registerMapping(fakeMap());
+    registerMapLayers({ getLayerIDs: () => ["a", "b"] });
 
     await expect(carma.call("mapping2D.getLayerIDs")).resolves.toEqual([
       "a",
@@ -193,9 +196,8 @@ describe("carma.call", () => {
 
   it("answers false when the layer to hide is not on the map", async () => {
     const setLayerVisibility = vi.fn(() => true);
-    registerMapping(
-      fakeMap({ hasLayer: (id) => id === "a", setLayerVisibility })
-    );
+    registerMapping(fakeMap());
+    registerMapLayers({ hasLayer: (id) => id === "a", setLayerVisibility });
 
     await expect(
       carma.call("mapping2D.setLayerVisibility", {
@@ -211,6 +213,28 @@ describe("carma.call", () => {
       })
     ).resolves.toBe(true);
     expect(setLayerVisibility).toHaveBeenCalledWith("a", false);
+  });
+
+  it("says which layer functions the app does not have", async () => {
+    registerMapping(fakeMap());
+    registerMapLayers({ getLayerIDs: () => ["a"] });
+
+    const available = (name: string) =>
+      carma.list().find((fn) => fn.name === name)?.available;
+    expect(available("mapping2D.getLayerIDs")).toBe(true);
+    expect(available("mapping2D.addLayer")).toBe(false);
+    const error = await rejection(
+      carma.call("mapping2D.setBackgroundLayer", { id: "lbk" })
+    );
+    expect(error.code).toBe("unavailable");
+  });
+
+  it("has no layer functions without a map", () => {
+    registerMapLayers({ getLayerIDs: () => ["a"] });
+
+    expect(
+      carma.list().find((fn) => fn.name === "mapping2D.getLayerIDs")?.available
+    ).toBe(false);
   });
 
   it("refuses an unknown name", async () => {

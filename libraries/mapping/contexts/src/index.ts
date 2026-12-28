@@ -57,6 +57,7 @@ export {
   AddonScopeContext,
   AddonStateSetterContext,
   AddonStateValueContext,
+  AddonStoreContext,
   EMPTY_ADDON_STATE,
 } from "./AddonStateContext";
 

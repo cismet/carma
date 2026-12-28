@@ -5,6 +5,7 @@ export const CORE_VERSION = "0.0.1";
 
 // Components
 export { CarmaMap } from "./components/CarmaMap";
+export type { CarmaMapProps } from "./components/CarmaMap";
 export { FeatureDataView } from "./components/FeatureDataView";
 export type { FeatureDataViewProps } from "./components/FeatureDataView";
 export { DatasheetLayout } from "./components/DatasheetLayout";
@@ -21,6 +22,10 @@ export { SpyglassOverlay } from "./components/compare/SpyglassOverlay";
 export type { VectorStyle, LibreLayer } from "@carma-mapping/engines/maplibre";
 
 // Hooks
+export {
+  useBackgroundChoice,
+  type BackgroundChoice,
+} from "./hooks/useBackgroundChoice";
 export {
   useDynamicStyling,
   type UseDynamicStylingProps,

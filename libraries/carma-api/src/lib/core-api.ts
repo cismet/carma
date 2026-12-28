@@ -4,9 +4,11 @@ import { defineApiFunction, type ApiCalls, type ApiFunction } from "./api";
 import { config, hasConfigAdapter } from "./config";
 import {
   hasFeatureSelector2D,
+  hasLayerFunction,
   hasMapAdapter,
   mapping2D,
   mapping3D,
+  type MapLayersAdapter,
 } from "./mapping";
 
 /*
@@ -90,6 +92,9 @@ const mappingConfig = z.looseObject({
 });
 
 const onMap = { isAvailable: hasMapAdapter, ai: true } as const;
+/** for a function the app's layer list has to carry out */
+const onLayers = (name: keyof MapLayersAdapter) =>
+  ({ isAvailable: () => hasLayerFunction(name), ai: true } as const);
 
 export const mapping2DApi = [
   defineApiFunction({
@@ -146,7 +151,7 @@ export const mapping2DApi = [
     description: "The catalog ids of the layers on the map, bottom first.",
     input: noInput,
     output: z.array(z.string()),
-    ...onMap,
+    ...onLayers("getLayerIDs"),
     readOnly: true,
     run: () => mapping2D.getLayerIDs(),
   }),
@@ -157,7 +162,7 @@ export const mapping2DApi = [
       "Whether the layer is on the map, shown or hidden. A layer that is not on the map can be added with mapping2D.addLayer.",
     input: z.object({ layerId }),
     output: z.boolean(),
-    ...onMap,
+    ...onLayers("hasLayer"),
     readOnly: true,
     run: ({ layerId }) => mapping2D.hasLayer(layerId),
   }),
@@ -170,7 +175,7 @@ export const mapping2DApi = [
       layerId: z.string().min(1).describe("catalog id of the layer"),
     }),
     output: z.boolean(),
-    ...onMap,
+    ...onLayers("addLayer"),
     run: ({ layerId }) => mapping2D.addLayer(layerId),
   }),
   defineApiFunction({
@@ -179,7 +184,7 @@ export const mapping2DApi = [
     description: "Takes a layer off the map. False when it was not on the map.",
     input: z.object({ layerId }),
     output: z.boolean(),
-    ...onMap,
+    ...onLayers("removeLayer"),
     run: ({ layerId }) => mapping2D.removeLayer(layerId),
   }),
   defineApiFunction({
@@ -189,7 +194,7 @@ export const mapping2DApi = [
       "Whether a layer on the map is shown. Null when it is not on the map.",
     input: z.object({ layerId }),
     output: z.boolean().nullable(),
-    ...onMap,
+    ...onLayers("getLayerVisibility"),
     readOnly: true,
     run: ({ layerId }) => mapping2D.getLayerVisibility(layerId),
   }),
@@ -200,7 +205,7 @@ export const mapping2DApi = [
       "Shows or hides a layer that is on the map, keeping its place in the list. False when it is not on the map.",
     input: z.object({ layerId, visible: z.boolean() }),
     output: z.boolean(),
-    ...onMap,
+    ...onLayers("setLayerVisibility"),
     // the facade answers true for a layer that is not on the map, too
     run: ({ layerId, visible }) =>
       mapping2D.hasLayer(layerId) &&
@@ -213,7 +218,7 @@ export const mapping2DApi = [
       "The base maps the page can switch to. Their ids go into mapping2D.setBackgroundLayer.",
     input: noInput,
     output: z.array(backgroundLayerInfo),
-    ...onMap,
+    ...onLayers("getBackgroundLayers"),
     readOnly: true,
     run: () => mapping2D.getBackgroundLayers(),
   }),
@@ -229,7 +234,7 @@ export const mapping2DApi = [
         .describe("a base map id from mapping2D.getBackgroundLayers"),
     }),
     output: z.boolean(),
-    ...onMap,
+    ...onLayers("setBackgroundLayer"),
     run: ({ id }) => mapping2D.setBackgroundLayer(id),
   }),
   defineApiFunction({

@@ -96,12 +96,14 @@ export type {
 
 export {
   registerFeatureSelector2D,
+  registerMapLayers,
   registerMapModeController,
   registerMapping,
   type MapModeController,
 } from "./lib/mapping";
 export type {
   MapAdapter,
+  MapLayersAdapter,
   MappingFacade,
   Mapping2DFacade,
   Mapping3DFacade,

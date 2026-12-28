@@ -20,6 +20,7 @@ import type { LayerStackEntry } from "@carma-mapping/layers";
 
 import { lazyAddon } from "./lazy-addon";
 
+import { MapBasics } from "../addons/MapBasics";
 import { MapStyle3d, type MapStyle3dConfig } from "../addons/MapStyle3d";
 import { AddonManager, type AddonManagerConfig } from "../addons/AddonManager";
 import { Attribution, type AttributionConfig } from "../addons/Attribution";
@@ -145,6 +146,8 @@ import type { CompareState } from "../addons/comparing/comparing-actions";
 import type { CompareLayerEntry } from "../addons/comparing/comparing-layers";
 
 export type AddonConfigMap = {
+  /** the map in the carma API; every host mounts it, see `MapBasics` */
+  map: Record<string, never>;
   addonManager: AddonManagerConfig;
   /** credits on the libre map, read from the visible sources' `attribution` */
   attribution: AttributionConfig;
@@ -517,13 +520,26 @@ export const filterAddonsByAvailability = (
       typeof entry === "string" || isAvailable(entry.availability, context)
   );
 
+/**
+ * Kinds that read or change the geoportal's Redux state. An app without a
+ * store does not mount them, and their switch is locked there.
+ */
+export type StoreAddonKind =
+  | "assistantBridge"
+  | "comparingControl"
+  | "dataLayersApi"
+  | "measurementsApi"
+  | "relayFollower"
+  | "shadowTexture"
+  | "visibleFeatureStatsSource";
+
 export type AddonComponentProps<K extends AddonKind = AddonKind> = {
   config?: AddonConfigMap[K];
   carma: typeof carma;
   leafletMap: LeafletMap | null;
   libreMap: maplibregl.Map | null;
-  /** the host app's redux store, taken from the surrounding react-redux provider */
-  store: Store;
+  /** the app's Redux store; certain only for a kind of `StoreAddonKind` */
+  store: K extends StoreAddonKind ? Store : Store | undefined;
   target: LayerStackEntry | null;
 };
 
@@ -589,12 +605,22 @@ export type AddonRegistryEntry<K extends AddonKind = AddonKind> = {
    * affected. For kinds that decide what the AI itself can do.
    */
   blockAgents?: boolean;
+  /** the kind works on the app's Redux state, see `StoreAddonKind` */
+  needsStore?: boolean;
+  /**
+   * `AddonHost` mounts the kind on every page, declared or not, and nobody can
+   * switch it off. For what a page cannot do without.
+   */
+  alwaysOn?: boolean;
 };
 
 /** kind -> entry lookup used by the hosts */
 export const addonRegistry: {
-  [K in AddonKind]: AddonRegistryEntry<K>;
+  [K in AddonKind]: AddonRegistryEntry<K> &
+    // the flag and the type cannot drift apart
+    (K extends StoreAddonKind ? { needsStore: true } : { needsStore?: never });
 } = {
+  map: { Component: MapBasics, alwaysOn: true },
   addonManager: {
     Component: AddonManager,
     provides: ["addonOverrides"],
@@ -610,6 +636,7 @@ export const addonRegistry: {
       )
     ),
     provides: ["compareState", "compareLayers"],
+    needsStore: true,
   },
   compareSwipe: {
     Component: lazyAddon(() =>
@@ -663,6 +690,7 @@ export const addonRegistry: {
       import("../addons/RelayFollower").then((m) => m.RelayFollower)
     ),
     requires: ["mapRelay"],
+    needsStore: true,
   },
   showScenes: {
     Component: lazyAddon(() =>
@@ -766,6 +794,7 @@ export const addonRegistry: {
       "shadowTexture",
       "modelCollection",
     ],
+    needsStore: true,
   },
   modelCollection: {
     Component: lazyAddon(() =>
@@ -792,6 +821,7 @@ export const addonRegistry: {
       )
     ),
     provides: ["visibleFeatureStats"],
+    needsStore: true,
   },
   visibleFeatureStatsPanel: {
     Component: lazyAddon(() =>
@@ -862,18 +892,32 @@ export const addonRegistry: {
   conditionalLayer: { perTarget: true },
   // Component is undefined when cage is absent; AddonHost renders nothing then.
   cageIndicatorBadge: { Component: CageIndicatorBadge },
-  assistantBridge: { Component: AssistantBridge, blockAgents: true },
+  assistantBridge: {
+    Component: AssistantBridge,
+    blockAgents: true,
+    needsStore: true,
+  },
   measurementsApi: {
     Component: lazyAddon(() =>
       import("../addons/MeasurementsApi").then((m) => m.MeasurementsApi)
     ),
+    needsStore: true,
   },
   dataLayersApi: {
     Component: lazyAddon(() =>
       import("../addons/DataLayersApi").then((m) => m.DataLayersApi)
     ),
+    needsStore: true,
   },
 };
+
+export const ALWAYS_ON_KINDS: readonly AddonKind[] = (
+  Object.keys(addonRegistry) as AddonKind[]
+).filter((kind) => addonRegistry[kind].alwaysOn);
+
+/** whether the kind can run here: some need the app's Redux store */
+export const canRunKind = (kind: AddonKind, hasStore: boolean): boolean =>
+  hasStore || !addonRegistry[kind].needsStore;
 
 const isKnownKind = (kind: string): kind is AddonKind =>
   Object.prototype.hasOwnProperty.call(addonRegistry, kind);

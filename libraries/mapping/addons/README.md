@@ -27,6 +27,8 @@ so the second folder is the list of what actually exists:
 | ---------------------- | -------------------------------------------------------- |
 | `lib/registry.ts`      | Kind, config and state channel types plus the kind -> entry lookup |
 | `lib/AddonHost.tsx`    | Mounts the active route's addons                         |
+| `lib/CarmaMapWithAddons.tsx` | `CarmaMap` with an addon host, for apps beyond the geoportal (see "Apps without a store") |
+| `lib/use-app-layers.ts` | The layers and base maps of such an app as part of the carma API |
 | `lib/TargetAddonHost.tsx` | Mounts one addon declared on a stack entry            |
 | `lib/target-addons.ts` | Trigger ids and the entry lookups the layer button needs |
 | `lib/AddonStateContext.tsx` | Typed hooks over the shared addon state (see below) |
@@ -40,6 +42,7 @@ so the second folder is the list of what actually exists:
 | Addon                       | Kind                                                     |
 | --------------------------- | -------------------------------------------------------- |
 | `addons/AddonManager/`      | switchboard for the addon system (see below)             |
+| `addons/MapBasics/`         | no UI, always on: the map itself in the carma API (position, flights, 3D camera, home view) |
 | `addons/CameraRestriction.tsx` | whether the maplibre camera stays north-up and flat    |
 | `addons/GazetteerSource.tsx` | extra source for the default gazetteer search           |
 | `addons/GazetteerMode.tsx`  | extra mode in the gazetteer mode dropdown                |
@@ -89,6 +92,40 @@ lets one kind serve both sites.
 4. When the user navigates to another route, the host unmounts the components;
    an addon's entire lifecycle is its mount time, cleanup belongs in its effect
    teardowns. The shared addon state is scoped the same way (see below).
+
+### Apps without a store
+
+Any `CarmaMap` app can have addons. It uses `CarmaMapWithAddons` in place of
+`CarmaMap` (MapLibre only) and names its addons in a prop:
+
+```tsx
+import { CarmaMapWithAddons } from "@carma-mapping/addons/carma-map";
+
+const ADDONS: AddonEntry[] = [
+  { addon: "attribution", config: { mode: "transient" } },
+];
+
+<CarmaMapWithAddons appKey="stadtplan" addons={ADDONS} libreLayers={layers} />;
+```
+
+- **The Redux store is optional.** `AddonProvider` takes it as `store`; the
+  geoportal passes its own. An addon that works on the geoportal's state is in
+  the `StoreAddonKind` type and has `needsStore: true` in the registry, the
+  type checker asks for both. Its `store` prop is then never undefined, and in
+  an app without a store it is left out. Every other addon gets
+  `Store | undefined`.
+- **The addon `map` is always on** (`alwaysOn` in the registry), whatever the
+  list says. It is what makes `mapping2D.flyTo` and the like work.
+- **Layers** are those of the `libreLayers` prop, by `carmaLayerId`, else by
+  name. The API can hide and show them for the session. Base maps are those of
+  the settings menu, unless the app sets `backgroundLayers` itself.
+- **It costs build size**, which is why it is a component of its own and not a
+  prop on `CarmaMap`: the registry brings all addons and cage. The host loads
+  after the map, but code it shares with the start stays there. The stadtplan
+  went from 2.38 to 2.72 MB (gzip) at the start.
+- For `window.carma` the app sets it in its `main.tsx` when
+  `exposesCarmaGlobal(import.meta.env.DEV)` says so, and adds
+  `carmaApiJson(addonApiFunctions)` to its Vite plugins for `api.json`.
 
 ### Workflow tools
 
