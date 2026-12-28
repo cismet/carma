@@ -131,6 +131,31 @@ export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
     description:
       "Setzt den Ursprung per Adresssuche, von dem aus Objekte gesucht werden.",
   },
+  routeModePicker: {
+    name: "Verkehrsmittelwahl",
+    description:
+      "Wählt, ob Routen zu Fuß, mit dem Rad oder mit dem Auto berechnet werden.",
+  },
+  routing: {
+    name: "Navigation",
+    description:
+      "Führt mit Karte und Abbiegehinweisen entlang der gewählten Route.",
+  },
+  locationSimulator: {
+    name: "Standort-Simulator",
+    description:
+      "Täuscht zum Testen einen Standort vor (nur in der Entwicklung).",
+  },
+  routeScenarios: {
+    name: "Testrouten",
+    description:
+      "Feste Routen zum Testen der Navigation (nur in der Entwicklung).",
+  },
+  routeToPoint: {
+    name: "Route hierher",
+    description:
+      "Langes Drücken auf die Karte bietet eine Route vom Standort dorthin an.",
+  },
   vectorHighlight: {
     name: "Objekt-Hervorhebung",
     description: "Markiert Vektorobjekte, die man im Zeichenmodus auswählt.",

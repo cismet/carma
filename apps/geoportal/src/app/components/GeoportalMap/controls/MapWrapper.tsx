@@ -18,6 +18,7 @@ import { ResponsiveTopicMapContext } from "react-cismap/contexts/ResponsiveTopic
 import {
   SelectionMapMode,
   type SelectionMetaData,
+  useControlsHidden,
   useGazData,
   useSelection,
 } from "@carma-appframeworks/portals";
@@ -175,6 +176,18 @@ const MapWrapper = () => {
   const showFullscreenButton = useSelector(getShowFullscreenButton);
   const showLocatorButton = useSelector(getShowLocatorButton);
   const zenMode = useSelector(getZenMode);
+  // a contributor's "map only" moment (`carma.ui.hideControls`, e.g. the
+  // routing addon while navigating on a phone): the layout hides every
+  // control, the app's and the addons' alike, except those marked
+  // `keepVisible` (the layer bar, which then renders only the rows the
+  // request keeps, and the contributor's own controls). The navbar and the
+  // info box go with them. No eye button: the contributor's own way out ends it
+  const { hidden: controlsHidden } = useControlsHidden();
+  const navbarVisible =
+    !zenMode &&
+    visibleControls.navbar &&
+    !isRidingVehicle &&
+    !controlsHidden;
   const configSelection = useSelector(getConfigSelection);
 
   const {
@@ -278,7 +291,7 @@ const MapWrapper = () => {
   };
 
   return (
-    <ControlLayout hideControls={isRidingVehicle}>
+    <ControlLayout hideControls={isRidingVehicle || controlsHidden}>
       <AddonHost mapView={mapView} />
       <Measurement3dModeSync />
       <VehicleAnimationInfoBoxSync />
@@ -320,10 +333,9 @@ const MapWrapper = () => {
       ) : (
         <div
           style={{
-            paddingTop:
-              visibleControls.navbar && !isRidingVehicle
-                ? "calc(4rem + var(--system-message-banner-height, 0px))"
-                : "var(--system-message-banner-height, 0px)",
+            paddingTop: navbarVisible
+              ? "calc(4rem + var(--system-message-banner-height, 0px))"
+              : "var(--system-message-banner-height, 0px)",
           }}
         >
           {/* adds padding for topnavbar (+ banner if visible)*/}
@@ -490,7 +502,13 @@ const MapWrapper = () => {
           )}
 
           {visibleControls.layerButtons && (
-            <Control position="topcenter" order={10}>
+            // kept for the rows a "map only" request keeps; a vehicle ride
+            // hides the bar like every other control
+            <Control
+              position="topcenter"
+              order={10}
+              keepVisible={controlsHidden}
+            >
               <LayerWrapper />
             </Control>
           )}
@@ -524,10 +542,7 @@ const MapWrapper = () => {
           className={`h-dvh w-dvw flex flex-1 fixed overflow-hidden`}
           ref={wrapperRef}
           style={{
-            marginTop:
-              zenMode || isRidingVehicle || !visibleControls.navbar
-                ? "0px"
-                : "-56px",
+            marginTop: navbarVisible ? "-56px" : "0px",
           }}
         >
           <GeoportalMap height={height} width={width} />

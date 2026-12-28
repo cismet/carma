@@ -70,6 +70,10 @@ import {
   InfoBoxHeader,
   utils,
   getActionLinksForFeature,
+  getInfoBoxActionLinks,
+  getInfoBoxNoteElements,
+  useInfoBoxActions,
+  useInfoBoxNotes,
 } from "@carma-appframeworks/portals";
 import { parseColor } from "../../helper/color";
 import { useFeatureFlags } from "@carma-providers/feature-flag";
@@ -156,6 +160,12 @@ const FeatureInfoBox = ({
     fotoHighlight,
     fotoHighlightColor
   );
+  // buttons contributed at runtime through `carma.ui.addInfoBoxAction`, e.g.
+  // the routing addon's "Route anzeigen"; rendered after the app's own
+  const infoBoxActions = useInfoBoxActions();
+  // lines contributed through `carma.ui.addInfoBoxNote`, e.g. the routing
+  // addon's "12 Min · 4,3 km"; rendered under the subtitle
+  const infoBoxNotes = useInfoBoxNotes();
 
   // Overlapping features of one source under the click (e.g. stacked cracks):
   // the infobox navigator steps through them.
@@ -315,6 +325,10 @@ const FeatureInfoBox = ({
       displayZoomToFeature: true,
       zoomToFeature: requestVolumeZoom,
     });
+  }
+
+  if (selectedFeature) {
+    links.push(...getInfoBoxActionLinks(infoBoxActions));
   }
 
   const loadingRef = useRef(loadingFeatureInfo);
@@ -576,6 +590,7 @@ const FeatureInfoBox = ({
           )
         }
         noCurrentFeatureContent=""
+        notes={getInfoBoxNoteElements(infoBoxNotes)}
         secondaryInfoBoxElements={visibleSecondaryInfoBoxElements}
         links={links}
       />

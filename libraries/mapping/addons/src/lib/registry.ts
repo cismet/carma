@@ -65,6 +65,13 @@ import type { MapRelayConfig, MapRelayState } from "../addons/MapRelay";
 import type { OutletConfig } from "../addons/outlet/Outlet";
 import type { RelayFollowerConfig } from "../addons/RelayFollower";
 import type { ShowScenesConfig } from "../addons/ShowScenes";
+import type { RouteModePickerConfig } from "../addons/RouteModePicker";
+import type {
+  ActiveRouteState,
+  RouteModeState,
+  RouteNavigationState,
+  RoutingConfig,
+} from "../addons/Routing";
 import type {
   HighlightModeState,
   VectorHighlightConfig,
@@ -90,6 +97,16 @@ import type {
   ModelCollectionState,
 } from "../addons/ModelCollection";
 import type { TiltedModelsConfig } from "../addons/TiltedModels";
+import {
+  LocationSimulator,
+  type LocationSimulationState,
+  type LocationSimulatorConfig,
+} from "../addons/LocationSimulator";
+import {
+  RouteScenarios,
+  type RouteScenariosConfig,
+} from "../addons/RouteScenarios";
+import { RouteToPoint, type RouteToPointConfig } from "../addons/RouteToPoint";
 import {
   LayerVisibility,
   layerVisibilityTrigger,
@@ -181,6 +198,14 @@ export type AddonConfigMap = {
   nearestFeatureBahnhoefe: NearestFeatureBahnhoefeConfig;
   nearestFeatureKrankenhaeuser: NearestFeatureKrankenhaeuserConfig;
   originSearch: OriginSearchConfig;
+  routeModePicker: RouteModePickerConfig;
+  routing: RoutingConfig;
+  /** dev only; never declare it on a shipped route (and it no-ops outside a dev build) */
+  locationSimulator: LocationSimulatorConfig;
+  /** dev only; fixed routes to test the navigation on (no-op outside a dev build) */
+  routeScenarios: RouteScenariosConfig;
+  /** a long press on the map offers a route from the user's position to that point */
+  routeToPoint: RouteToPointConfig;
   vectorHighlight: VectorHighlightConfig;
   vectorHighlightControl: VectorHighlightControlConfig;
   /** dev only; never declare it on a shipped route */
@@ -331,6 +356,33 @@ export type AddonStateMap = {
    * null while the url names no show. See `MapRelay`.
    */
   mapRelay: MapRelayState | null;
+  /**
+   * how the user travels, and who currently wants the picker on screen; see
+   * `Routing/routeModeChannel.ts`. The "womit?" next to the origin's "von
+   * wo?": "In der Nähe" ranks by it, a routing UI will route by it, and the
+   * `routeModePicker` addon is what writes it.
+   */
+  routeMode: RouteModeState;
+  /**
+   * the route the user is looking at; see `Routing/routeChannel.ts`. "In der
+   * Nähe" publishes the route of the picked hit; anything that produces a
+   * route later writes this same channel. Nothing moves the camera on it.
+   */
+  activeRoute: ActiveRouteState;
+  /**
+   * the offer to go along that route, and whether the camera is on it; see
+   * `Routing`. Read by the host app's info box, which renders the button, and
+   * by `cameraRestriction`, which lets the map turn while navigating.
+   */
+  routeNavigation: RouteNavigationState;
+  /**
+   * the pretend device, while `locationSimulator` stands in for the real one:
+   * whether it is going along the route, and the calls that put it somewhere
+   * on the route or hold it there; see `LocationSimulator/simulationChannel.ts`.
+   * Read by the routing's ribbon, which offers the slider only while this is
+   * there.
+   */
+  locationSimulation: LocationSimulationState;
   /** whether the highlighting mode is running; see `VectorHighlight` */
   highlightMode: HighlightModeState;
   /** whether the sketch layer owns the pointer; see `AnnotationOverlay` */
@@ -741,13 +793,15 @@ export const addonRegistry: {
   gazetteerMode: { Component: GazetteerMode },
   homeOverride: { Component: HomeOverride },
   nearestFeature: {
-    // it writes `originLocation` (its request for the input) and reads the
-    // origin from it, but does not require it: without `originSearch` the
-    // channel stays empty and the configured origin is used
+    // it writes `originLocation` and `routeMode` (its requests for the input
+    // and the picker) and reads both, but does not require them: without
+    // `originSearch` the channel stays empty and the configured origin is
+    // used, without `routeModePicker` everything is by car
     Component: lazyAddon(() =>
       import("../addons/NearestFeature").then((m) => m.NearestFeature)
     ),
     requires: ["nearestFeatureCategories"],
+    provides: ["activeRoute"],
   },
   nearestFeatureApotheken: {
     Component: lazyAddon(() =>
@@ -774,6 +828,36 @@ export const addonRegistry: {
       import("../addons/OriginSearch").then((m) => m.OriginSearch)
     ),
     provides: ["originLocation"],
+  },
+  routeModePicker: {
+    Component: lazyAddon(() =>
+      import("../addons/RouteModePicker").then((m) => m.RouteModePicker)
+    ),
+    provides: ["routeMode"],
+  },
+  routing: {
+    Component: lazyAddon(() =>
+      import("../addons/Routing").then((m) => m.Routing)
+    ),
+    requires: ["activeRoute"],
+    provides: ["routeNavigation"],
+  },
+  // reads `routeNavigation` when it is there, to drive along the route being
+  // driven (a reroute included); without it it only stands at its position
+  locationSimulator: {
+    Component: LocationSimulator,
+    provides: ["locationSimulation"],
+  },
+  // writes `routeMode` and puts the pretend user at the start through
+  // `locationSimulation` when that is there; starts the navigation through
+  // `routeNavigation`, without which it only shows the route
+  routeScenarios: {
+    Component: RouteScenarios,
+    provides: ["activeRoute"],
+  },
+  routeToPoint: {
+    Component: RouteToPoint,
+    provides: ["activeRoute"],
   },
   vectorHighlight: {
     Component: lazyAddon(() =>

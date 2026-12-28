@@ -233,6 +233,41 @@ describe("ControlLayout", () => {
   });
 });
 
+describe("ControlLayout hideControls", () => {
+  it("hides the controls without unmounting them, except the kept ones", () => {
+    const layout = (hideControls: boolean) => (
+      <ControlLayout hideControls={hideControls}>
+        <Control position="topleft" order={1}>
+          <input data-label="field" />
+        </Control>
+        <Control position="topcenter" order={1}>
+          <Label name="center" />
+        </Control>
+        <Control position="topleft" order={2} keepVisible>
+          <Label name="kept" />
+        </Control>
+      </ControlLayout>
+    );
+    const { container, rerender } = render(layout(false));
+    const wrapperDisplay = (name: string) =>
+      container.querySelector(`[data-label="${name}"]`)?.parentElement?.style
+        .display;
+    const field = container.querySelector("input") as HTMLInputElement;
+    field.value = "typed";
+
+    rerender(layout(true));
+    expect(wrapperDisplay("field")).toBe("none");
+    expect(wrapperDisplay("center")).toBe("none");
+    expect(wrapperDisplay("kept")).toBe("contents");
+
+    rerender(layout(false));
+    expect(wrapperDisplay("field")).toBe("contents");
+    expect(wrapperDisplay("center")).not.toBe("none");
+    expect(container.querySelector("input")).toBe(field);
+    expect(field.value).toBe("typed");
+  });
+});
+
 describe("createControlRegistry", () => {
   it("notifies only the changed control on a content update", () => {
     const registry = createControlRegistry();
@@ -282,21 +317,22 @@ describe("createControlRegistry", () => {
     const kept = registry.register("topleft", 2, "kept", true);
     const onSlots = vi.fn();
     registry.subscribeSlots(onSlots);
+    const visibleIds = () =>
+      registry
+        .getSlots()
+        .filter((slot) => !slot.hidden)
+        .map((slot) => slot.id);
 
     registry.setHideControls(true);
     registry.setHideControls(true);
-    expect(registry.getSlots().map((slot) => slot.id)).toEqual([kept]);
+    expect(visibleIds()).toEqual([kept]);
     expect(onSlots).toHaveBeenCalledTimes(1);
 
     // a control registering while hidden stays hidden too
     const late = registry.register("topright", 1, "late");
-    expect(registry.getSlots().map((slot) => slot.id)).toEqual([kept]);
+    expect(visibleIds()).toEqual([kept]);
 
     registry.setHideControls(false);
-    expect(registry.getSlots().map((slot) => slot.id)).toEqual([
-      hidden,
-      kept,
-      late,
-    ]);
+    expect(visibleIds()).toEqual([hidden, kept, late]);
   });
 });

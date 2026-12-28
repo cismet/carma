@@ -32,6 +32,7 @@ import {
   useOverlayHelper,
   useOverlayTourContext,
 } from "@carma-commons/ui/helper-overlay";
+import { useControlsHidden } from "@carma-appframeworks/portals";
 import { cn } from "@carma-commons/utils";
 import { SystemMessageBanner } from "@carma-mapping/layers";
 
@@ -95,7 +96,11 @@ const TopNavbarContent = memo(function TopNavbarContent({
   const selectedByCategory = useSelector(getSelectedByCategory);
   const zenMode = useSelector(getZenMode);
   const visibleControls = useSelector(getUIVisibleControls);
-  const navbarHidden = zenMode || isRidingVehicle || !visibleControls.navbar;
+  // a contributor's "map only" moment (`carma.ui.hideControls`) hides the
+  // navbar like zen mode does
+  const { hidden: controlsHidden } = useControlsHidden();
+  const navbarHidden =
+    zenMode || isRidingVehicle || !visibleControls.navbar || controlsHidden;
 
   const hintergrundConfig = useMemo(
     () => getCollabedHelpElementsConfig("HINTERGRUND", geoElements),
