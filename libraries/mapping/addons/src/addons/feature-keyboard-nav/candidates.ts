@@ -1,6 +1,7 @@
 import type { MapGeoJSONFeature } from "maplibre-gl";
 import type { Geometry, Position } from "geojson";
 
+import { isNonSelectable } from "@carma-mapping/engines/maplibre";
 import { stampSourceLayerFromProperty } from "@carma-mapping/utils";
 
 import { bboxOfParts, isAreaGeometry, partsOfGeometry } from "./origin";
@@ -167,6 +168,9 @@ export const buildCandidates = (
   let truncated = false;
 
   for (const feature of features) {
+    // what a click passes over, the arrow keys pass over too: the background's
+    // layers carry a layer id like any other and are told apart by this flag
+    if (isNonSelectable(feature)) continue;
     stampSourceLayerFromProperty(feature);
     const key = candidateKeyOf(feature);
     if (!key) continue;
@@ -175,7 +179,7 @@ export const buildCandidates = (
     // the style-layer filter of the query already narrows this; re-checked so a
     // layer added outside the composer cannot leak into a scoped navigation
     if (allowed && (!catalogLayerId || !allowed.has(catalogLayerId))) continue;
-    // the basemap draws vector features too, and they are not navigable
+    // drawn by no catalog layer: overlays of the app itself, click markers
     if (requireCatalogLayer && !catalogLayerId) continue;
 
     const parts = partsOfGeometry(feature.geometry);
