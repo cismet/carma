@@ -28,7 +28,7 @@ const backgroundConfigurations = {
     title: "Luftbildkarte",
   },
   stadtplan: {
-    layerkey: "amtlich@90",
+    layerkey: "stadtplan_vector@100",
     src: "/images/rain-hazard-map-bg/citymap.png",
     title: "Stadtplan",
   },
