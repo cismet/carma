@@ -5,6 +5,7 @@ import maplibregl from "maplibre-gl";
 import { getCityPreviewStyle } from "../constants/wuppertalDefaultStyle";
 import { useLibreContext } from "../contexts/LibreContext";
 import { useClusterMarkers } from "../hooks/useClusterMarkers";
+import { letSpriteImagesPassTheQueue } from "../utils/spriteImageFastLane";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 interface PreviewLibreMapProps {
@@ -45,6 +46,10 @@ export const PreviewLibreMap = ({
         zoom: zoom,
         attributionControl: false,
         interactive: false,
+        transformRequest: (url: string, resourceType?: string) => {
+          letSpriteImagesPassTheQueue(resourceType);
+          return { url };
+        },
       });
 
       map.current = instance;

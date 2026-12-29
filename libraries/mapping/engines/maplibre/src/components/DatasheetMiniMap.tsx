@@ -5,6 +5,7 @@ import maplibregl from "maplibre-gl";
 import { getCityPreviewStyle } from "../constants/wuppertalDefaultStyle";
 import { useLibreContext } from "../contexts/LibreContext";
 import { useClusterMarkers } from "../hooks/useClusterMarkers";
+import { letSpriteImagesPassTheQueue } from "../utils/spriteImageFastLane";
 import { buildFeatureStateTarget } from "../utils/featureStateTarget";
 
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -56,6 +57,10 @@ export const DatasheetMiniMap = ({
         zoom,
         attributionControl: false,
         interactive: false,
+        transformRequest: (url: string, resourceType?: string) => {
+          letSpriteImagesPassTheQueue(resourceType);
+          return { url };
+        },
         canvasContextAttributes: { preserveDrawingBuffer: true },
       });
 

@@ -6,6 +6,7 @@ import {
   RETRY_TILE_PROTOCOL,
   retryTileProtocol,
 } from "../utils/retryTileProtocol";
+import { letSpriteImagesPassTheQueue } from "../utils/spriteImageFastLane";
 import { installTerrainNoDataFill } from "../utils/terrainNoDataFill";
 
 // Register COG protocol once
@@ -1250,10 +1251,12 @@ export const LibreMap = ({
         // whatever its age, for a show that cycles through the same views; a
         // style marked `carmaConf.cache: "forced"` asks the same for its own
         // sources (`forcedCache.ts`)
-        transformRequest: (url: string) =>
-          forceAllRequests || isForcedCacheUrl(url)
+        transformRequest: (url: string, resourceType?: string) => {
+          letSpriteImagesPassTheQueue(resourceType);
+          return forceAllRequests || isForcedCacheUrl(url)
             ? { url, cache: "force-cache" as const }
-            : { url },
+            : { url };
+        },
       });
       map.current = mapInstance;
       markStartupTimings(mapInstance);
