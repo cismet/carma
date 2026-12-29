@@ -11,7 +11,7 @@ import {
 } from "@carma-commons/e2e";
 import { expect, test } from "@playwright/test";
 
-import { addLayerFromCatalogue, KITA } from "./catalogue";
+import { addLayerFromCatalogue, CARD_PICTURES, KITA } from "./catalogue";
 
 // Adds one layer through the layer catalogue, replayed from a recording
 // (see ../../../README.md).
@@ -20,6 +20,7 @@ const PROJECT_DIR = join(__dirname, "..", "..", "..");
 const RECORDINGS = {
   dir: join(PROJECT_DIR, "recordings"),
   manifestPath: join(PROJECT_DIR, "recordings.json"),
+  abortUrls: CARD_PICTURES,
 };
 
 const VIEW = { lat: 51.2545, lng: 7.1495, zoom: 16 };

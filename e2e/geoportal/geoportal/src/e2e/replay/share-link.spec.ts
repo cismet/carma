@@ -12,7 +12,7 @@ import {
 } from "@carma-commons/e2e";
 import { expect, test, type Page } from "@playwright/test";
 
-import { addLayerFromCatalogue, KITA } from "./catalogue";
+import { addLayerFromCatalogue, CARD_PICTURES, KITA } from "./catalogue";
 
 // A share link made in one browser restores camera and layers in another,
 // both replayed from recordings (see ../../../README.md). "Link kopieren"
@@ -23,6 +23,7 @@ const PROJECT_DIR = join(__dirname, "..", "..", "..");
 const RECORDINGS = {
   dir: join(PROJECT_DIR, "recordings"),
   manifestPath: join(PROJECT_DIR, "recordings.json"),
+  abortUrls: CARD_PICTURES,
 };
 
 const START_HASH = "#/?lat=51.2545&lng=7.1495&zoom=16";

@@ -67,7 +67,7 @@ Step 2 comes before step 3: replay takes the file `recordings.json` lists, so wi
 
 assets.cismet.de is public. The publish script removes `set-cookie`, `cookie` and `authorization` headers (servers hand cookies to anonymous visitors too, e.g. the load balancer of `sgx.geodatenzentrum.de`). Before uploading, still check the HAR for token or key query parameters and responses from services that are not open. Then upload with the printed `scp` line and commit `recordings.json`. Commit the manifest only after the upload, otherwise a fresh checkout cannot find the files.
 
-Analytics (`wupptomo.cismet.de`) is aborted in both modes and never recorded.
+Analytics (`wupptomo.cismet.de`) is aborted in both modes and never recorded. So are the preview pictures on the cards of the layer catalogue (`CARD_PICTURES` in `replay/catalogue.ts`): which of them load depends on the speed of the machine. These tests do not notice a broken card picture.
 
 ### Node 26
 

@@ -36,6 +36,12 @@ export type RecordedNetworkOptions = {
   manifestPath: string;
   /** Hosts to abort instead of record; defaults to {@link ANALYTICS_HOSTS}. */
   abortHosts?: string[];
+  /**
+   * External URLs to abort in both modes, never recorded and never listed by
+   * `unmatched()`. Only for requests the spec says nothing about and whose
+   * number depends on the speed of the machine.
+   */
+  abortUrls?: RegExp;
 };
 
 export type RecordedNetwork = {
@@ -102,6 +108,12 @@ export async function useRecordedNetwork(
 
   if (abortHosts.length > 0) {
     await context.route(analyticsUrlPattern(abortHosts), (route) =>
+      route.abort("blockedbyclient")
+    );
+  }
+
+  if (options.abortUrls) {
+    await context.route(options.abortUrls, (route) =>
       route.abort("blockedbyclient")
     );
   }

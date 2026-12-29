@@ -14,6 +14,15 @@ export const KITA = {
 };
 
 /**
+ * The preview pictures on the catalogue's cards, for `abortUrls`. The catalogue
+ * first shows them from geo.wuppertal.de and later from
+ * wupp-digitaltwin-assets.cismet.de. How many of the second kind it asks for
+ * before the search narrows the list depends on the speed of the machine, so a
+ * recording never holds the right ones for all machines.
+ */
+export const CARD_PICTURES = /^https:\/\/[^/]+\/.*\/geoportal_vorschau\//;
+
+/**
  * Opens the layer catalogue, searches, adds the first card that matches and
  * closes the catalogue again. Returns the texts of the matching cards.
  */
