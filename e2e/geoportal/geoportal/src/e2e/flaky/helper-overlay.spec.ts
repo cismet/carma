@@ -16,8 +16,10 @@ test.describe("Geoportal overlay", () => {
     const overlayBg = page.getByTestId("overlay-helper-bg");
     const primaryItems = page.getByTestId("primary-with-secondary");
 
-    // Button visible
-    await expect(helperBtn).toBeVisible();
+    // Button visible. Right after a server start the first page load takes
+    // longer than the default 5 s.
+    test.setTimeout(60_000);
+    await expect(helperBtn).toBeVisible({ timeout: 30_000 });
     await expect(overlayBg).toBeHidden();
     // Click button to open overlay
     await helperBtn.click();
