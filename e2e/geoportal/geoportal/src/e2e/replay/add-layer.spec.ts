@@ -4,13 +4,14 @@ import { join } from "node:path";
 import {
   countRenderedFeatures,
   getMapState,
+  softwareTimeout,
   useRecordedNetwork,
   waitForMapIdle,
   type RecordedNetwork,
 } from "@carma-commons/e2e";
 import { expect, test } from "@playwright/test";
 
-import { addLayerFromCatalogue, KITA } from "./catalogue";
+import { addLayerFromCatalogue, CARD_PICTURES, KITA } from "./catalogue";
 
 // Adds one layer through the layer catalogue, replayed from a recording
 // (see ../../../README.md).
@@ -19,6 +20,7 @@ const PROJECT_DIR = join(__dirname, "..", "..", "..");
 const RECORDINGS = {
   dir: join(PROJECT_DIR, "recordings"),
   manifestPath: join(PROJECT_DIR, "recordings.json"),
+  abortUrls: CARD_PICTURES,
 };
 
 const VIEW = { lat: 51.2545, lng: 7.1495, zoom: 16 };
@@ -31,7 +33,7 @@ const SCHWEBEBAHN_LAYER =
 
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
 
-const SCREENSHOT = { timeout: 30_000 };
+const SCREENSHOT = { timeout: softwareTimeout(30_000) };
 
 let network: RecordedNetwork | undefined;
 
@@ -48,7 +50,7 @@ test.afterEach(() => {
 });
 
 test.describe("geoportal replay: add a layer", () => {
-  test.describe.configure({ timeout: 120_000 });
+  test.describe.configure({ timeout: softwareTimeout(120_000) });
 
   test("a layer from the catalogue lands on the map", async ({
     context,

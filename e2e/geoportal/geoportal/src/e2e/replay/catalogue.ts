@@ -1,3 +1,4 @@
+import { softwareTimeout } from "@carma-commons/e2e";
 import { expect, type Page } from "@playwright/test";
 
 /**
@@ -11,6 +12,15 @@ export const KITA = {
   layerPrefix: "wuppPOI:poi_kita-",
   iconLayer: "wuppPOI:poi_kita-icon",
 };
+
+/**
+ * The preview pictures on the catalogue's cards, for `abortUrls`. The catalogue
+ * first shows them from geo.wuppertal.de and later from
+ * wupp-digitaltwin-assets.cismet.de. How many of the second kind it asks for
+ * before the search narrows the list depends on the speed of the machine, so a
+ * recording never holds the right ones for all machines.
+ */
+export const CARD_PICTURES = /^https:\/\/[^/]+\/.*\/geoportal_vorschau\//;
 
 /**
  * Opens the layer catalogue, searches, adds the first card that matches and
@@ -27,7 +37,7 @@ export async function addLayerFromCatalogue(
   const cards = page
     .getByTestId("card-layer-prev")
     .filter({ hasText: entry.cardTitle });
-  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+  await expect(cards.first()).toBeVisible({ timeout: softwareTimeout(30_000) });
   const titles = await cards.allInnerTexts();
   await cards.first().getByTestId("apply-layer-to-map").click();
   // The catalogue's close button: a FontAwesome X, one per screen size. The

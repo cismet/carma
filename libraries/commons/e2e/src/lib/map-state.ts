@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { softwareTimeout } from "./chrome-project";
+
 /**
  * The part of the MapLibre map API the helpers use. Typed structurally so the
  * e2e library does not depend on `maplibre-gl`. The map comes from
@@ -86,7 +88,10 @@ const BOOT_MAP_CONTAINER_ID = "carma-boot-map";
  * The app map takes over at its idle and can fade in over the boot map for
  * 400 ms; the boot map's container is removed when that is done.
  */
-export async function waitForMapIdle(page: Page, timeout = 60_000) {
+export async function waitForMapIdle(
+  page: Page,
+  timeout = softwareTimeout(60_000)
+) {
   await page.waitForFunction(
     () => {
       const map = (window as unknown as WindowWithMap).__carmaMap;

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   countRenderedFeatures,
   getMapState,
+  softwareTimeout,
   useRecordedNetwork,
   waitForMapIdle,
   type MapState,
@@ -40,7 +41,7 @@ test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
  * vector Stadtplan at city zoom takes seconds that way, and a screenshot needs
  * at least two of them; Playwright's default of 5 s is not enough.
  */
-const SCREENSHOT = { timeout: 30_000 };
+const SCREENSHOT = { timeout: softwareTimeout(30_000) };
 
 let network: RecordedNetwork | undefined;
 
@@ -64,7 +65,7 @@ const backgroundLayerIds = (state: MapState) =>
 
 test.describe("geoportal replay: default view", () => {
   // waitForMapIdle waits up to 60 s; record runs hit the live services.
-  test.describe.configure({ timeout: 90_000 });
+  test.describe.configure({ timeout: softwareTimeout(90_000) });
 
   test("start view draws a real map", async ({ context, page }) => {
     network = await useRecordedNetwork(context, {

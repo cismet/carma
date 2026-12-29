@@ -17,6 +17,7 @@ jobs:
     outputs:
       project_list: ${{ steps.set_up_matrix.outputs.project_list }}
       e2e_list: ${{ steps.generate_e2e_list.outputs.e2e_list }}
+      replay_list: ${{ steps.generate_replay_list.outputs.replay_list }}
       is_affected: ${{ steps.list_affected_projects.outputs.project_list != '' }}
       node-modules-cache-key: ${{ steps.node-cache-key.outputs.key }}
 
@@ -203,6 +204,23 @@ jobs:
           echo "::set-output name=e2e_list::$e2e_projects"
           echo "E2E_LIST=$e2e_projects" >> $GITHUB_ENV
 
+      # Not limited to projects with a build target: an E2E project is affected
+      # by its app and by its own specs, so a PR that changes only tests runs
+      # them too.
+      - name: Generate replay project list
+        id: generate_replay_list
+        run: |
+          affected=$(npx nx show projects --affected --json --base=${{ steps.setSHAs.outputs.base }} --head=${{ steps.setSHAs.outputs.head }})
+          replay_list="[]"
+          for e2e_proj in $(echo "$affected" | jq -r '.[] | select(startswith("e2e-"))'); do
+            specs=$(find e2e -path "e2e/*/${e2e_proj#e2e-}/src/e2e/replay/*.spec.ts" -type f | wc -l)
+            if [ "$specs" -gt 0 ]; then
+              replay_list=$(echo "$replay_list" | jq -c --arg p "$e2e_proj" '. + [$p]')
+            fi
+          done
+          echo "Replay projects: $replay_list"
+          echo "replay_list=$replay_list" >> "$GITHUB_OUTPUT"
+
       - name: Show project list
         run: |
           echo "The project list is |${{ steps.set_up_matrix.outputs.project_list }}|"
@@ -313,6 +331,61 @@ jobs:
 
       - name: Run the map engine unit tests
         run: npx nx run engines-maplibre:test --skip-nx-cache
+
+  # The replay specs of every affected E2E project: the real app on recorded
+  # data, with screenshots of the map (see e2e/geoportal/geoportal/README.md).
+  replayTestPr:
+    needs: determine_projects
+    # fixed, not ubuntu-latest: the reference screenshots depend on its fonts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    if: ${{ needs.determine_projects.outputs.replay_list != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.determine_projects.outputs.replay_list) }}
+        # without a GPU a test takes one to several minutes
+        shard: ["1/3", "2/3", "3/3"]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      - name: Initialise submodules
+        uses: ./.github/actions/init-submodules
+        with:
+          cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
+          remote: "true"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: add cismet-dev registry secret to .npmrc
+        shell: bash
+        run: |
+          touch .npmrc
+          echo "${{ secrets.CISMET_DEV_REGISTRY_SECRET_4_DOT_NPMRC }}" >> .npmrc
+
+      - name: Restore node_modules from cache
+        id: replay-tests-node-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ needs.determine_projects.outputs.node-modules-cache-key }}
+
+      - name: Install dependencies
+        if: steps.replay-tests-node-cache.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Run the replay tests
+        uses: ./.github/actions/replay-tests
+        with:
+          project: ${{ matrix.project }}
+          shard: ${{ matrix.shard }}
 
   smokeTestPr:
     needs: [determine_projects]

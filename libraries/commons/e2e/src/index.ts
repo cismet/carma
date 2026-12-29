@@ -1,5 +1,9 @@
 // Browser projects shared by all E2E configs
-export { chromeProject, softwareChromeProject } from "./lib/chrome-project";
+export {
+  chromeProject,
+  softwareChromeProject,
+  softwareTimeout,
+} from "./lib/chrome-project";
 // Dev server by default, the built app when E2E_DIST_DIR is set
 export { appWebServer } from "./lib/app-web-server";
 
