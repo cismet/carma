@@ -1,5 +1,7 @@
-import { defaultGazDataConfig } from "@carma-commons/resources";
-import { NRW_DOM1_DHHN2016_TERRARIUM_TERRAIN } from "@carma-commons/resources";
+import {
+  defaultGazDataConfig,
+  NRW_DOM1_DHHN2016_TERRARIUM_TERRAIN,
+} from "@carma-commons/resources";
 import { genericSecondaryInfoFooterFactory } from "@carma-collab/wuppertal/commons";
 import { geoportalBranding } from "@carma-collab/wuppertal/fachzwilling";
 import {
