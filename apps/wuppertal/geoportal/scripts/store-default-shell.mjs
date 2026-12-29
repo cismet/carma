@@ -1,5 +1,5 @@
 /**
- * Writes the controls of a first visit (`src/twins/wuppertal/default-shell/`) from a
+ * Writes the controls of a first visit (`src/default-shell/`) from a
  * running geoportal. Run it again when the controls of the start page change:
  *
  *   npx nx run geoportal:serve
