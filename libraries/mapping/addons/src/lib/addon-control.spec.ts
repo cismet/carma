@@ -33,6 +33,7 @@ vi.mock("../addons/Annotation", () => ({
 const addons: AddonEntry[] = [
   { addon: "cameraRestriction", config: { mode: "unless3dLayersActive" } },
   "assistantBridge",
+  "measurementsApi",
 ];
 
 const rowOf = (
@@ -93,7 +94,7 @@ describe("addonControlRows", () => {
 
   it("locks what works on the geoportal's store in an app without one", () => {
     // declared, and still not running
-    expect(rowOf("assistantBridge", undefined, false)).toMatchObject({
+    expect(rowOf("measurementsApi", undefined, false)).toMatchObject({
       declared: true,
       mounted: false,
       lockedReason: NEEDS_STORE_HINT,
@@ -103,6 +104,7 @@ describe("addonControlRows", () => {
     );
     expect(rowOf("dataLayersApi")?.lockedReason).toBeUndefined();
     expect(rowOf("cameraRestriction", undefined, false)?.mounted).toBe(true);
+    expect(rowOf("assistantBridge", undefined, false)?.mounted).toBe(true);
   });
 });
 

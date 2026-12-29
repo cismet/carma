@@ -33,6 +33,12 @@ export interface CarmaMapWithAddonsProps
   mapView?: AddonMapView;
   /** The app's Redux store, where it has one, for the addons that need it. */
   store?: Store;
+  /**
+   * The app decides about the base map alone, so the API offers none to
+   * choose from. Default: whether `backgroundLayers` is given. An app that
+   * only draws one entry of the settings menu its own way says `false`.
+   */
+  hasOwnBackground?: boolean;
 }
 
 /**
@@ -54,11 +60,12 @@ export const CarmaMapWithAddons = ({
   store,
   libreLayers,
   extraControls,
+  hasOwnBackground,
   ...mapProps
 }: CarmaMapWithAddonsProps) => {
   const shownLayers = useAppLayers(
     libreLayers,
-    mapProps.backgroundLayers !== undefined
+    hasOwnBackground ?? mapProps.backgroundLayers !== undefined
   );
 
   return (

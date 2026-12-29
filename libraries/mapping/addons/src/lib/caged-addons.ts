@@ -60,7 +60,7 @@ export type AssistantBridgeProps = {
   config?: AssistantBridgeConfig;
   carma: typeof carmaApi;
   libreMap: MapLibreMap | null;
-  store: Store;
+  store?: Store;
 };
 
 // FunctionComponent rather than ComponentType: the latter includes

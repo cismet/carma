@@ -17,7 +17,7 @@ import {
   getGeoJsonSourceId,
   useLibreContext,
 } from "@carma-mapping/engines/maplibre";
-import { md5FetchJSON } from "@carma-commons/utils";
+import { exposesCarmaGlobal, md5FetchJSON } from "@carma-commons/utils";
 import Menu from "./Menu";
 import TitleBox from "./TitleBox";
 import { POI_LAYER_CONFIG, POI_SOURCE_ID } from "./helper/constants";
@@ -41,6 +41,11 @@ import "leaflet/dist/leaflet.css";
 
 const ADDONS: AddonEntry[] = [
   { addon: "attribution", config: { mode: "transient" } },
+  // lets Claude work on the page while the address carries `?assistant`; not
+  // on the live stadtplan
+  ...(exposesCarmaGlobal(import.meta.env.DEV)
+    ? (["assistantBridge"] as const)
+    : []),
 ];
 
 // The vector Stadtplan has a night style of its own; the menu's day and night
@@ -229,6 +234,7 @@ export default function App() {
           terrainControl={false}
           compassControl={false}
           backgroundLayers={isNight ? NIGHT_BACKGROUND_LAYERS : undefined}
+          hasOwnBackground={false}
           libreLayers={libreLayers}
           filterFunction={handleFilter}
           geoJsonFeatureFilter={filterPoiSource}

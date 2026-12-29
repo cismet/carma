@@ -120,6 +120,10 @@ const ADDONS: AddonEntry[] = [
   type checker asks for both. Its `store` prop is then never undefined, and in
   an app without a store it is left out. Every other addon gets
   `Store | undefined`.
+- **An entry's `availability` is not looked at here.** The geoportal filters its
+  lists itself (`filterAddonsByAvailability`); an app that wants an addon on
+  some deployments only leaves it out of the list on the others, as the
+  stadtplan does with `assistantBridge`.
 - **The addon `map` is always on** (`alwaysOn` in the registry), whatever the
   list says. It is what makes `mapping2D.flyTo` and the like work.
 - **Layers** are those of the `libreLayers` prop, by `carmaLayerId`, else by
