@@ -5,14 +5,14 @@ vector services listed on `https://geoportal.wuppertal.de/about/services`.
 
 It runs Playwright headless, scrapes every `*.style.json` URL the geoportal
 exposes, derives the same style-ID that the geoportal sends at print time
-(matching `getStyleName()` in `apps/geoportal/src/app/helper/print.tsx`),
+(matching `getStyleName()` in `apps/shared/carma-twin/src/app/helper/print.tsx`),
 writes a new `config.json` atomically, and commits the result to a git repo
 in the config folder so every change is recoverable.
 
 ## Not an Nx workspace package
 
 This folder lives in the carma monorepo for convenience (versioned next to
-`apps/geoportal/src/app/helper/print.tsx`, whose `getStyleName()` it mirrors),
+`apps/shared/carma-twin/src/app/helper/print.tsx`, whose `getStyleName()` it mirrors),
 but it is **not** an Nx workspace package and is not consumed by any other
 project in the repo.
 

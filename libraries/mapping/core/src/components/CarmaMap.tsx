@@ -79,7 +79,7 @@ export interface CarmaMapProps extends LibreMapProps {
   children?: React.ReactNode;
   /** Extra <Control> siblings injected into the internal ControlLayout.
    * Auto-stack with the built-in topleft/topright/bottom columns by `order`,
-   * same mechanism apps/geoportal uses in MapWrapper. */
+   * same mechanism apps/wuppertal/geoportal uses in MapWrapper. */
   extraControls?: React.ReactNode;
   onProgressUpdate?: (progress: { current: number; total: number }) => void;
   embedded?: boolean;

@@ -180,8 +180,8 @@ function getCarmaConfigs(baseConfig) {
         "apps/**/*.tsx",
         "libraries/**/*.ts",
         "libraries/**/*.tsx",
-        "envirometrics/**/*.ts",
-        "envirometrics/**/*.tsx",
+        "apps/**/*.ts",
+        "apps/**/*.tsx",
       ],
       ignores: [TYPE_DECLARATIONS_PATTERN, "**/__stories__/**", "**/*.stories.*"],
       rules: {

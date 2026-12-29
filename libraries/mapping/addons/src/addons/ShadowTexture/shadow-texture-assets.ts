@@ -70,7 +70,7 @@ const getTemplate = (
   const promise = new Promise<THREE.Group>((resolve, reject) => {
     if (url.endsWith(".glb.gz")) {
       // Decision: decode the exact GLB while accounting for HTTP gzip; see
-      // apps/geoportal/scripts/README.dz-b-prm.md#asset-packaging-decision.
+      // apps/wuppertal/geoportal/scripts/README.dz-b-prm.md#asset-packaging-decision.
       void fetch(url)
         .then(async (response) => {
           if (!response.ok || !response.body) {

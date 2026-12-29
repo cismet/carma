@@ -87,7 +87,7 @@ lets one kind serve both sites.
 
 1. A route config declares `addons: AddonEntry[]`. In the geoportal that is
    `FachzwillingRoute` (see
-   `apps/geoportal/src/app/constants/fachzwillinge/index.ts`).
+   `apps/shared/carma-twin/src/app/constants/fachzwillinge/index.ts`).
 2. `main.tsx` resolves the active route and passes its addons to `App`, which
    hands them to `CarmaMapProviderWrapper`. The wrapper mounts `AddonProvider`
    (from `@carma-mapping/contexts`), which provides the list and the shared
@@ -589,7 +589,7 @@ appears with nothing to do.
 ### 5. Declare the addon
 
 Either on a route, or on a workflow, or both. On a route, in the app's route config
-(geoportal: `apps/geoportal/src/app/constants/fachzwillinge/<route>.ts`):
+(geoportal: `apps/wuppertal/geoportal/src/routes/<route>.ts`):
 
 ```ts
 export const bodenFachzwilling: FachzwillingRoute = {

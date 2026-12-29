@@ -117,10 +117,10 @@ Die Option gibt es an folgenden Stellen (Typ `Availability` aus `@carma-commons/
 
 | Stelle                | Wo                                                        | Wirkung                                                  |
 | --------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
-| Fachzwilling-Route    | `apps/geoportal/src/app/constants/fachzwillinge/*.ts`     | Route existiert nicht, ist per URL nicht erreichbar      |
+| Fachzwilling-Route    | `apps/wuppertal/geoportal/src/routes/*.ts`     | Route existiert nicht, ist per URL nicht erreichbar      |
 | Perspektive           | `perspectives[].availability`                             | Perspektive fehlt in der Kategorie "Workflows"           |
 | Workflow              | `perspectives[].workflows[].availability`                 | Karte fehlt; leere Perspektiven fallen weg               |
 | Addon einer Route     | `addons[]` in der Objektform `{ kind, availability }`      | Addon wird nicht gemountet                               |
-| Default-Addon der App | `DEFAULT_ADDONS` in `apps/geoportal/src/app/config/app.config.ts` | wie oben; Flags dafür gehören in `featureFlags.ts` |
+| Default-Addon der App | `DEFAULT_ADDONS` in `apps/shared/carma-twin/src/app/config/app.config.ts` | wie oben; Flags dafür gehören in `featureFlags.ts` |
 
-Verschachtelung ist ein UND: die `availability` eines Workflows zählt erst, wenn Route und Perspektive schon erreichbar sind. Ein Feature Flag, das nur in einer `availability` vorkommt, wird automatisch registriert (Standard aus, Alias gleich Name), siehe `apps/geoportal/src/app/config/availability.ts`. Ausgewertet wird einmal beim Laden; ein später geändertes Flag braucht einen Reload.
+Verschachtelung ist ein UND: die `availability` eines Workflows zählt erst, wenn Route und Perspektive schon erreichbar sind. Ein Feature Flag, das nur in einer `availability` vorkommt, wird automatisch registriert (Standard aus, Alias gleich Name), siehe `apps/shared/carma-twin/src/app/config/availability.ts`. Ausgewertet wird einmal beim Laden; ein später geändertes Flag braucht einen Reload.

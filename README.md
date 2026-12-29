@@ -97,7 +97,7 @@ The **DigiTal Zwilling Wuppertal** has three levels: the Geoportal, eight themat
 | [Hochwassergefahrenkarte](https://digital-twin-wuppertal-live.github.io/floodingmap/) | flood hazard map, in 2D and 3D |
 | [Kulturstadtplan](https://digital-twin-wuppertal-live.github.io/kulturstadtplan/) | cultural venues of the city |
 
-Further topic maps in [`apps/topicmaps`](apps/topicmaps) include [Bäderkarte](https://digital-twin-wuppertal-live.github.io/baederkarte/), [B-Plan-Auskunft](https://digital-twin-wuppertal-live.github.io/bplan-auskunft/), [E-Bikes](https://digital-twin-wuppertal-live.github.io/ebikes/), [Elektromobilität](https://digital-twin-wuppertal-live.github.io/elektromobilitaet/), [FNP-Inspektor](https://digital-twin-wuppertal-live.github.io/fnp-inspektor/), [Hitze in der Stadt](https://digital-twin-wuppertal-live.github.io/hitzeinderstadt/), [Kita-Finder](https://digital-twin-wuppertal-live.github.io/kita-finder/), [Klimaorte](https://digital-twin-wuppertal-live.github.io/klimaorte/), [Luftmessstationen](https://digital-twin-wuppertal-live.github.io/luftmessstationen/), [Vorhabenkarte](https://digital-twin-wuppertal-live.github.io/vorhabenkarte/) and [X-and-Ride](https://digital-twin-wuppertal-live.github.io/xandride/). [Potenzialflächen-Online](https://digital-twin-wuppertal-live.github.io/potenzialflaechen-online/) and [Umweltalarm](https://digital-twin-wuppertal-live.github.io/umweltalarm/) need a login, as do the task twins Baumbewirtschaftung and Leerstandsmanagement.
+Further topic maps in [`apps/wuppertal/topicmaps`](apps/wuppertal/topicmaps) include [Bäderkarte](https://digital-twin-wuppertal-live.github.io/baederkarte/), [B-Plan-Auskunft](https://digital-twin-wuppertal-live.github.io/bplan-auskunft/), [E-Bikes](https://digital-twin-wuppertal-live.github.io/ebikes/), [Elektromobilität](https://digital-twin-wuppertal-live.github.io/elektromobilitaet/), [FNP-Inspektor](https://digital-twin-wuppertal-live.github.io/fnp-inspektor/), [Hitze in der Stadt](https://digital-twin-wuppertal-live.github.io/hitzeinderstadt/), [Kita-Finder](https://digital-twin-wuppertal-live.github.io/kita-finder/), [Klimaorte](https://digital-twin-wuppertal-live.github.io/klimaorte/), [Luftmessstationen](https://digital-twin-wuppertal-live.github.io/luftmessstationen/), [Vorhabenkarte](https://digital-twin-wuppertal-live.github.io/vorhabenkarte/) and [X-and-Ride](https://digital-twin-wuppertal-live.github.io/xandride/). [Potenzialflächen-Online](https://digital-twin-wuppertal-live.github.io/potenzialflaechen-online/) and [Umweltalarm](https://digital-twin-wuppertal-live.github.io/umweltalarm/) need a login, as do the task twins Baumbewirtschaftung and Leerstandsmanagement.
 
 The overview of every live deployment is at **[digital-twin-wuppertal-live.github.io](https://digital-twin-wuppertal-live.github.io/)**.
 
@@ -183,7 +183,7 @@ Build one application at a time. The project name is the key in the app's `proje
 npx nx run geoportal:build --configuration=production
 ```
 
-The result lands in `dist/apps/<app>`, for example `dist/apps/geoportal`. Copy that directory to your web server and you are done.
+The result lands in `dist/apps/<app>`, for example `dist/apps/wuppertal/geoportal`. Copy that directory to your web server and you are done.
 
 If the application is served from a subdirectory rather than the root of a domain, pass the path through to Vite:
 

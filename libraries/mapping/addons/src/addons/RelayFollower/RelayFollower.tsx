@@ -70,7 +70,7 @@ const NO_VIEW: GeoportalView = { frame: null, selection: null };
 /**
  * The geoportal's info box, which this page empties together with its
  * selection. Plain actions of the host's `features` slice
- * (`apps/geoportal/src/app/store/slices/features.ts`), the same three the
+ * (`apps/shared/carma-twin/src/app/store/slices/features.ts`), the same three the
  * geoportal sends when it leaves its info mode.
  */
 const CLEAR_INFO_BOX_ACTIONS = [

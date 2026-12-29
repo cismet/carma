@@ -11,7 +11,7 @@
       "url": "http://localhost:4200/#/?lat=51.271203983073185&lng=7.202490270137788&zoom=18",
       "webRoot": "${workspaceFolder}",
       "sourceMapPathOverrides": {
-        "http://localhost:4200/src/*": "${workspaceFolder}/apps/geoportal/src/*"
+        "http://localhost:4200/src/*": "${workspaceFolder}/apps/wuppertal/geoportal/src/*"
       }
     },
     {
@@ -19,9 +19,9 @@
       "request": "launch",
       "name": "Geoportal Preview (cacheless):4300",
       "url": "http://localhost:4300",
-      "webRoot": "${workspaceFolder}/dist/apps/geoportal",
+      "webRoot": "${workspaceFolder}/dist/apps/wuppertal/geoportal",
       "sourceMapPathOverrides": {
-        "http://localhost:4300/*": "${workspaceFolder}/dist/apps/geoportal/*"
+        "http://localhost:4300/*": "${workspaceFolder}/dist/apps/wuppertal/geoportal/*"
       },
       "runtimeArgs": [
         "--user-data-dir=${workspaceFolder}/.vscode/chrome-preview-profile",
@@ -40,7 +40,7 @@
       "url": "http://localhost:4200/#/?lat=51.27355156167744&lng=7.19817476347089&zoom=22",
       "webRoot": "${workspaceFolder}",
       "sourceMapPathOverrides": {
-        "http://localhost:4200/src/*": "${workspaceFolder}/playgrounds/measurements-playground/src/*"
+        "http://localhost:4200/src/*": "${workspaceFolder}/playgrounds/shared/measurements-playground/src/*"
       }
     },
     {
@@ -50,7 +50,7 @@
       "url": "http://localhost:4200",
       "webRoot": "${workspaceFolder}",
       "sourceMapPathOverrides": {
-        "http://localhost:4200/src/*": "${workspaceFolder}/envirometrics/wuppertal/floodingmap/src/*"
+        "http://localhost:4200/src/*": "${workspaceFolder}/apps/wuppertal/floodingmap/src/*"
       }
     },
     {
@@ -80,7 +80,7 @@
       "url": "http://localhost:4200/#/Trinkbrunnenkarte_Wuppertal_orig?lat=51.2811455511234&lng=7.2175776958465585&zoom=16",
       "webRoot": "${workspaceFolder}",
       "sourceMapPathOverrides": {
-        "http://localhost:4200/src/*": "${workspaceFolder}/apps/topicmaps/generic/src/*"
+        "http://localhost:4200/src/*": "${workspaceFolder}/apps/wuppertal/topicmaps/generic/src/*"
       }
     },
    ,

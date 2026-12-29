@@ -2,7 +2,7 @@
 
 A session-state relay for remote-controlling a browser SPA over nothing but plain HTTP requests. No WebSockets, no MQTT, so it survives locked-down municipal LANs and TLS-inspecting proxies.
 
-Its first consumer is the geoportal's `#/outlet` route, the projection-mapping source window: carmaPM screen-captures that window and projects it onto the printed Wuppertal model, so nobody is sitting at the machine that renders it and its content has to be steerable from somewhere else. The presenter steers it from a phone (`apps/pm-remote`), and a plain geoportal opened with `#/?relay=<CODE>` follows the same show and tells the outlet what it looks at. See `curl-examples.md` for the two-command version.
+Its first consumer is the geoportal's `#/outlet` route, the projection-mapping source window: carmaPM screen-captures that window and projects it onto the printed Wuppertal model, so nobody is sitting at the machine that renders it and its content has to be steerable from somewhere else. The presenter steers it from a phone (`apps/shared/pm-remote`), and a plain geoportal opened with `#/?relay=<CODE>` follows the same show and tells the outlet what it looks at. See `curl-examples.md` for the two-command version.
 
 ```
 remote device            relay                        display / geoportal

@@ -1,7 +1,7 @@
 // Leaflet print preview — subpath "@carma-mapping/print-core/leaflet".
 //
 // This folder holds a faithful copy of the geoportal Leaflet print UI
-// (apps/geoportal/src/app/components/map-print + helper/print.tsx). The ONLY
+// (apps/shared/carma-twin/src/app/components/map-print + helper/print.tsx). The ONLY
 // difference from the app version is that all Redux access was lifted out: every
 // value the components used to read via useSelector is now a prop, and every
 // action they dispatched is now a callback prop. The consuming app wires these

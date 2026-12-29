@@ -1,0 +1,42 @@
+{
+  "name": "e-auto-ladestation",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/wuppertal/topicmaps/e-auto-ladestation/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/wuppertal/topicmaps/e-auto-ladestation"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outDir": "../../../../dist/apps/wuppertal/topicmaps/e-auto-ladestation"
+      },
+      "configurations": {
+        "development": {
+          "mode": "development"
+        },
+        "production": {
+          "mode": "production"
+        }
+      }
+    },
+    "serve": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "preview": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "lint": {}
+  }
+}

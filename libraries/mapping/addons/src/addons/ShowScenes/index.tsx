@@ -120,7 +120,7 @@ import { useOpenShow } from "./useOpenShow";
 /**
  * Putting a show together on the desktop: every scene is the map as it stands
  * when it is saved, and "Veröffentlichen" stores the whole list in ceepr for
- * the remote on the phone (`apps/pm-remote`). The display itself is not
+ * the remote on the phone (`apps/shared/pm-remote`). The display itself is not
  * touched; it only ever gets what the remote writes to the relay.
  */
 export type ShowScenesConfig = {

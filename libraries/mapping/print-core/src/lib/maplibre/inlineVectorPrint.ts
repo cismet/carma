@@ -10,7 +10,7 @@
 // map.setFilter(...) that never leaves the browser, so a filtered layer (e.g.
 // Wohnlagen with only "gut"/"exklusiv" shown) prints ALL its classes.
 //
-// FIX (mirrors what BelIS does, apps/belis/desktop/src/helper/printLayers.ts)
+// FIX (mirrors what BelIS does, apps/wuppertal/belis/desktop/src/helper/printLayers.ts)
 // For a vector layer that is *actually filtered*, harvest the live features from
 // its MapLibre map, keep only those inside the print rectangle, and print them as
 // a self-contained inline MapLibre style (data baked in) via the tgl-wms "inline"

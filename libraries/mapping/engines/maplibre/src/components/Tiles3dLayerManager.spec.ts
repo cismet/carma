@@ -42,7 +42,7 @@ const repositoryRoot = findRepositoryRoot(process.cwd());
 const readShippedStyle = (relativePath: string) =>
   JSON.parse(readFileSync(resolve(repositoryRoot, relativePath), "utf8"));
 const geoportalMeshStyle = readShippedStyle(
-  "apps/geoportal/public/data/mesh2024-cesium-parity.style.json"
+  "apps/wuppertal/geoportal/public/data/mesh2024-cesium-parity.style.json"
 );
 
 vi.hoisted(() => {

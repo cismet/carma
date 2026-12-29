@@ -333,7 +333,7 @@ describe("createTrafficSim", () => {
         readFileSync(
           join(
             __dirname,
-            "../../../../../../apps/geoportal/public/assets/dz-b-prm/traffic",
+            "../../../../../../apps/wuppertal/geoportal/public/assets/dz-b-prm/traffic",
             file
           ),
           "utf8"

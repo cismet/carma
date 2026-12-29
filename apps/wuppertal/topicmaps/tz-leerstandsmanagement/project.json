@@ -1,0 +1,42 @@
+{
+  "name": "tz-leerstandsmanagement",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/wuppertal/topicmaps/tz-leerstandsmanagement/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/wuppertal/topicmaps/tz-leerstandsmanagement"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outDir": "../../../../dist/apps/wuppertal/topicmaps/tz-leerstandsmanagement"
+      },
+      "configurations": {
+        "development": {
+          "mode": "development"
+        },
+        "production": {
+          "mode": "production"
+        }
+      }
+    },
+    "serve": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "preview": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "lint": {}
+  }
+}
