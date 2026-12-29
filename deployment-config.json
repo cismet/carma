@@ -604,33 +604,6 @@
       },
       "projectPath": "./dist/apps/wuppertal/topicmaps/kita-finder"
     },
-    "ehrenamtskarte": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-deployments",
-              "prj": "topicmaps-ehrenamtskarte-wuppertal"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "digital-twin-wuppertal-live",
-              "prj": "ehrenamtskarte"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-deployments",
-              "prj": "topicmaps-ehrenamtskarte-wuppertal"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/apps/wuppertal/topicmaps/ehrenamtskarte"
-    },
     "e-auto-ladestation": {
       "deployment": {
         "manual": {

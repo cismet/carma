@@ -10,6 +10,7 @@ Retired projects. The source stays here for reading; nothing in this folder is b
 | [`cismap`](./cismap/README.md) | never deployed | | |
 | [`corona-praeventation`](./corona-praeventation/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/corona-praeventation/ |
 | [`docviewer`](./docviewer/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/docviewer-playground/ |
+| [`ehrenamtskarte`](./ehrenamtskarte/README.md) | `973cce208` | 2026-12-29 | https://carma-dev-deployments.github.io/topicmaps-ehrenamtskarte-wuppertal/ |
 | [`feature-info-playground`](./feature-info-playground/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/feature-info-playground/ |
 | [`fuzzy-search-playground`](./fuzzy-search-playground/README.md) | `5e827ae8a` | 2026-12-17 | https://carma-dev-playground-deployments.github.io/fuzzy-search-playground/ |
 | [`generic-topicmaps`](./generic-topicmaps/README.md) | `37568e87c` | 2026-12-18 | https://carma-dev-playground-deployments.github.io/generic-topicmap/ |
