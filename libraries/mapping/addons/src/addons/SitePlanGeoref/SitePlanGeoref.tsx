@@ -18,7 +18,7 @@ import type { AddonComponentProps } from "../../lib/registry";
 import { stageHostOf } from "../comparing/stage/stage-host";
 import { AreaSelector } from "./AreaSelector";
 import type { PickStep } from "./control-points";
-import { fullRect, type CropRect, type Size } from "./crop-rect";
+import { fullRect, isFullRect, type CropRect, type Size } from "./crop-rect";
 import { loadPlanImage, type PlanImage } from "./load-plan-image";
 import { findParcel, parcelsOfFileName } from "./parcels";
 import { metersPerScannedPixel, toUtm, type PlanPlacement } from "./placement";
@@ -29,6 +29,7 @@ import {
   showPlan,
   type PlacedPlan,
   type PlanOverlay,
+  type PlanPart,
 } from "./plan-overlay";
 
 export type SitePlanGeorefConfig = Record<string, never>;
@@ -38,7 +39,10 @@ export type SitePlanSelection = {
   file: File;
   /** page of a multi-page TIFF, counted from 0 */
   page: number;
-  /** in pixels of the original image; the file itself is never cropped */
+  /**
+   * the part shown on the map, the marked one or the whole page, in pixels of
+   * the original image; the file itself is never cropped
+   */
   rect: CropRect;
   /** where that part lies, as the user has left it */
   placement: PlanPlacement;
@@ -67,6 +71,8 @@ const PLAN_VIEW_PADDING = { top: 170, right: 80, bottom: 80, left: 80 };
 /** what site plans are usually printed in; the user scales from there */
 const DEFAULT_PLAN_SCALE = 500;
 
+/** switches between the marked part and the whole scan */
+const WHOLE_PLAN_KEY = "g";
 const PICK_MESSAGE_KEY = "site-plan-control-points";
 const PICK_HINTS: Record<PickStep, string> = {
   plan: "Passpunkt auf dem Plan anklicken, etwa einen Grenzstein",
@@ -89,6 +95,10 @@ const metersPerPixelToFit = (
   getPixelResolutionFromZoomAtLatitudeRad(zoom, degToRad(latitude as Degrees), {
     tileSize: DEFAULT_MAPLIBRE_TILESIZE,
   });
+
+const isTypingTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || !!target.closest("input, textarea, select"));
 
 const imageOfDrop = (event: DragEvent): File | undefined =>
   Array.from(event.dataTransfer?.files ?? []).find((file) =>
@@ -113,7 +123,10 @@ export const SitePlanGeoref = ({
   );
   const [image, setImage] = useState<PlanImage | null>(null);
   const [rect, setRect] = useState<CropRect | null>(null);
-  const [placedPlan, setPlacedPlan] = useState<PlacedPlan | null>(null);
+  const [placedPlan, setPlacedPlan] = useState<
+    (PlacedPlan & { whole: PlanPart | null }) | null
+  >(null);
+  const [isWhole, setIsWhole] = useState(false);
   const [overlay, setOverlay] = useState<PlanOverlay | null>(null);
   // outlives `image`: a pager unmounted while the next page loads drops the
   // keyboard focus, and Esc no longer reaches the dialog
@@ -217,8 +230,10 @@ export const SitePlanGeoref = ({
     if (!libreMap || !placedPlan) {
       return undefined;
     }
-    const shown = showPlan(libreMap, placedPlan, (placement) =>
-      setSelection((previous) => (previous ? { ...previous, placement } : null))
+    const shown = showPlan(libreMap, placedPlan, (placement, rect) =>
+      setSelection((previous) =>
+        previous ? { ...previous, placement, rect } : null
+      )
     );
     setOverlay(shown);
     return () => {
@@ -226,6 +241,31 @@ export const SitePlanGeoref = ({
       shown.remove();
     };
   }, [libreMap, placedPlan, setSelection]);
+
+  const isDialogOpen = source !== null;
+  useEffect(() => {
+    const whole = placedPlan?.whole;
+    if (!overlay || !whole || isDialogOpen) {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== WHOLE_PLAN_KEY ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        isTypingTarget(event.target)
+      ) {
+        return;
+      }
+      overlay.showPart(isWhole ? placedPlan.part : whole);
+      setIsWhole(!isWhole);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [overlay, placedPlan, isWhole, isDialogOpen]);
 
   const opacity = selection?.opacity;
   useEffect(() => {
@@ -262,7 +302,8 @@ export const SitePlanGeoref = ({
       stop();
       message.destroy(PICK_MESSAGE_KEY);
     };
-  }, [overlay, isPicking]);
+    // the points are counted from the middle of the part shown
+  }, [overlay, isPicking, isWhole]);
 
   const showAlkis = async () => {
     const present = ALKIS_LAYER_IDS.filter((id) =>
@@ -310,8 +351,13 @@ export const SitePlanGeoref = ({
     };
     try {
       setPlacedPlan({
-        canvas: cropToCanvas(image.element, rect),
-        size: rect,
+        part: { canvas: cropToCanvas(image.element, rect), rect },
+        whole: isFullRect(rect, image)
+          ? null
+          : {
+              canvas: cropToCanvas(image.element, fullRect(image)),
+              rect: fullRect(image),
+            },
         placement,
       });
     } catch (error) {
@@ -319,6 +365,7 @@ export const SitePlanGeoref = ({
       void message.error("Der Plan lässt sich nicht auf die Karte legen");
       return;
     }
+    setIsWhole(false);
     setSelection({
       ...source,
       rect,

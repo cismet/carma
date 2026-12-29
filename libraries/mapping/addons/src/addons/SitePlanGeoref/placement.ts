@@ -54,6 +54,15 @@ export const planToUtm = (
   ];
 };
 
+/**
+ * The same plan on the ground, described from another middle; `offset` leads
+ * there from the old one, in image pixels.
+ */
+export const recenterPlan = (
+  placement: PlanPlacement,
+  offset: Point
+): PlanPlacement => ({ ...placement, center: planToUtm(placement, offset) });
+
 /** the reverse of `planToUtm` */
 export const utmToPlan = (
   { center, metersPerPixel, rotation }: PlanPlacement,

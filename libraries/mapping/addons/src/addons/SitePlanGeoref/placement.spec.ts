@@ -7,6 +7,7 @@ import {
   metersPerScannedPixel,
   movePlan,
   planToUtm,
+  recenterPlan,
   resizePlan,
   rotatePlan,
   scalePlan,
@@ -61,6 +62,14 @@ it("finds the plan's pixel again on a turned plan", () => {
   const pixel = utmToPlan(turned, planToUtm(turned, { x: 120, y: -70 }));
   expect(pixel.x).toBeCloseTo(120);
   expect(pixel.y).toBeCloseTo(-70);
+});
+
+it("leaves every pixel where it is when the middle changes", () => {
+  const recentered = recenterPlan(turned, { x: 50, y: -30 });
+  expectPoint(
+    planToUtm(recentered, { x: 120 - 50, y: -70 + 30 }),
+    planToUtm(turned, { x: 120, y: -70 })
+  );
 });
 
 it("knows what lies on a turned plan", () => {

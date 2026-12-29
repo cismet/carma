@@ -14,6 +14,7 @@ import {
   cornersOf,
   fitPlacement,
   movePlan,
+  recenterPlan,
   resizePlan,
   rotatePlan,
   scalePlan,
@@ -89,10 +90,16 @@ const handleElement = (label: string, cursor: string): HTMLButtonElement => {
   return element;
 };
 
-export type PlacedPlan = {
+/** a piece of the scan, ready to be drawn */
+export type PlanPart = {
   canvas: HTMLCanvasElement;
-  /** the marked part in pixels of the original, the canvas can be smaller */
-  size: Size;
+  /** in pixels of the original, the canvas can be smaller */
+  rect: CropRect;
+};
+
+export type PlacedPlan = {
+  part: PlanPart;
+  /** where `part` lies */
   placement: PlanPlacement;
 };
 
@@ -103,18 +110,24 @@ export type PlanOverlay = {
    */
   pickControlPoints: (onStep: (step: PickStep) => void) => () => void;
   setOpacity: (opacity: number) => void;
+  /**
+   * Shows another part of the same scan without moving the scan on the ground.
+   * Picking has to start anew after it, a point in progress would be off.
+   */
+  showPart: (part: PlanPart) => void;
   remove: () => void;
 };
 
 /**
  * Draws the plan at its row's place in the layer stack, with handles to move, scale and rotate it.
- * `onChange` hears of every finished change.
+ * `onChange` hears of every finished change, with the part it is for.
  */
 export const showPlan = (
   map: MaplibreMap,
-  { canvas, size, placement: initial }: PlacedPlan,
-  onChange: (placement: PlanPlacement) => void
+  { part, placement: initial }: PlacedPlan,
+  onChange: (placement: PlanPlacement, rect: CropRect) => void
 ): PlanOverlay => {
+  let { canvas, rect } = part;
   let placement = initial;
   /** as last left by hand, what the control points start from */
   let handPlacement = initial;
@@ -125,7 +138,7 @@ export const showPlan = (
 
   const finishByHand = () => {
     handPlacement = placement;
-    onChange(placement);
+    onChange(placement, rect);
   };
 
   const shownOpacity = () =>
@@ -140,7 +153,7 @@ export const showPlan = (
         map.addSource(SOURCE_ID, {
           type: "canvas",
           canvas,
-          coordinates: mapCorners(placement, size),
+          coordinates: mapCorners(placement, rect),
           animate: false,
         });
       }
@@ -166,7 +179,7 @@ export const showPlan = (
 
   /** on the screen, always the same way off the middle of the top edge */
   const rotateHandlePosition = (): LngLat => {
-    const [topLeft, topRight] = mapCorners(placement, size).map((corner) =>
+    const [topLeft, topRight] = mapCorners(placement, rect).map((corner) =>
       map.project(corner)
     );
     const top = topLeft.add(topRight).div(2);
@@ -201,7 +214,7 @@ export const showPlan = (
 
   const cornerHandles = CORNER_LABELS.map((label, index) =>
     addHandle(label, index % 2 ? "nesw-resize" : "nwse-resize", (from, to) =>
-      scalePlan(from, size, index, toUtm(to))
+      scalePlan(from, rect, index, toUtm(to))
     )
   );
   const rotateHandle = addHandle("Drehen", "grab", (from, to) =>
@@ -212,7 +225,7 @@ export const showPlan = (
     rotateHandle.setLngLat(rotateHandlePosition());
   };
   const placeHandles = () => {
-    mapCorners(placement, size).forEach((corner, index) =>
+    mapCorners(placement, rect).forEach((corner, index) =>
       cornerHandles[index].setLngLat(corner)
     );
     placeRotateHandle();
@@ -222,7 +235,7 @@ export const showPlan = (
     placement = next;
     map
       .getSource<CanvasSource>(SOURCE_ID)
-      ?.setCoordinates(mapCorners(placement, size));
+      ?.setCoordinates(mapCorners(placement, rect));
     placeHandles();
   };
 
@@ -242,7 +255,7 @@ export const showPlan = (
       !isPlainPress ||
       // a handle or another marker lies above the plan
       originalEvent.target !== map.getCanvas() ||
-      !contains(placement, size, from)
+      !contains(placement, rect, from)
     ) {
       return;
     }
@@ -298,7 +311,7 @@ export const showPlan = (
     handles.forEach((marker) => marker.remove());
     stopPicking = pickControlPoints(map, {
       getPlacement: () => placement,
-      isOnPlan: (point) => contains(placement, size, point),
+      isOnPlan: (point) => contains(placement, rect, point),
       getPoints: () => points,
       setPoints: (next) => {
         const fitted = fitPlacement(handPlacement, next);
@@ -309,15 +322,15 @@ export const showPlan = (
         points = next;
         if (fitted) {
           update(fitted);
-          onChange(placement);
+          onChange(placement, rect);
         }
         return true;
       },
       resize: (factor) => {
         // kept as set by hand, so that removing the point keeps the size
-        handPlacement = resizePlan(placement, size, factor);
+        handPlacement = resizePlan(placement, rect, factor);
         update(fitPlacement(handPlacement, points) ?? handPlacement);
-        onChange(placement);
+        onChange(placement, rect);
       },
       setFaded: (faded) => {
         isFaded = faded;
@@ -326,6 +339,35 @@ export const showPlan = (
       onStep,
     });
     return endPicking;
+  };
+
+  const detach = () => {
+    if (map.getLayer(LAYER_ID)) {
+      map.removeLayer(LAYER_ID);
+    }
+    if (map.getSource(SOURCE_ID)) {
+      map.removeSource(SOURCE_ID);
+    }
+  };
+
+  const showPart = (next: PlanPart) => {
+    endMove?.();
+    const offset = {
+      x: next.rect.x + next.rect.width / 2 - (rect.x + rect.width / 2),
+      y: next.rect.y + next.rect.height / 2 - (rect.y + rect.height / 2),
+    };
+    ({ canvas, rect } = next);
+    placement = recenterPlan(placement, offset);
+    handPlacement = recenterPlan(handPlacement, offset);
+    points = points.map(({ plan, ground }) => ({
+      plan: { x: plan.x - offset.x, y: plan.y - offset.y },
+      ground,
+    }));
+    // a canvas source keeps the canvas it was made with
+    detach();
+    attachInOrder();
+    placeHandles();
+    onChange(placement, rect);
   };
 
   attachInOrder();
@@ -346,16 +388,10 @@ export const showPlan = (
     map.off("mousedown", startMove);
     map.off("touchstart", startMove);
     handles.forEach((marker) => marker.remove());
-    if (!map.getStyle()) {
-      return;
-    }
-    if (map.getLayer(LAYER_ID)) {
-      map.removeLayer(LAYER_ID);
-    }
-    if (map.getSource(SOURCE_ID)) {
-      map.removeSource(SOURCE_ID);
+    if (map.getStyle()) {
+      detach();
     }
   };
 
-  return { pickControlPoints: startPicking, setOpacity, remove };
+  return { pickControlPoints: startPicking, setOpacity, showPart, remove };
 };
