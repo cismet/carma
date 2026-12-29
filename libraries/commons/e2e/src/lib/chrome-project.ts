@@ -46,3 +46,12 @@ export const softwareChromeProject: PlaywrightTestProject = {
     },
   },
 };
+
+/**
+ * A time limit for steps that wait for a map drawn in software, given as the
+ * limit on a developer machine. The GitHub runners have four cores and no GPU:
+ * one frame of the vector Stadtplan at city zoom took 4 to 10 s there
+ * (29.12.2026), about four times as long as locally.
+ */
+export const softwareTimeout = (ms: number) =>
+  process.env["CI"] ? ms * 4 : ms;

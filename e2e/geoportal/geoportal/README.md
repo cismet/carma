@@ -28,10 +28,23 @@ The replay specs run in their own browser project, `chrome-software` (`softwareC
 ### What a failing replay test tells you
 
 - **"Requests without a recording (aborted, not sent)"** followed by URLs: the app asked for something the recording does not hold. Either the app now requests different data (new layer, changed URL, changed parameter), or a recording is stale. Requests are never sent to the network in a replay run. If the change is intended, re-record.
-- **Screenshot differs:** the map looks different. The diff image is in `test-results/`. If the change is intended, update the baseline with `--update-snapshots`.
+- **Screenshot differs:** the map looks different. The diff image is in `test-results/`. If the change is intended, update the baseline (see "In CI").
 - **Timeout in `waitForMapIdle`:** the map never finished loading, e.g. a source whose tiles never arrive.
 
-Screenshot baselines are per browser project and platform (`<name>-chrome-software-darwin.png`). Only darwin baselines exist so far, and they are git-ignored until Linux baselines for CI are produced.
+Screenshot baselines are per browser project and platform (`<name>-chrome-software-linux.png`). The Linux ones are committed, CI compares against them. The darwin ones are git-ignored: on a Mac the first run writes them and fails, the second compares.
+
+### In CI
+
+`replayTestPr` in `.github/workflows/pr-checks.yml` runs these specs on every PR that affects `e2e-geoportal`: the app, a library it uses, or the specs themselves. It uses the Chromium that Playwright pins (no `PW_CHANNEL`) on a fixed Ubuntu version, because the screenshots depend on browser and fonts. The runners have no GPU and draw a frame about four times slower than a developer machine, so every time limit of these specs goes through `softwareTimeout`, and the job splits the tests into three parallel parts. On failure the run has an artifact `replay-results-e2e-geoportal-<part>` with the screenshots and their differences.
+
+When a PR changes the map on purpose, the Linux baselines have to come from CI, a Mac draws different text:
+
+```bash
+gh workflow run manual-tests.yml --ref <branch> -f project-name=geoportal -f replay=true -f update-snapshots=true
+gh run download <run id> -n replay-snapshots-e2e-geoportal -D e2e
+```
+
+Look at the new pictures, then commit them.
 
 ### Re-recording and publishing
 
@@ -47,7 +60,7 @@ node libraries/commons/e2e/scripts/publish-recording.mjs e2e/geoportal/geoportal
 node libraries/commons/e2e/scripts/publish-recording.mjs e2e/geoportal/geoportal default-view-deeplink
 
 # 3. replay against the new files, write the baselines if the map changed
-npx nx e2e e2e-geoportal --grep="replay/" --skip-nx-cache --update-snapshots
+npx nx e2e e2e-geoportal --grep="replay/" --skip-nx-cache --update-snapshots=changed
 ```
 
 Step 2 comes before step 3: replay takes the file `recordings.json` lists, so without it a re-recorded name is still replayed from its old file.

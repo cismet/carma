@@ -1,3 +1,4 @@
+import { softwareTimeout } from "@carma-commons/e2e";
 import { expect, type Page } from "@playwright/test";
 
 /**
@@ -27,7 +28,7 @@ export async function addLayerFromCatalogue(
   const cards = page
     .getByTestId("card-layer-prev")
     .filter({ hasText: entry.cardTitle });
-  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+  await expect(cards.first()).toBeVisible({ timeout: softwareTimeout(30_000) });
   const titles = await cards.allInnerTexts();
   await cards.first().getByTestId("apply-layer-to-map").click();
   // The catalogue's close button: a FontAwesome X, one per screen size. The

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   countRenderedFeatures,
   getMapState,
+  softwareTimeout,
   useRecordedNetwork,
   waitForMapIdle,
   type MapState,
@@ -34,7 +35,7 @@ const VIEWPORT = {
 };
 test.use(VIEWPORT);
 
-const SCREENSHOT = { timeout: 30_000 };
+const SCREENSHOT = { timeout: softwareTimeout(30_000) };
 
 let networks: RecordedNetwork[] = [];
 
@@ -72,7 +73,7 @@ const kitaLayers = (layers: MapState["layers"]) =>
   layers.filter((layer) => layer.id.startsWith(KITA.layerPrefix));
 
 test.describe("geoportal replay: share link", () => {
-  test.describe.configure({ timeout: 150_000 });
+  test.describe.configure({ timeout: softwareTimeout(150_000) });
 
   test("a shared link restores camera and layers", async ({
     browser,

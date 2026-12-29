@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  softwareTimeout,
   useRecordedNetwork,
   waitForMapIdle,
   type RecordedNetwork,
@@ -38,7 +39,7 @@ const LENGTH_TOLERANCE = 0.03;
 
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
 
-const SCREENSHOT = { timeout: 30_000 };
+const SCREENSHOT = { timeout: softwareTimeout(30_000) };
 
 type LngLat = { lng: number; lat: number };
 type ClickPoint = { x: number; y: number; lngLat: LngLat };
@@ -118,7 +119,7 @@ function parseMeters(text: string): number {
 }
 
 test.describe("geoportal replay: measurement", () => {
-  test.describe.configure({ timeout: 120_000 });
+  test.describe.configure({ timeout: softwareTimeout(120_000) });
 
   test("a measured line shows its length; reload ends measuring", async ({
     context,
@@ -147,7 +148,7 @@ test.describe("geoportal replay: measurement", () => {
     await page.mouse.dblclick(last.x, last.y);
 
     const strecke = page.getByText(/^Strecke: /);
-    await expect(strecke).toBeVisible({ timeout: 15_000 });
+    await expect(strecke).toBeVisible({ timeout: softwareTimeout(15_000) });
     const infoText = (await strecke.textContent()) ?? "";
     await waitForMapIdle(page);
     const labels = await mapLabels(page);
@@ -185,7 +186,9 @@ test.describe("geoportal replay: measurement", () => {
     }
 
     // The reload button starts the page fresh, measuring off.
-    const reloaded = page.waitForEvent("load", { timeout: 30_000 });
+    const reloaded = page.waitForEvent("load", {
+      timeout: softwareTimeout(30_000),
+    });
     await page.locator('[data-test-id="reload-btn"]').click();
     await reloaded;
     await waitForMapIdle(page);
