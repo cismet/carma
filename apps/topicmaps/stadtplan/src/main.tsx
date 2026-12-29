@@ -17,12 +17,13 @@ cjsGlobalShim();
 
 const backgroundConfigurations = {
   lbk: {
-    layerkey: "rvrGrundriss@100|trueOrtho2024@75|rvrSchriftNT@100",
+    layerkey:
+      "stadtplan_ohne_schrift@100|trueOrtho2024@75|stadtplan_nur_symbole_und_text@100",
     src: "/images/rain-hazard-map-bg/ortho.png",
     title: "Luftbildkarte",
   },
   stadtplan: {
-    layerkey: "amtlich@90",
+    layerkey: "stadtplan_vector@100",
     src: "/images/rain-hazard-map-bg/citymap.png",
     title: "Stadtplan",
   },

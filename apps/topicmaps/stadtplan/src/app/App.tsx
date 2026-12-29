@@ -1,4 +1,12 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  useState,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { TopicMapStylingContext } from "react-cismap/contexts/TopicMapStylingContextProvider";
 import { ProgressIndicator, useProgress } from "@carma-appframeworks/portals";
 import { CarmaMap, LibreLayer } from "@carma-mapping/core";
 import { Attribution } from "@carma-mapping/addons/attribution";
@@ -30,6 +38,10 @@ import "react-bootstrap-typeahead/css/Typeahead.css";
 import "react-cismap/topicMaps.css";
 import "leaflet/dist/leaflet.css";
 
+// The vector Stadtplan has a night style of its own; the menu's day and night
+// entries share the background key "stadtplan"
+const NIGHT_BACKGROUND_LAYERS = "stadtplan_nacht@100";
+
 export default function App() {
   const { progress, showProgress, handleProgressUpdate } = useProgress();
   const { map, setMapStyle, setSelectionOnTop } = useLibreContext();
@@ -40,6 +52,11 @@ export default function App() {
   // Mount the map only once the persisted background etc. is restored, so it
   // doesn't build the default background first and then switch
   const stylingReady = usePersistedStylingReady();
+  const { selectedBackground, namedMapStyle } = useContext<
+    typeof TopicMapStylingContext
+  >(TopicMapStylingContext);
+  const isNight =
+    selectedBackground === "stadtplan" && namedMapStyle === "night";
 
   const [poiColors, setPoiColors] = useState<Record<string, string>>();
   const [allFeatures, setAllFeatures] = useState<GeoJSON.Feature[]>([]);
@@ -207,6 +224,7 @@ export default function App() {
           restrictCamera
           terrainControl={false}
           compassControl={false}
+          backgroundLayers={isNight ? NIGHT_BACKGROUND_LAYERS : undefined}
           libreLayers={libreLayers}
           filterFunction={handleFilter}
           geoJsonFeatureFilter={filterPoiSource}
