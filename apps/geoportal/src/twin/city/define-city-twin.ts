@@ -33,6 +33,8 @@ export type CityHome = {
 
 export type CityTwinInput = {
   boot: CarmaTwinBoot;
+  /** the `version.json` of the app */
+  version: CarmaTwin["version"];
   /** the city as it appears in texts, e.g. "Wuppertal" */
   city: string;
   branding: {
@@ -89,6 +91,7 @@ const HOME_PITCH_DEG = 45;
  */
 export const defineCityTwin = ({
   boot,
+  version,
   city,
   branding,
   initialView,
@@ -106,6 +109,7 @@ export const defineCityTwin = ({
   const { portal = "carmaTwin", title = `Geoportal ${city}` } = branding;
   return {
     ...boot,
+    version,
     names: {
       city,
       portal,

@@ -1,6 +1,7 @@
 import type { ComponentType, CSSProperties, ReactNode } from "react";
 
 import type { AddonEntry, AddonKind } from "@carma-mapping/addons";
+import type { VersionData } from "@carma-commons/utils";
 import type { OptionsOverlayHelper } from "@carma-commons/ui/helper-overlay";
 import type { ShareableViewState } from "@carma-mapping/engines-interop/view-state";
 import type { StartBootMapOptions } from "@carma-mapping/engines/maplibre/boot";
@@ -177,6 +178,8 @@ export type CarmaTwinErrorPage = {
 };
 
 export type CarmaTwin = CarmaTwinBoot & {
+  /** the `version.json` of the instance's app, which each deployment fills in */
+  version: VersionData;
   names: CarmaTwinNames;
   branding: CarmaTwinBranding;
   view: CarmaTwinView;

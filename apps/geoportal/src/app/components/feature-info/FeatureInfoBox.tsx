@@ -52,7 +52,6 @@ import LoadingInfoBox from "./LoadingInfoBox";
 import { useHighlightedFoto } from "./useHighlightedFoto";
 import HighlightFotoOverlayPreview from "./HighlightFotoOverlayPreview";
 
-import versionData from "../../../version.json";
 import {
   getApplicationVersion,
   isHtmlString,
@@ -598,7 +597,7 @@ const FeatureInfoBox = ({
               ? selectedFeature.properties.sourceProps
               : { properties: selectedFeature.properties.sourceProps }
           }
-          versionString={getApplicationVersion(versionData)}
+          versionString={getApplicationVersion(twin.version)}
           Footer={twin.infoBox.SecondaryInfoFooter}
           skipTeilzwilling={true}
         />

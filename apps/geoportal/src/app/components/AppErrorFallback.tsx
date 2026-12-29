@@ -11,7 +11,6 @@ import {
 } from "@carma-commons/dom/window";
 import { getApplicationVersion } from "@carma-commons/utils";
 import { releaseUiShell } from "@carma-mapping/engines/maplibre/boot";
-import versionData from "../../version.json";
 import store from "../store";
 import { twin } from "../twin";
 import LostGraphicsNotice, { type GraphicsProblem } from "./LostGraphicsNotice";
@@ -140,7 +139,7 @@ const AppErrorFallback = ({ error, extra }: AppErrorFallbackProps) => {
     typeof window !== "undefined" &&
     ("ontouchstart" in window || navigator.maxTouchPoints > 0);
 
-  const version = getApplicationVersion(versionData);
+  const version = getApplicationVersion(twin.version);
 
   // the greyed out controls of the page's start would lie over this page
   useEffect(() => releaseUiShell({ atOnce: true }), []);

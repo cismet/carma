@@ -24,6 +24,7 @@ import { geoportalBackgroundConfig } from "../../app/config/geoportalBackground"
 import { allFachzwillingRoutes } from "../../app/constants/fachzwillinge/routes";
 import { MODEL_BOUNDS_3857, RELAY_BASE_URL } from "../../app/constants/relay";
 import type { CarmaTwin } from "../../twin/types";
+import versionData from "../../version.json";
 import { wuppertalBoot } from "./boot";
 import { WUPPERTAL_HOME_VIEW, WUPPERTAL_INITIAL_VIEW } from "./view";
 
@@ -37,6 +38,7 @@ const apiUrl =
  */
 export const wuppertalTwin: CarmaTwin = {
   ...wuppertalBoot,
+  version: versionData,
   names: {
     city: "Wuppertal",
     portal: "DigiTal Zwilling",

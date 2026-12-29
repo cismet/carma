@@ -71,8 +71,6 @@ import FeatureInfoBox from "../feature-info/FeatureInfoBox.tsx";
 import PrintPreview from "../map-print/PrintPreview.tsx";
 import LibrePrintPreview from "../map-print/LibrePrintPreview.tsx";
 
-import versionData from "../../../version.json";
-
 import { addCssToOverlayHelperItem } from "../../helper/overlayHelper.ts";
 
 import useLeafletZoomControls from "../../hooks/leaflet/useLeafletZoomControls.ts";
@@ -722,7 +720,7 @@ const GeoportalModalMenu = () => {
     useContext<typeof UIDispatchContext>(UIDispatchContext);
   const { setSecondaryWithKey, showOverlayHandler } = useOverlayTourContext();
   const [isLoginFormVisible, setIsLoginFormVisible] = useState(false);
-  const version = getApplicationVersion(versionData);
+  const version = getApplicationVersion(twin.version);
   const { pathname } = useLocation();
   const fachzwilling = findFachzwillingByPathname(pathname);
   const footerLogoUrl = useMemo(
