@@ -1,0 +1,86 @@
+name: Replay tests
+description: >
+  Runs the replay specs (src/e2e/replay/) of an E2E project. They answer every
+  external request from a recording and compare screenshots of the map, so they
+  run in the Chromium that Playwright pins, not in the system Chrome of the
+  runner image. Expects a checkout with node_modules. Use it on a fixed Ubuntu
+  version: the screenshots depend on the fonts of the image.
+
+inputs:
+  project:
+    description: Nx name of the E2E project, for example e2e-geoportal.
+    required: true
+  update-snapshots:
+    description: '"true" writes the reference screenshots anew and uploads them as an artifact.'
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Find the Playwright version
+      id: playwright
+      shell: bash
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the browser from cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+    - name: Install the browser
+      shell: bash
+      run: npx playwright install --with-deps chromium
+
+    # Only the packed files: recordings.setup.ts checks their sha256 and unpacks
+    # them, and downloads what is missing.
+    - name: Restore the recordings from cache
+      uses: actions/cache@v4
+      with:
+        path: e2e/**/recordings/*.har.gz
+        key: e2e-recordings-${{ inputs.project }}-${{ hashFiles('e2e/**/recordings.json') }}
+
+    - name: Run the replay tests
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        UPDATE: ${{ inputs.update-snapshots }}
+      run: |
+        args=()
+        if [ "$UPDATE" = "true" ]; then args+=(--update-snapshots=changed); fi
+        npx nx e2e "$PROJECT" --grep="replay/" --skip-nx-cache "${args[@]}"
+
+    - name: Upload the new reference screenshots
+      if: always() && inputs.update-snapshots == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: replay-snapshots-${{ inputs.project }}
+        path: e2e/**/*-snapshots/*-linux.png
+        retention-days: 4
+
+    - name: Upload the Playwright results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: replay-results-${{ inputs.project }}
+        path: e2e/**/test-results/**
+        if-no-files-found: ignore
+        retention-days: 4
+
+    - name: Report the failure
+      if: failure()
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+      run: |
+        {
+          echo "## ❌ Replay tests failed for \`$PROJECT\`"
+          echo ""
+          echo "The artifact \`replay-results-$PROJECT\` holds the screenshots and their differences."
+          echo "What each kind of failure means: README.md of the E2E project."
+          echo ""
+          echo '```bash'
+          echo "npx nx e2e $PROJECT --grep=\"replay/\" --skip-nx-cache"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"

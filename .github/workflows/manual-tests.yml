@@ -23,6 +23,16 @@ on:
         required: false
         type: boolean
         default: false
+      replay:
+        description: "Run replay tests (only these)"
+        required: false
+        type: boolean
+        default: false
+      update-snapshots:
+        description: "Replay tests: write new reference screenshots (artifact)"
+        required: false
+        type: boolean
+        default: false
       single-test:
         description: "Run single test (enter test file name)"
         required: false
@@ -31,6 +41,7 @@ on:
 jobs:
   e2e:
     name: "E2E Tests: ${{ github.event.inputs['project-name'] }}${{ github.event.inputs['single-test'] != '' && format(' ({0})', github.event.inputs['single-test']) || '' }}"
+    if: ${{ !inputs.replay }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -141,3 +152,49 @@ jobs:
             echo "npx nx e2e e2e-${{ github.event.inputs['project-name'] }} --grep=\"$GREP_PATTERN\" --skip-nx-cache --parallel=1"
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
+
+  replay:
+    name: "Replay Tests: ${{ inputs.project-name }}"
+    if: ${{ inputs.replay }}
+    # the same image as replayTestPr in pr-checks.yml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      - name: Initialise submodules
+        uses: ./.github/actions/init-submodules
+        with:
+          cage-deploy-key: ${{ secrets.CAGE_DEPLOY_KEY }}
+          remote: "true"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: add cismet-dev registry secret to .npmrc
+        shell: bash
+        run: |
+          touch .npmrc
+          echo "${{ secrets.CISMET_DEV_REGISTRY_SECRET_4_DOT_NPMRC }}" >> .npmrc
+
+      - name: Restore node_modules from cache
+        id: replay-tests-node-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node-20-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.replay-tests-node-cache.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Run the replay tests
+        uses: ./.github/actions/replay-tests
+        with:
+          project: e2e-${{ inputs.project-name }}
+          update-snapshots: ${{ inputs.update-snapshots }}
