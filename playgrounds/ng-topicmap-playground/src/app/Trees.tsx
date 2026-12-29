@@ -358,6 +358,16 @@ const LIBRE_LAYERS = [
     name: "Gebaeude",
     style: "https://tiles.cismet.de/alkis/gebaeude-only.style.json",
   },
+  {
+    type: "vector" as const,
+    name: "LoD2 3D",
+    style: "https://tiles.cismet.de/lod2_3d_hell/lod2-3d-hell.style.json",
+  },
+  {
+    type: "vector" as const,
+    name: "Kita",
+    style: "https://tiles.cismet.de/kita/style.json",
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────
