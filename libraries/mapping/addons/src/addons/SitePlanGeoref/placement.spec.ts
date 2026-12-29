@@ -7,6 +7,7 @@ import {
   metersPerScannedPixel,
   movePlan,
   planToUtm,
+  printedScale,
   recenterPlan,
   resizePlan,
   rotatePlan,
@@ -34,6 +35,7 @@ const expectPoint = (actual: UtmPoint, expected: UtmPoint) => {
 
 it("knows the ground size of a pixel at 200 dpi and 1:500", () => {
   expect(metersPerScannedPixel(200, 500)).toBeCloseTo(0.0635);
+  expect(printedScale(200, 0.0635)).toBeCloseTo(500);
 });
 
 it("goes to WGS84 and back", () => {

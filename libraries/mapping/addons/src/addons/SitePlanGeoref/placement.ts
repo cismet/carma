@@ -40,6 +40,10 @@ export const toLngLat = (point: UtmPoint): LngLat =>
 export const metersPerScannedPixel = (dpi: number, scale: number): number =>
   (METERS_PER_INCH / dpi) * scale;
 
+/** the reverse of `metersPerScannedPixel`: 500 for a plan that lies at 1:500 */
+export const printedScale = (dpi: number, metersPerPixel: number): number =>
+  (metersPerPixel * dpi) / METERS_PER_INCH;
+
 /** `offset` in image pixels from the middle of the plan, y pointing down */
 export const planToUtm = (
   { center, metersPerPixel, rotation }: PlanPlacement,

@@ -46,10 +46,14 @@ export type SitePlanSelection = {
   rect: CropRect;
   /** where that part lies, as the user has left it */
   placement: PlanPlacement;
+  /** resolution of the scan, when the file says it */
+  dpi?: number;
   /** 0 to 1 */
   opacity: number;
-  /** control points are being picked, switched in the row */
+  /** control points are being picked, switched in the row; ends the lock */
   isPicking?: boolean;
+  /** kept from being moved, switched in the panel; ends the picking */
+  isLocked?: boolean;
   /** the parcel map is still being added; the row waits, to end up above it */
   isAlkisPending?: boolean;
 };
@@ -275,6 +279,17 @@ export const SitePlanGeoref = ({
     }
   }, [overlay, opacity]);
 
+  // changed in the panel
+  const placement = selection?.placement;
+  useEffect(() => {
+    if (placement) {
+      overlay?.setPlacement(placement);
+    }
+  }, [overlay, placement]);
+
+  const isLocked = Boolean(selection?.isLocked);
+  useEffect(() => overlay?.setLocked(isLocked), [overlay, isLocked]);
+
   // removed with the ✕ in the layer bar
   const hasPlan = Boolean(selection);
   useEffect(() => {
@@ -371,6 +386,7 @@ export const SitePlanGeoref = ({
       ...source,
       rect,
       placement,
+      dpi: image.dpi,
       opacity: DEFAULT_PLAN_OPACITY,
       isAlkisPending: Boolean(bounds),
     });

@@ -48,7 +48,7 @@ const buildLayer = (
           {`${Math.round(opacity * 100)} %`}
         </span>
       ),
-      tooltip: "Deckkraft einstellen",
+      tooltip: "Lageplan einstellen",
     },
     {
       id: SITE_PLAN_CONTROL_POINTS_ID,
@@ -95,7 +95,13 @@ export const useSitePlanLayerRow = ({
         ? null
         : buildLayer(opacity, panelOpen, isPicking, () =>
             setSelection((previous) =>
-              previous ? { ...previous, isPicking: !previous.isPicking } : null
+              previous
+                ? {
+                    ...previous,
+                    isPicking: !previous.isPicking,
+                    isLocked: false,
+                  }
+                : null
             )
           ),
     [opacity, panelOpen, isPicking, setSelection]

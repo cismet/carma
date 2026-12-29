@@ -111,6 +111,13 @@ export type PlanOverlay = {
   pickControlPoints: (onStep: (step: PickStep) => void) => () => void;
   setOpacity: (opacity: number) => void;
   /**
+   * Takes over a placement set elsewhere; one that `onChange` has given out is
+   * ignored. A single control point stays where it is.
+   */
+  setPlacement: (placement: PlanPlacement) => void;
+  /** without handles, and a drag on the plan moves the map */
+  setLocked: (locked: boolean) => void;
+  /**
    * Shows another part of the same scan without moving the scan on the ground.
    * Picking has to start anew after it, a point in progress would be off.
    */
@@ -134,11 +141,20 @@ export const showPlan = (
   let points: ControlPoint[] = [];
   let planOpacity = DEFAULT_PLAN_OPACITY;
   let isFaded = false;
+  let isLocked = false;
+  let isRemoved = false;
   let stopPicking: (() => void) | undefined;
+  /** they come back through the app's state, late and out of date */
+  const published = new WeakSet<PlanPlacement>([initial]);
+
+  const publish = () => {
+    published.add(placement);
+    onChange(placement, rect);
+  };
 
   const finishByHand = () => {
     handPlacement = placement;
-    onChange(placement, rect);
+    publish();
   };
 
   const shownOpacity = () =>
@@ -252,6 +268,7 @@ export const showPlan = (
     endMove?.();
     if (
       stopPicking ||
+      isLocked ||
       !isPlainPress ||
       // a handle or another marker lies above the plan
       originalEvent.target !== map.getCanvas() ||
@@ -285,6 +302,28 @@ export const showPlan = (
   };
 
   const handles = [...cornerHandles, rotateHandle];
+  const showHandles = () =>
+    handles.forEach((marker) =>
+      stopPicking || isLocked ? marker.remove() : marker.addTo(map)
+    );
+
+  const setLocked = (next: boolean) => {
+    if (next === isLocked) {
+      return;
+    }
+    endMove?.();
+    isLocked = next;
+    showHandles();
+  };
+
+  const setPlacement = (next: PlanPlacement) => {
+    // a new plan's placement reaches the overlay of the last one as well
+    if (isRemoved || published.has(next)) {
+      return;
+    }
+    update(points.length === 1 ? fitPlacement(next, points) ?? next : next);
+    finishByHand();
+  };
 
   const applyOpacity = () => {
     if (map.getLayer(LAYER_ID)) {
@@ -302,7 +341,7 @@ export const showPlan = (
     }
     stopPicking();
     stopPicking = undefined;
-    handles.forEach((marker) => marker.addTo(map));
+    showHandles();
   };
 
   const startPicking = (onStep: (step: PickStep) => void) => {
@@ -322,7 +361,7 @@ export const showPlan = (
         points = next;
         if (fitted) {
           update(fitted);
-          onChange(placement, rect);
+          publish();
         }
         return true;
       },
@@ -330,7 +369,7 @@ export const showPlan = (
         // kept as set by hand, so that removing the point keeps the size
         handPlacement = resizePlan(placement, rect, factor);
         update(fitPlacement(handPlacement, points) ?? handPlacement);
-        onChange(placement, rect);
+        publish();
       },
       setFaded: (faded) => {
         isFaded = faded;
@@ -367,12 +406,12 @@ export const showPlan = (
     detach();
     attachInOrder();
     placeHandles();
-    onChange(placement, rect);
+    publish();
   };
 
   attachInOrder();
   placeHandles();
-  handles.forEach((marker) => marker.addTo(map));
+  showHandles();
   // a layer added, removed or moved in the app replaces the style, and the plan
   // with it
   map.on("styledata", attachInOrder);
@@ -381,6 +420,7 @@ export const showPlan = (
   map.on("touchstart", startMove);
 
   const remove = () => {
+    isRemoved = true;
     endPicking();
     endMove?.();
     map.off("styledata", attachInOrder);
@@ -393,5 +433,12 @@ export const showPlan = (
     }
   };
 
-  return { pickControlPoints: startPicking, setOpacity, showPart, remove };
+  return {
+    pickControlPoints: startPicking,
+    setOpacity,
+    setPlacement,
+    setLocked,
+    showPart,
+    remove,
+  };
 };

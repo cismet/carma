@@ -59,10 +59,11 @@ it("switches the picking of control points on and off", () => {
     getInteractionButtons(result.current.rows[0].interactionButtons).find(
       ({ id }) => id === SITE_PLAN_CONTROL_POINTS_ID
     );
-  act(() => result.current.setSelection(plan));
+  act(() => result.current.setSelection({ ...plan, isLocked: true }));
   expect(pin()?.switchedOn).toBe(false);
   act(() => pin()?.onClick?.());
   expect(result.current.selection?.isPicking).toBe(true);
+  expect(result.current.selection?.isLocked).toBe(false);
   expect(pin()?.switchedOn).toBe(true);
   act(() => pin()?.onClick?.());
   expect(pin()?.switchedOn).toBe(false);
