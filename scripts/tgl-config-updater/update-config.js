@@ -3,7 +3,7 @@
 // Playwright container as a docker-compose sidecar.
 //
 // Style-key derivation mirrors getStyleName() in
-// apps/geoportal/src/app/helper/print.tsx so the IDs match what the geoportal
+// apps/shared/carma-twin/src/app/helper/print.tsx so the IDs match what the geoportal
 // sends at print time.
 
 const { chromium } = require("playwright");

@@ -241,7 +241,7 @@ export type AddonConfigMap = {
   relayFollower: RelayFollowerConfig;
   /**
    * Saves the map as scenes of a projection mapping show and publishes the
-   * list for the remote on the phone; see `apps/pm-remote`.
+   * list for the remote on the phone; see `apps/shared/pm-remote`.
    */
   showScenes: ShowScenesConfig;
   /**

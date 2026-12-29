@@ -31,6 +31,7 @@ export {
   syncGenericLayerFromSource,
   recolorGenericLayer,
   resolveOrigin,
+  setDefaultThreeOrigin,
 } from "./GenericThreeLayer";
 export type {
   RebuildFn,

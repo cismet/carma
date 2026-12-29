@@ -1,0 +1,65 @@
+{
+  "name": "bplan-auskunft",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/wuppertal/topicmaps/bplan-auskunft/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/wuppertal/topicmaps/bplan-auskunft"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "logLevel": "info",
+        "outDir": "../../../../dist/apps/wuppertal/topicmaps/bplan-auskunft"
+      },
+      "configurations": {
+        "development": {
+          "mode": "development"
+        },
+        "production": {
+          "mode": "production"
+        }
+      }
+    },
+    "serve": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "preview": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "test": {
+      "outputs": [
+        "{projectRoot}/{options.coverage.reportsDirectory}",
+        "{workspaceRoot}/coverage/apps/wuppertal/topicmaps/bplan-auskunft"
+      ],
+      "options": {
+        "passWithNoTests": true,
+        "coverage.reportsDirectory": "../../../../coverage/apps/wuppertal/topicmaps/bplan-auskunft"
+      }
+    },
+    "lint": {},
+    "serve-static": {
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "bplan-auskunft:build"
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": [
+        "build"
+      ]
+    }
+  }
+}

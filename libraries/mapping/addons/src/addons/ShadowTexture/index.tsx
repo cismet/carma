@@ -304,7 +304,7 @@ export const ShadowTexture = ({
   useEffect(() => {
     if (target || !shadowState?.enabled) return;
     // Decision: this addon owns its variants, not companion layer rows; see
-    // apps/geoportal/scripts/README.dz-b-prm.md#unified-shadow-controls.
+    // apps/wuppertal/geoportal/scripts/README.dz-b-prm.md#unified-shadow-controls.
     if (carma.mapping2D.getLayerVisibility("wuppObjects_bridge") === true) {
       setModelState((previous) => ({
         ...(previous ?? createInitialDzbPrmModelState()),

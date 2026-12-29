@@ -152,7 +152,7 @@ libraries must not import redux:
 // library: src/addons/TimeSlider/timeslider-layer-row.tsx
 useTimeSliderLayerRow({ hasRow, onAdd, onRemove, onUpdate });
 
-// app: apps/geoportal/src/app/hooks/useTimeSliderLayerButton.tsx
+// app: apps/shared/carma-twin/src/app/hooks/useTimeSliderLayerButton.tsx
 useTimeSliderLayerRow({
   hasRow: layers.some((layer) => layer.id === TIME_SLIDER_LAYER_ID),
   panelOpen: activeInteractionLayerID === TIME_SLIDER_LAYER_ID &&
@@ -184,7 +184,7 @@ control-column button, which is nowhere near the layer bar, colour itself by it.
 
 A style can carry an engine in its `metadata.carmaConf.tools` (a flow field, a time series, the traffic). `getLayerLaunchedAddons` (`src/lib/layer-launched-addons.ts`) starts it for as long as the layer is in the stack. Such an engine belongs to its layer, so it gets no pill of its own:
 
-- the row hook still builds a `Layer`, with `permanent: true`; the host's app half hands it to `useLauncherCarriedControls` (`apps/geoportal/src/app/hooks/useLauncherCarriedControls.ts`), which puts the row's `interactionButtons` on the launching layer's button instead of adding a pill
+- the row hook still builds a `Layer`, with `permanent: true`; the host's app half hands it to `useLauncherCarriedControls` (`apps/shared/carma-twin/src/app/hooks/useLauncherCarriedControls.ts`), which puts the row's `interactionButtons` on the launching layer's button instead of adding a pill
 - the launching layer's ✕ ends the engine and its eye hides it, so the engine needs neither a ✕ rule nor an eye of its own
 - the readout on that button opens the ribbon exactly as a row's readout does, and the ribbon is registered in `src/lib/interaction-components.ts` like any other
 - there is no "UI elsewhere" fallback: an engine that has no layer bar to sit on (the projection window `#/outlet` mounts none) runs without UI, and whoever steers it there writes its channel (the remote does)

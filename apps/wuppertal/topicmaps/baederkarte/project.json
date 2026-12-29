@@ -1,0 +1,42 @@
+{
+  "name": "baederkarte",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/wuppertal/topicmaps/baederkarte/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/{options.outDir}",
+        "{workspaceRoot}/dist/apps/wuppertal/topicmaps/baederkarte"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outDir": "../../../../dist/apps/wuppertal/topicmaps/baederkarte"
+      },
+      "configurations": {
+        "development": {
+          "mode": "development"
+        },
+        "production": {
+          "mode": "production"
+        }
+      }
+    },
+    "serve": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "preview": {
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "lint": {}
+  }
+}

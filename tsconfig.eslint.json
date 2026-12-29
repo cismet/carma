@@ -3,8 +3,6 @@
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
-    "envirometrics/**/*.ts",
-    "envirometrics/**/*.tsx",
     "libraries/**/*.ts",
     "libraries/**/*.tsx",
     "playgrounds/**/*.ts",

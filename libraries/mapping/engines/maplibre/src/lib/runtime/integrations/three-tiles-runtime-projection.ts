@@ -6,6 +6,11 @@ import {
   LAB_BUILDING_FRAGMENT_HEADER,
 } from "../../core/shared-three-map-style-shaders";
 import {
+  TILESET_FACE_SHADING_FRAGMENT_GLSL,
+  TILESET_FACE_SHADING_FRAGMENT_PARS_GLSL,
+  TILESET_FACE_SHADING_WORLD_POSITION_GLSL,
+} from "../../core/tileset-face-shading";
+import {
   getGazetteerArea,
   labBuildingShaderUniforms,
 } from "./shared-three-map-style-material";
@@ -44,6 +49,7 @@ export function createThreeTilesProjection(
     ThreeTilesRuntimeState,
     | "projectorUniforms"
     | "depthToleranceUniforms"
+    | "faceShadingUniforms"
     | "shadowAppearanceUniforms"
     | "cutoutUniforms"
     | "activeProjector"
@@ -68,6 +74,7 @@ export function createThreeTilesProjection(
       const depthPull = () =>
         runtimeState.depthToleranceUniforms.uDepthTolerance.value > 0;
       const labBuilding = runtimeState.options.providesTerrain !== true;
+      const faceShadingUniforms = runtimeState.faceShadingUniforms;
       material.onBeforeCompile = (shader) => {
         // The tolerance uniform goes in whether or not the shader uses it:
         // three keeps the uniforms of a material's latest compile and does not
@@ -81,6 +88,8 @@ export function createThreeTilesProjection(
           runtimeState.cutoutUniforms,
           runtimeState.depthToleranceUniforms
         );
+        if (faceShadingUniforms)
+          Object.assign(shader.uniforms, faceShadingUniforms);
         if (runtimeState.map) {
           Object.assign(
             shader.uniforms,
@@ -95,7 +104,11 @@ export function createThreeTilesProjection(
           )
           .replace(
             "#include <worldpos_vertex>",
-            "#include <worldpos_vertex>\nvProjWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;"
+            `#include <worldpos_vertex>\n${
+              faceShadingUniforms
+                ? TILESET_FACE_SHADING_WORLD_POSITION_GLSL
+                : "vProjWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;"
+            }`
           );
         if (depthPull()) {
           shader.vertexShader = shader.vertexShader
@@ -132,7 +145,8 @@ uniform vec3 uShadowTextureGamma;
 uniform vec3 uShadowTextureBlackPoint;
 uniform vec3 uShadowTextureWhitePoint;
 ${CUTOUT_FRAGMENT_PARS_GLSL}
-${labBuilding ? LAB_BUILDING_FRAGMENT_HEADER : ""}`
+${labBuilding ? LAB_BUILDING_FRAGMENT_HEADER : ""}
+${faceShadingUniforms ? TILESET_FACE_SHADING_FRAGMENT_PARS_GLSL : ""}`
           )
           .replace(
             "#include <clipping_planes_fragment>",
@@ -140,7 +154,9 @@ ${labBuilding ? LAB_BUILDING_FRAGMENT_HEADER : ""}`
           )
           .replace(
             "#include <color_fragment>",
-            `#include <color_fragment>\n${MESH_SURFACE_ALBEDO_GLSL}`
+            `#include <color_fragment>\n${
+              faceShadingUniforms ? TILESET_FACE_SHADING_FRAGMENT_GLSL : ""
+            }${MESH_SURFACE_ALBEDO_GLSL}`
           )
           .replace(
             "#include <alphamap_fragment>",
@@ -197,7 +213,7 @@ if (gazetteerAreaEnabled > 0.5) {
       };
       const projectionKey = `${material.onBeforeCompile.toString()}${
         labBuilding ? LAB_BUILDING_CACHE_KEY : ""
-      }`;
+      }${faceShadingUniforms ? "|face-shading" : ""}`;
       material.customProgramCacheKey = () =>
         depthPull() ? `${projectionKey}|depth-tolerance` : projectionKey;
       material.needsUpdate = true;

@@ -9,7 +9,7 @@ import type { EnvirometricsTiltRamp } from "./envirometrics-3d";
 /**
  * The 3D view of the Wuppertal envirometrics maps: one MapLibre map with
  * three.js layers, the styles geoportal 1.5 draws for its 3D backgrounds
- * (apps/geoportal/src/app/config/geoportalBackground.ts).
+ * (apps/shared/carma-twin/src/app/config/geoportalBackground.ts).
  *
  * The floodingmap still keeps its own copy in its `config/libre.config.ts`.
  */

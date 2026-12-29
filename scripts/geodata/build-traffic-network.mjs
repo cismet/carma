@@ -69,7 +69,7 @@ import { clipBounds } from "./traffic-model-area.mjs";
 const DEFAULT_SOURCE =
   "/Users/thorsten/dev/maintenance/wupp-tiling-pipeline/_in/verkehrsbelastung_2020/shp/Verkehrsbelastung_Wuppertal_2020.shp";
 const DEFAULT_TARGET =
-  "apps/geoportal/public/assets/dz-b-prm/traffic/verkehrsnetz_modell.json";
+  "apps/wuppertal/geoportal/public/assets/dz-b-prm/traffic/verkehrsnetz_modell.json";
 const DEFAULT_MARGIN_METERS = 200;
 
 const [

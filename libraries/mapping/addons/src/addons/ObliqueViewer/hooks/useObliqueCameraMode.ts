@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as MaplibreMap } from "maplibre-gl";
 
 import {
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   getCameraRestriction,
   type CameraRestriction,
 } from "@carma-mapping/engines/maplibre";
@@ -58,7 +58,7 @@ export const useObliqueCameraMode = ({
   map,
   enabled,
   dataset,
-  terrainSourceId = WUPPERTAL_TERRAIN_SOURCE_ID,
+  terrainSourceId = CITY_TERRAIN_SOURCE_ID,
   wheelZoomsMap = false,
 }: UseObliqueCameraModeOptions) => {
   const [phase, setPhase] = useState<CameraPhase>("idle");

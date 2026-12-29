@@ -29,7 +29,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/stadtplan"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/stadtplan"
     },
     "legals": {
       "deployment": {
@@ -56,7 +56,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/legals"
+      "projectPath": "./dist/apps/wuppertal/legals"
     },
     "cage-showcase": {
       "deployment": {
@@ -77,7 +77,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/cage-showcase"
+      "projectPath": "./dist/apps/shared/cage-showcase"
     },
     "kulturstadtplan": {
       "deployment": {
@@ -104,7 +104,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/kulturstadtplan"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/kulturstadtplan"
     },
     "tz-baumbewirtschaftung": {
       "deployment": {
@@ -146,7 +146,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/tz-baumbewirtschaftung"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/tz-baumbewirtschaftung"
     },
     "tz-leerstandsmanagement": {
       "deployment": {
@@ -182,7 +182,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/tz-leerstandsmanagement"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/tz-leerstandsmanagement"
     },
     "x-and-ride": {
       "deployment": {
@@ -209,7 +209,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/x-and-ride"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/x-and-ride"
     },
     "bplan-auskunft": {
       "deployment": {
@@ -236,7 +236,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/bplan-auskunft"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/bplan-auskunft"
     },
     "e-bikes": {
       "deployment": {
@@ -263,7 +263,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/e-bikes"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/e-bikes"
     },
     "vorhabenkarte": {
       "deployment": {
@@ -290,7 +290,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/vorhabenkarte"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/vorhabenkarte"
     },
     "fnp-inspektor": {
       "deployment": {
@@ -326,61 +326,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/fnp-inspektor"
-    },
-    "fuzzy-search-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "fuzzy-search-playground"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "fuzzy-search-playground"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "fuzzy-search-playground"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/fuzzy-search-playground"
-    },
-    "ng-topicmap-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "ng-topicmap-playground"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "ng-topicmap-playground"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "ng-topicmap-playground"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/ng-topicmap-playground"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/fnp-inspektor"
     },
     "alkis-renderer-playground": {
       "deployment": {
@@ -407,7 +353,7 @@
           }
         }
       },
-      "projectPath": "./dist/playgrounds/alkis-renderer-playground"
+      "projectPath": "./dist/playgrounds/wuppertal/alkis-renderer-playground"
     },
     "measurements-playground": {
       "deployment": {
@@ -434,7 +380,7 @@
           }
         }
       },
-      "projectPath": "./dist/playgrounds/measurements-playground"
+      "projectPath": "./dist/playgrounds/shared/measurements-playground"
     },
     "geoportal": {
       "deployment": {
@@ -484,7 +430,8 @@
           }
         }
       },
-      "projectPath": "./dist/apps/geoportal"
+      "projectPath": "./dist/apps/wuppertal/geoportal",
+      "sourcePaths": ["./apps/shared/carma-twin/src"]
     },
     "pm-remote": {
       "deployment": {
@@ -520,154 +467,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/pm-remote"
-    },
-    "geoportal-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "geoportal-playground"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "geoportal-playground"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "geoportal-playground"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/geoportal-playground"
-    },
-    "generic-topicmaps-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "generic-topicmap",
-              "envs": [
-                "VITE_GTM_CONFIGSERVER=https://raw.githubusercontent.com/cismet/wupp-generic-topic-map-config/refs/heads/",
-                "VITE_GTM_CONFIG_PATH=/dev/"
-              ]
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "generic-topicmap",
-              "envs": [
-                "VITE_GTM_CONFIGSERVER=https://raw.githubusercontent.com/cismet/wupp-generic-topic-map-config/refs/heads/",
-                "VITE_GTM_CONFIG_PATH=/dev/"
-              ]
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "generic-topicmap",
-              "envs": [
-                "VITE_GTM_CONFIGSERVER=https://raw.githubusercontent.com/cismet/wupp-generic-topic-map-config/refs/heads/",
-                "VITE_GTM_CONFIG_PATH=/dev/"
-              ]
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/generic-topicmaps"
-    },
-    "corona-praeventation": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "corona-praeventation"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "corona-praeventation"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "corona-praeventation"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/corona-praeventation"
-    },
-    "parkscheinautomaten": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "parkscheinautomaten"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "parkscheinautomaten"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "parkscheinautomaten"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/parkscheinautomaten"
-    },
-    "techdemo": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "techdemo"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "techdemo"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "techdemo"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/techdemo"
+      "projectPath": "./dist/apps/shared/pm-remote"
     },
     "floodingmap-wuppertal": {
       "deployment": {
@@ -694,7 +494,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/wuppertal/floodingmap"
+      "projectPath": "./dist/apps/wuppertal/floodingmap"
     },
     "rainhazardmap-wuppertal": {
       "deployment": {
@@ -721,7 +521,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/wuppertal/rainhazardmap"
+      "projectPath": "./dist/apps/wuppertal/rainhazardmap"
     },
     "luftmessstationen": {
       "deployment": {
@@ -748,7 +548,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/luftmessstationen"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/luftmessstationen"
     },
     "klimaorte": {
       "deployment": {
@@ -775,7 +575,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/klimaorte"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/klimaorte"
     },
     "kita-finder": {
       "deployment": {
@@ -802,7 +602,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/kita-finder"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/kita-finder"
     },
     "ehrenamtskarte": {
       "deployment": {
@@ -829,7 +629,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/ehrenamtskarte"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/ehrenamtskarte"
     },
     "e-auto-ladestation": {
       "deployment": {
@@ -856,7 +656,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/e-auto-ladestation"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/e-auto-ladestation"
     },
     "baederkarte": {
       "deployment": {
@@ -883,7 +683,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/baederkarte"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/baederkarte"
     },
     "hitzeinderstadt": {
       "deployment": {
@@ -910,34 +710,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/hitzeinderstadt"
-    },
-    "vector": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "vector"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "vector"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "vector"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/vector"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/hitzeinderstadt"
     },
     "rainhazardmap-korschenbroich": {
       "deployment": {
@@ -963,88 +736,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/korschenbroich/rainhazardmap"
-    },
-    "map-control-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "map-control-playground"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "map-control-playground"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "map-control-playground"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/map-control-playground"
-    },
-    "feature-info-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "feature-info-playground"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "feature-info-playground"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "feature-info-playground"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/feature-info-playground"
-    },
-    "docviewer-playground": {
-      "deployment": {
-        "manual": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "docviewer-playground"
-            }
-          },
-          "live": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "docviewer-playground"
-            }
-          }
-        },
-        "auto": {
-          "dev": {
-            "pages": {
-              "org": "carma-dev-playground-deployments",
-              "prj": "docviewer-playground"
-            }
-          }
-        }
-      },
-      "projectPath": "./dist/playgrounds/docviewer"
+      "projectPath": "./dist/apps/korschenbroich/rainhazardmap"
     },
     "verdis-desktop": {
       "deployment": {
@@ -1074,7 +766,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/verdis/desktop"
+      "projectPath": "./dist/apps/wuppertal/verdis/desktop"
     },
     "verdis-online": {
       "deployment": {
@@ -1109,7 +801,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/verdis/online"
+      "projectPath": "./dist/apps/wuppertal/verdis/online"
     },
     "lagis-desktop": {
       "deployment": {
@@ -1142,7 +834,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/lagis/desktop"
+      "projectPath": "./dist/apps/wuppertal/lagis/desktop"
     },
     "generic-topicmap": {
       "deployment": {
@@ -1181,7 +873,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/topicmaps/generic"
+      "projectPath": "./dist/apps/wuppertal/topicmaps/generic"
     },
     "potenzialflaechen-online": {
       "deployment": {
@@ -1208,7 +900,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/wunda/potenzialflaechen"
+      "projectPath": "./dist/apps/wuppertal/wunda/potenzialflaechen"
     },
     "umweltalarm": {
       "deployment": {
@@ -1235,7 +927,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/wunda/umweltalarm"
+      "projectPath": "./dist/apps/wuppertal/wunda/umweltalarm"
     },
     "belis-online": {
       "deployment": {
@@ -1262,7 +954,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/belis/online"
+      "projectPath": "./dist/apps/wuppertal/belis/online"
     },
     "belis-desktop": {
       "deployment": {
@@ -1296,7 +988,7 @@
           }
         }
       },
-      "projectPath": "./dist/apps/belis/desktop"
+      "projectPath": "./dist/apps/wuppertal/belis/desktop"
     },
     "rainhazardmap-tholey": {
       "deployment": {
@@ -1322,7 +1014,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/tholey/rainhazardmap"
+      "projectPath": "./dist/apps/tholey/rainhazardmap"
     },
     "rainhazardmap-saarlouis": {
       "deployment": {
@@ -1348,7 +1040,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/saarlouis/rainhazardmap"
+      "projectPath": "./dist/apps/saarlouis/rainhazardmap"
     },
     "solarpotentialmap-saarlouis": {
       "deployment": {
@@ -1374,7 +1066,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/saarlouis/solarpotentialmap"
+      "projectPath": "./dist/apps/saarlouis/solarpotentialmap"
     },
     "rainhazardmap-huerth": {
       "deployment": {
@@ -1400,7 +1092,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/huerth/rainhazardmap"
+      "projectPath": "./dist/apps/huerth/rainhazardmap"
     },
     "rainhazardmap-xanten": {
       "deployment": {
@@ -1426,7 +1118,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/xanten/rainhazardmap"
+      "projectPath": "./dist/apps/xanten/rainhazardmap"
     },
     "rainhazardmap-euskirchen": {
       "deployment": {
@@ -1452,7 +1144,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/euskirchen/rainhazardmap"
+      "projectPath": "./dist/apps/euskirchen/rainhazardmap"
     },
     "rainhazardmap-haltern": {
       "deployment": {
@@ -1478,7 +1170,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/haltern/rainhazardmap"
+      "projectPath": "./dist/apps/haltern/rainhazardmap"
     },
     "rainhazardmap-olpe": {
       "deployment": {
@@ -1504,7 +1196,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/olpe/rainhazardmap"
+      "projectPath": "./dist/apps/olpe/rainhazardmap"
     },
     "rainhazard-emsdetten": {
       "deployment": {
@@ -1530,7 +1222,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/emsdetten/rainhazardmap"
+      "projectPath": "./dist/apps/emsdetten/rainhazardmap"
     },
     "rainhazard-meschede": {
       "deployment": {
@@ -1556,7 +1248,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/meschede/rainhazardmap"
+      "projectPath": "./dist/apps/meschede/rainhazardmap"
     },
     "rainhazardmap-paderborn": {
       "deployment": {
@@ -1582,7 +1274,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/paderborn/rainhazardmap"
+      "projectPath": "./dist/apps/paderborn/rainhazardmap"
     },
     "rainhazardmap-mettmann": {
       "deployment": {
@@ -1608,7 +1300,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/mettmann/rainhazardmap"
+      "projectPath": "./dist/apps/mettmann/rainhazardmap"
     },
     "rainhazardmap-werl": {
       "deployment": {
@@ -1634,7 +1326,7 @@
           }
         }
       },
-      "projectPath": "./dist/envirometrics/werl/rainhazardmap"
+      "projectPath": "./dist/apps/werl/rainhazardmap"
     },
     "rasterfari-tileserver-wms-companion": {
       "deployment": {

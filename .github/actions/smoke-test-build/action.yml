@@ -17,7 +17,7 @@ inputs:
     description: Nx project name of the app, for example geoportal.
     required: true
   dist-dir:
-    description: Build output folder relative to the workspace root, for example ./dist/apps/geoportal.
+    description: Build output folder relative to the workspace root, for example ./dist/apps/wuppertal/geoportal.
     required: true
   base-url:
     description: The --base the app was built with ("/" or an absolute URL such as https://org.github.io/repo/).

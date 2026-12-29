@@ -3,9 +3,9 @@ import { useEffect, useRef, useMemo } from "react";
 
 import { useLibreContext } from "../contexts/LibreContext";
 import {
-  WUPPERTAL_CONFIG,
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   createTerrainSources,
+  getCityMapConfig,
 } from "../constants/wuppertalDefaultStyle";
 import { MAPLIBRE_EVENT } from "../constants/mapEvents";
 import { add3dPresence, remove3dPresence } from "../utils/threeDPresence";
@@ -34,6 +34,7 @@ import {
 import { DEFAULT_MESH_BASE_ERROR_PIXELS } from "../lib/core/mesh-error-policy";
 import { watchTilesetBuildingsShown } from "../lib/style-composition/tileset-ground-shadows";
 import { TILES_LOAD_POLICY } from "../lib/core/tile-load-config";
+import type { TilesetFaceShading } from "../lib/core/tileset-face-shading";
 import {
   TILES3D_BASEMAP,
   type Tiles3dBasemap,
@@ -121,6 +122,12 @@ export interface Tiles3dConfig {
    * sun is not added to a baked one. Same tiles, no second tileset needed.
    */
   bakedLighting?: boolean;
+  /**
+   * For a tileset of plain colours without baked light: shade walls and roof
+   * slopes by the direction they face and, if wanted, paint them. Read when
+   * the layer is created; the shadow simulation's sun takes over while it is on.
+   */
+  faceShading?: TilesetFaceShading;
   /** 0 to 1. */
   opacity?: number;
   /**
@@ -379,6 +386,7 @@ export function Tiles3dLayerManager({
           colorCorrection: initialConfig.colorCorrection,
           shadowBuildingStyle: initialConfig.shadowBuildingStyle,
           bakedLighting: initialConfig.bakedLighting,
+          faceShading: initialConfig.faceShading,
           onContentChanged: (changedBounds, changedRoots) =>
             notifySharedThreeSceneContentChanged(map, {
               bounds: changedBounds,
@@ -501,15 +509,15 @@ export function Tiles3dLayerManager({
         maxzoom?: number;
         encoding?: string;
       };
-      const liveSource = map.getSource(WUPPERTAL_TERRAIN_SOURCE_ID) as
+      const liveSource = map.getSource(CITY_TERRAIN_SOURCE_ID) as
         | TerrainSourceLike
         | undefined;
       const terrainSource: TerrainSourceLike | undefined = liveSource?.tiles
         ?.length
         ? liveSource
-        : (createTerrainSources(WUPPERTAL_CONFIG)[
-            WUPPERTAL_TERRAIN_SOURCE_ID
-          ] as TerrainSourceLike | undefined);
+        : (createTerrainSources(getCityMapConfig())[CITY_TERRAIN_SOURCE_ID] as
+            | TerrainSourceLike
+            | undefined);
       const template = terrainSource?.tiles?.[0];
       if (template && terrainSource?.encoding !== "mapbox") {
         void fetchGroundElevationMeters(origin[0], origin[1], {
@@ -563,8 +571,8 @@ export function Tiles3dLayerManager({
         return;
       }
       // Still loading: the next styledata gets another go.
-      if (!map.getSource(WUPPERTAL_TERRAIN_SOURCE_ID)) return;
-      map.setTerrain({ source: WUPPERTAL_TERRAIN_SOURCE_ID, exaggeration: 1 });
+      if (!map.getSource(CITY_TERRAIN_SOURCE_ID)) return;
+      map.setTerrain({ source: CITY_TERRAIN_SOURCE_ID, exaggeration: 1 });
       terrainSettledRef.current = true;
     };
 

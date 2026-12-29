@@ -483,7 +483,7 @@ export const ShadowTextureRuntime = ({
         void cache.current.put(frameKey, image);
     };
     // Decision: latest-only frames, independent wall-clock time; see
-    // apps/geoportal/scripts/README.dz-b-prm.md#animation-clock.
+    // apps/wuppertal/geoportal/scripts/README.dz-b-prm.md#animation-clock.
     const enqueue = (date: ShadowDateState) => {
       pending = date;
       if (running || cancelled) return;

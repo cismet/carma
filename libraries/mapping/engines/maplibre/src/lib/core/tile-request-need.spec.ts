@@ -59,6 +59,28 @@ describe("resolveTileRequestNeed", () => {
     ).toBe(TILE_REQUEST_NEED.COVERAGE);
   });
 
+  it("reads an offscreen subtree the traversal waits for when nothing can stand in", () => {
+    const tile = mesh();
+    tile.internal.hasRenderableContent = false;
+    tile.internal.hasUnrenderableContent = true;
+    const root = mesh([tile]);
+    root.internal.hasContent = false;
+    root.internal.hasRenderableContent = false;
+    tile.parent = root;
+    const waits = { providesTerrain: false, usedByTraversal: () => true };
+    expect(resolveTileRequestNeed(tile, context(waits))).toBe(
+      TILE_REQUEST_NEED.METADATA
+    );
+    expect(
+      resolveTileRequestNeed(
+        tile,
+        context({ ...waits, usedByTraversal: () => false })
+      )
+    ).toBeNull();
+    root.internal.hasRenderableContent = true;
+    expect(resolveTileRequestNeed(tile, context(waits))).toBeNull();
+  });
+
   it("owns offscreen zero-error floor routes while releasing metadata below finer payloads", () => {
     const route = mesh();
     route.geometricError = 0;

@@ -1,5 +1,5 @@
 /* Global styles for RoutedMapLocateControl */
-/* TODO: remove duplication with apps/geoportal/src/app/components/leaflet.css */
+/* TODO: remove duplication with apps/shared/carma-twin/src/app/components/leaflet.css */
 
 .dont-show {
   display: none !important;

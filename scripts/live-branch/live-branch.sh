@@ -36,7 +36,7 @@ fetch_live() {
     || die "Could not fetch the branch $live"
 }
 
-# The source folder of an app, e.g. apps/geoportal.
+# The source folder of an app, e.g. apps/wuppertal/geoportal.
 source_path() {
   jq -r --arg app "$app" '.projects[$app].projectPath // empty' deployment-config.json | sed 's|^\./dist/||'
 }

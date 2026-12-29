@@ -58,9 +58,9 @@ import {
 import { clipBounds } from "./traffic-model-area.mjs";
 
 const DEFAULT_MODEL =
-  "apps/geoportal/public/assets/dz-b-prm/traffic/verkehrsnetz_modell.json";
+  "apps/wuppertal/geoportal/public/assets/dz-b-prm/traffic/verkehrsnetz_modell.json";
 const DEFAULT_TARGET =
-  "apps/geoportal/public/assets/dz-b-prm/traffic/verkehrsnetz_osm.json";
+  "apps/wuppertal/geoportal/public/assets/dz-b-prm/traffic/verkehrsnetz_osm.json";
 const DEFAULT_MARGIN_METERS = 200;
 
 const [

@@ -863,6 +863,7 @@ const LayerCatalogView = ({
               <SystemMessageBanner
                 appKey={appKey}
                 slot="karteninhalte"
+                assetBaseUrl={catalogConfig.assetBaseUrl}
                 className="-mx-6 mt-2"
               />
               <div className="flex w-full gap-2">

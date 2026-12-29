@@ -80,6 +80,10 @@
       "@carma-providers/*": ["libraries/providers/*/src/index.ts"],
       "@carma-collab/pecher/*": ["libraries/collaboration/carma-pecher-collab/src/*/index.jsx"],
       "@carma-collab/wuppertal/*": ["libraries/collaboration/carma-wuppertal-collab/src/*/index.ts"],
+      "@carma-twin/app": ["apps/shared/carma-twin/src/app-main.tsx"],
+      "@carma-twin/app/*": ["apps/shared/carma-twin/src/app/*"],
+      "@carma-twin/city": ["apps/shared/carma-twin/src/twin/city/index.ts"],
+      "@carma-twin/*": ["apps/shared/carma-twin/src/twin/*"],
       "@carma-cage/*": ["cage/cage-submodule/src/*/index.ts"],
       // legacy aliases to carma-commons/math, to be removed after collaboration code is migrated to use carma-commons/math instead of carma/math
      }

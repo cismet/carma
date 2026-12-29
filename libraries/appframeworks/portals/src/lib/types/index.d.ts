@@ -65,6 +65,10 @@ interface WMSOptions {
   transparent?: boolean;
   maxNativeZoom?: number;
   version?: string;
+  /** credit (HTML) shown with the map */
+  attribution?: string;
+  /** not drawn below this zoom of the map */
+  minZoom?: number;
 }
 
 interface WMTSOptions {
@@ -76,6 +80,10 @@ interface WMTSOptions {
   transparent: boolean;
   maxNativeZoom?: number;
   buffer?: number;
+  /** credit (HTML) shown with the map */
+  attribution?: string;
+  /** not drawn below this zoom of the map */
+  minZoom?: number;
 }
 
 interface TilesOptions {
@@ -83,6 +91,10 @@ interface TilesOptions {
   url: string;
   maxNativeZoom?: number;
   maxZoom?: number;
+  /** credit (HTML) shown with the map */
+  attribution?: string;
+  /** not drawn below this zoom of the map */
+  minZoom?: number;
 }
 
 export type NamedLayers = {

@@ -195,7 +195,7 @@ export const pointerChannelOf = (
 
 /**
  * The feature the geoportal's info box shows, from the host's store
- * (`features.selectedFeature`, `apps/geoportal/src/app/store/slices/features.ts`).
+ * (`features.selectedFeature`, `apps/shared/carma-twin/src/app/store/slices/features.ts`).
  */
 export const selectedFeatureOf = (storeState: unknown): unknown => {
   const features = isRecord(storeState) ? storeState["features"] : undefined;

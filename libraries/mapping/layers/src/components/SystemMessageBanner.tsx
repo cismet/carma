@@ -7,6 +7,8 @@ import {
 interface SystemMessageBannerProps {
   appKey: string | undefined;
   slot: string;
+  /** where the messages live; defaults to the Wuppertal assets */
+  assetBaseUrl?: string;
   className?: string;
   onVisibilityChange?: (visible: boolean) => void;
 }
@@ -20,10 +22,11 @@ const severityClasses: Record<SystemMessageSeverity, string> = {
 export const SystemMessageBanner = ({
   appKey,
   slot,
+  assetBaseUrl,
   className,
   onVisibilityChange,
 }: SystemMessageBannerProps) => {
-  const messages = useSystemMessages(appKey, slot);
+  const messages = useSystemMessages(appKey, slot, assetBaseUrl);
   const message = messages[0];
 
   const [visible, setVisible] = useState(true);

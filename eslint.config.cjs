@@ -131,6 +131,9 @@ const baseConfig = {
           "@carma/units/types",
           // shared Vite plugin, imported relatively by every vite config
           "../**/scripts/vite/root-tsconfig-paths",
+          "../**/scripts/vite/geoportal-build",
+          // the geoportal is also the app of every carmaTwin instance
+          "@carma-twin/**",
         ],
         depConstraints: [
           {
@@ -168,7 +171,7 @@ const baseConfig = {
 
 function getCarmaConfigs(baseConfig) {
   return [
-    // Strict rules for apps, libraries, and envirometrics
+    // Strict rules for apps and libraries
     {
       ...baseConfig,
       name: "CARMA Strict Rules (apps/libraries)",
@@ -177,8 +180,6 @@ function getCarmaConfigs(baseConfig) {
         "apps/**/*.tsx",
         "libraries/**/*.ts",
         "libraries/**/*.tsx",
-        "envirometrics/**/*.ts",
-        "envirometrics/**/*.tsx",
       ],
       ignores: [TYPE_DECLARATIONS_PATTERN, "**/__stories__/**", "**/*.stories.*"],
       rules: {

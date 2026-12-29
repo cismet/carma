@@ -167,8 +167,8 @@ ordering.
 | `libraries/appframeworks/portals/.../info-box-actions.ts`     | new: the store and `useInfoBoxActions`              |
 | `libraries/appframeworks/portals/.../helper.tsx`              | `getInfoBoxActionLinks`                             |
 | `libraries/appframeworks/portals/.../carma-api-bridge/useUiAdapter.ts` | wires the store into `carma.ui`            |
-| `apps/geoportal/src/app/components/feature-info/FeatureInfoBox.tsx` | renders the contributed actions               |
-| `apps/geoportal/src/app/constants/fachzwillinge/addons.ts`    | declare `routing` and the restriction mode          |
+| `apps/shared/carma-twin/src/app/components/feature-info/FeatureInfoBox.tsx` | renders the contributed actions               |
+| `apps/wuppertal/geoportal/src/routes/addons.ts`    | declare `routing` and the restriction mode          |
 
 ## Check list after implementation
 

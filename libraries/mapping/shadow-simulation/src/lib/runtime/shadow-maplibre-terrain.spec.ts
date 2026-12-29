@@ -48,7 +48,7 @@ vi.mock("@carma-mapping/engines/maplibre", async () => {
     isTerrainShadingStyleLayer,
     TERRAIN_MAP_STYLE,
     MAPLIBRE_EVENT: mapLibreEventMock,
-    WUPPERTAL_TERRAIN_SOURCE_ID: "terrain-source",
+    CITY_TERRAIN_SOURCE_ID: "terrain-source",
     acquireSharedThreeScene: vi.fn(),
     getGenericThreeLayers: vi.fn(() => []),
     getSharedThreeShadowViewSignature: vi.fn(({ camera, shadowMapSize }) =>

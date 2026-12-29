@@ -31,7 +31,7 @@ node_modules
 /.codeiumignore
 
 # misc
-apps/geoportal/public/assets/dz-b-prm/**/*.glb*
+apps/wuppertal/geoportal/public/assets/dz-b-prm/**/*.glb*
 /.sass-cache
 /connect.lock
 /coverage
@@ -49,7 +49,7 @@ Thumbs.db
 
 # Dev Secrets
 **/devSecrets.json
-apps/wunda/verkehrszeichenkataster/public/signs/*
+apps/wuppertal/wunda/verkehrszeichenkataster/public/signs/*
 
 apps/**/.env
 

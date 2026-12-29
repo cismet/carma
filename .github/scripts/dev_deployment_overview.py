@@ -88,7 +88,7 @@ def live_target(config, project):
 
 def src_path(config, project):
     """Source folder of a project, derived from projectPath the way deployment.yml does it:
-    ./dist/apps/geoportal -> apps/geoportal/src"""
+    ./dist/apps/wuppertal/geoportal -> apps/wuppertal/geoportal/src"""
     path = config["projects"][project].get("projectPath", "")
     return path.removeprefix("./dist/").removeprefix("dist/").strip("/") + "/src"
 

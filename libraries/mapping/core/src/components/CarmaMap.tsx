@@ -38,7 +38,7 @@ import {
   LibreLayer,
   VectorStyle,
   RASTER_PAINT_PRESETS,
-  WUPPERTAL_TERRAIN_SOURCE_ID,
+  CITY_TERRAIN_SOURCE_ID,
   useCameraRestriction,
 } from "@carma-mapping/engines/maplibre";
 import type { RasterPaintOverrides } from "@carma-mapping/engines/maplibre";
@@ -79,7 +79,7 @@ export interface CarmaMapProps extends LibreMapProps {
   children?: React.ReactNode;
   /** Extra <Control> siblings injected into the internal ControlLayout.
    * Auto-stack with the built-in topleft/topright/bottom columns by `order`,
-   * same mechanism apps/geoportal uses in MapWrapper. */
+   * same mechanism apps/shared/carma-twin uses in MapWrapper. */
   extraControls?: React.ReactNode;
   onProgressUpdate?: (progress: { current: number; total: number }) => void;
   embedded?: boolean;
@@ -249,7 +249,7 @@ const CarmaMapContent = (props: CarmaMapProps) => {
               <LibreTerrainControl
                 map={libreMap}
                 appKey={appKey}
-                source={WUPPERTAL_TERRAIN_SOURCE_ID}
+                source={CITY_TERRAIN_SOURCE_ID}
               />
             </Control>
           )}

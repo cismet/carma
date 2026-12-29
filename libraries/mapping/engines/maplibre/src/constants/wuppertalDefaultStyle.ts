@@ -56,6 +56,9 @@ export function createTerrainSources(
       maxzoom: config.terrain.maxzoom,
       encoding: config.terrain.encoding,
       bounds: [...config.terrain.bounds],
+      ...(config.terrain.attribution
+        ? { attribution: config.terrain.attribution }
+        : {}),
     },
   };
 }
@@ -139,3 +142,40 @@ export const WUPPERTAL_PREVIEW_STYLE = createPreviewStyle({
   ...WUPPERTAL_CONFIG,
   baseMap: { ...WUPPERTAL_CONFIG.baseMap, opacity: 1.0 },
 });
+
+// =============================================================================
+// The city of this page
+// =============================================================================
+
+let cityMapConfig: CityMapConfig = WUPPERTAL_CONFIG;
+let cityDefaultStyle: StyleSpecification = WUPPERTAL_DEFAULT_STYLE;
+let cityPreviewStyle: StyleSpecification = WUPPERTAL_PREVIEW_STYLE;
+
+/**
+ * Source id of the ground terrain, the same in every city: addons and controls
+ * name it, so only what is behind it changes.
+ */
+export const CITY_TERRAIN_SOURCE_ID = WUPPERTAL_TERRAIN_SOURCE_ID;
+
+/**
+ * Replaces Wuppertal as the city whose terrain and base map every map of this
+ * page falls back to. Call it once, before the first map is created.
+ */
+export const setCityMapConfig = (config: CityMapConfig): void => {
+  cityMapConfig = config.terrain
+    ? { ...config, terrain: { ...config.terrain, id: CITY_TERRAIN_SOURCE_ID } }
+    : config;
+  cityDefaultStyle = createDefaultStyle(cityMapConfig);
+  cityPreviewStyle = createPreviewStyle({
+    ...cityMapConfig,
+    baseMap: { ...cityMapConfig.baseMap, opacity: 1.0 },
+  });
+};
+
+export const getCityMapConfig = (): CityMapConfig => cityMapConfig;
+
+/** what a map draws that was given no background (includes the terrain) */
+export const getCityDefaultStyle = (): StyleSpecification => cityDefaultStyle;
+
+/** the same for small preview maps: no terrain, full opacity */
+export const getCityPreviewStyle = (): StyleSpecification => cityPreviewStyle;

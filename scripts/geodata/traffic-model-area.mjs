@@ -10,7 +10,7 @@ const fromWebMercator = proj4("EPSG:3857", "EPSG:4326");
 
 /**
  * The printed zoo model in EPSG:3857, the `bounds3857` of the outlet route
- * (`apps/geoportal/src/app/constants/fachzwillinge/outlet.ts`).
+ * (`apps/wuppertal/geoportal/src/routes/outlet.ts`).
  */
 export const MODEL_BOUNDS_3857 = [788836.855, 6663227.421, 794575.246, 6666423.835];
 
