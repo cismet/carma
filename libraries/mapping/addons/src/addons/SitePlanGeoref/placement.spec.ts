@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   contains,
   cornersOf,
+  errorAt,
+  fitPlacement,
   metersPerScannedPixel,
   movePlan,
   planToUtm,
+  resizePlan,
   rotatePlan,
   scalePlan,
   toLngLat,
   toUtm,
   utmToPlan,
+  type ControlPoint,
   type PlanPlacement,
   type UtmPoint,
 } from "./placement";
@@ -92,6 +96,91 @@ describe("scalePlan", () => {
   it("does not flip when a corner is dragged past the opposite one", () => {
     const { metersPerPixel } = scalePlan(placement, size, 0, [371000, 5675000]);
     expect(metersPerPixel * size.height).toBeCloseTo(1);
+  });
+});
+
+describe("resizePlan", () => {
+  it("sticks to the only control point once fitted to it", () => {
+    const plan = { x: 150, y: -80 };
+    const point: ControlPoint = { plan, ground: planToUtm(turned, plan) };
+    const resized = fitPlacement(resizePlan(turned, size, 1.5), [point])!;
+    expect(resized.metersPerPixel).toBeCloseTo(0.75);
+    expect(resized.rotation).toBe(30);
+    expect(errorAt(resized, point)).toBeCloseTo(0, 4);
+  });
+
+  it("does not shrink the plan to nothing", () => {
+    const { metersPerPixel } = resizePlan(placement, size, 0.0001);
+    expect(metersPerPixel * size.height).toBeCloseTo(1);
+  });
+});
+
+describe("fitPlacement", () => {
+  const truth: PlanPlacement = {
+    center: [370012, 5675991],
+    metersPerPixel: 0.0635,
+    rotation: -140,
+  };
+  const pointAt = (x: number, y: number): ControlPoint => ({
+    plan: { x, y },
+    ground: planToUtm(truth, { x, y }),
+  });
+  const expectTruth = (fitted: PlanPlacement | null) => {
+    expectPoint(fitted!.center, truth.center);
+    expect(fitted!.metersPerPixel).toBeCloseTo(truth.metersPerPixel, 6);
+    expect(fitted!.rotation).toBeCloseTo(truth.rotation, 4);
+  };
+
+  it("leaves the plan alone without points", () => {
+    expect(fitPlacement(turned, [])).toEqual(turned);
+  });
+
+  it("only moves the plan for one point", () => {
+    const point = pointAt(150, -80);
+    const fitted = fitPlacement(turned, [point])!;
+    expect(fitted.metersPerPixel).toBe(turned.metersPerPixel);
+    expect(fitted.rotation).toBe(turned.rotation);
+    expect(errorAt(fitted, point)).toBeCloseTo(0, 4);
+  });
+
+  it("finds position, scale and rotation from two points", () => {
+    expectTruth(fitPlacement(turned, [pointAt(-150, 90), pointAt(180, -20)]));
+  });
+
+  it("finds them from more points as well", () => {
+    expectTruth(
+      fitPlacement(turned, [
+        pointAt(-150, 90),
+        pointAt(180, -20),
+        pointAt(10, 70),
+      ])
+    );
+  });
+
+  it("shows a wrong click by the largest error", () => {
+    const points = [
+      pointAt(-190, -90),
+      pointAt(190, -90),
+      pointAt(190, 90),
+      pointAt(-190, 90),
+      pointAt(0, 0),
+    ];
+    points[4].ground = [points[4].ground[0] + 5, points[4].ground[1]];
+    const fitted = fitPlacement(turned, points)!;
+    const errors = points.map((point) => errorAt(fitted, point));
+    expect(errors[4]).toBeCloseTo(4);
+    expect(Math.max(...errors.slice(0, 4))).toBeCloseTo(1);
+  });
+
+  it("refuses points that lie on top of each other", () => {
+    const point = pointAt(10, 10);
+    expect(fitPlacement(turned, [point, point])).toBeNull();
+    expect(
+      fitPlacement(turned, [
+        point,
+        { ...pointAt(90, 90), ground: point.ground },
+      ])
+    ).toBeNull();
   });
 });
 

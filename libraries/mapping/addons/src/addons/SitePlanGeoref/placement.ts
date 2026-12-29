@@ -15,8 +15,17 @@ export type PlanPlacement = {
   rotation: number;
 };
 
+/** the same spot on the plan and on the ground */
+export type ControlPoint = {
+  /** in image pixels from the middle of the plan, y pointing down */
+  plan: Point;
+  ground: UtmPoint;
+};
+
 /** a plan can not be squeezed to less than this, or it could not be grabbed */
 const MIN_SIDE_M = 1;
+/** control points closer than this turn a slip of the mouse into a wild scale */
+const MIN_SPREAD_M = 1;
 const METERS_PER_INCH = 0.0254;
 
 export const toUtm = (lngLat: { lng: number; lat: number }): UtmPoint =>
@@ -123,6 +132,83 @@ export const scalePlan = (
     ],
     metersPerPixel: placement.metersPerPixel * factor,
   };
+};
+
+/** scales around the middle, `fitPlacement` brings a control point back */
+export const resizePlan = (
+  placement: PlanPlacement,
+  { width, height }: Size,
+  factor: number
+): PlanPlacement => ({
+  ...placement,
+  metersPerPixel: Math.max(
+    placement.metersPerPixel * factor,
+    MIN_SIDE_M / Math.min(width, height)
+  ),
+});
+
+/** how far off the ground point the plan shows it, in metres */
+export const errorAt = (
+  placement: PlanPlacement,
+  { plan, ground }: ControlPoint
+): number => {
+  const [east, north] = planToUtm(placement, plan);
+  return Math.hypot(east - ground[0], north - ground[1]);
+};
+
+const mean = (values: number[]): number =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/**
+ * The placement that brings the points together: one only moves the plan, from
+ * two on it is the least squares fit of position, scale and rotation. Null when
+ * the points lie too close together to give a scale and a rotation.
+ */
+export const fitPlacement = (
+  placement: PlanPlacement,
+  points: ControlPoint[]
+): PlanPlacement | null => {
+  if (points.length === 0) {
+    return placement;
+  }
+  const middle = {
+    x: mean(points.map(({ plan }) => plan.x)),
+    y: mean(points.map(({ plan }) => plan.y)),
+  };
+  const groundMiddle: UtmPoint = [
+    mean(points.map(({ ground }) => ground[0])),
+    mean(points.map(({ ground }) => ground[1])),
+  ];
+
+  let turned = placement;
+  if (points.length > 1) {
+    let along = 0;
+    let across = 0;
+    let planSpread = 0;
+    let groundSpread = 0;
+    for (const { plan, ground } of points) {
+      const x = plan.x - middle.x;
+      const y = plan.y - middle.y;
+      const east = ground[0] - groundMiddle[0];
+      const north = ground[1] - groundMiddle[1];
+      along += x * east - y * north;
+      across += -y * east - x * north;
+      planSpread += x ** 2 + y ** 2;
+      groundSpread += east ** 2 + north ** 2;
+    }
+    if (
+      Math.sqrt(planSpread) * placement.metersPerPixel < MIN_SPREAD_M ||
+      Math.sqrt(groundSpread) < MIN_SPREAD_M
+    ) {
+      return null;
+    }
+    turned = {
+      ...placement,
+      metersPerPixel: Math.hypot(along, across) / planSpread,
+      rotation: (Math.atan2(across, along) * 180) / Math.PI,
+    };
+  }
+  return movePlan(turned, planToUtm(turned, middle), groundMiddle);
 };
 
 /** turns the plan around its middle until its top edge faces `to` */

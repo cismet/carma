@@ -17,15 +17,18 @@ import { useAddonState } from "../../lib/AddonStateContext";
 import type { AddonComponentProps } from "../../lib/registry";
 import { stageHostOf } from "../comparing/stage/stage-host";
 import { AreaSelector } from "./AreaSelector";
+import type { PickStep } from "./control-points";
 import { fullRect, type CropRect, type Size } from "./crop-rect";
 import { loadPlanImage, type PlanImage } from "./load-plan-image";
 import { findParcel, parcelsOfFileName } from "./parcels";
 import { metersPerScannedPixel, toUtm, type PlanPlacement } from "./placement";
 import {
   cropToCanvas,
+  DEFAULT_PLAN_OPACITY,
   mapCorners,
   showPlan,
   type PlacedPlan,
+  type PlanOverlay,
 } from "./plan-overlay";
 
 export type SitePlanGeorefConfig = Record<string, never>;
@@ -39,6 +42,12 @@ export type SitePlanSelection = {
   rect: CropRect;
   /** where that part lies, as the user has left it */
   placement: PlanPlacement;
+  /** 0 to 1 */
+  opacity: number;
+  /** control points are being picked, switched in the row */
+  isPicking?: boolean;
+  /** the parcel map is still being added; the row waits, to end up above it */
+  isAlkisPending?: boolean;
 };
 
 /** catalog ids of the ALKIS parcel maps; the first is the one added */
@@ -57,6 +66,14 @@ const VIEW_PADDING_PX = 80;
 const PLAN_VIEW_PADDING = { top: 170, right: 80, bottom: 80, left: 80 };
 /** what site plans are usually printed in; the user scales from there */
 const DEFAULT_PLAN_SCALE = 500;
+
+const PICK_MESSAGE_KEY = "site-plan-control-points";
+const PICK_HINTS: Record<PickStep, string> = {
+  plan: "Passpunkt auf dem Plan anklicken, etwa einen Grenzstein",
+  resize:
+    "Mausrad über dem Plan ändert die Größe um den Passpunkt (Strg: fein, Umschalt: grob). Für den nächsten Passpunkt auf den Plan klicken",
+  ground: "Jetzt denselben Punkt in der Karte anklicken (Esc verwirft ihn)",
+};
 
 /** for a scan without a resolution: as large as fits into the view */
 const metersPerPixelToFit = (
@@ -82,20 +99,22 @@ const imageOfDrop = (event: DragEvent): File | undefined =>
  * First steps of georeferencing a scanned site plan: an image dropped on the
  * map opens a dialog to mark the part that holds the map and to say which parcel
  * the map is to show, by default the one in the file name. That part is then
- * laid over the parcel, to be moved, scaled and rotated there. The scans name the owners, so the
- * image never leaves the browser.
+ * laid over the parcel, to be moved, scaled and rotated there, by hand or with
+ * control points. The scans name the owners, so the image never leaves the
+ * browser.
  */
 export const SitePlanGeoref = ({
   carma,
   libreMap,
 }: AddonComponentProps<"sitePlanGeoref">) => {
-  const [, setSelection] = useAddonState("sitePlanGeoref");
+  const [selection, setSelection] = useAddonState("sitePlanGeoref");
   const [source, setSource] = useState<{ file: File; page: number } | null>(
     null
   );
   const [image, setImage] = useState<PlanImage | null>(null);
   const [rect, setRect] = useState<CropRect | null>(null);
   const [placedPlan, setPlacedPlan] = useState<PlacedPlan | null>(null);
+  const [overlay, setOverlay] = useState<PlanOverlay | null>(null);
   // outlives `image`: a pager unmounted while the next page loads drops the
   // keyboard focus, and Esc no longer reaches the dialog
   const [pageCount, setPageCount] = useState(1);
@@ -194,15 +213,56 @@ export const SitePlanGeoref = ({
     };
   }, [source]);
 
-  useEffect(
-    () =>
-      libreMap && placedPlan
-        ? showPlan(libreMap, placedPlan, (placement) =>
-            setSelection((previous) => ({ ...previous!, placement }))
-          )
-        : undefined,
-    [libreMap, placedPlan, setSelection]
-  );
+  useEffect(() => {
+    if (!libreMap || !placedPlan) {
+      return undefined;
+    }
+    const shown = showPlan(libreMap, placedPlan, (placement) =>
+      setSelection((previous) => (previous ? { ...previous, placement } : null))
+    );
+    setOverlay(shown);
+    return () => {
+      setOverlay(null);
+      shown.remove();
+    };
+  }, [libreMap, placedPlan, setSelection]);
+
+  const opacity = selection?.opacity;
+  useEffect(() => {
+    if (opacity !== undefined) {
+      overlay?.setOpacity(opacity);
+    }
+  }, [overlay, opacity]);
+
+  // removed with the ✕ in the layer bar
+  const hasPlan = Boolean(selection);
+  useEffect(() => {
+    if (!hasPlan) {
+      setPlacedPlan(null);
+    }
+  }, [hasPlan]);
+
+  // the plan leaves the map with this component, and its row has to follow
+  useEffect(() => () => setSelection(null), [setSelection]);
+
+  const isPicking = selection?.isPicking;
+  useEffect(() => {
+    if (!overlay || !isPicking) {
+      return undefined;
+    }
+    const stop = overlay.pickControlPoints((step) => {
+      void message.open({
+        key: PICK_MESSAGE_KEY,
+        type: "info",
+        content: PICK_HINTS[step],
+        duration: 0,
+      });
+    });
+    return () => {
+      stop();
+      message.destroy(PICK_MESSAGE_KEY);
+    };
+  }, [overlay, isPicking]);
 
   const showAlkis = async () => {
     const present = ALKIS_LAYER_IDS.filter((id) =>
@@ -259,10 +319,20 @@ export const SitePlanGeoref = ({
       void message.error("Der Plan lässt sich nicht auf die Karte legen");
       return;
     }
-    setSelection({ ...source, rect, placement });
+    setSelection({
+      ...source,
+      rect,
+      placement,
+      opacity: DEFAULT_PLAN_OPACITY,
+      isAlkisPending: Boolean(bounds),
+    });
     void message.success("Der Plan liegt auf der Karte");
     if (bounds) {
-      void showAlkis();
+      void showAlkis().finally(() =>
+        setSelection((previous) =>
+          previous ? { ...previous, isAlkisPending: false } : null
+        )
+      );
     }
     // the whole plan rather than the parcel, so that every handle is in reach
     const planBounds = new LngLatBounds();

@@ -444,8 +444,11 @@ export type AddonStateMap = {
    * the host's tree, and written back by them for the user's choices.
    */
   obliqueViewer: ObliqueViewerState;
-  /** the marked part of the last dropped site plan; see `SitePlanGeoref` */
-  sitePlanGeoref: SitePlanSelection;
+  /**
+   * the site plan on the map, null once it is removed; see `SitePlanGeoref`.
+   * Read and written by the layer-bar row and the ribbon as well.
+   */
+  sitePlanGeoref: SitePlanSelection | null;
   /**
    * whether arrow-key navigation is running and whether its candidate set is
    * complete; see `FeatureKeyboardNav`

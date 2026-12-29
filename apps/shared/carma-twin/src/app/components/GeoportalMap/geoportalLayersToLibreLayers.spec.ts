@@ -42,6 +42,31 @@ describe("Geoportal 3D Tiles layer conversion", () => {
     });
   });
 
+  it("holds the place of a row whose addon draws by itself", () => {
+    const wms = (id: string) => ({
+      id,
+      visible: true,
+      layerType: "wmts",
+      props: { url: "https://example.test/wms", name: id },
+    });
+    const row = { id: "__plan__", visible: true, conf: { styleSlot: "plan" } };
+    const result = geoportalLayersToLibreLayers([
+      wms("below"),
+      row,
+      wms("above"),
+    ] as unknown as Layer[]);
+
+    expect(result.map(({ carmaLayerId }) => carmaLayerId)).toEqual([
+      "below",
+      "__plan__",
+      "above",
+    ]);
+    expect(result[1]).toMatchObject({
+      type: "vector",
+      style: { layers: [{ metadata: { carmaConf: { slot: "plan" } } }] },
+    });
+  });
+
   it("maps a declared clay shader into the shared Three.js layer contract", () => {
     const layer = buildLayer({
       url: "https://example.test/tileset.json",

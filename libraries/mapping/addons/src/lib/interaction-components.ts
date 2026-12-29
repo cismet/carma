@@ -50,6 +50,8 @@ import {
   RoutingInteractionPanel,
   ROUTING_TOOLS_INTERACTION_ID,
 } from "../addons/Routing";
+import { SitePlanInteractionPanel } from "../addons/SitePlanGeoref/SitePlanPanel";
+import { SITE_PLAN_TOOLS_INTERACTION_ID } from "../addons/SitePlanGeoref/site-plan-layer-row";
 
 /**
  * Panels addons contribute to the host's interaction view, keyed by the id of
@@ -75,4 +77,5 @@ export const ADDON_INTERACTION_COMPONENTS: Record<
   [OBLIQUE_TOOLS_INTERACTION_ID]: ObliqueInteractionPanel,
   [TILT_SHIFT_TOOLS_INTERACTION_ID]: TiltShiftInteractionPanel,
   [ROUTING_TOOLS_INTERACTION_ID]: RoutingInteractionPanel,
+  [SITE_PLAN_TOOLS_INTERACTION_ID]: SitePlanInteractionPanel,
 };

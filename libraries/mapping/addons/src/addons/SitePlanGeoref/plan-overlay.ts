@@ -6,23 +6,31 @@ import maplibregl, {
   type MapMouseEvent,
   type MapTouchEvent,
 } from "maplibre-gl";
+import { findStyleSlot, placeAtSlot } from "../../lib/style-slot";
 import { ARROWS, type CropRect, type Size } from "./crop-rect";
+import { pickControlPoints, type PickStep } from "./control-points";
 import {
   contains,
   cornersOf,
+  fitPlacement,
   movePlan,
+  resizePlan,
   rotatePlan,
   scalePlan,
   toLngLat,
   toUtm,
+  type ControlPoint,
   type PlanPlacement,
 } from "./placement";
+import { SITE_PLAN_STYLE_SLOT } from "./site-plan-layer-row";
 
 const SOURCE_ID = "__site_plan__";
 const LAYER_ID = "__site_plan_raster__";
 
 /** the parcel map has to stay readable through the plan */
-const PLAN_OPACITY = 0.7;
+export const DEFAULT_PLAN_OPACITY = 0.7;
+/** while a point is picked in the map below the plan */
+const FADED_PLAN_OPACITY = 0.25;
 /** a texture size every GPU takes; a larger cut-out is scaled down to it */
 const MAX_CANVAS_SIDE_PX = 4096;
 /** the rotate handle's distance from the plan's top edge on the screen */
@@ -88,17 +96,40 @@ export type PlacedPlan = {
   placement: PlanPlacement;
 };
 
+export type PlanOverlay = {
+  /**
+   * Picks control points in place of the handles until the returned function is
+   * called; the points are kept for the next time.
+   */
+  pickControlPoints: (onStep: (step: PickStep) => void) => () => void;
+  setOpacity: (opacity: number) => void;
+  remove: () => void;
+};
+
 /**
- * Draws the plan on top of the map, with handles to move, scale and rotate it,
- * until the returned function is called. `onChange` hears of every finished
- * change.
+ * Draws the plan at its row's place in the layer stack, with handles to move, scale and rotate it.
+ * `onChange` hears of every finished change.
  */
 export const showPlan = (
   map: MaplibreMap,
   { canvas, size, placement: initial }: PlacedPlan,
   onChange: (placement: PlanPlacement) => void
-): (() => void) => {
+): PlanOverlay => {
   let placement = initial;
+  /** as last left by hand, what the control points start from */
+  let handPlacement = initial;
+  let points: ControlPoint[] = [];
+  let planOpacity = DEFAULT_PLAN_OPACITY;
+  let isFaded = false;
+  let stopPicking: (() => void) | undefined;
+
+  const finishByHand = () => {
+    handPlacement = placement;
+    onChange(placement);
+  };
+
+  const shownOpacity = () =>
+    isFaded ? Math.min(planOpacity, FADED_PLAN_OPACITY) : planOpacity;
 
   const attach = () => {
     if (map.getLayer(LAYER_ID)) {
@@ -117,11 +148,20 @@ export const showPlan = (
         id: LAYER_ID,
         type: "raster",
         source: SOURCE_ID,
-        paint: { "raster-fade-duration": 0, "raster-opacity": PLAN_OPACITY },
+        paint: { "raster-fade-duration": 0, "raster-opacity": shownOpacity() },
       });
     } catch {
       // the style is still loading; the next styledata comes back here
     }
+  };
+
+  const attachInOrder = () => {
+    attach();
+    placeAtSlot(
+      map,
+      [LAYER_ID],
+      findStyleSlot(map, SITE_PLAN_STYLE_SLOT)?.placeholderId
+    );
   };
 
   /** on the screen, always the same way off the middle of the top edge */
@@ -142,7 +182,7 @@ export const showPlan = (
     const element = handleElement(label, cursor);
     const marker = new maplibregl.Marker({ element, draggable: true });
     marker.on("drag", () => update(drag(placement, marker.getLngLat())));
-    marker.on("dragend", () => onChange(placement));
+    marker.on("dragend", finishByHand);
     element.addEventListener("keydown", (event) => {
       const arrow = ARROWS[event.key];
       if (!arrow) {
@@ -154,7 +194,7 @@ export const showPlan = (
       at.x += arrow.x * KEY_STEP_PX;
       at.y += arrow.y * KEY_STEP_PX;
       update(drag(placement, map.unproject(at)));
-      onChange(placement);
+      finishByHand();
     });
     return marker;
   };
@@ -198,6 +238,7 @@ export const showPlan = (
     const from = toUtm(event.lngLat);
     endMove?.();
     if (
+      stopPicking ||
       !isPlainPress ||
       // a handle or another marker lies above the plan
       originalEvent.target !== map.getCanvas() ||
@@ -218,7 +259,7 @@ export const showPlan = (
       window.removeEventListener("touchcancel", end);
       endMove = undefined;
       if (placement !== start) {
-        onChange(placement);
+        finishByHand();
       }
     };
     endMove = end;
@@ -230,22 +271,81 @@ export const showPlan = (
     window.addEventListener("touchcancel", end);
   };
 
-  attach();
+  const handles = [...cornerHandles, rotateHandle];
+
+  const applyOpacity = () => {
+    if (map.getLayer(LAYER_ID)) {
+      map.setPaintProperty(LAYER_ID, "raster-opacity", shownOpacity());
+    }
+  };
+  const setOpacity = (next: number) => {
+    planOpacity = next;
+    applyOpacity();
+  };
+
+  const endPicking = () => {
+    if (!stopPicking) {
+      return;
+    }
+    stopPicking();
+    stopPicking = undefined;
+    handles.forEach((marker) => marker.addTo(map));
+  };
+
+  const startPicking = (onStep: (step: PickStep) => void) => {
+    endPicking();
+    endMove?.();
+    handles.forEach((marker) => marker.remove());
+    stopPicking = pickControlPoints(map, {
+      getPlacement: () => placement,
+      isOnPlan: (point) => contains(placement, size, point),
+      getPoints: () => points,
+      setPoints: (next) => {
+        const fitted = fitPlacement(handPlacement, next);
+        // a removal always goes through, whatever the rest is good for
+        if (!fitted && next.length > points.length) {
+          return false;
+        }
+        points = next;
+        if (fitted) {
+          update(fitted);
+          onChange(placement);
+        }
+        return true;
+      },
+      resize: (factor) => {
+        // kept as set by hand, so that removing the point keeps the size
+        handPlacement = resizePlan(placement, size, factor);
+        update(fitPlacement(handPlacement, points) ?? handPlacement);
+        onChange(placement);
+      },
+      setFaded: (faded) => {
+        isFaded = faded;
+        applyOpacity();
+      },
+      onStep,
+    });
+    return endPicking;
+  };
+
+  attachInOrder();
   placeHandles();
-  [...cornerHandles, rotateHandle].forEach((marker) => marker.addTo(map));
-  // a layer added or removed in the app replaces the style, and the plan with it
-  map.on("styledata", attach);
+  handles.forEach((marker) => marker.addTo(map));
+  // a layer added, removed or moved in the app replaces the style, and the plan
+  // with it
+  map.on("styledata", attachInOrder);
   map.on("move", placeRotateHandle);
   map.on("mousedown", startMove);
   map.on("touchstart", startMove);
 
-  return () => {
+  const remove = () => {
+    endPicking();
     endMove?.();
-    map.off("styledata", attach);
+    map.off("styledata", attachInOrder);
     map.off("move", placeRotateHandle);
     map.off("mousedown", startMove);
     map.off("touchstart", startMove);
-    [...cornerHandles, rotateHandle].forEach((marker) => marker.remove());
+    handles.forEach((marker) => marker.remove());
     if (!map.getStyle()) {
       return;
     }
@@ -256,4 +356,6 @@ export const showPlan = (
       map.removeSource(SOURCE_ID);
     }
   };
+
+  return { pickControlPoints: startPicking, setOpacity, remove };
 };
