@@ -1,5 +1,6 @@
 import maplibregl, { type Map as MaplibreMap } from "maplibre-gl";
 import { message } from "antd";
+import { startAlkisSnap } from "./alkis-snap";
 import type { Point } from "./crop-rect";
 import {
   errorAt,
@@ -86,7 +87,7 @@ type PickOptions = {
 /**
  * Takes the map's clicks in turn as a point on the plan and the same point on
  * the ground, and fits the plan after every pair, until the returned function
- * is called.
+ * is called. The point on the ground snaps to ALKIS corners, unless Alt is held.
  */
 export const pickControlPoints = (
   map: MaplibreMap,
@@ -105,6 +106,9 @@ export const pickControlPoints = (
   let pending: { plan: Point; marker: maplibregl.Marker } | null = null;
   let markers: maplibregl.Marker[] = [];
   let pressedAt: Point | null = null;
+  const snap = startAlkisSnap(map);
+  const snapMarker = new maplibregl.Marker({ element: ringElement("#52c41a") });
+  let lastMove: PointerEvent | null = null;
 
   const drawPoints = () => {
     markers.forEach((marker) => marker.remove());
@@ -143,15 +147,40 @@ export const pickControlPoints = (
         .addTo(map),
     };
     setFaded(pending !== null);
+    showSnap(false);
     announceStep();
   };
 
-  const groundAt = (event: MouseEvent): UtmPoint => {
+  const screenAt = (event: MouseEvent): Point => {
     const box = canvas.getBoundingClientRect();
-    return toUtm(
-      map.unproject([event.clientX - box.left, event.clientY - box.top])
-    );
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
+
+  const groundAt = (event: MouseEvent): UtmPoint => {
+    const { x, y } = screenAt(event);
+    return toUtm(map.unproject([x, y]));
+  };
+
+  /** rings the corner a click at the pointer would take */
+  const showSnap = (isAltHeld: boolean) => {
+    const corner =
+      pending && !isAltHeld && lastMove?.target === canvas
+        ? snap.cornerAt(screenAt(lastMove))
+        : null;
+    if (corner) {
+      snapMarker.setLngLat(corner).addTo(map);
+    } else {
+      snapMarker.remove();
+    }
+  };
+
+  const onPointerMove = (event: PointerEvent) => {
+    lastMove = event;
+    showSnap(event.altKey);
+  };
+
+  /** the map has moved below a resting pointer, or its tiles have come in */
+  const onIdle = () => showSnap(lastMove?.altKey ?? false);
 
   const onPointerDown = (event: PointerEvent) => {
     pressedAt = { x: event.clientX, y: event.clientY };
@@ -170,16 +199,22 @@ export const pickControlPoints = (
     ) {
       return;
     }
-    const at = groundAt(event);
     if (!pending) {
+      const at = groundAt(event);
       if (isOnPlan(at)) {
         setPending(utmToPlan(getPlacement(), at));
       }
       return;
     }
+    const corner = event.altKey ? null : snap.cornerAt(screenAt(event));
     const taken = setPoints([
       ...getPoints(),
-      { plan: pending.plan, ground: at },
+      {
+        plan: pending.plan,
+        ground: corner
+          ? toUtm({ lng: corner[0], lat: corner[1] })
+          : groundAt(event),
+      },
     ]);
     if (!taken) {
       void message.warning(
@@ -219,6 +254,15 @@ export const pickControlPoints = (
     if (event.key === "Escape" && pending) {
       setPending(null);
     }
+    onAltKey(event);
+  };
+
+  const onAltKey = (event: KeyboardEvent) => {
+    if (event.key === "Alt" && pending) {
+      // on Windows it would move the focus to the browser's menu
+      event.preventDefault();
+      showSnap(event.type === "keydown");
+    }
   };
 
   // two points in quick succession are not a double click
@@ -227,20 +271,28 @@ export const pickControlPoints = (
   const previousCursor = canvas.style.cursor;
   canvas.style.cursor = "crosshair";
   container.addEventListener("pointerdown", onPointerDown, true);
+  container.addEventListener("pointermove", onPointerMove, true);
   container.addEventListener("click", onClick, true);
   container.addEventListener("wheel", onWheel, {
     capture: true,
     passive: false,
   });
   window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onAltKey);
+  map.on("idle", onIdle);
   drawPoints();
   announceStep();
 
   return () => {
     container.removeEventListener("pointerdown", onPointerDown, true);
+    container.removeEventListener("pointermove", onPointerMove, true);
     container.removeEventListener("click", onClick, true);
     container.removeEventListener("wheel", onWheel, true);
     window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onAltKey);
+    map.off("idle", onIdle);
+    snapMarker.remove();
+    snap.remove();
     canvas.style.cursor = previousCursor;
     if (doubleClickZoomWasOn) {
       map.doubleClickZoom.enable();

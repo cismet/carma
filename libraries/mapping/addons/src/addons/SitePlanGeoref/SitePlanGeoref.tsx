@@ -78,7 +78,8 @@ const PICK_HINTS: Record<PickStep, string> = {
   plan: "Passpunkt auf dem Plan anklicken, etwa einen Grenzstein",
   resize:
     "Mausrad über dem Plan ändert die Größe um den Passpunkt (Strg: fein, Umschalt: grob). Für den nächsten Passpunkt auf den Plan klicken",
-  ground: "Jetzt denselben Punkt in der Karte anklicken (Esc verwirft ihn)",
+  ground:
+    "Jetzt denselben Punkt in der Karte anklicken. Er springt zur nächsten Flurstücks- oder Gebäudeecke (Alt: frei setzen, Esc: verwerfen)",
 };
 
 /** for a scan without a resolution: as large as fits into the view */
