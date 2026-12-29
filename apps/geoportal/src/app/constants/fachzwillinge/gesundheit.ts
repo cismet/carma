@@ -1,7 +1,7 @@
 import { fachzwillingBranding } from "@carma-collab/wuppertal/fachzwilling";
 
 import type { FachzwillingRoute } from ".";
-import { DEFAULT_HOME_VIEW_REF } from "../../config/view.config";
+import { WUPPERTAL_HOME_VIEW } from "../../../twins/wuppertal/view";
 
 const gesundheitItemIds = [
   "wuppPOI:poi_krankenhaeuser",
@@ -62,7 +62,7 @@ export const gesundheitFachzwilling: FachzwillingRoute = {
     {
       kind: "locationSimulator",
       config: {
-        position: [DEFAULT_HOME_VIEW_REF.lng, DEFAULT_HOME_VIEW_REF.lat],
+        position: [WUPPERTAL_HOME_VIEW.lng, WUPPERTAL_HOME_VIEW.lat],
         speedMetersPerSecond: 8,
       },
     },

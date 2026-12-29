@@ -150,7 +150,6 @@ interface MapProps {
 
 const CLICK_DELAY_MS = 200;
 
-/** one object for the life of the page, the map compares it */
 const LAST_FRAME = lastFrameConfig(twin);
 
 const MAP_MIN_ZOOM = 10;

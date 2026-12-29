@@ -124,7 +124,7 @@ export const addonsFachzwilling: FachzwillingRoute = {
     {
       kind: "locationSimulator",
       config: {
-        position: [DEFAULT_HOME_VIEW_REF.lng, DEFAULT_HOME_VIEW_REF.lat],
+        position: [WUPPERTAL_HOME_VIEW.lng, WUPPERTAL_HOME_VIEW.lat],
         speedMetersPerSecond: 8,
       },
     },
