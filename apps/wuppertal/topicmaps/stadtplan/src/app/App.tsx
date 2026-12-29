@@ -234,6 +234,7 @@ export default function App() {
           terrainControl={false}
           compassControl={false}
           backgroundLayers={isNight ? NIGHT_BACKGROUND_LAYERS : undefined}
+          hasOwnBackground={false}
           libreLayers={libreLayers}
           filterFunction={handleFilter}
           geoJsonFeatureFilter={filterPoiSource}
