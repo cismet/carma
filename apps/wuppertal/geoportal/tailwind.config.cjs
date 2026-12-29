@@ -10,11 +10,16 @@ const preset = require(join(workspaceRoot, 'tailwind.preset.cjs'));
 // Dependency globs via Nx so we pick up dependent libraries correctly
 const depsGlobs = createGlobPatternsForDependencies(__dirname);
 
+// the app itself is carmaTwin, this folder only configures it for Wuppertal
+const carmaTwin = join(workspaceRoot, "apps/shared/carma-twin");
+const SOURCES = "src/**/*!(*.stories|*.spec|*.test).{js,ts,jsx,tsx}";
+
 // Tailwind config
 const config = {
   presets: [preset],
   content: [
-    join(__dirname, "src/**/*!(*.stories|*.spec|*.test).{js,ts,jsx,tsx}"),
+    join(__dirname, SOURCES),
+    join(carmaTwin, SOURCES),
     ...depsGlobs,
   ],
 };

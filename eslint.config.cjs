@@ -171,7 +171,7 @@ const baseConfig = {
 
 function getCarmaConfigs(baseConfig) {
   return [
-    // Strict rules for apps, libraries, and envirometrics
+    // Strict rules for apps and libraries
     {
       ...baseConfig,
       name: "CARMA Strict Rules (apps/libraries)",
@@ -180,8 +180,6 @@ function getCarmaConfigs(baseConfig) {
         "apps/**/*.tsx",
         "libraries/**/*.ts",
         "libraries/**/*.tsx",
-        "apps/**/*.ts",
-        "apps/**/*.tsx",
       ],
       ignores: [TYPE_DECLARATIONS_PATTERN, "**/__stories__/**", "**/*.stories.*"],
       rules: {

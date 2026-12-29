@@ -3,8 +3,6 @@
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
-    "apps/**/*.ts",
-    "apps/**/*.tsx",
     "libraries/**/*.ts",
     "libraries/**/*.tsx",
     "playgrounds/**/*.ts",

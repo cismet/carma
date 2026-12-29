@@ -66,7 +66,7 @@ type CagedMappingAddons = {
 };
 
 const modules = import.meta.glob<CagedMappingAddons>(
-  "../../../../cage/cage-submodule/src/mapping-addons/index.ts",
+  "../../../../../cage/cage-submodule/src/mapping-addons/index.ts",
   { eager: true }
 );
 

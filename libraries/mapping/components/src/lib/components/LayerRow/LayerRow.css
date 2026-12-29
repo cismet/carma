@@ -1,4 +1,4 @@
-/* The geoportal's `button-shadow` (apps/wuppertal/geoportal/.../layers/button.css), for
+/* The geoportal's `button-shadow` (apps/shared/carma-twin/.../layers/button.css), for
    hosts that do not load the geoportal's stylesheet. */
 .carma-layer-row-shadow {
   box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3),

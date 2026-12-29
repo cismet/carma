@@ -47,7 +47,7 @@ npx nx reset                          # clear the Nx cache after config or eslin
 For a quick check while working, type-check the project instead of building it:
 
 ```bash
-tsc -p apps/<app>/tsconfig.json --noEmit --incremental
+tsc -p apps/<city>/<app>/tsconfig.json --noEmit --incremental
 ```
 
 A full build is worth it before you open the pull request, since that is what CI does.

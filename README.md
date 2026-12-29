@@ -107,11 +107,11 @@ The specialist systems for Wuppertal have their web clients here as well: [BelIS
 
 | Folder | Contents |
 | --- | --- |
-| [`apps/`](apps) | the applications: geoportal, topicmaps, belis, lagis, verdis, wunda, pm-remote, legals |
+| [`apps/<city>/`](apps) | the applications of a city, e.g. [`wuppertal`](apps/wuppertal) (geoportal, topicmaps, belis, lagis, verdis, wunda, legals) or [`emsdetten`](apps/emsdetten) (rain hazard map) |
+| [`apps/shared/`](apps/shared) | applications without a city: [`carma-twin`](apps/shared/carma-twin) (the application behind the geoportal, configured per city), pm-remote, cage-showcase |
 | [`libraries/`](libraries) | shared libraries: mapping, commons, geo, units, types, providers, appframeworks, carma-api |
 | [`playgrounds/`](playgrounds) | small apps for trying out a library or feature in isolation |
 | [`services/`](services) | server-side helpers, e.g. the rasterfari tile server companion and map-relay |
-| [`envirometrics/`](envirometrics) | instances for other customers, e.g. the Emsdetten rain hazard map |
 | [`e2e/`](e2e) | Playwright end-to-end tests |
 | [`scripts/`](scripts) | build, lint and data scripts, including the custom ESLint plugin |
 | [`cage/`](cage) | the private cage submodule, see [cage](#cage) |
@@ -183,7 +183,7 @@ Build one application at a time. The project name is the key in the app's `proje
 npx nx run geoportal:build --configuration=production
 ```
 
-The result lands in `dist/apps/<app>`, for example `dist/apps/wuppertal/geoportal`. Copy that directory to your web server and you are done.
+The result lands in `dist/` under the path of the app, for example `dist/apps/wuppertal/geoportal`. Copy that directory to your web server and you are done.
 
 If the application is served from a subdirectory rather than the root of a domain, pass the path through to Vite:
 

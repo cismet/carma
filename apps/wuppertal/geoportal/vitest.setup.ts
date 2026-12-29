@@ -13,4 +13,4 @@ if (typeof window !== "undefined") {
 
 // The app reads its instance while it is evaluated, so the specs need one
 // before their first import: the geoportal is Wuppertal's.
-await import("./src/twins/wuppertal/install");
+await import("./src/install");

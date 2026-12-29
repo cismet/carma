@@ -72,7 +72,11 @@ export default defineConfig({
     },
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.spec.{ts,tsx}"],
+    // the app's own specs run here: they need an instance, see vitest.setup.ts
+    include: [
+      "src/**/*.spec.{ts,tsx}",
+      "../../shared/carma-twin/src/**/*.spec.{ts,tsx}",
+    ],
 
     reporters: ["default"],
     coverage: {

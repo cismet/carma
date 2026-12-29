@@ -3,7 +3,7 @@
  * bundle has loaded. An instance calls this from a module of its own that its
  * html names as an inline script, see `scripts/vite/inline-html-scripts.ts`:
  *
- *     <script data-inline="src/twins/wuppertal/first-paint.ts"></script>
+ *     <script data-inline="src/first-paint.ts"></script>
  *
  * Everything imported here and there becomes part of the html.
  */
