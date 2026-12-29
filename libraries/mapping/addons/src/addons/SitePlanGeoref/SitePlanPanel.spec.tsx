@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { AddonProvider } from "@carma-mapping/contexts";
 
@@ -8,6 +8,8 @@ import type { SitePlanSelection } from "./SitePlanGeoref";
 import { SitePlanInteractionPanel } from "./SitePlanPanel";
 
 const plan = {
+  file: new File([], "plan.jpg"),
+  rect: { x: 0, y: 0, width: 400, height: 200 },
   opacity: 0.7,
   dpi: 200,
   placement: { center: [370000, 5676000], metersPerPixel: 0.0635, rotation: 0 },
@@ -82,6 +84,19 @@ it("locks the plan and ends the picking", () => {
   fireEvent.click(screen.getByLabelText("Plan fixieren"));
   expect(state?.isLocked).toBe(false);
   expect(rotationInput().disabled).toBe(false);
+});
+
+it("downloads the world file, also of a locked plan", () => {
+  const names: string[] = [];
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+  show({ ...plan, isLocked: true });
+  fireEvent.click(screen.getByLabelText("Georeferenz herunterladen"));
+  click.mockRestore();
+  expect(names).toEqual(["plan.jgw"]);
 });
 
 it("offers no scale for a scan without a resolution", () => {
