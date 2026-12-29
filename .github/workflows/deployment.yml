@@ -338,9 +338,11 @@ jobs:
 
 
           srcPath=".${projectPath#./dist}/src"
+          # further folders the app is built from, so a change there gives a new version too
+          extraSrc=$(echo "$config" | jq -r --arg project "$project_name" '.projects[$project].sourcePaths // [] | join(" ")')
           echo "srcPath: $srcPath"  # Debugging
 
-          srcMD5="$(echo -n $(find $srcPath -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' ') | md5sum | cut -f 1 -d ' ')"
+          srcMD5="$(echo -n $(find $srcPath $extraSrc -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' ') | md5sum | cut -f 1 -d ' ')"
           srcMD5short="${srcMD5:0:4}"
 
           # Debugging
@@ -688,9 +690,11 @@ jobs:
           prjDeploy=$(echo "$config" | jq -r --arg project "$project_name" --arg target "$target" '.projects[$project].deployment.manual[$target].pages.prj // "null"')
           projectPath=$(echo "$config" | jq -r --arg project "$project_name" '.projects[$project].projectPath')
           srcPath=".${projectPath#./dist}/src"
+          # further folders the app is built from, so a change there gives a new version too
+          extraSrc=$(echo "$config" | jq -r --arg project "$project_name" '.projects[$project].sourcePaths // [] | join(" ")')
 
           # Generate MD5 hash for versioning
-          srcMD5="$(echo -n $(find $srcPath -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' '))"
+          srcMD5="$(echo -n $(find $srcPath $extraSrc -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' '))"
           srcMD5short="${srcMD5:0:4}"
 
           # Fetch container image from the deployment configuration
@@ -1061,9 +1065,11 @@ jobs:
           prjDeploy=$(echo "$config" | jq -r --arg project "$project_name" --arg target "$target" '.projects[$project].deployment.manual[$target].pages.prj // "null"')
           projectPath=$(echo "$config" | jq -r --arg project "$project_name" '.projects[$project].projectPath')
           srcPath=".${projectPath#./dist}/src"
+          # further folders the app is built from, so a change there gives a new version too
+          extraSrc=$(echo "$config" | jq -r --arg project "$project_name" '.projects[$project].sourcePaths // [] | join(" ")')
 
           # Generate MD5 hash for versioning
-          srcMD5="$(echo -n $(find $srcPath -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' '))"
+          srcMD5="$(echo -n $(find $srcPath $extraSrc -type f -exec md5sum {} \; | sort -k 2 | md5sum | cut -f 1 -d ' ')$(md5sum package.json package-lock.json | md5sum | cut -f 1 -d ' '))"
           srcMD5short="${srcMD5:0:4}"
 
           # Fetch container image from the deployment configuration
