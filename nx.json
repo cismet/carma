@@ -311,11 +311,8 @@
         "libraries/units/**/*",
         "playgrounds/alkis-renderer-playground/**/*",
         "playgrounds/catalog-filter-playground/**/*",
-        "playgrounds/cismap/**/*",
         "playgrounds/fuzzy-search-lib-playground/**/*",
         "playgrounds/measurements-playground/**/*",
-        "playgrounds/ng-topicmap-playground/**/*",
-        "playgrounds/tailwind/**/*",
         "playgrounds/vectorlayer-filtering-playground/**/*"
       ]
     },
@@ -393,10 +390,7 @@
         "libraries/providers/hash-state/**/*",
         "libraries/providers/label-overlay/**/*",
         "libraries/providers/syncing/**/*",
-        "playgrounds/cismap/**/*",
         "playgrounds/measurements-playground/**/*",
-        "playgrounds/ng-topicmap-playground/**/*",
-        "playgrounds/tailwind/**/*",
         "playgrounds/vectorlayer-filtering-playground/**/*"
       ]
     },
