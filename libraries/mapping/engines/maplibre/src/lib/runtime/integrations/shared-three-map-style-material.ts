@@ -18,7 +18,7 @@ type MapStyleProjectionMaterialState = {
 };
 
 const MAP_STYLE_PROJECTION_STATE = "carmaMapStyleProjectionState";
-const MAP_STYLE_PROJECTION_SHADER_KEY = "|carma-map-style-projection-v5-lab32";
+const MAP_STYLE_PROJECTION_SHADER_KEY = "|carma-map-style-projection-v5-lab33";
 
 // LAYER LAB (throwaway branch): one uniform set shared by every projected
 // material, so the lab panel changes the drape live (globalThis.__carmaLabDrape)
@@ -49,8 +49,8 @@ const LAB_DRAPE_UNIFORMS = {
   footEnabled: { value: 0 },
   // scene position to picture uv, refreshed each frame
   sceneToFoot: { value: new THREE.Matrix4() },
-  // coarse picture of the same layers out to the far view, for LoD2
-  // buildings beyond the near picture (Thorsten 18.12.)
+  // coarse picture of the same layers out to the far view, for surfaces
+  // beyond the near picture (LoD2 since 18.12., the mesh since 30.12.)
   footFarTexture: { value: null as THREE.Texture | null },
   footFarEnabled: { value: 0 },
   sceneToFootFar: { value: new THREE.Matrix4() },
@@ -194,7 +194,7 @@ const labFootSlot = createLabPictureSlot({
   clear: labFootSlot.clear,
 };
 
-// LAYER LAB: the far picture for LoD2 buildings
+// LAYER LAB: the far picture
 const labFootFarSlot = createLabPictureSlot({
   texture: LAB_DRAPE_UNIFORMS.footFarTexture,
   enabled: LAB_DRAPE_UNIFORMS.footFarEnabled,
@@ -362,6 +362,12 @@ export const configureMapStyleProjectedMaterial = (
     shader.uniforms["carmaLabFootTexture"] = LAB_DRAPE_UNIFORMS.footTexture;
     shader.uniforms["carmaLabFootEnabled"] = LAB_DRAPE_UNIFORMS.footEnabled;
     shader.uniforms["carmaLabSceneToFoot"] = LAB_DRAPE_UNIFORMS.sceneToFoot;
+    shader.uniforms["carmaLabFootFarTexture"] =
+      LAB_DRAPE_UNIFORMS.footFarTexture;
+    shader.uniforms["carmaLabFootFarEnabled"] =
+      LAB_DRAPE_UNIFORMS.footFarEnabled;
+    shader.uniforms["carmaLabSceneToFootFar"] =
+      LAB_DRAPE_UNIFORMS.sceneToFootFar;
     shader.uniforms["carmaLabGlassGrey"] = LAB_DRAPE_UNIFORMS.glassGrey;
     shader.uniforms["carmaLabGlassGreyBrightness"] =
       LAB_DRAPE_UNIFORMS.glassGreyBrightness;

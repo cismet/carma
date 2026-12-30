@@ -57,6 +57,29 @@ vec4 carmaLabReadPicture(
   }
   return mix( below, inside / 6.0, wall );
 }
+// 1 well inside the picture, 0 outside, soft over its outer rim
+float carmaLabPictureReach( mat4 sceneToPicture, vec3 scene ) {
+  vec2 uv = ( sceneToPicture * vec4( scene, 1.0 ) ).xy;
+  vec2 rim = min( uv, 1.0 - uv );
+  return smoothstep( 0.0, 0.04, min( rim.x, rim.y ) );
+}
+// The sharp near picture where it reaches, the coarse far one beyond.
+// covered: a picture holds this point
+vec4 carmaLabReadPictures(
+  sampler2D near, float nearEnabled, mat4 sceneToNear,
+  sampler2D far, float farEnabled, mat4 sceneToFar,
+  vec3 scene, out bool covered
+) {
+  vec3 wallOut = carmaLabWallOut( scene );
+  float nearShare = nearEnabled > 0.5 ? carmaLabPictureReach( sceneToNear, scene ) : 0.0;
+  bool inFar = farEnabled > 0.5 && carmaLabPictureReach( sceneToFar, scene ) > 0.0;
+  covered = nearShare > 0.0 || inFar;
+  if ( nearShare <= 0.0 && !inFar ) return vec4( 0.0 );
+  if ( nearShare <= 0.0 ) return carmaLabReadPicture( far, sceneToFar, scene, wallOut );
+  vec4 sharp = carmaLabReadPicture( near, sceneToNear, scene, wallOut );
+  if ( nearShare >= 1.0 || !inFar ) return sharp;
+  return mix( carmaLabReadPicture( far, sceneToFar, scene, wallOut ), sharp, nearShare );
+}
 `;
 
 export const MAP_STYLE_PROJECTION_FRAGMENT_HEADER = /* glsl */ `
@@ -82,6 +105,9 @@ uniform float carmaLabFootDebug;
 uniform sampler2D carmaLabFootTexture;
 uniform float carmaLabFootEnabled;
 uniform mat4 carmaLabSceneToFoot;
+uniform sampler2D carmaLabFootFarTexture;
+uniform float carmaLabFootFarEnabled;
+uniform mat4 carmaLabSceneToFootFar;
 // LAYER LAB: tab 'Glaskörper', grey mesh inside the glass bodies' footprints
 uniform float carmaLabGlassGrey;
 uniform float carmaLabGlassGreyBrightness;
@@ -384,17 +410,16 @@ if ( carmaMapStyleEnabled > 0.5 && vCarmaMapStyleClip.w > 0.0 ) {
     vec4 carmaMapStyleSample;
     if ( carmaLabFullColour > 0.5 ) {
       // LAYER LAB: tab 'Ebenenfarbe' reads the ground straight below
-      vec2 carmaLabPictureUv = ( carmaLabSceneToFoot * vec4( vCarmaLabScenePosition, 1.0 ) ).xy;
-      bool carmaLabInPicture = carmaLabFootEnabled > 0.5
-        && all( greaterThanEqual( carmaLabPictureUv, vec2( 0.0 ) ) )
-        && all( lessThanEqual( carmaLabPictureUv, vec2( 1.0 ) ) );
+      bool carmaLabInPicture;
+      vec4 carmaLabPicture = carmaLabReadPictures(
+        carmaLabFootTexture, carmaLabFootEnabled, carmaLabSceneToFoot,
+        carmaLabFootFarTexture, carmaLabFootFarEnabled, carmaLabSceneToFootFar,
+        vCarmaLabScenePosition, carmaLabInPicture
+      );
       vec2 carmaLabFootUv;
       carmaLabFootFail = 0.0;
       if ( carmaLabInPicture ) {
-        carmaMapStyleSample = carmaLabReadPicture(
-          carmaLabFootTexture, carmaLabSceneToFoot, vCarmaLabScenePosition,
-          carmaLabWallOut( vCarmaLabScenePosition )
-        );
+        carmaMapStyleSample = carmaLabPicture;
       } else {
         carmaMapStyleSample = carmaLabFootprintUv( carmaLabFootUv )
           ? texture2D( carmaMapStyleTexture, carmaLabFootUv )
@@ -547,19 +572,12 @@ export const LAB_BUILDING_FRAGMENT_BODY = /* glsl */ `
     }
   }
   if ( carmaLabBFullColour > 0.5 ) {
-    vec4 carmaLabBPaint = vec4( 0.0 );
-    vec3 carmaLabBWallOut = carmaLabWallOut( vProjWorld );
-    vec2 carmaLabBNearUv = ( carmaLabBSceneToFoot * carmaLabBScene ).xy;
-    vec2 carmaLabBFarUv = ( carmaLabBSceneToFootFar * carmaLabBScene ).xy;
-    if ( carmaLabBFootEnabled > 0.5 && carmaLabBInPicture( carmaLabBNearUv ) ) {
-      carmaLabBPaint = carmaLabReadPicture(
-        carmaLabBFootTexture, carmaLabBSceneToFoot, vProjWorld, carmaLabBWallOut
-      );
-    } else if ( carmaLabBFootFarEnabled > 0.5 && carmaLabBInPicture( carmaLabBFarUv ) ) {
-      carmaLabBPaint = carmaLabReadPicture(
-        carmaLabBFootFarTexture, carmaLabBSceneToFootFar, vProjWorld, carmaLabBWallOut
-      );
-    }
+    bool carmaLabBCovered;
+    vec4 carmaLabBPaint = carmaLabReadPictures(
+      carmaLabBFootTexture, carmaLabBFootEnabled, carmaLabBSceneToFoot,
+      carmaLabBFootFarTexture, carmaLabBFootFarEnabled, carmaLabBSceneToFootFar,
+      vProjWorld, carmaLabBCovered
+    );
     if ( carmaLabBPaint.a > 0.0 ) {
       // the pictures hold premultiplied sRGB, like MapLibre's canvas
       vec3 carmaLabBColour = carmaLabBToLinear(

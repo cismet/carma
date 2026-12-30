@@ -251,7 +251,7 @@ export const Layer3dPresentation = () => {
   }, [map, base, pointKey, selectedFeatureId, selectionVersion]);
 
   // Einfärben: top-down pictures of the colour layers, so colour reaches past
-  // the screen edges; over LoD2 a second, coarse one reaches the far city
+  // the screen edges: a sharp one up front and a coarse one farther out
   useEffect(() => {
     if (!map || !base || !hasPicture) return;
     const includeLayer = (layer: LayerSpecification) =>
@@ -281,7 +281,17 @@ export const Layer3dPresentation = () => {
               refreshWhileMoving: true,
             }),
           ]
-        : [createFootprintPicture(map, { includeLayer })];
+        : [
+            createFootprintPicture(map, {
+              includeLayer,
+              foreground: true,
+              margin: 1.2,
+            }),
+            createFootprintPicture(map, {
+              includeLayer,
+              slot: "footprintFar",
+            }),
+          ];
     picturesRef.current = pictures;
     for (const picture of pictures) picture.setActive(true);
     return () => {

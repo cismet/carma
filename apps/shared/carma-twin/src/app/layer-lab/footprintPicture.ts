@@ -22,6 +22,9 @@ const PICTURE_CSS_PX = 2048;
 const PICTURE_PIXEL_RATIO = 2;
 const MAX_REACH_M = 2000;
 const MIN_SIDE_M = 400;
+// a foreground picture wider than this share of the whole view's one shows
+// hardly more detail and is not worth its tiles
+const FOREGROUND_MAX_SHARE = 0.6;
 const PICTURE_LAYER_TYPES = new Set(["fill", "line", "raster"]);
 
 // screen points (fractions of width, height) whose ground spans the view
@@ -40,6 +43,19 @@ const VIEW_SAMPLES: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
 ];
 
+// the same for the foreground alone: the lower three quarters of the screen
+const FOREGROUND_SAMPLES: ReadonlyArray<readonly [number, number]> = [
+  [0, 1],
+  [0.5, 1],
+  [1, 1],
+  [0, 0.6],
+  [0.5, 0.6],
+  [1, 0.6],
+  [0, 0.25],
+  [0.5, 0.25],
+  [1, 0.25],
+];
+
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
 
 type FootprintHost = {
@@ -53,8 +69,7 @@ type FootprintHost = {
 // the mesh's picture slot: catalog colours
 const PICTURE_HOSTS = {
   footprint: "__carmaLabFootprint",
-  // coarse picture out to the far view, read by LoD2 buildings beyond the
-  // near picture
+  // coarse picture out to the far view, read beyond the near picture
   footprintFar: "__carmaLabFootprintFar",
 } as const;
 
@@ -94,6 +109,12 @@ export type FootprintPictureOptions = {
   sizeCssPx?: number;
   /** how far out from below the camera the picture reaches (default 2000 m) */
   maxReachM?: number;
+  /**
+   * true: only the ground in front of the viewer, so its dots are about as
+   * small as the screen's. Left out where the whole view's picture is about
+   * as fine (seen from far up). Another picture has to cover the rest.
+   */
+  foreground?: boolean;
   /**
    * true: the picture draws its layers even where the mesh has hidden them
    * (visibility none in the map); the layer bar removes switched-off layers
@@ -181,6 +202,54 @@ export const buildPictureStyle = (
   };
 };
 
+const squareBox = (xs: number[], ys: number[], minSide: number): Box => {
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const side = Math.max(maxX - minX, maxY - minY, minSide) * 1.15;
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  return {
+    minX: centerX - side / 2,
+    minY: centerY - side / 2,
+    maxX: centerX + side / 2,
+    maxY: centerY + side / 2,
+  };
+};
+
+/**
+ * Square mercator box of the ground in front of the viewer: from the screen's
+ * lower edge as far on as the viewer stands away from that edge.
+ */
+export const foregroundBox = (map: MaplibreMap): Box | null => {
+  const canvas = map.getCanvas();
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!(width > 0 && height > 0)) return null;
+  const ground = (fx: number, fy: number) =>
+    MercatorCoordinate.fromLngLat(map.unproject([fx * width, fy * height]));
+  const start = ground(0.5, 1);
+  const corner = ground(0, 1);
+  const halfWidth = Math.hypot(corner.x - start.x, corner.y - start.y);
+  // MapLibre's camera stands 1.5 screen heights off what it looks at
+  const reach = (halfWidth * 3 * height) / width;
+  if (!(reach > 0)) return null;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [fx, fy] of FOREGROUND_SAMPLES) {
+    const point = ground(fx, fy);
+    const dx = point.x - start.x;
+    const dy = point.y - start.y;
+    const distance = Math.hypot(dx, dy);
+    if (!Number.isFinite(distance)) continue;
+    const factor = distance > reach ? reach / distance : 1;
+    xs.push(start.x + dx * factor);
+    ys.push(start.y + dy * factor);
+  }
+  return squareBox(xs, ys, 0);
+};
+
 /** Square mercator box from below the camera out to the far view. */
 const wantedBox = (map: MaplibreMap, maxReachM: number): Box | null => {
   // ground point straight below the camera
@@ -213,19 +282,7 @@ const wantedBox = (map: MaplibreMap, maxReachM: number): Box | null => {
     xs.push(camera.x + dx);
     ys.push(camera.y + dy);
   }
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const side = Math.max(maxX - minX, maxY - minY, MIN_SIDE_M * metre) * 1.15;
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  return {
-    minX: centerX - side / 2,
-    minY: centerY - side / 2,
-    maxX: centerX + side / 2,
-    maxY: centerY + side / 2,
-  };
+  return squareBox(xs, ys, MIN_SIDE_M * metre);
 };
 
 const sideOf = (box: Box) => box.maxX - box.minX;
@@ -307,7 +364,18 @@ export const createFootprintPicture = (
       again = true;
       return;
     }
-    const wanted = wantedBox(map, maxReachM);
+    const view = wantedBox(map, maxReachM);
+    const wanted = options.foreground ? foregroundBox(map) : view;
+    if (
+      options.foreground &&
+      wanted &&
+      view &&
+      sideOf(wanted) * margin > FOREGROUND_MAX_SHARE * sideOf(view)
+    ) {
+      box = null;
+      if (publishToMesh) footprintHost()?.clear();
+      return;
+    }
     const style =
       options.style ??
       buildPictureStyle(
