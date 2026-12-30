@@ -54,6 +54,11 @@ const LAB_DRAPE_UNIFORMS = {
   footFarTexture: { value: null as THREE.Texture | null },
   footFarEnabled: { value: 0 },
   sceneToFootFar: { value: new THREE.Matrix4() },
+  // finer picture of the ground right in front of the viewer, for LoD2
+  // buildings (the mesh takes its near picture for that)
+  footFrontTexture: { value: null as THREE.Texture | null },
+  footFrontEnabled: { value: 0 },
+  sceneToFootFront: { value: new THREE.Matrix4() },
   // 1: tab 'Glaskörper', the mesh inside the glass bodies turns grey
   glassGrey: { value: 0 },
   // grey = photo brightness times this
@@ -213,6 +218,25 @@ const labFootFarSlot = createLabPictureSlot({
   clear: labFootFarSlot.clear,
 };
 
+// LAYER LAB: the foreground picture for LoD2 buildings
+const labFootFrontSlot = createLabPictureSlot({
+  texture: LAB_DRAPE_UNIFORMS.footFrontTexture,
+  enabled: LAB_DRAPE_UNIFORMS.footFrontEnabled,
+  sceneToPicture: LAB_DRAPE_UNIFORMS.sceneToFootFront,
+});
+
+(
+  globalThis as {
+    __carmaLabFootprintFront?: {
+      publish: typeof labFootFrontSlot.publish;
+      clear: typeof labFootFrontSlot.clear;
+    };
+  }
+).__carmaLabFootprintFront = {
+  publish: labFootFrontSlot.publish,
+  clear: labFootFrontSlot.clear,
+};
+
 // LAYER LAB: the glass tab's footprint mask; publish always hands the same
 // canvas (the slot keeps the texture while the size stays)
 const labGlassSlot = createLabPictureSlot({
@@ -244,6 +268,7 @@ export const updateLabFootprintMatrix = (
 ): void => {
   labFootSlot.update(localFromScene);
   labFootFarSlot.update(localFromScene);
+  labFootFrontSlot.update(localFromScene);
   labGlassSlot.update(localFromScene);
   const area = gazetteerAreas.get(map);
   if (area) {
@@ -268,6 +293,9 @@ export const labBuildingShaderUniforms = (): Record<string, { value: unknown }> 
   carmaLabBFootFarTexture: LAB_DRAPE_UNIFORMS.footFarTexture,
   carmaLabBFootFarEnabled: LAB_DRAPE_UNIFORMS.footFarEnabled,
   carmaLabBSceneToFootFar: LAB_DRAPE_UNIFORMS.sceneToFootFar,
+  carmaLabBFootFrontTexture: LAB_DRAPE_UNIFORMS.footFrontTexture,
+  carmaLabBFootFrontEnabled: LAB_DRAPE_UNIFORMS.footFrontEnabled,
+  carmaLabBSceneToFootFront: LAB_DRAPE_UNIFORMS.sceneToFootFront,
   carmaLabBGlassGrey: LAB_DRAPE_UNIFORMS.glassGrey,
   carmaLabBGlassGreyBrightness: LAB_DRAPE_UNIFORMS.glassGreyBrightness,
   carmaLabBGlassTexture: LAB_DRAPE_UNIFORMS.glassTexture,

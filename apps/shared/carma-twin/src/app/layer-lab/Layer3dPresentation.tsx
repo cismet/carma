@@ -280,6 +280,13 @@ export const Layer3dPresentation = () => {
               margin: 1.3,
               refreshWhileMoving: true,
             }),
+            createFootprintPicture(map, {
+              includeLayer,
+              prepareLayer,
+              slot: "footprintFront",
+              foreground: true,
+              margin: 1.2,
+            }),
           ]
         : [
             createFootprintPicture(map, {

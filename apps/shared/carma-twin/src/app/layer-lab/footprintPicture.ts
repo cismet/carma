@@ -71,6 +71,8 @@ const PICTURE_HOSTS = {
   footprint: "__carmaLabFootprint",
   // coarse picture out to the far view, read beyond the near picture
   footprintFar: "__carmaLabFootprintFar",
+  // fine picture of the foreground, read by LoD2 buildings before the others
+  footprintFront: "__carmaLabFootprintFront",
 } as const;
 
 // while the map moves, a new picture at most this often

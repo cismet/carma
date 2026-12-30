@@ -525,7 +525,7 @@ if ( carmaMapStyleEnabled > 0.5 && vCarmaMapStyleClip.w > 0.0 ) {
  * first frame (three-tiles-runtime-projection). Runs on the albedo before
  * lighting; vProjWorld is the scene position the projection patch passes.
  * The colour comes from the top-down catalog picture below the surface: the
- * sharp near picture where it reaches, the coarse far picture beyond.
+ * finest one that reaches there of the foreground, near and far pictures.
  */
 export const LAB_BUILDING_FRAGMENT_HEADER = /* glsl */ `
 uniform float carmaLabBFullColour;
@@ -537,6 +537,9 @@ uniform mat4 carmaLabBSceneToFoot;
 uniform sampler2D carmaLabBFootFarTexture;
 uniform float carmaLabBFootFarEnabled;
 uniform mat4 carmaLabBSceneToFootFar;
+uniform sampler2D carmaLabBFootFrontTexture;
+uniform float carmaLabBFootFrontEnabled;
+uniform mat4 carmaLabBSceneToFootFront;
 uniform float carmaLabBGlassGrey;
 uniform float carmaLabBGlassGreyBrightness;
 uniform sampler2D carmaLabBGlassTexture;
@@ -572,12 +575,27 @@ export const LAB_BUILDING_FRAGMENT_BODY = /* glsl */ `
     }
   }
   if ( carmaLabBFullColour > 0.5 ) {
-    bool carmaLabBCovered;
-    vec4 carmaLabBPaint = carmaLabReadPictures(
-      carmaLabBFootTexture, carmaLabBFootEnabled, carmaLabBSceneToFoot,
-      carmaLabBFootFarTexture, carmaLabBFootFarEnabled, carmaLabBSceneToFootFar,
-      vProjWorld, carmaLabBCovered
-    );
+    float carmaLabBFrontShare = carmaLabBFootFrontEnabled > 0.5
+      ? carmaLabPictureReach( carmaLabBSceneToFootFront, vProjWorld ) : 0.0;
+    vec4 carmaLabBPaint = vec4( 0.0 );
+    bool carmaLabBCovered = false;
+    if ( carmaLabBFrontShare < 1.0 ) {
+      carmaLabBPaint = carmaLabReadPictures(
+        carmaLabBFootTexture, carmaLabBFootEnabled, carmaLabBSceneToFoot,
+        carmaLabBFootFarTexture, carmaLabBFootFarEnabled, carmaLabBSceneToFootFar,
+        vProjWorld, carmaLabBCovered
+      );
+    }
+    if ( carmaLabBFrontShare > 0.0 ) {
+      carmaLabBPaint = mix(
+        carmaLabBPaint,
+        carmaLabReadPicture(
+          carmaLabBFootFrontTexture, carmaLabBSceneToFootFront, vProjWorld,
+          carmaLabWallOut( vProjWorld )
+        ),
+        carmaLabBCovered ? carmaLabBFrontShare : 1.0
+      );
+    }
     if ( carmaLabBPaint.a > 0.0 ) {
       // the pictures hold premultiplied sRGB, like MapLibre's canvas
       vec3 carmaLabBColour = carmaLabBToLinear(
