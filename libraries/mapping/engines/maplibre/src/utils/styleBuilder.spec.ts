@@ -444,3 +444,35 @@ describe("vectorStylesToMapLibreStyle beneath a base raster layer", () => {
     expect(drawingOrder(style)).toEqual(["r1", "r2", "stadtplan-ohne-schrift"]);
   });
 });
+
+describe("vectorStylesToMapLibreStyle raster layers", () => {
+  const wms = {
+    type: "wmts" as const,
+    url: "https://example.test/wms",
+    layers: "raster",
+    transparent: true,
+  };
+  const markersOf = async (layer: Record<string, unknown>) => {
+    const { style } = await vectorStylesToMapLibreStyle({
+      layers: [{ ...wms, ...layer }],
+      backgroundStyle: { version: 8, sources: {}, layers: [] },
+    });
+    return style.layers.map(
+      (styleLayer) =>
+        (styleLayer.metadata as Record<string, unknown>)["carma-layer-id"]
+    );
+  };
+
+  it("carry the catalog id, tiled or not", async () => {
+    expect(await markersOf({ carmaLayerId: "catalog:raster" })).toEqual([
+      "catalog:raster",
+    ]);
+    expect(
+      await markersOf({ carmaLayerId: "catalog:raster", nonTiled: true })
+    ).toEqual(["catalog:raster"]);
+  });
+
+  it("carry none when the host names none", async () => {
+    expect(await markersOf({})).toEqual([undefined]);
+  });
+});

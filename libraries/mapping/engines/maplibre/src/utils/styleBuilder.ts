@@ -1273,6 +1273,9 @@ export const vectorStylesToMapLibreStyle = async ({
             metadata: {
               "z-index": index,
               "layer-id": id,
+              ...(layer.carmaLayerId
+                ? { "carma-layer-id": layer.carmaLayerId }
+                : {}),
               ...createNonTiledMetadata({
                 url: layer.url,
                 layers: layer.layers,
@@ -1335,6 +1338,9 @@ export const vectorStylesToMapLibreStyle = async ({
           metadata: {
             "z-index": index,
             "layer-id": id,
+            ...(layer.carmaLayerId
+              ? { "carma-layer-id": layer.carmaLayerId }
+              : {}),
           },
         });
         recordSources([sourceId]);
