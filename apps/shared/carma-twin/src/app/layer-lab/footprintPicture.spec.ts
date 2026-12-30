@@ -8,13 +8,41 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("maplibre-gl", () => ({
   Map: class {},
   // plain metres, so the boxes below read as metres
-  MercatorCoordinate: { fromLngLat: (point: unknown) => point },
+  MercatorCoordinate: class {
+    static fromLngLat = (point: unknown) => point;
+    constructor(private x: number, private y: number) {}
+    toLngLat = () => ({ lng: this.x, lat: -this.y });
+  },
+}));
+// the library's index starts the whole map engine; its own spec covers these
+vi.mock("@carma-mapping/engines/maplibre", () => ({
+  createNonTiledImageSource: () => ({
+    type: "image",
+    url: "",
+    coordinates: [],
+  }),
+  readNonTiledRequest: ({ metadata }: { metadata?: { wms?: string } }) =>
+    metadata?.wms,
+  nonTiledImageFor: (
+    wms: string,
+    box: Record<"west" | "south" | "east" | "north", number>,
+    width: number
+  ) => ({
+    url: `${wms}?width=${width}`,
+    coordinates: [
+      [box.west, box.north],
+      [box.east, box.north],
+      [box.east, box.south],
+      [box.west, box.south],
+    ],
+  }),
 }));
 
 import {
   buildPictureStyle,
   foregroundBox,
   viewReachesBeyond,
+  withPictureImages,
 } from "./footprintPicture";
 
 const style = {
@@ -65,6 +93,63 @@ describe("buildPictureStyle", () => {
       "fill-color": "red",
       "fill-opacity": 0.5,
     });
+  });
+});
+
+describe("layers that come as one image", () => {
+  const parcels = (url: string) =>
+    ({
+      getStyle: () => ({
+        ...style,
+        sources: {
+          ...style.sources,
+          parcels: { type: "image", url, coordinates: [] },
+        },
+        layers: [
+          ...style.layers,
+          {
+            id: "parcels",
+            type: "raster",
+            source: "parcels",
+            metadata: { wms: "https://example.org/wms" },
+          },
+        ],
+      }),
+    } as unknown as MaplibreMap);
+  const picture = (url: string) => {
+    const built = buildPictureStyle(parcels(url), (l) => l.id !== "s", false);
+    if (!built) throw new Error("no picture style");
+    return built;
+  };
+
+  it("do not make a new picture when the map loads another image", () => {
+    expect(picture("https://example.org/a")).toEqual(
+      picture("https://example.org/b")
+    );
+  });
+
+  it("get their own image over the picture's ground", () => {
+    const built = picture("https://example.org/a");
+    const box = { minX: 7, minY: -51.01, maxX: 7.01, maxY: -51 };
+    const { sources } = withPictureImages(built, box, 1024);
+    expect(sources.parcels).toMatchObject({
+      type: "image",
+      url: expect.stringContaining("width=1024") as unknown,
+      coordinates: [
+        [7, 51.01],
+        [7.01, 51.01],
+        [7.01, 51],
+        [7, 51],
+      ],
+    });
+    expect(sources.noise).toBe(built.sources.noise);
+  });
+
+  it("leave a picture without them as it is", () => {
+    const built = buildPictureStyle(map, only("noise"), false);
+    if (!built) throw new Error("no picture style");
+    const box = { minX: 0, minY: 0, maxX: 1, maxY: 1 };
+    expect(withPictureImages(built, box, 1024)).toBe(built);
   });
 });
 

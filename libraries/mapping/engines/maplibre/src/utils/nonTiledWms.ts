@@ -119,10 +119,46 @@ export const createNonTiledMetadata = (
   request: NonTiledWmsRequest
 ): Record<string, unknown> => ({ [NON_TILED_METADATA_KEY]: request });
 
-const bufferedBounds = (
-  map: MaplibreMap,
-  bufferPx: number
-): { west: number; south: number; east: number; north: number } => {
+type LngLatBox = { west: number; south: number; east: number; north: number };
+
+/** The GetMap parameters a style layer carries, if it is a non-tiled one. */
+export const readNonTiledRequest = (layer: {
+  metadata?: unknown;
+}): NonTiledWmsRequest | undefined =>
+  (layer.metadata as Record<string, unknown> | undefined)?.[
+    NON_TILED_METADATA_KEY
+  ] as NonTiledWmsRequest | undefined;
+
+/** One image over the box, about `widthPx` wide, with its four corners. */
+export const nonTiledImageFor = (
+  request: NonTiledWmsRequest,
+  bbox: LngLatBox,
+  widthPx: number
+): Pick<ImageSourceSpecification, "url" | "coordinates"> => {
+  const maxSize = request.maxSizePx ?? DEFAULT_MAX_SIZE_PX;
+  // Keep the pixel aspect of the request equal to the mercator aspect of the
+  // box, otherwise a rotated or pitched view would stretch the image.
+  const spanX = lngToMercatorX(bbox.east) - lngToMercatorX(bbox.west);
+  const spanY = latToMercatorY(bbox.north) - latToMercatorY(bbox.south);
+  const aspect = spanY / spanX;
+  let width = Math.min(maxSize, Math.max(1, Math.round(widthPx)));
+  let height = Math.max(1, Math.round(width * aspect));
+  if (height > maxSize) {
+    height = maxSize;
+    width = Math.max(1, Math.round(height / aspect));
+  }
+  return {
+    url: buildNonTiledWmsUrl(request, bbox, width, height),
+    coordinates: [
+      [bbox.west, bbox.north],
+      [bbox.east, bbox.north],
+      [bbox.east, bbox.south],
+      [bbox.west, bbox.south],
+    ],
+  };
+};
+
+const bufferedBounds = (map: MaplibreMap, bufferPx: number): LngLatBox => {
   const bounds: LngLatBounds = map.getBounds();
   const canvas = map.getCanvas();
   const widthPx = Math.max(canvas.clientWidth || canvas.width, 1);
@@ -159,9 +195,7 @@ export const updateNonTiledSources = (
   }
 
   for (const layer of style.layers) {
-    const request = (layer.metadata as Record<string, unknown> | undefined)?.[
-      NON_TILED_METADATA_KEY
-    ] as NonTiledWmsRequest | undefined;
+    const request = readNonTiledRequest(layer);
     if (!request) {
       continue;
     }
@@ -174,49 +208,22 @@ export const updateNonTiledSources = (
       continue;
     }
 
-    const bbox = bufferedBounds(map, request.bufferPx ?? DEFAULT_BUFFER_PX);
+    const bufferPx = request.bufferPx ?? DEFAULT_BUFFER_PX;
+    const bbox = bufferedBounds(map, bufferPx);
     if (!(bbox.east > bbox.west) || !(bbox.north > bbox.south)) {
       continue;
     }
 
     const canvas = map.getCanvas();
-    const maxSize = request.maxSizePx ?? DEFAULT_MAX_SIZE_PX;
-    const bufferPx = request.bufferPx ?? DEFAULT_BUFFER_PX;
-    // Keep the pixel aspect of the request equal to the mercator aspect of the
-    // box, otherwise a rotated or pitched view would stretch the image.
-    const spanX = lngToMercatorX(bbox.east) - lngToMercatorX(bbox.west);
-    const spanY = latToMercatorY(bbox.north) - latToMercatorY(bbox.south);
-    const aspect = spanY / spanX;
-    let width = Math.min(
-      maxSize,
-      Math.max(
-        1,
-        Math.round((canvas.clientWidth || canvas.width) + 2 * bufferPx)
-      )
+    const { url, coordinates } = nonTiledImageFor(
+      request,
+      bbox,
+      (canvas.clientWidth || canvas.width) + 2 * bufferPx
     );
-    let height = Math.max(1, Math.round(width * aspect));
-    if (height > maxSize) {
-      height = maxSize;
-      width = Math.max(1, Math.round(height / aspect));
-    }
-
-    const url = buildNonTiledWmsUrl(request, bbox, width, height);
     if (lastRequests.get(sourceId) === url) {
       continue;
     }
     lastRequests.set(sourceId, url);
-
-    const coordinates: [
-      [number, number],
-      [number, number],
-      [number, number],
-      [number, number]
-    ] = [
-      [bbox.west, bbox.north],
-      [bbox.east, bbox.north],
-      [bbox.east, bbox.south],
-      [bbox.west, bbox.south],
-    ];
 
     try {
       source.updateImage({ url, coordinates });

@@ -194,6 +194,8 @@ export {
   buildNonTiledWmsUrl,
   createNonTiledImageSource,
   createNonTiledMetadata,
+  nonTiledImageFor,
+  readNonTiledRequest,
   updateNonTiledSources,
   attachNonTiledWmsUpdater,
 } from "./utils/nonTiledWms";

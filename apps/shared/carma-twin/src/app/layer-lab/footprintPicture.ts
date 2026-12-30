@@ -16,6 +16,12 @@ import type {
   StyleSpecification,
 } from "maplibre-gl";
 
+import {
+  createNonTiledImageSource,
+  nonTiledImageFor,
+  readNonTiledRequest,
+} from "@carma-mapping/engines/maplibre";
+
 import { selectionLayers, type PolygonSelection } from "./polygonSelection";
 
 const PICTURE_CSS_PX = 2048;
@@ -200,6 +206,12 @@ export const buildPictureStyle = (
   const sources = Object.fromEntries(
     Object.entries(style.sources).filter(([id]) => sourceIds.has(id))
   );
+  // the map's own image covers the screen's ground, the picture needs its own
+  for (const layer of layers) {
+    if (!readNonTiledRequest(layer)) continue;
+    const { source } = layer as { source?: string };
+    if (source) sources[source] = createNonTiledImageSource();
+  }
   return {
     version: 8,
     transition: { duration: 0, delay: 0 },
@@ -208,6 +220,35 @@ export const buildPictureStyle = (
     ...(style.sprite ? { sprite: style.sprite } : {}),
     ...(style.glyphs ? { glyphs: style.glyphs } : {}),
   };
+};
+
+/** The style with one image over the box for each layer that has no tiles. */
+export const withPictureImages = (
+  style: StyleSpecification,
+  box: Box,
+  widthPx: number
+): StyleSpecification => {
+  const images: StyleSpecification["sources"] = {};
+  const northWest = new MercatorCoordinate(box.minX, box.minY).toLngLat();
+  const southEast = new MercatorCoordinate(box.maxX, box.maxY).toLngLat();
+  const bounds = {
+    west: northWest.lng,
+    north: northWest.lat,
+    east: southEast.lng,
+    south: southEast.lat,
+  };
+  for (const layer of style.layers) {
+    const request = readNonTiledRequest(layer);
+    const { source } = layer as { source?: string };
+    if (!request || !source) continue;
+    images[source] = {
+      type: "image",
+      ...nonTiledImageFor(request, bounds, widthPx),
+    };
+  }
+  return Object.keys(images).length
+    ? { ...style, sources: { ...style.sources, ...images } }
+    : style;
 };
 
 const squareBox = (xs: number[], ys: number[], minSide: number): Box => {
@@ -353,7 +394,6 @@ export const createFootprintPicture = (
       pointerEvents: "none",
     });
     document.body.appendChild(container);
-    styleKey = JSON.stringify(style);
     hidden = new MapLibreMapClass({
       container,
       style,
@@ -421,7 +461,6 @@ export const createFootprintPicture = (
       return;
     }
     const fresh = !hidden;
-    const picture = ensureHidden(style);
     const styleChanged = key !== styleKey;
     if (
       !fresh &&
@@ -433,10 +472,10 @@ export const createFootprintPicture = (
       return;
     }
     const target = grow(wanted, margin);
-    if (styleChanged) {
-      styleKey = key;
-      picture.setStyle(style);
-    }
+    const drawn = withPictureImages(style, target, pictureCssPx);
+    const picture = ensureHidden(drawn);
+    if (!fresh && (styleChanged || drawn !== style)) picture.setStyle(drawn);
+    styleKey = key;
     const center = new MercatorCoordinate(
       (target.minX + target.maxX) / 2,
       (target.minY + target.maxY) / 2
