@@ -1,6 +1,6 @@
 import maplibregl, { type Map as MaplibreMap } from "maplibre-gl";
 import { message } from "antd";
-import { startAlkisSnap } from "./alkis-snap";
+import { SNAP_RADIUS_PX, startAlkisSnap } from "./alkis-snap";
 import type { Point } from "./crop-rect";
 import {
   errorAt,
@@ -75,6 +75,8 @@ const pointElement = (
 type PickOptions = {
   getPlacement: () => PlanPlacement;
   isOnPlan: (point: UtmPoint) => boolean;
+  /** the line crossing in the scan near a spot on the plan, if there is one */
+  crossingAt: (plan: Point, radius: number) => Point | null;
   getPoints: () => ControlPoint[];
   /** false when the plan can not be fitted to them, they are not taken then */
   setPoints: (points: ControlPoint[]) => boolean;
@@ -87,13 +89,15 @@ type PickOptions = {
 /**
  * Takes the map's clicks in turn as a point on the plan and the same point on
  * the ground, and fits the plan after every pair, until the returned function
- * is called. The point on the ground snaps to ALKIS corners, unless Alt is held.
+ * is called. Unless Alt is held, the point on the plan snaps to line crossings
+ * in the scan and the one on the ground to ALKIS corners.
  */
 export const pickControlPoints = (
   map: MaplibreMap,
   {
     getPlacement,
     isOnPlan,
+    crossingAt,
     getPoints,
     setPoints,
     resize,
@@ -161,12 +165,33 @@ export const pickControlPoints = (
     return toUtm(map.unproject([x, y]));
   };
 
+  /** the crossing in the scan that a click there would take */
+  const planCrossingAt = (event: MouseEvent): Point | null => {
+    const at = groundAt(event);
+    if (!isOnPlan(at)) {
+      return null;
+    }
+    const { x, y } = screenAt(event);
+    const rim = toUtm(map.unproject([x + SNAP_RADIUS_PX, y]));
+    const placement = getPlacement();
+    return crossingAt(
+      utmToPlan(placement, at),
+      Math.hypot(rim[0] - at[0], rim[1] - at[1]) / placement.metersPerPixel
+    );
+  };
+
+  const cornerAt = (event: MouseEvent): [number, number] | null => {
+    if (pending) {
+      return snap.cornerAt(screenAt(event));
+    }
+    const crossing = planCrossingAt(event);
+    return crossing && toLngLat(planToUtm(getPlacement(), crossing));
+  };
+
   /** rings the corner a click at the pointer would take */
   const showSnap = (isAltHeld: boolean) => {
     const corner =
-      pending && !isAltHeld && lastMove?.target === canvas
-        ? snap.cornerAt(screenAt(lastMove))
-        : null;
+      !isAltHeld && lastMove?.target === canvas ? cornerAt(lastMove) : null;
     if (corner) {
       snapMarker.setLngLat(corner).addTo(map);
     } else {
@@ -202,7 +227,8 @@ export const pickControlPoints = (
     if (!pending) {
       const at = groundAt(event);
       if (isOnPlan(at)) {
-        setPending(utmToPlan(getPlacement(), at));
+        const crossing = event.altKey ? null : planCrossingAt(event);
+        setPending(crossing ?? utmToPlan(getPlacement(), at));
       }
       return;
     }
@@ -258,7 +284,7 @@ export const pickControlPoints = (
   };
 
   const onAltKey = (event: KeyboardEvent) => {
-    if (event.key === "Alt" && pending) {
+    if (event.key === "Alt") {
       // on Windows it would move the focus to the browser's menu
       event.preventDefault();
       showSnap(event.type === "keydown");

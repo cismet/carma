@@ -7,7 +7,7 @@ import maplibregl, {
   type MapTouchEvent,
 } from "maplibre-gl";
 import { findStyleSlot, placeAtSlot } from "../../lib/style-slot";
-import { ARROWS, type CropRect, type Size } from "./crop-rect";
+import { ARROWS, type CropRect, type Point, type Size } from "./crop-rect";
 import { pickControlPoints, type PickStep } from "./control-points";
 import {
   contains,
@@ -23,6 +23,7 @@ import {
   type ControlPoint,
   type PlanPlacement,
 } from "./placement";
+import { crossingOnCanvas } from "./scan-snap";
 import { SITE_PLAN_STYLE_SLOT } from "./site-plan-layer-row";
 
 const SOURCE_ID = "__site_plan__";
@@ -56,7 +57,8 @@ export const cropToCanvas = (
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(rect.width * scale));
   canvas.height = Math.max(1, Math.round(rect.height * scale));
-  const context = canvas.getContext("2d");
+  // the control points look for corners in it on every move of the pointer
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) {
     throw new Error("No 2d canvas context");
   }
@@ -335,6 +337,25 @@ export const showPlan = (
     applyOpacity();
   };
 
+  /** both in image pixels from the middle of the part shown */
+  const crossingAt = (at: Point, radius: number): Point | null => {
+    const scale = canvas.width / rect.width;
+    const found = crossingOnCanvas(
+      canvas,
+      {
+        x: (at.x + rect.width / 2) * scale,
+        y: (at.y + rect.height / 2) * scale,
+      },
+      radius * scale
+    );
+    return (
+      found && {
+        x: found.x / scale - rect.width / 2,
+        y: found.y / scale - rect.height / 2,
+      }
+    );
+  };
+
   const endPicking = () => {
     if (!stopPicking) {
       return;
@@ -351,6 +372,7 @@ export const showPlan = (
     stopPicking = pickControlPoints(map, {
       getPlacement: () => placement,
       isOnPlan: (point) => contains(placement, rect, point),
+      crossingAt,
       getPoints: () => points,
       setPoints: (next) => {
         const fitted = fitPlacement(handPlacement, next);

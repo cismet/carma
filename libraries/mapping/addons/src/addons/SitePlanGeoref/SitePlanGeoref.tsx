@@ -79,7 +79,7 @@ const DEFAULT_PLAN_SCALE = 500;
 const WHOLE_PLAN_KEY = "g";
 const PICK_MESSAGE_KEY = "site-plan-control-points";
 const PICK_HINTS: Record<PickStep, string> = {
-  plan: "Passpunkt auf dem Plan anklicken, etwa einen Grenzstein",
+  plan: "Passpunkt auf dem Plan anklicken, etwa einen Grenzstein. Er springt zur nächsten Linienkreuzung oder Ecke (Alt: frei setzen)",
   resize:
     "Mausrad über dem Plan ändert die Größe um den Passpunkt (Strg: fein, Umschalt: grob). Für den nächsten Passpunkt auf den Plan klicken",
   ground:

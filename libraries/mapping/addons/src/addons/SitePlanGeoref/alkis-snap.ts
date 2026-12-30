@@ -10,7 +10,8 @@ const SNAP_LAYERS = [
 ];
 /** below it a tile has more than 1 MB, and the corners lie too close together */
 const MIN_ZOOM = 16;
-const SNAP_RADIUS_PX = 12;
+/** on the screen */
+export const SNAP_RADIUS_PX = 12;
 
 const cornersOfGeometry = (geometry: Geometry): Position[] => {
   switch (geometry.type) {
