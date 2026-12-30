@@ -85,6 +85,11 @@ export type FootprintPictureOptions = {
   ) => void;
   /** which style layers the picture draws; default catalog fill/line/raster */
   includeLayer?: (layer: LayerSpecification) => boolean;
+  /**
+   * layers the picture loads without showing them, so that showing them
+   * later takes one new frame instead of a round of tile requests
+   */
+  prepareLayer?: (layer: LayerSpecification) => boolean;
   /** picture side in CSS pixels (default 2048) */
   sizeCssPx?: number;
   /** how far out from below the camera the picture reaches (default 2000 m) */
@@ -112,15 +117,34 @@ export type FootprintPictureOptions = {
   refreshWhileMoving?: boolean;
 };
 
-const buildPictureStyle = (
+/** the layer as the picture draws it: at once, and unseen if only prepared */
+const pictureLayer = (
+  layer: LayerSpecification,
+  shown: boolean
+): LayerSpecification => {
+  const paint = Object.fromEntries(
+    Object.entries(layer.paint ?? {}).filter(
+      ([key]) => !key.endsWith("-transition")
+    )
+  );
+  if (layer.type === "raster") paint["raster-fade-duration"] = 0;
+  if (!shown) paint[`${layer.type}-opacity`] = 0;
+  return { ...layer, paint } as LayerSpecification;
+};
+
+export const buildPictureStyle = (
   map: MaplibreMap,
   includeLayer: (layer: LayerSpecification) => boolean,
   forceVisible: boolean,
-  ignoreZoomRange = false
+  ignoreZoomRange = false,
+  prepareLayer: (layer: LayerSpecification) => boolean = () => false
 ): StyleSpecification | null => {
   const style = map.getStyle();
   if (!style) return null;
-  const included = style.layers.filter(includeLayer);
+  const included = style.layers.flatMap((layer) => {
+    const shown = includeLayer(layer);
+    return shown || prepareLayer(layer) ? [pictureLayer(layer, shown)] : [];
+  });
   const visible = forceVisible
     ? included.map(
         (layer) =>
@@ -149,6 +173,7 @@ const buildPictureStyle = (
   );
   return {
     version: 8,
+    transition: { duration: 0, delay: 0 },
     sources,
     layers,
     ...(style.sprite ? { sprite: style.sprite } : {}),
@@ -289,11 +314,14 @@ export const createFootprintPicture = (
         map,
         includeLayer,
         forceVisible,
-        options.ignoreZoomRange === true
+        options.ignoreZoomRange === true,
+        options.prepareLayer
       );
     if (!wanted || !style) return;
     if (!options.style && selection.length) {
-      style.layers.push(...selectionLayers(style.layers, selection));
+      style.layers.push(
+        ...selectionLayers(style.layers.filter(includeLayer), selection)
+      );
     }
     const fresh = !hidden;
     const picture = ensureHidden(style);

@@ -18,7 +18,7 @@ import { createPointPins, DEFAULT_PIN_SETTINGS } from "./pointPins";
 import { renderGazetteerDrop } from "./gazetteerDrop";
 import type { PinHit } from "./pointPicking";
 import { polygonTargets } from "./polygonSelection";
-import { getLayers } from "../store/slices/mapping";
+import { getLayers, getSelectedLayer } from "../store/slices/mapping";
 import { areaLayerIds, layerIdOf } from "./areaLayers";
 import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
 import {
@@ -70,6 +70,7 @@ export const Layer3dPresentation = () => {
   const [shadowSimulation] = useAddonState("shadowSimulation");
   const shadowsEnabled = shadowSimulation?.enabled ?? false;
   const layers = useSelector(getLayers);
+  const infoBarLayerId = useSelector(getSelectedLayer)?.id;
   const catalog = useCatalogDataOptional();
   const { selectedFeatureId, selectionVersion } = useMapSelection();
   const picturesRef = useRef<ReturnType<typeof createFootprintPicture>[]>([]);
@@ -100,6 +101,18 @@ export const Layer3dPresentation = () => {
   const colour = firstWithMode(presentations, "colour")?.colour;
   const glass = firstWithMode(presentations, "glass")?.glass;
   const hasColour = colour !== undefined;
+  // The open info bar offers to colour the buildings: load that layer's
+  // picture now, so the button only has to show it.
+  const preparedId =
+    base === "lod2" &&
+    infoBarLayerId !== undefined &&
+    presentations.get(infoBarLayerId)?.mode === "ground" &&
+    (JSON.parse(areaKey) as string[]).includes(infoBarLayerId)
+      ? infoBarLayerId
+      : undefined;
+  const preparedIdRef = useRef(preparedId);
+  preparedIdRef.current = preparedId;
+  const hasPicture = hasColour || preparedId !== undefined;
   const hasGlass = glass !== undefined;
   const glassKey = glass ? JSON.stringify(glass) : "";
 
@@ -161,7 +174,7 @@ export const Layer3dPresentation = () => {
     ensureMeshPolicy(map);
     // a layer switched between colour and ground leaves the map's style as it is
     for (const picture of picturesRef.current) picture.refresh();
-  }, [map, presentations]);
+  }, [map, presentations, preparedId]);
 
   // Share an overlay between catalog layers with identical presentation.
   // Keep the key stable across unrelated Redux and catalog updates.
@@ -240,19 +253,25 @@ export const Layer3dPresentation = () => {
   // Einfärben: top-down pictures of the colour layers, so colour reaches past
   // the screen edges; over LoD2 a second, coarse one reaches the far city
   useEffect(() => {
-    if (!map || !base || !hasColour) return;
+    if (!map || !base || !hasPicture) return;
     const includeLayer = (layer: LayerSpecification) =>
       isCatalogPictureLayer(layer) && modeOf(layerIdOf(layer)) === "colour";
+    const prepareLayer = (layer: LayerSpecification) =>
+      isCatalogPictureLayer(layer) &&
+      preparedIdRef.current !== undefined &&
+      layerIdOf(layer) === preparedIdRef.current;
     const pictures =
       base === "lod2"
         ? [
             createFootprintPicture(map, {
               includeLayer,
+              prepareLayer,
               margin: 1.4,
               refreshWhileMoving: true,
             }),
             createFootprintPicture(map, {
               includeLayer,
+              prepareLayer,
               slot: "footprintFar",
               maxReachM: LOD2_FAR_REACH_M,
               sizeCssPx: 4096,
@@ -265,18 +284,25 @@ export const Layer3dPresentation = () => {
         : [createFootprintPicture(map, { includeLayer })];
     picturesRef.current = pictures;
     for (const picture of pictures) picture.setActive(true);
-    const drape = readDrape();
-    if (drape) drape.fullColour.value = 1;
-    map.triggerRepaint();
     return () => {
       picturesRef.current = [];
       for (const picture of pictures) picture.dispose();
-      const current = readDrape();
-      if (current) current.fullColour.value = 0;
       map.triggerRepaint();
     };
     // modeOf reads the ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, base, hasPicture]);
+
+  useEffect(() => {
+    if (!map || !base || !hasColour) return;
+    const drape = readDrape();
+    if (drape) drape.fullColour.value = 1;
+    map.triggerRepaint();
+    return () => {
+      const current = readDrape();
+      if (current) current.fullColour.value = 0;
+      map.triggerRepaint();
+    };
   }, [map, base, hasColour]);
 
   useEffect(() => {
@@ -314,7 +340,7 @@ export const Layer3dPresentation = () => {
   }, [glassKey, hasGlass, base]);
 
   useEffect(() => {
-    if (!map || !base || (!hasColour && !hasGlass)) return;
+    if (!map || !base || (!hasPicture && !hasGlass)) return;
     const frame = requestAnimationFrame(() => {
       const selection = polygonTargets(map, selectedFeatureId);
       for (const picture of picturesRef.current)
@@ -322,7 +348,7 @@ export const Layer3dPresentation = () => {
       glassRef.current?.setSelection(selection);
     });
     return () => cancelAnimationFrame(frame);
-  }, [map, base, hasColour, hasGlass, selectedFeatureId, selectionVersion]);
+  }, [map, base, hasPicture, hasGlass, selectedFeatureId, selectionVersion]);
 
   // LoD2 + Glaskörper: the glass layers' own flat paint leaves the map while
   // the bodies stand; each layer gets its own visibility back afterwards
