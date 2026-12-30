@@ -18,7 +18,7 @@ type MapStyleProjectionMaterialState = {
 };
 
 const MAP_STYLE_PROJECTION_STATE = "carmaMapStyleProjectionState";
-const MAP_STYLE_PROJECTION_SHADER_KEY = "|carma-map-style-projection-v5-lab31";
+const MAP_STYLE_PROJECTION_SHADER_KEY = "|carma-map-style-projection-v5-lab32";
 
 // LAYER LAB (throwaway branch): one uniform set shared by every projected
 // material, so the lab panel changes the drape live (globalThis.__carmaLabDrape)

@@ -11,6 +11,54 @@ vCarmaMapStyleClip = carmaMapStyleSceneToClip * modelMatrix * vec4( transformed,
 vCarmaLabScenePosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 `;
 
+/**
+ * LAYER LAB: reads a top-down picture for one point of a surface. Roofs and
+ * ground take the colour straight below. A wall stands on the edge of the
+ * area, where that colour is the street's or changes along every drawn line:
+ * it takes the mean colour of the strip just inside its building instead.
+ */
+const LAB_PICTURE_READ_GLSL = /* glsl */ `
+// Horizontal direction out of the wall in the scene (y up); its length says
+// how much of a wall the surface is, zero on roofs and ground.
+vec3 carmaLabWallOut( vec3 scene ) {
+  // faces the viewer, so it points out of every wall one can see
+  vec3 facing = cross( dFdx( scene ), dFdy( scene ) );
+  float size = length( facing );
+  if ( size <= 0.0 ) return vec3( 0.0 );
+  facing /= size;
+  float across = length( facing.xz );
+  if ( across < 0.01 ) return vec3( 0.0 );
+  float wall = 1.0 - smoothstep( 0.35, 0.6, abs( facing.y ) );
+  return vec3( facing.x, 0.0, facing.z ) * ( wall / across );
+}
+vec4 carmaLabReadPicture(
+  sampler2D picture, mat4 sceneToPicture, vec3 scene, vec3 wallOut
+) {
+  vec2 uv = ( sceneToPicture * vec4( scene, 1.0 ) ).xy;
+  vec4 below = texture2D( picture, uv );
+  vec2 dots = vec2( textureSize( picture, 0 ) );
+  float screenStep = max( length( dFdx( uv ) * dots ), length( dFdy( uv ) * dots ) );
+  float wall = length( wallOut );
+  if ( wall < 0.01 ) return below;
+  vec3 outward = wallOut / wall;
+  // picture steps of one metre
+  vec2 inward = -( sceneToPicture * vec4( outward, 0.0 ) ).xy;
+  vec2 along = ( sceneToPicture * vec4( -outward.z, 0.0, outward.x, 0.0 ) ).xy;
+  // each read covers about 2 m, or a screen pixel where that is more
+  float level = log2( max( max( 2.0 * length( inward * dots ), screenStep ), 1.0 ) );
+  vec4 inside = vec4( 0.0 );
+  for ( int depth = 0; depth < 2; depth ++ ) {
+    for ( int side = -1; side <= 1; side ++ ) {
+      vec2 at = uv
+        + inward * ( 2.0 + 1.5 * float( depth ) )
+        + along * ( 2.5 * float( side ) );
+      inside += textureLod( picture, at, level );
+    }
+  }
+  return mix( below, inside / 6.0, wall );
+}
+`;
+
 export const MAP_STYLE_PROJECTION_FRAGMENT_HEADER = /* glsl */ `
 uniform sampler2D carmaMapStyleTexture;
 uniform float carmaMapStyleEnabled;
@@ -44,6 +92,7 @@ uniform mat4 carmaLabSceneToGlass;
 uniform mat4 carmaMapStyleSceneToClip;
 varying vec4 vCarmaMapStyleClip;
 varying vec3 vCarmaLabScenePosition;
+${LAB_PICTURE_READ_GLSL}
 #ifdef CARMA_MAP_STYLE_OVERLAY
 // Draped label picked up in map_fragment, composited after lighting.
 float carmaMapStyleLabelCoverage = 0.0;
@@ -342,7 +391,10 @@ if ( carmaMapStyleEnabled > 0.5 && vCarmaMapStyleClip.w > 0.0 ) {
       vec2 carmaLabFootUv;
       carmaLabFootFail = 0.0;
       if ( carmaLabInPicture ) {
-        carmaMapStyleSample = texture2D( carmaLabFootTexture, carmaLabPictureUv );
+        carmaMapStyleSample = carmaLabReadPicture(
+          carmaLabFootTexture, carmaLabSceneToFoot, vCarmaLabScenePosition,
+          carmaLabWallOut( vCarmaLabScenePosition )
+        );
       } else {
         carmaMapStyleSample = carmaLabFootprintUv( carmaLabFootUv )
           ? texture2D( carmaMapStyleTexture, carmaLabFootUv )
@@ -447,7 +499,7 @@ if ( carmaMapStyleEnabled > 0.5 && vCarmaMapStyleClip.w > 0.0 ) {
  * tiles that stand on the ground (LoD2), compiled into their shader from the
  * first frame (three-tiles-runtime-projection). Runs on the albedo before
  * lighting; vProjWorld is the scene position the projection patch passes.
- * The colour comes from the top-down catalog picture straight below: the
+ * The colour comes from the top-down catalog picture below the surface: the
  * sharp near picture where it reaches, the coarse far picture beyond.
  */
 export const LAB_BUILDING_FRAGMENT_HEADER = /* glsl */ `
@@ -465,6 +517,7 @@ uniform float carmaLabBGlassGreyBrightness;
 uniform sampler2D carmaLabBGlassTexture;
 uniform float carmaLabBGlassEnabled;
 uniform mat4 carmaLabBSceneToGlass;
+${LAB_PICTURE_READ_GLSL}
 bool carmaLabBInPicture( vec2 uv ) {
   return all( greaterThanEqual( uv, vec2( 0.0 ) ) ) && all( lessThanEqual( uv, vec2( 1.0 ) ) );
 }
@@ -495,12 +548,17 @@ export const LAB_BUILDING_FRAGMENT_BODY = /* glsl */ `
   }
   if ( carmaLabBFullColour > 0.5 ) {
     vec4 carmaLabBPaint = vec4( 0.0 );
+    vec3 carmaLabBWallOut = carmaLabWallOut( vProjWorld );
     vec2 carmaLabBNearUv = ( carmaLabBSceneToFoot * carmaLabBScene ).xy;
     vec2 carmaLabBFarUv = ( carmaLabBSceneToFootFar * carmaLabBScene ).xy;
     if ( carmaLabBFootEnabled > 0.5 && carmaLabBInPicture( carmaLabBNearUv ) ) {
-      carmaLabBPaint = texture2D( carmaLabBFootTexture, carmaLabBNearUv );
+      carmaLabBPaint = carmaLabReadPicture(
+        carmaLabBFootTexture, carmaLabBSceneToFoot, vProjWorld, carmaLabBWallOut
+      );
     } else if ( carmaLabBFootFarEnabled > 0.5 && carmaLabBInPicture( carmaLabBFarUv ) ) {
-      carmaLabBPaint = texture2D( carmaLabBFootFarTexture, carmaLabBFarUv );
+      carmaLabBPaint = carmaLabReadPicture(
+        carmaLabBFootFarTexture, carmaLabBSceneToFootFar, vProjWorld, carmaLabBWallOut
+      );
     }
     if ( carmaLabBPaint.a > 0.0 ) {
       // the pictures hold premultiplied sRGB, like MapLibre's canvas
