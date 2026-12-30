@@ -19,13 +19,14 @@ import { renderGazetteerDrop } from "./gazetteerDrop";
 import type { PinHit } from "./pointPicking";
 import { polygonTargets } from "./polygonSelection";
 import { getLayers } from "../store/slices/mapping";
+import { areaLayerIds, layerIdOf } from "./areaLayers";
 import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
 import {
   createFootprintPicture,
   isCatalogPictureLayer,
 } from "./footprintPicture";
 import {
-  readPolygonPresentation,
+  readLayerPolygonPresentation,
   readPointPresentation,
   type PointPresentation,
   type BaseMode,
@@ -59,25 +60,6 @@ const ensureMeshPolicy = (map: MaplibreMap) => {
 // LoD2: how far out the coarse far picture reaches from below the camera
 const LOD2_FAR_REACH_M = 12000;
 
-const layerIdOf = (layer: { metadata?: unknown }): string | undefined => {
-  const id = (layer.metadata as Record<string, unknown> | undefined)?.[
-    "carma-layer-id"
-  ];
-  return typeof id === "string" ? id : undefined;
-};
-
-// catalog layers that paint areas, as one comparable string
-const areaLayerIds = (map: MaplibreMap): string => {
-  const ids = new Set<string>();
-  for (const styleId of map.getLayersOrder()) {
-    const layer = map.getLayer(styleId);
-    if (layer?.type !== "fill" && layer?.type !== "raster") continue;
-    const id = layerIdOf(layer);
-    if (id !== undefined) ids.add(id);
-  }
-  return JSON.stringify([...ids].sort());
-};
-
 const firstWithMode = (
   presentations: Map<string, PolygonPresentation>,
   mode: PolygonMode
@@ -99,7 +81,7 @@ export const Layer3dPresentation = () => {
     if (!base) return result;
     const withAreas = new Set(JSON.parse(areaKey) as string[]);
     for (const layer of layers) {
-      const presentation = readPolygonPresentation(layer.conf, base);
+      const presentation = readLayerPolygonPresentation(layer, base);
       // Colour is for areas. Lines and symbols lie on the ground as the map
       // draws them, with arrows, labels and selection.
       if (presentation.mode === "colour" && !withAreas.has(layer.id)) {
@@ -129,7 +111,7 @@ export const Layer3dPresentation = () => {
     const sync = () => {
       const next = getSharedThreeBaseMode(map);
       setBase(next);
-      setAreaKey(areaLayerIds(map));
+      setAreaKey(JSON.stringify(areaLayerIds(map)));
       const want = next === "mesh";
       if (want && !lease) {
         lease = acquireSharedThreeScene(map, { mapStylePresentation: true });
@@ -175,7 +157,10 @@ export const Layer3dPresentation = () => {
   }, [map]);
 
   useEffect(() => {
-    if (map) ensureMeshPolicy(map);
+    if (!map) return;
+    ensureMeshPolicy(map);
+    // a layer switched between colour and ground leaves the map's style as it is
+    for (const picture of picturesRef.current) picture.refresh();
   }, [map, presentations]);
 
   // Share an overlay between catalog layers with identical presentation.

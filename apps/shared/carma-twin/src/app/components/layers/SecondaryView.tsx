@@ -33,6 +33,7 @@ import { buildLayerFavoriteItem } from "./layer-favorite-utils";
 
 import {
   changeBackgroundVisibility,
+  changeColoursBuildings,
   changeVisibility,
   getActiveInteractionLayerID,
   getBackgroundLayer,
@@ -71,10 +72,12 @@ import BackgroundCategorySelection from "./BackgroundCategorySelection";
 import BaseLayerInfo from "./BaseLayerInfo";
 import LayerInfo from "./LayerInfo";
 import OpacitySlider from "./OpacitySlider";
+import { useBuildingColour } from "../../hooks/useBuildingColour";
 import { useIs3dView } from "../../hooks/useIs3dView";
 import { layerOpacityInView } from "../../helper/raster-3d-opacity";
 import { useBackground3dOpacity } from "../../hooks/libre/useBackground3dOpacity";
 import VisibilityToggle from "./VisibilityToggle";
+import BuildingColourToggle from "./BuildingColourToggle";
 import { getDynamicStylingFilterDisabledHint } from "@carma-mapping/components";
 import DynamicStylingLayerIcon from "./DynamicStylingLayerIcon";
 import { hasLayerFilterControl } from "./LayerFilterControl";
@@ -170,6 +173,7 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
         entry as LayerStackEntry,
         is3dView && !background3d?.coversBase
       );
+  const coloursBuildings = useBuildingColour(entry, isBaseLayer);
   const secondaryViewAddon =
     !isBaseLayer && !group
       ? resolveSecondaryViewTargetAddon(layer as Layer)
@@ -682,6 +686,19 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
                   className={isFavorite ? "text-yellow-400" : ""}
                 />
               </button>
+            )}
+            {coloursBuildings !== undefined && (
+              <BuildingColourToggle
+                coloured={coloursBuildings}
+                onToggle={(next) =>
+                  dispatch(
+                    changeColoursBuildings({
+                      id: entry.id,
+                      coloursBuildings: next,
+                    })
+                  )
+                }
+              />
             )}
             <VisibilityToggle
               visible={entry.visible}

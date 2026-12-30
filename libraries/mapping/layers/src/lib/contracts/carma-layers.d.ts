@@ -196,6 +196,11 @@ type BaseLayer = {
    */
   opacitySetByUser?: boolean;
   /**
+   * The visitor's choice whether this layer also colours the buildings
+   * standing on the 3D map. Left out, the layer's style decides.
+   */
+  coloursBuildings?: boolean;
+  /**
    * Animate opacity changes on this layer, in milliseconds or as MapLibre's
    * own `{duration, delay}`. Left out, MapLibre's default applies.
    *

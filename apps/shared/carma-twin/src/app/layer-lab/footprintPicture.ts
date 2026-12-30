@@ -192,8 +192,7 @@ const wantedBox = (map: MaplibreMap, maxReachM: number): Box | null => {
   const maxX = Math.max(...xs);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
-  const side =
-    Math.max(maxX - minX, maxY - minY, MIN_SIDE_M * metre) * 1.15;
+  const side = Math.max(maxX - minX, maxY - minY, MIN_SIDE_M * metre) * 1.15;
   const centerX = (minX + maxX) / 2;
   const centerY = (minY + maxY) / 2;
   return {
@@ -374,6 +373,8 @@ export const createFootprintPicture = (
   if (options.refreshWhileMoving) map.on("move", onMove);
 
   return {
+    /** draws anew if the layers or the view ask for it */
+    refresh,
     setSelection(next: PolygonSelection) {
       selection = next;
       refresh();

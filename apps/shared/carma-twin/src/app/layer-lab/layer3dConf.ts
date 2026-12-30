@@ -161,6 +161,26 @@ export const readPolygonPresentation = (
   };
 };
 
+/**
+ * The polygon presentation of a layer on the map. Over LoD2 the visitor's
+ * `coloursBuildings` goes before the style's choice between painting the
+ * buildings and lying on the ground; glass bodies stay what they are.
+ */
+export const readLayerPolygonPresentation = (
+  layer: { conf?: unknown; coloursBuildings?: boolean },
+  base: BaseMode
+): PolygonPresentation => {
+  const presentation = readPolygonPresentation(layer.conf, base);
+  if (
+    base === "lod2" &&
+    layer.coloursBuildings !== undefined &&
+    presentation.mode !== "glass"
+  ) {
+    presentation.mode = layer.coloursBuildings ? "colour" : "ground";
+  }
+  return presentation;
+};
+
 export type PointPresentation = Pick<
   PointPinSettings,
   "form" | "heightMode" | "height" | "lift" | "labels" | "occlusion"

@@ -430,6 +430,16 @@ const slice = createSlice({
         }
       }
     },
+    /** whether a layer also colours the buildings standing on the 3D map */
+    changeColoursBuildings(
+      state,
+      action: PayloadAction<{ id: string; coloursBuildings: boolean }>
+    ) {
+      const layer = resolveLayer(state, action.payload.id);
+      if (layer) {
+        layer.coloursBuildings = action.payload.coloursBuildings;
+      }
+    },
     changeBackgroundVisibility(state, action: PayloadAction<boolean>) {
       if (!action.payload) {
         state.focusMode = true;
@@ -691,6 +701,7 @@ export const {
   changePaleOpacity,
   changeBackgroundOpacity,
   changeOpacity,
+  changeColoursBuildings,
   changeBackgroundVisibility,
   changeVisibility,
 

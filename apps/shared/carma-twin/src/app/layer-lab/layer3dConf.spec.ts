@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_COLOUR,
   DEFAULT_GLASS,
+  readLayerPolygonPresentation,
   readPolygonPresentation,
   readPointPresentation,
 } from "./layer3dConf";
@@ -137,5 +138,29 @@ describe("readPointPresentation", () => {
     const conf = { "3d": { points: { mode: { mesh: "sign", lod2: 99 } } } };
     expect(readPointPresentation(conf, "mesh")?.form).toBe("bubble");
     expect(readPointPresentation(conf, "lod2")?.form).toBe("bubble");
+  });
+});
+
+describe("readLayerPolygonPresentation", () => {
+  const colourConf = { "3d": { polygons: { mode: { lod2: "colour" } } } };
+
+  it("follows the visitor's choice over LoD2, else the style", () => {
+    const mode = (layer: { conf?: unknown; coloursBuildings?: boolean }) =>
+      readLayerPolygonPresentation(layer, "lod2").mode;
+    expect(mode({})).toBe("ground");
+    expect(mode({ coloursBuildings: true })).toBe("colour");
+    expect(mode({ conf: colourConf })).toBe("colour");
+    expect(mode({ conf: colourConf, coloursBuildings: false })).toBe("ground");
+  });
+
+  it("leaves the mesh and glass bodies alone", () => {
+    expect(
+      readLayerPolygonPresentation({ coloursBuildings: false }, "mesh").mode
+    ).toBe("colour");
+    const conf = { "3d": { polygons: { mode: "glass" } } };
+    expect(
+      readLayerPolygonPresentation({ conf, coloursBuildings: true }, "lod2")
+        .mode
+    ).toBe("glass");
   });
 });
