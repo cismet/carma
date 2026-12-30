@@ -151,7 +151,8 @@
       "!{projectRoot}/src/test-setup.[jt]s"
     ],
     "sharedGlobals": [
-      "{workspaceRoot}/tailwind.preset.@(js|cjs|mjs|ts)"
+      "{workspaceRoot}/tailwind.preset.@(js|cjs|mjs|ts)",
+      "{workspaceRoot}/scripts/tailwind/**/*"
     ]
   },
   "generators": {

@@ -1,5 +1,9 @@
-const { createGlobPatternsForDependencies } = require('@nx/react/tailwind');
 const { join } = require('path');
+const { workspaceRoot } = require('@nx/devkit');
+const { createGlobPatternsForDependencies } = require(join(
+  workspaceRoot,
+  'scripts/tailwind/dependency-globs.cjs'
+));
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {

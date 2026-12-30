@@ -1,6 +1,9 @@
 const { join } = require("path");
 const { workspaceRoot } = require('@nx/devkit');
-const { createGlobPatternsForDependencies } = require("@nx/react/tailwind");
+const { createGlobPatternsForDependencies } = require(join(
+  workspaceRoot,
+  "scripts/tailwind/dependency-globs.cjs"
+));
 
 const preset = require(join(workspaceRoot, 'tailwind.preset.cjs'));
 
