@@ -37,6 +37,7 @@ const category3d = {
     },
     { base: "base-b", styles: ["models-b"] },
     { styles: ["models-c"] },
+    { styles: ["models-mesh"], coversBase: true },
   ],
 };
 
@@ -84,7 +85,9 @@ vi.mock("@carma-mapping/addons", async () => {
   // Keep the real route rules without loading the addon barrel.
   const { conditionRouteOf, isShownByCondition } = await vi.importActual<
     typeof import("../../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer")
-  >("../../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer");
+  >(
+    "../../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer"
+  );
   return {
     conditionRouteOf,
     isShownByCondition,
@@ -128,7 +131,7 @@ vi.mock(
       ...actual,
       geoportalLayersToLibreLayers: (
         layers: Layer[],
-        options?: { skip3dMeasurementSets?: boolean }
+        options?: { skip3dMeasurementSets?: boolean; on3dMap?: boolean }
       ) => {
         state.layerOptions.push(options);
         return layers.map((layer) => ({ id: layer.id }));
@@ -387,12 +390,28 @@ describe("useLibreLayers with conditional layers", () => {
     expect(styles()).toEqual(["models-b"]);
   });
 
+  it("tells the layer conversion whether rasters lie on the 3D map", () => {
+    drawnIds();
+    expect(state.layerOptions.at(-1)).toMatchObject({ on3dMap: false });
+    state.libre3d = true;
+    drawnIds();
+    expect(state.layerOptions.at(-1)).toMatchObject({ on3dMap: true });
+    // a mesh covers the map
+    state.selected3d = { background: 3 };
+    drawnIds();
+    expect(state.layerOptions.at(-1)).toMatchObject({ on3dMap: false });
+  });
+
   it("leaves saved 3D measurement sets to the 3D measurement only while its runtime draws them", () => {
     drawnIds();
-    expect(state.layerOptions.at(-1)).toEqual({ skip3dMeasurementSets: false });
+    expect(state.layerOptions.at(-1)).toMatchObject({
+      skip3dMeasurementSets: false,
+    });
     state.measurement3dServices = {};
     drawnIds();
-    expect(state.layerOptions.at(-1)).toEqual({ skip3dMeasurementSets: true });
+    expect(state.layerOptions.at(-1)).toMatchObject({
+      skip3dMeasurementSets: true,
+    });
   });
 
   it("replaces the background's models by a drawn layer that shows the same", () => {

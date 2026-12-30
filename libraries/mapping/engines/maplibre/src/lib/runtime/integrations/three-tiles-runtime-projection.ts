@@ -63,7 +63,7 @@ export function createThreeTilesProjection(
 ) {
   // LAYER LAB (throwaway branch): tiles standing on the ground (LoD2) carry
   // the lab's Einfärbung and "Gebäude grau" step from their first frame
-  const LAB_BUILDING_CACHE_KEY = "|carma-lab-building-v1";
+  const LAB_BUILDING_CACHE_KEY = "|carma-lab-building-v4";
   const patchMaterialForProjection: ThreeTilesRuntimeServices["patchMaterialForProjection"] =
     (material: THREE.Material) => {
       if ((material as { __projPatched?: boolean }).__projPatched) return;

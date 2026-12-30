@@ -18,7 +18,7 @@ type MapStyleProjectionMaterialState = {
 };
 
 const MAP_STYLE_PROJECTION_STATE = "carmaMapStyleProjectionState";
-const MAP_STYLE_PROJECTION_SHADER_KEY = "|carma-map-style-projection-v5-lab31";
+const MAP_STYLE_PROJECTION_SHADER_KEY = "|carma-map-style-projection-v5-lab33";
 
 // LAYER LAB (throwaway branch): one uniform set shared by every projected
 // material, so the lab panel changes the drape live (globalThis.__carmaLabDrape)
@@ -49,11 +49,16 @@ const LAB_DRAPE_UNIFORMS = {
   footEnabled: { value: 0 },
   // scene position to picture uv, refreshed each frame
   sceneToFoot: { value: new THREE.Matrix4() },
-  // coarse picture of the same layers out to the far view, for LoD2
-  // buildings beyond the near picture (Thorsten 18.12.)
+  // coarse picture of the same layers out to the far view, for surfaces
+  // beyond the near picture (LoD2 since 18.12., the mesh since 30.12.)
   footFarTexture: { value: null as THREE.Texture | null },
   footFarEnabled: { value: 0 },
   sceneToFootFar: { value: new THREE.Matrix4() },
+  // finer picture of the ground right in front of the viewer, for LoD2
+  // buildings (the mesh takes its near picture for that)
+  footFrontTexture: { value: null as THREE.Texture | null },
+  footFrontEnabled: { value: 0 },
+  sceneToFootFront: { value: new THREE.Matrix4() },
   // 1: tab 'Glaskörper', the mesh inside the glass bodies turns grey
   glassGrey: { value: 0 },
   // grey = photo brightness times this
@@ -194,7 +199,7 @@ const labFootSlot = createLabPictureSlot({
   clear: labFootSlot.clear,
 };
 
-// LAYER LAB: the far picture for LoD2 buildings
+// LAYER LAB: the far picture
 const labFootFarSlot = createLabPictureSlot({
   texture: LAB_DRAPE_UNIFORMS.footFarTexture,
   enabled: LAB_DRAPE_UNIFORMS.footFarEnabled,
@@ -211,6 +216,25 @@ const labFootFarSlot = createLabPictureSlot({
 ).__carmaLabFootprintFar = {
   publish: labFootFarSlot.publish,
   clear: labFootFarSlot.clear,
+};
+
+// LAYER LAB: the foreground picture for LoD2 buildings
+const labFootFrontSlot = createLabPictureSlot({
+  texture: LAB_DRAPE_UNIFORMS.footFrontTexture,
+  enabled: LAB_DRAPE_UNIFORMS.footFrontEnabled,
+  sceneToPicture: LAB_DRAPE_UNIFORMS.sceneToFootFront,
+});
+
+(
+  globalThis as {
+    __carmaLabFootprintFront?: {
+      publish: typeof labFootFrontSlot.publish;
+      clear: typeof labFootFrontSlot.clear;
+    };
+  }
+).__carmaLabFootprintFront = {
+  publish: labFootFrontSlot.publish,
+  clear: labFootFrontSlot.clear,
 };
 
 // LAYER LAB: the glass tab's footprint mask; publish always hands the same
@@ -244,6 +268,7 @@ export const updateLabFootprintMatrix = (
 ): void => {
   labFootSlot.update(localFromScene);
   labFootFarSlot.update(localFromScene);
+  labFootFrontSlot.update(localFromScene);
   labGlassSlot.update(localFromScene);
   const area = gazetteerAreas.get(map);
   if (area) {
@@ -268,6 +293,9 @@ export const labBuildingShaderUniforms = (): Record<string, { value: unknown }> 
   carmaLabBFootFarTexture: LAB_DRAPE_UNIFORMS.footFarTexture,
   carmaLabBFootFarEnabled: LAB_DRAPE_UNIFORMS.footFarEnabled,
   carmaLabBSceneToFootFar: LAB_DRAPE_UNIFORMS.sceneToFootFar,
+  carmaLabBFootFrontTexture: LAB_DRAPE_UNIFORMS.footFrontTexture,
+  carmaLabBFootFrontEnabled: LAB_DRAPE_UNIFORMS.footFrontEnabled,
+  carmaLabBSceneToFootFront: LAB_DRAPE_UNIFORMS.sceneToFootFront,
   carmaLabBGlassGrey: LAB_DRAPE_UNIFORMS.glassGrey,
   carmaLabBGlassGreyBrightness: LAB_DRAPE_UNIFORMS.glassGreyBrightness,
   carmaLabBGlassTexture: LAB_DRAPE_UNIFORMS.glassTexture,
@@ -362,6 +390,12 @@ export const configureMapStyleProjectedMaterial = (
     shader.uniforms["carmaLabFootTexture"] = LAB_DRAPE_UNIFORMS.footTexture;
     shader.uniforms["carmaLabFootEnabled"] = LAB_DRAPE_UNIFORMS.footEnabled;
     shader.uniforms["carmaLabSceneToFoot"] = LAB_DRAPE_UNIFORMS.sceneToFoot;
+    shader.uniforms["carmaLabFootFarTexture"] =
+      LAB_DRAPE_UNIFORMS.footFarTexture;
+    shader.uniforms["carmaLabFootFarEnabled"] =
+      LAB_DRAPE_UNIFORMS.footFarEnabled;
+    shader.uniforms["carmaLabSceneToFootFar"] =
+      LAB_DRAPE_UNIFORMS.sceneToFootFar;
     shader.uniforms["carmaLabGlassGrey"] = LAB_DRAPE_UNIFORMS.glassGrey;
     shader.uniforms["carmaLabGlassGreyBrightness"] =
       LAB_DRAPE_UNIFORMS.glassGreyBrightness;

@@ -20,8 +20,12 @@ import { selectionLayers, type PolygonSelection } from "./polygonSelection";
 
 const PICTURE_CSS_PX = 2048;
 const PICTURE_PIXEL_RATIO = 2;
-const MAX_REACH_M = 2000;
+/** how far a picture reaches unless told otherwise */
+export const MAX_REACH_M = 2000;
 const MIN_SIDE_M = 400;
+// a foreground picture wider than this share of the whole view's one shows
+// hardly more detail and is not worth its tiles
+const FOREGROUND_MAX_SHARE = 0.6;
 const PICTURE_LAYER_TYPES = new Set(["fill", "line", "raster"]);
 
 // screen points (fractions of width, height) whose ground spans the view
@@ -40,6 +44,19 @@ const VIEW_SAMPLES: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
 ];
 
+// the same for the foreground alone: the lower three quarters of the screen
+const FOREGROUND_SAMPLES: ReadonlyArray<readonly [number, number]> = [
+  [0, 1],
+  [0.5, 1],
+  [1, 1],
+  [0, 0.6],
+  [0.5, 0.6],
+  [1, 0.6],
+  [0, 0.25],
+  [0.5, 0.25],
+  [1, 0.25],
+];
+
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
 
 type FootprintHost = {
@@ -53,9 +70,10 @@ type FootprintHost = {
 // the mesh's picture slot: catalog colours
 const PICTURE_HOSTS = {
   footprint: "__carmaLabFootprint",
-  // coarse picture out to the far view, read by LoD2 buildings beyond the
-  // near picture
+  // coarse picture out to the far view, read beyond the near picture
   footprintFar: "__carmaLabFootprintFar",
+  // fine picture of the foreground, read by LoD2 buildings before the others
+  footprintFront: "__carmaLabFootprintFront",
 } as const;
 
 // while the map moves, a new picture at most this often
@@ -85,10 +103,26 @@ export type FootprintPictureOptions = {
   ) => void;
   /** which style layers the picture draws; default catalog fill/line/raster */
   includeLayer?: (layer: LayerSpecification) => boolean;
+  /**
+   * layers the picture loads without showing them, so that showing them
+   * later takes one new frame instead of a round of tile requests
+   */
+  prepareLayer?: (layer: LayerSpecification) => boolean;
   /** picture side in CSS pixels (default 2048) */
   sizeCssPx?: number;
   /** how far out from below the camera the picture reaches (default 2000 m) */
   maxReachM?: number;
+  /**
+   * true: only the ground in front of the viewer, so its dots are about as
+   * small as the screen's. Left out where the whole view's picture is about
+   * as fine (seen from far up). Another picture has to cover the rest.
+   */
+  foreground?: boolean;
+  /**
+   * The picture loads nothing while the view reaches no further than this;
+   * another picture with this reach then covers all of it.
+   */
+  beyondReachM?: number;
   /**
    * true: the picture draws its layers even where the mesh has hidden them
    * (visibility none in the map); the layer bar removes switched-off layers
@@ -112,15 +146,34 @@ export type FootprintPictureOptions = {
   refreshWhileMoving?: boolean;
 };
 
-const buildPictureStyle = (
+/** the layer as the picture draws it: at once, and unseen if only prepared */
+const pictureLayer = (
+  layer: LayerSpecification,
+  shown: boolean
+): LayerSpecification => {
+  const paint = Object.fromEntries(
+    Object.entries(layer.paint ?? {}).filter(
+      ([key]) => !key.endsWith("-transition")
+    )
+  );
+  if (layer.type === "raster") paint["raster-fade-duration"] = 0;
+  if (!shown) paint[`${layer.type}-opacity`] = 0;
+  return { ...layer, paint } as LayerSpecification;
+};
+
+export const buildPictureStyle = (
   map: MaplibreMap,
   includeLayer: (layer: LayerSpecification) => boolean,
   forceVisible: boolean,
-  ignoreZoomRange = false
+  ignoreZoomRange = false,
+  prepareLayer: (layer: LayerSpecification) => boolean = () => false
 ): StyleSpecification | null => {
   const style = map.getStyle();
   if (!style) return null;
-  const included = style.layers.filter(includeLayer);
+  const included = style.layers.flatMap((layer) => {
+    const shown = includeLayer(layer);
+    return shown || prepareLayer(layer) ? [pictureLayer(layer, shown)] : [];
+  });
   const visible = forceVisible
     ? included.map(
         (layer) =>
@@ -149,11 +202,60 @@ const buildPictureStyle = (
   );
   return {
     version: 8,
+    transition: { duration: 0, delay: 0 },
     sources,
     layers,
     ...(style.sprite ? { sprite: style.sprite } : {}),
     ...(style.glyphs ? { glyphs: style.glyphs } : {}),
   };
+};
+
+const squareBox = (xs: number[], ys: number[], minSide: number): Box => {
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const side = Math.max(maxX - minX, maxY - minY, minSide) * 1.15;
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  return {
+    minX: centerX - side / 2,
+    minY: centerY - side / 2,
+    maxX: centerX + side / 2,
+    maxY: centerY + side / 2,
+  };
+};
+
+/**
+ * Square mercator box of the ground in front of the viewer: from the screen's
+ * lower edge as far on as the viewer stands away from that edge.
+ */
+export const foregroundBox = (map: MaplibreMap): Box | null => {
+  const canvas = map.getCanvas();
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!(width > 0 && height > 0)) return null;
+  const ground = (fx: number, fy: number) =>
+    MercatorCoordinate.fromLngLat(map.unproject([fx * width, fy * height]));
+  const start = ground(0.5, 1);
+  const corner = ground(0, 1);
+  const halfWidth = Math.hypot(corner.x - start.x, corner.y - start.y);
+  // MapLibre's camera stands 1.5 screen heights off what it looks at
+  const reach = (halfWidth * 3 * height) / width;
+  if (!(reach > 0)) return null;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [fx, fy] of FOREGROUND_SAMPLES) {
+    const point = ground(fx, fy);
+    const dx = point.x - start.x;
+    const dy = point.y - start.y;
+    const distance = Math.hypot(dx, dy);
+    if (!Number.isFinite(distance)) continue;
+    const factor = distance > reach ? reach / distance : 1;
+    xs.push(start.x + dx * factor);
+    ys.push(start.y + dy * factor);
+  }
+  return squareBox(xs, ys, 0);
 };
 
 /** Square mercator box from below the camera out to the far view. */
@@ -188,23 +290,18 @@ const wantedBox = (map: MaplibreMap, maxReachM: number): Box | null => {
     xs.push(camera.x + dx);
     ys.push(camera.y + dy);
   }
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const side =
-    Math.max(maxX - minX, maxY - minY, MIN_SIDE_M * metre) * 1.15;
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  return {
-    minX: centerX - side / 2,
-    minY: centerY - side / 2,
-    maxX: centerX + side / 2,
-    maxY: centerY + side / 2,
-  };
+  return squareBox(xs, ys, MIN_SIDE_M * metre);
 };
 
 const sideOf = (box: Box) => box.maxX - box.minX;
+
+/** true: some ground in view lies further away than `reachM` */
+export const viewReachesBeyond = (map: MaplibreMap, reachM: number) => {
+  const near = wantedBox(map, reachM);
+  const all = wantedBox(map, Number.POSITIVE_INFINITY);
+  return !near || !all || sideOf(all) > sideOf(near) * 1.05;
+};
+
 const grow = (box: Box, factor: number): Box => {
   const half = (sideOf(box) * factor) / 2;
   const centerX = (box.minX + box.maxX) / 2;
@@ -283,22 +380,48 @@ export const createFootprintPicture = (
       again = true;
       return;
     }
-    const wanted = wantedBox(map, maxReachM);
+    const view = wantedBox(map, maxReachM);
+    const wanted = options.foreground ? foregroundBox(map) : view;
+    if (
+      options.foreground &&
+      wanted &&
+      view &&
+      sideOf(wanted) * margin > FOREGROUND_MAX_SHARE * sideOf(view)
+    ) {
+      box = null;
+      if (publishToMesh) footprintHost()?.clear();
+      return;
+    }
     const style =
       options.style ??
       buildPictureStyle(
         map,
         includeLayer,
         forceVisible,
-        options.ignoreZoomRange === true
+        options.ignoreZoomRange === true,
+        options.prepareLayer
       );
     if (!wanted || !style) return;
     if (!options.style && selection.length) {
-      style.layers.push(...selectionLayers(style.layers, selection));
+      style.layers.push(
+        ...selectionLayers(style.layers.filter(includeLayer), selection)
+      );
+    }
+    const key = JSON.stringify(style);
+    if (
+      options.beyondReachM !== undefined &&
+      !viewReachesBeyond(map, options.beyondReachM)
+    ) {
+      // the last picture still lies where it belongs; only its colours can
+      // be out of date
+      if (box && key !== styleKey) {
+        box = null;
+        if (publishToMesh) footprintHost()?.clear();
+      }
+      return;
     }
     const fresh = !hidden;
     const picture = ensureHidden(style);
-    const key = JSON.stringify(style);
     const styleChanged = key !== styleKey;
     if (
       !fresh &&
@@ -374,6 +497,8 @@ export const createFootprintPicture = (
   if (options.refreshWhileMoving) map.on("move", onMove);
 
   return {
+    /** draws anew if the layers or the view ask for it */
+    refresh,
     setSelection(next: PolygonSelection) {
       selection = next;
       refresh();

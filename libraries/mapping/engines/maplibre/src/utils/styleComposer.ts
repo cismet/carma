@@ -723,6 +723,9 @@ export class StyleComposer {
           metadata: {
             "z-index": opts.zIndex,
             "layer-id": id,
+            ...(layer.carmaLayerId
+              ? { "carma-layer-id": layer.carmaLayerId }
+              : {}),
             ...createNonTiledMetadata({
               url: layer.url,
               layers: layer.layers,
@@ -788,7 +791,13 @@ export class StyleComposer {
           "raster-opacity": layer.opacity ?? 1,
           ...("rasterPaint" in layer ? layer.rasterPaint : undefined),
         },
-        metadata: { "z-index": opts.zIndex, "layer-id": id },
+        metadata: {
+          "z-index": opts.zIndex,
+          "layer-id": id,
+          ...(layer.carmaLayerId
+            ? { "carma-layer-id": layer.carmaLayerId }
+            : {}),
+        },
       } as LayerSpecification,
       lastId
     );

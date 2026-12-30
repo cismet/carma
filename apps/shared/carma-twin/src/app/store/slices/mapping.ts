@@ -425,6 +425,19 @@ const slice = createSlice({
       const target = resolveStackTarget(state, action.payload.id);
       if (target) {
         target.opacity = action.payload.opacity;
+        if (!isLayerGroup(target)) {
+          target.opacitySetByUser = true;
+        }
+      }
+    },
+    /** whether a layer also colours the buildings standing on the 3D map */
+    changeColoursBuildings(
+      state,
+      action: PayloadAction<{ id: string; coloursBuildings: boolean }>
+    ) {
+      const layer = resolveLayer(state, action.payload.id);
+      if (layer) {
+        layer.coloursBuildings = action.payload.coloursBuildings;
       }
     },
     changeBackgroundVisibility(state, action: PayloadAction<boolean>) {
@@ -688,6 +701,7 @@ export const {
   changePaleOpacity,
   changeBackgroundOpacity,
   changeOpacity,
+  changeColoursBuildings,
   changeBackgroundVisibility,
   changeVisibility,
 
