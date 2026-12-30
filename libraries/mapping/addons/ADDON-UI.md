@@ -8,7 +8,7 @@ covers only what the user sees.
 Read this instead of collecting screenshots. Every surface below exists in the
 geoportal today and names the file it is implemented in.
 
-## The five surfaces
+## The six surfaces
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -36,8 +36,9 @@ geoportal today and names the file it is implemented in.
 | 3 | Interaction view  | the panel the row opens: settings, transport, tools   | the host's `INTERACTION_COMPONENTS` |
 | 4 | Map overlays      | full-bleed UI over or instead of the map, no settings | the addon                         |
 | 5 | App header        | one on/off switch for a mode of the whole app         | `<AppHeaderControl>` inside the addon |
+| 6 | Info box          | text on the selected thing, icon links, what to do next | the host app, from the addon's channel |
 
-These five are the only places an addon's UI may land. A panel with settings, a slider or a status readout in a `<Control>` corner (bottom-left under the gazetteer, top-right) is none of them, even though `Control` places it there without complaint: stateful UI goes into the interaction view (3), and a `<Control>` holds nothing but the on/off button of surface 1. A few older panels still sit in corners (`OriginSearch` bottom-left; `ShowScenes`' panel, `VisibleFeatureStatsPanel` and `VectorHighlightDebugPanel` top-right). They predate this rule and are not models to copy.
+These six are the only places an addon's UI may land. A panel with settings, a slider or a status readout in a `<Control>` corner (bottom-left under the gazetteer, top-right) is none of them, even though `Control` places it there without complaint: stateful UI goes into the interaction view (3), and a `<Control>` holds nothing but the on/off button of surface 1. A few older panels still sit in corners (`OriginSearch` bottom-left; `ShowScenes`' panel, `VisibleFeatureStatsPanel` and `VectorHighlightDebugPanel` top-right). They predate this rule and are not models to copy.
 
 An addon uses as few of them as it can. `libreTerrain` is surface 1 alone.
 `timeSlider` uses 1, 2 and 3. `comparing` uses all four. An engine a layer launches (`flowField`, `timeSlider` from a style, `trafficAnimation`) uses 2 and 3 on that layer's own button, see "Engines a layer launches" below.
@@ -250,6 +251,10 @@ Full-bleed UI: the comparison's panes, the spyglass, a legend. No shared rules b
 
 A button in the app header, for an addon that switches the whole app into a mode (the Schrägluftbild viewer: `obliqueViewer`, config `showHeaderControl`). Like the control column it holds an on/off switch and nothing else. The addon renders `<AppHeaderControl order={…}>` with the button as its child; the host app renders `<AppHeaderControls />` once where its header has room (geoportal: `TopNavbar.tsx`, between the help button and the background switcher). The registry sits in `AddonProvider` (`@carma-mapping/contexts`, `AddonHeaderSlotContext.tsx`), so an app without the outlet shows nothing and loses nothing else.
 
+### 6. Info box
+
+For a thing the addon put on the map and the user selected: a vehicle, a wind volume, a site plan. Text and icon links only, settings stay in the ribbon. Step by step hints and errors about that thing go here too, not into toasts. The addon writes the selection into its channel, and an app hook turns it into the selected feature and deselects it when the box shows something else (`useVehicleAnimationInfoBox`, `useFlowFieldInfoBox`, `useSitePlanInfoBox`). "Teilen" sends the selected feature along: private texts stay in the channel, as the site plan's do.
+
 ## Visual tokens
 
 Copy these rather than inventing neighbours for them.
@@ -276,7 +281,7 @@ the readout, not in the label.
 | Lives in                    | When                                                                |
 | --------------------------- | ------------------------------------------------------------------- |
 | local `useState`            | only the panel cares, and only while it is open (expanded, hover)   |
-| addon-state channel         | two or more of the four surfaces read it                            |
+| addon-state channel         | two or more of the surfaces read it                                 |
 | `localStorage` via the channel | it should survive a reload, as the comparison's layout does; mandatory for everything a workflow launches (README, "Workflow tools") |
 | the app's redux store       | never from a library; the app dispatches, the library calls back    |
 
