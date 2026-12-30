@@ -191,6 +191,11 @@ type BaseLayer = {
   id: string;
   opacity?: number;
   /**
+   * The visitor moved this layer's transparency slider. From then on `opacity`
+   * holds as it is, also where a view has a default of its own.
+   */
+  opacitySetByUser?: boolean;
+  /**
    * Animate opacity changes on this layer, in milliseconds or as MapLibre's
    * own `{duration, delay}`. Left out, MapLibre's default applies.
    *

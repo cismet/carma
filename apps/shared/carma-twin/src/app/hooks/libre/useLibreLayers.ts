@@ -227,6 +227,7 @@ export const useLibreLayers = (): LibreLayer[] => {
         ...background,
         ...geoportalLayersToLibreLayers(drawnLayers, {
           skip3dMeasurementSets: measurement3dDrawsSavedSets,
+          is3dView: libre3d,
         }),
       ],
     };

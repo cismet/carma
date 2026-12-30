@@ -27,7 +27,7 @@ interface OpacitySliderProps {
 
 const formatter: NonNullable<SliderSingleProps["tooltip"]>["formatter"] = (
   value
-) => `${100 - value * 100}%`;
+) => `${Math.round(100 - value * 100)}%`;
 
 const OpacitySlider = ({
   isBackgroundLayer,
@@ -48,7 +48,7 @@ const OpacitySlider = ({
       onFocus={() => {
         routedMapRef?.leafletMap?.leafletElement.dragging.disable();
       }}
-      step={0.1}
+      step={0.05}
       disabled={!isVisible || disabled}
       onChange={(value) => {
         if (background3d === "models") {

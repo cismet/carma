@@ -425,6 +425,9 @@ const slice = createSlice({
       const target = resolveStackTarget(state, action.payload.id);
       if (target) {
         target.opacity = action.payload.opacity;
+        if (!isLayerGroup(target)) {
+          target.opacitySetByUser = true;
+        }
       }
     },
     changeBackgroundVisibility(state, action: PayloadAction<boolean>) {

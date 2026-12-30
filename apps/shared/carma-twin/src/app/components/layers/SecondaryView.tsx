@@ -15,7 +15,10 @@ import { Badge } from "antd";
 import { forwardRef, useContext, useEffect, useRef } from "react";
 import { TopicMapContext } from "react-cismap/contexts/TopicMapContextProvider";
 import { useDispatch, useSelector } from "react-redux";
-import { SELECTED_LAYER_INDEX, useShareUrl } from "@carma-appframeworks/portals";
+import {
+  SELECTED_LAYER_INDEX,
+  useShareUrl,
+} from "@carma-appframeworks/portals";
 import { cn } from "@carma-commons/utils";
 import {
   resolveSecondaryViewTargetAddon,
@@ -68,6 +71,8 @@ import BackgroundCategorySelection from "./BackgroundCategorySelection";
 import BaseLayerInfo from "./BaseLayerInfo";
 import LayerInfo from "./LayerInfo";
 import OpacitySlider from "./OpacitySlider";
+import { useIs3dView } from "../../hooks/useIs3dView";
+import { layerOpacityInView } from "../../helper/raster-3d-opacity";
 import { useBackground3dOpacity } from "../../hooks/libre/useBackground3dOpacity";
 import VisibilityToggle from "./VisibilityToggle";
 import { getDynamicStylingFilterDisabledHint } from "@carma-mapping/components";
@@ -145,6 +150,7 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
     ? "gärten"
     : undefined;
   const isBaseLayer = selectedLayerIndex === -1;
+  const is3dView = useIs3dView();
   const background3d = useBackground3dOpacity();
   const models3d = isBaseLayer ? background3d : undefined;
   // in 3D the one slider drives a covering mesh, or else scales base map and
@@ -158,7 +164,9 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
     ? models3d.coversBase
       ? models3d.opacity
       : models3d.main
-    : entry.opacity ?? 1;
+    : isBaseLayer
+    ? entry.opacity ?? 1
+    : layerOpacityInView(entry as LayerStackEntry, is3dView);
   const secondaryViewAddon =
     !isBaseLayer && !group
       ? resolveSecondaryViewTargetAddon(layer as Layer)

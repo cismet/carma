@@ -16,6 +16,7 @@ import {
 
 import { cacheableWms } from "../../helper/cacheable-wms";
 import { is3dAnnotationAdhocLayer } from "../../helper/adhoc-feature-utils";
+import { layerOpacityInView } from "../../helper/raster-3d-opacity";
 
 type ThreeTilesLibreLayer = Extract<LibreLayer, { type: "three-tiles" }>;
 
@@ -203,11 +204,16 @@ const styleSlotPlaceholder = (slot: string): StyleSpecification => ({
 export type GeoportalLibreLayerOptions = {
   /** The 3D measurement addon draws saved 3D measurement sets; their flat style stays off the map. */
   skip3dMeasurementSets?: boolean;
+  /** The 3D view is on, where an untouched raster lets the ground show through. */
+  is3dView?: boolean;
 };
 
 export const geoportalLayersToLibreLayers = (
   layers: Layer[],
-  { skip3dMeasurementSets = false }: GeoportalLibreLayerOptions = {}
+  {
+    skip3dMeasurementSets = false,
+    is3dView = false,
+  }: GeoportalLibreLayerOptions = {}
 ): LibreLayer[] => {
   const result: LibreLayer[] = [];
 
@@ -243,7 +249,7 @@ export const geoportalLayersToLibreLayers = (
         type: "wmts",
         ...cacheableWms({ url, layers: name, transparent: true }),
         carmaLayerId: layer.id,
-        opacity: layer.opacity ?? 1,
+        opacity: layerOpacityInView(layer, is3dView),
         ...(layer.opacityTransition !== undefined
           ? { opacityTransition: layer.opacityTransition }
           : {}),

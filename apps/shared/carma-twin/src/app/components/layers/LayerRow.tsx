@@ -32,6 +32,8 @@ import {
   setSelectedLayerIndex,
 } from "../../store/slices/mapping";
 import OpacitySlider from "./OpacitySlider";
+import { useIs3dView } from "../../hooks/useIs3dView";
+import { layerOpacityInView } from "../../helper/raster-3d-opacity";
 import { useBackground3dOpacity } from "../../hooks/libre/useBackground3dOpacity";
 import VisibilityToggle from "./VisibilityToggle";
 import DynamicStylingLayerIcon from "./DynamicStylingLayerIcon";
@@ -110,7 +112,12 @@ const LayerRow = ({
   // marks the row that is not part of the stack.
   const isSelectable =
     index !== -1 && entryHasInfoView(layer as LayerStackEntry);
-  const opacity = skipSelection ? 1 : layer.opacity ?? 1;
+  const is3dView = useIs3dView();
+  const opacity = skipSelection
+    ? 1
+    : isBackgroundLayer
+    ? layer.opacity ?? 1
+    : layerOpacityInView(layer as LayerStackEntry, is3dView);
 
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({

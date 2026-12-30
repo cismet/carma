@@ -84,7 +84,9 @@ vi.mock("@carma-mapping/addons", async () => {
   // Keep the real route rules without loading the addon barrel.
   const { conditionRouteOf, isShownByCondition } = await vi.importActual<
     typeof import("../../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer")
-  >("../../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer");
+  >(
+    "../../../../../../../libraries/mapping/addons/src/addons/ConditionalLayer"
+  );
   return {
     conditionRouteOf,
     isShownByCondition,
@@ -128,7 +130,7 @@ vi.mock(
       ...actual,
       geoportalLayersToLibreLayers: (
         layers: Layer[],
-        options?: { skip3dMeasurementSets?: boolean }
+        options?: { skip3dMeasurementSets?: boolean; is3dView?: boolean }
       ) => {
         state.layerOptions.push(options);
         return layers.map((layer) => ({ id: layer.id }));
@@ -387,12 +389,24 @@ describe("useLibreLayers with conditional layers", () => {
     expect(styles()).toEqual(["models-b"]);
   });
 
+  it("tells the layer conversion whether the 3D view is on", () => {
+    drawnIds();
+    expect(state.layerOptions.at(-1)).toMatchObject({ is3dView: false });
+    state.libre3d = true;
+    drawnIds();
+    expect(state.layerOptions.at(-1)).toMatchObject({ is3dView: true });
+  });
+
   it("leaves saved 3D measurement sets to the 3D measurement only while its runtime draws them", () => {
     drawnIds();
-    expect(state.layerOptions.at(-1)).toEqual({ skip3dMeasurementSets: false });
+    expect(state.layerOptions.at(-1)).toMatchObject({
+      skip3dMeasurementSets: false,
+    });
     state.measurement3dServices = {};
     drawnIds();
-    expect(state.layerOptions.at(-1)).toEqual({ skip3dMeasurementSets: true });
+    expect(state.layerOptions.at(-1)).toMatchObject({
+      skip3dMeasurementSets: true,
+    });
   });
 
   it("replaces the background's models by a drawn layer that shows the same", () => {
