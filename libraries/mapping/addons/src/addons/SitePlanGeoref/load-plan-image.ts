@@ -4,6 +4,8 @@ import { jpegDpi, scanDpi } from "./scan-dpi";
 /** one page of a dropped scan; whoever holds it revokes `src` */
 export type PlanImage = Size & {
   src: string;
+  /** what `src` shows, a TIFF page as PNG */
+  blob: Blob;
   element: HTMLImageElement;
   pageCount: number;
   /** resolution of the scan, when the file says it */
@@ -78,7 +80,7 @@ export const loadPlanImage = async (
         };
   const src = URL.createObjectURL(png);
   try {
-    return { src, pageCount, dpi, ...(await decoded(src)) };
+    return { src, blob: png, pageCount, dpi, ...(await decoded(src)) };
   } catch (error) {
     URL.revokeObjectURL(src);
     throw error;

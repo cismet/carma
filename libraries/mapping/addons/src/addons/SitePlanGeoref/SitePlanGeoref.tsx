@@ -76,6 +76,8 @@ export type SitePlanSelection = {
   isAlkisMissing?: boolean;
   /** shown in the host's info box */
   isSelected?: boolean;
+  /** the whole scan for the host's info box, valid while the plan is on the map */
+  imageSrc: string;
   /** of the whole scan, in pixels */
   imageSize: Size;
   /** set when only a part of the scan was marked, G switches to the whole of it */
@@ -419,6 +421,14 @@ export const SitePlanGeoref = ({
     }
   }, [hasPlan]);
 
+  const imageSrc = selection?.imageSrc;
+  useEffect(() => {
+    if (!imageSrc) {
+      return undefined;
+    }
+    return () => URL.revokeObjectURL(imageSrc);
+  }, [imageSrc]);
+
   // the plan leaves the map with this component, and its row has to follow
   useEffect(() => () => setSelection(null), [setSelection]);
 
@@ -490,6 +500,7 @@ export const SitePlanGeoref = ({
       opacity: DEFAULT_PLAN_OPACITY,
       isAlkisPending: withAlkis,
       isSelected: true,
+      imageSrc: URL.createObjectURL(image.blob),
       imageSize: { width: image.width, height: image.height },
       markedRect: isFullRect(rect, image) ? undefined : rect,
     });

@@ -131,6 +131,8 @@ export const useSitePlanActions = () => {
   return {
     /** null without a plan; names the file, so it stays out of the app's store */
     info,
+    /** the whole scan, uncropped; private like `info` */
+    imageSrc: plan?.imageSrc,
     isSelected: Boolean(plan?.isSelected),
     isPicking: Boolean(plan?.isPicking),
     deselect,

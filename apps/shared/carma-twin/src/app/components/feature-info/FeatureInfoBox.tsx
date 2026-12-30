@@ -539,6 +539,8 @@ const FeatureInfoBox = ({
     !!selectedFeature.properties.foto
   );
 
+  const sitePlanImageSrc = isSitePlan ? sitePlan.imageSrc : undefined;
+
   const showsHighlightFoto =
     !!fotoHighlight && !!selectedFeature.properties.foto && !zoomImageUrl;
   const overlappingCycle =
@@ -559,7 +561,8 @@ const FeatureInfoBox = ({
     !photosInPanoramaPreview &&
     (selectedFeature.properties.foto ||
       selectedFeature.properties.fotos ||
-      zoomImageUrl)
+      zoomImageUrl ||
+      sitePlanImageSrc)
       ? [
           ...additionalSecondaryInfoBoxElements,
           ...featureHeaders,
@@ -573,6 +576,20 @@ const FeatureInfoBox = ({
               onOpenLightBox={openHighlightLightBox}
               // the configured opacity sits on the surrounding box alone
               {...(previewOpacity !== undefined ? { opacity: 1 } : {})}
+            />
+          ) : sitePlanImageSrc ? (
+            <InfoBoxFotoPreview
+              currentFeature={selectedFeature}
+              getPhotoUrl={() => sitePlanImageSrc}
+              openLightBox={() =>
+                lightBoxDispatchContext?.setAll({
+                  title: sitePlan.info?.title ?? "",
+                  photourls: [sitePlanImageSrc],
+                  // the default names the city as the author
+                  caption: "",
+                  index: 0,
+                })
+              }
             />
           ) : (
             <InfoBoxFotoPreview
