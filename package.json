@@ -33,7 +33,7 @@
     "@js-temporal/polyfill": "^0.5.1",
     "@jsquash/jpeg": "1.6.0",
     "@maplibre/maplibre-gl-style-spec": "^24.4.1",
-    "@motis-project/motis-client": "^2.7.6",
+    "@motis-project/motis-client": "^2.11.4",
     "@react-hook/window-size": "^3.1.1",
     "@react-pdf/renderer": "^3.4.4",
     "@reduxjs/toolkit": "^2.2.7",
