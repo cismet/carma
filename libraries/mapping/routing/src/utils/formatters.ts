@@ -2,6 +2,7 @@ import {
   faCar,
   faWalking,
   faBicycle,
+  faWheelchair,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -118,6 +119,8 @@ export function getModeIcon(mode: string): IconDefinition {
     case "bike":
     case "bicycle":
       return faBicycle;
+    case "wheelchair":
+      return faWheelchair;
     default:
       return faCar;
   }
@@ -133,6 +136,8 @@ export function getModeLabel(mode: string): string {
     case "bike":
     case "bicycle":
       return "Fahrrad";
+    case "wheelchair":
+      return "Rollstuhl";
     default:
       return mode || "Route";
   }

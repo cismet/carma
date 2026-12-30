@@ -34,23 +34,23 @@ const ANCHOR_CLASS_NAME =
   "relative max-sm:mt-1.5 max-sm:w-0 max-sm:min-w-full sm:h-0 sm:w-0";
 
 /**
- * The pill. On a desktop a column beside the inputs, exactly as tall as the
- * two of them (measured, see `useInputsHeight`). On a phone a row spanning
- * the width, as tall as one of the inputs; each button is a third of the
- * width, which is plenty for a finger.
+ * The pill. On a desktop a column beside the inputs, as tall as the two of
+ * them (measured, see `useInputsHeight`) and growing upward past them when the
+ * buttons need more. On a phone a row spanning the width, as tall as one of
+ * the inputs; the buttons share the width.
  */
 const PILL_CLASS_NAME =
-  "flex gap-0.5 rounded-[10px] bg-white p-1 button-shadow max-sm:w-full max-sm:flex-row sm:absolute sm:bottom-0 sm:left-1.5 sm:h-[var(--inputs-height)] sm:flex-col";
+  "flex gap-0.5 rounded-[10px] bg-white p-1 button-shadow max-sm:w-full max-sm:flex-row sm:absolute sm:bottom-0 sm:left-1.5 sm:min-h-[var(--inputs-height)] sm:flex-col";
 
 /**
- * One mode. Flexes to a third of the pill either way: of its height on a
+ * One mode. Flexes to an equal share of the pill either way: of its height on a
  * desktop, of its width on a phone. The phone's 30px plus the pill's 4px of
  * padding on each side is 38px, the height of the inputs above it (1.5em +
  * 0.75rem + 2px of border at their 16px font), so the row reads as one of
  * them rather than as a taller thing.
  */
 const BUTTON_CLASS_NAME =
-  "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[6px] border-0 text-sm max-sm:h-[30px] sm:w-7";
+  "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[6px] border-0 text-sm max-sm:h-[30px] sm:min-h-6 sm:w-7";
 
 /**
  * The picked mode is filled with the route's own blue and written in white,
@@ -68,7 +68,7 @@ const INACTIVE_BUTTON_CLASS_NAME =
   "bg-transparent text-gray-500 hover:bg-black/5";
 
 /**
- * How tall the inputs beside the pill are, so the pill is exactly that tall.
+ * How tall the inputs beside the pill are, so the pill is at least that tall.
  *
  * Measured rather than derived from the inputs' CSS: their height is an `em`
  * formula whose font size depends on what ant and the host set, and a number
@@ -118,13 +118,14 @@ const MODE_TOOLTIPS: Record<RouteMode, string> = {
   car: "Mit dem Auto",
   bike: "Mit dem Fahrrad",
   walk: "Zu Fuß",
+  wheelchair: "Mit dem Rollstuhl",
   transit: "Mit Bus und Bahn",
 };
 
 /**
- * The "womit?" picker: one pill of icon buttons, on foot, bike, car, beside
- * the inputs that say where from and where to. What it produces goes on the
- * `routeMode` channel and nowhere else: "In der Nähe" ranks by it today, a
+ * The "womit?" picker: one pill of icon buttons, on foot, wheelchair, bike,
+ * car, beside the inputs that say where from and where to. What it produces
+ * goes on the `routeMode` channel and nowhere else: "In der Nähe" ranks by it today, a
  * routing UI will compute its route by it, and neither knows about this
  * component.
  *

@@ -17,6 +17,7 @@ export const DEFAULT_TURN_STAGES: Record<
   car: { prepare: 300, now: 40 },
   bike: { prepare: 150, now: 20 },
   walk: { prepare: 50, now: 10 },
+  wheelchair: { prepare: 50, now: 10 },
   // routed as a car trip today, see `travelModeOf`
   transit: { prepare: 300, now: 40 },
 };

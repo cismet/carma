@@ -1164,7 +1164,7 @@ same run".
 ## „Womit?“: `routeModePicker`
 
 The origin says where from, the app's search where to; the picker says how.
-One vertical pill of icon buttons, car, bike, on foot, to the right of those
+One vertical pill of icon buttons, on foot, wheelchair, bike, car, to the right of those
 two inputs and spanning both. The bottom-left column is a stack with no slot
 beside it, so the control registers a zero-size anchor at the end of the
 column (`bottomleft`, order 30) and hangs the pill off its bottom, past the
@@ -1189,7 +1189,7 @@ addons: [
 ```ts
 type RouteModeState = {
   /** how the user travels; "car" until something publishes another */
-  mode: "car" | "bike" | "walk" | "transit";
+  mode: "car" | "bike" | "walk" | "wheelchair" | "transit";
   /** who wants the picker on screen right now: key -> why */
   requests: Record<string, string>;
 };
@@ -1205,7 +1205,8 @@ sees the mode flip under a ranking that is running. `modes` narrows what is
 offered, for a pedestrian zone or a cycling map; `transit` is typed on the
 channel and not offered by default, because nothing can draw or follow a
 transit itinerary yet (a consumer routes it as a car trip until then,
-`travelModeOf`).
+`travelModeOf`). `wheelchair` is a walk by MOTIS's `WHEELCHAIR` profile: no
+stairs, a slower pace, and no route at all where there is no step-free way.
 
 | File | |
 | --- | --- |
@@ -1236,7 +1237,7 @@ type ActiveRouteState = {
     /** what it takes, when the producer routed rather than measured */
     durationInSeconds?: number;
     distanceInMeters?: number;
-    mode?: "car" | "bike" | "walk" | "transit";
+    mode?: "car" | "bike" | "walk" | "wheelchair" | "transit";
   } | null;
 };
 ```
@@ -1408,6 +1409,7 @@ differ per mode (`DEFAULT_REROUTE`):
 | Mode      | `meters` | `afterFixes` | `cooldownMs` |
 | --------- | -------- | ------------ | ------------ |
 | `walk`    | 30       | 4            | 15000        |
+| `wheelchair` | 30    | 4            | 15000        |
 | `bike`    | 40       | 3            | 10000        |
 | `car`     | 50       | 2            | 8000         |
 | `transit` | 50       | 2            | 8000         |
@@ -1470,6 +1472,10 @@ to a thousandth of the route first, so a standing user does not re-paint the
 line once a second. The three colours live in `@carma-mapping/routing`
 (`routeColors.ts`), read by the ranking's candidates, this line and the route
 options drawer alike.
+
+The geoportal draws the LoD2 buildings at 50 % opacity while `navigating`
+(`useLibreLayers`, which reads the channel): over the base map in 2D, in place
+of the models' own opacity in 3D. A mesh in 3D stays as it is.
 
 A rotated camera needs the restriction lifted: a restricted camera resets its
 bearing to zero, so the rotation would be undone as it is applied. Rather than
@@ -1632,13 +1638,13 @@ preview (below) draws the line, fits the map and offers "Starten".
 | Scenario         | Mode | What to look at                                                |
 | ---------------- | ---- | -------------------------------------------------------------- |
 | Treppen Südstadt | walk | stairs in the card ("Treppe nehmen", distance right after the fold fix) |
+| Rollstuhl Südstadt | wheelchair | same ends as the one above: no stairs, a longer way |
 | Kurz zu Fuß      | walk | arrival, arrival time; a full run in about a minute at 4×      |
 | Nordbahntrasse   | bike | a long straight countdown, bike reroute thresholds             |
 | A 46 nach Haan   | car  | city then motorway, a long run, arrival time                   |
 | Ölberg Kurven    | car  | the "dann" line on short stretches between turns               |
 
-The wheelchair scenario of the plan waits for a wheelchair mode in the routing
-lib; the scripted ones (detours, weak GPS) come with the phases they test.
+The scripted scenarios (detours, weak GPS) come with the phases they test.
 
 ### A route to any point: `routeToPoint`
 

@@ -5,7 +5,7 @@ import type { TravelMode } from "@carma-mapping/routing";
  * picker offers; `transit` is typed now and built later, since a transit
  * itinerary is legs and a departure time rather than one line.
  */
-export type RouteMode = "car" | "bike" | "walk" | "transit";
+export type RouteMode = "car" | "bike" | "walk" | "wheelchair" | "transit";
 
 /**
  * The mode the routing lib can compute as one line for a mode of the channel.

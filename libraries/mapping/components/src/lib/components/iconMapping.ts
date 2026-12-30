@@ -18,6 +18,7 @@ import {
   faSun,
   faTableColumns,
   faWalking,
+  faWheelchair,
   faWater,
   faTrain,
 } from "@fortawesome/free-solid-svg-icons";
@@ -37,6 +38,7 @@ export const iconMap = {
   car: faCar,
   bike: faBicycle,
   walk: faWalking,
+  wheelchair: faWheelchair,
   "shadow-simulation": faSun,
   oblique: faImages,
   tiltShift: faCameraRetro,

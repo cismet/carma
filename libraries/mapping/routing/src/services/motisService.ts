@@ -26,6 +26,8 @@ export interface MotisRouteParams {
   directModes?: motis.Mode[];
   /** seconds a direct trip may take; the service's own default is 30 min */
   maxDirectTime?: number;
+  /** `WHEELCHAIR` keeps walks off stairs; the service's own default is `FOOT` */
+  pedestrianProfile?: motis.PedestrianProfile;
 }
 
 export function formatPlace(place: MotisPlace | string): string {
@@ -56,6 +58,9 @@ export async function planRoute(params: MotisRouteParams) {
         params.directModes || ("WALK,CAR,BIKE" as unknown as motis.Mode[]),
       ...(params.maxDirectTime !== undefined
         ? { maxDirectTime: params.maxDirectTime }
+        : {}),
+      ...(params.pedestrianProfile !== undefined
+        ? { pedestrianProfile: params.pedestrianProfile }
         : {}),
       withFares: true,
       joinInterlinedLegs: false,

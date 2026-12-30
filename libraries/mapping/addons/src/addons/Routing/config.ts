@@ -152,6 +152,7 @@ export type RerouteSettings = {
  */
 export const DEFAULT_REROUTE: Record<RouteMode, Required<RerouteSettings>> = {
   walk: { meters: 30, afterFixes: 4, cooldownMs: 15000 },
+  wheelchair: { meters: 30, afterFixes: 4, cooldownMs: 15000 },
   bike: { meters: 40, afterFixes: 3, cooldownMs: 10000 },
   car: { meters: 50, afterFixes: 2, cooldownMs: 8000 },
   transit: { meters: 50, afterFixes: 2, cooldownMs: 8000 },

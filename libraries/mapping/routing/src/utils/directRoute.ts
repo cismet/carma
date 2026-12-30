@@ -15,13 +15,14 @@ import { decodePolyline } from "./routeDisplay";
 import { planRoute } from "../services/motisService";
 
 /** the modes a route can be computed for as one line */
-export type TravelMode = "car" | "bike" | "walk";
+export type TravelMode = "car" | "bike" | "walk" | "wheelchair";
 
-/** what the service calls each mode */
+/** what the service calls each mode; a wheelchair is a walk by another profile */
 const MOTIS_MODE: Record<TravelMode, Mode> = {
   car: "CAR",
   bike: "BIKE",
   walk: "WALK",
+  wheelchair: "WALK",
 };
 
 /**
@@ -288,6 +289,7 @@ export async function fetchRoute(
       time,
       directModes: [MOTIS_MODE[mode]],
       maxDirectTime,
+      pedestrianProfile: mode === "wheelchair" ? "WHEELCHAIR" : undefined,
     });
     const direct =
       (result.data as { direct?: DirectItinerary[] })?.direct ?? [];

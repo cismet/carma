@@ -37,9 +37,8 @@ const OELBERG: [number, number] = [7.142, 51.26];
 
 /**
  * The scenarios of `docs/navigation-improvements-plan.md`, checked against the
- * live MOTIS server on 2026-10-02. The wheelchair one (2) waits for a
- * wheelchair mode in the routing lib; the scripted ones (7 to 11) come with
- * the phases whose features they test.
+ * live MOTIS server on 2026-10-02, the wheelchair one on 2026-12-30. The
+ * scripted ones (7 to 11) come with the phases whose features they test.
  */
 export const DEFAULT_SCENARIOS: RouteScenario[] = [
   {
@@ -49,6 +48,14 @@ export const DEFAULT_SCENARIOS: RouteScenario[] = [
     from: HBF,
     to: [7.158, 51.25],
     tests: "1,3 km, 9× Treppe: Treppen in Karte, Warnungen, Schrittliste",
+  },
+  {
+    id: "rollstuhl-suedstadt",
+    label: "Rollstuhl Südstadt",
+    mode: "wheelchair",
+    from: HBF,
+    to: [7.158, 51.25],
+    tests: "1,6 km, Ziel wie Treppen Südstadt: Weg ohne Treppen",
   },
   {
     id: "kurz-zu-fuss",
