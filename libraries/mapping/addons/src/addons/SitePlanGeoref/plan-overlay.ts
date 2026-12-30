@@ -1,17 +1,20 @@
 import maplibregl, {
   type CanvasSource,
   type Coordinates,
+  type GeoJSONSource,
   type LngLat,
   type Map as MaplibreMap,
   type MapMouseEvent,
   type MapTouchEvent,
 } from "maplibre-gl";
+import { claimClick, isSelectableHit } from "@carma-mapping/engines/maplibre";
 import { findStyleSlot, placeAtSlot } from "../../lib/style-slot";
 import { ARROWS, type CropRect, type Point, type Size } from "./crop-rect";
-import { pickControlPoints, type PickStep } from "./control-points";
+import { pickControlPoints } from "./control-points";
 import {
   contains,
   cornersOf,
+  errorAt,
   fitPlacement,
   movePlan,
   recenterPlan,
@@ -28,6 +31,11 @@ import { SITE_PLAN_STYLE_SLOT } from "./site-plan-layer-row";
 
 const SOURCE_ID = "__site_plan__";
 const LAYER_ID = "__site_plan_raster__";
+const OUTLINE_ID = "__site_plan_outline__";
+
+/** the blue other layers draw their selected objects in */
+const SELECTION_COLOR = "#3A7CEB";
+const SELECTION_WIDTH_PX = 3;
 
 /** the parcel map has to stay readable through the plan */
 export const DEFAULT_PLAN_OPACITY = 0.7;
@@ -79,6 +87,11 @@ export const cropToCanvas = (
 export const mapCorners = (placement: PlanPlacement, size: Size): Coordinates =>
   cornersOf(placement, size).map(toLngLat) as Coordinates;
 
+const outlineOf = (placement: PlanPlacement, size: Size): GeoJSON.Polygon => {
+  const corners = mapCorners(placement, size);
+  return { type: "Polygon", coordinates: [[...corners, corners[0]]] };
+};
+
 const handleElement = (label: string, cursor: string): HTMLButtonElement => {
   const element = document.createElement("button");
   element.type = "button";
@@ -105,12 +118,28 @@ export type PlacedPlan = {
   placement: PlanPlacement;
 };
 
+/** how well the control points sit */
+export type PlanFit = {
+  count: number;
+  /** the largest distance between a point's two halves, in metres */
+  worstError: number;
+};
+
+type PlanCallbacks = {
+  /** hears of every finished change, with the part it is for */
+  onChange: (placement: PlanPlacement, rect: CropRect, fit: PlanFit) => void;
+  /** the plan was clicked or dragged; not while control points are picked */
+  onSelect: () => void;
+};
+
+type OnStep = Parameters<typeof pickControlPoints>[1]["onStep"];
+
 export type PlanOverlay = {
   /**
    * Picks control points in place of the handles until the returned function is
    * called; the points are kept for the next time.
    */
-  pickControlPoints: (onStep: (step: PickStep) => void) => () => void;
+  pickControlPoints: (onStep: OnStep) => () => void;
   setOpacity: (opacity: number) => void;
   /**
    * Takes over a placement set elsewhere; one that `onChange` has given out is
@@ -119,6 +148,8 @@ export type PlanOverlay = {
   setPlacement: (placement: PlanPlacement) => void;
   /** without handles, and a drag on the plan moves the map */
   setLocked: (locked: boolean) => void;
+  /** outlined, and with handles unless it is locked */
+  setSelected: (selected: boolean) => void;
   /**
    * Shows another part of the same scan without moving the scan on the ground.
    * Picking has to start anew after it, a point in progress would be off.
@@ -129,12 +160,11 @@ export type PlanOverlay = {
 
 /**
  * Draws the plan at its row's place in the layer stack, with handles to move, scale and rotate it.
- * `onChange` hears of every finished change, with the part it is for.
  */
 export const showPlan = (
   map: MaplibreMap,
   { part, placement: initial }: PlacedPlan,
-  onChange: (placement: PlanPlacement, rect: CropRect) => void
+  { onChange, onSelect }: PlanCallbacks
 ): PlanOverlay => {
   let { canvas, rect } = part;
   let placement = initial;
@@ -144,6 +174,7 @@ export const showPlan = (
   let planOpacity = DEFAULT_PLAN_OPACITY;
   let isFaded = false;
   let isLocked = false;
+  let isSelected = false;
   let isRemoved = false;
   let stopPicking: (() => void) | undefined;
   /** they come back through the app's state, late and out of date */
@@ -151,7 +182,13 @@ export const showPlan = (
 
   const publish = () => {
     published.add(placement);
-    onChange(placement, rect);
+    onChange(placement, rect, {
+      count: points.length,
+      worstError: Math.max(
+        0,
+        ...points.map((point) => errorAt(placement, point))
+      ),
+    });
   };
 
   const finishByHand = () => {
@@ -163,7 +200,7 @@ export const showPlan = (
     isFaded ? Math.min(planOpacity, FADED_PLAN_OPACITY) : planOpacity;
 
   const attach = () => {
-    if (map.getLayer(LAYER_ID)) {
+    if (map.getLayer(OUTLINE_ID)) {
       return;
     }
     try {
@@ -175,11 +212,35 @@ export const showPlan = (
           animate: false,
         });
       }
+      if (!map.getLayer(LAYER_ID)) {
+        map.addLayer({
+          id: LAYER_ID,
+          type: "raster",
+          source: SOURCE_ID,
+          paint: {
+            "raster-fade-duration": 0,
+            "raster-opacity": shownOpacity(),
+          },
+        });
+      }
+      if (!map.getSource(OUTLINE_ID)) {
+        map.addSource(OUTLINE_ID, {
+          type: "geojson",
+          data: outlineOf(placement, rect),
+        });
+      }
       map.addLayer({
-        id: LAYER_ID,
-        type: "raster",
-        source: SOURCE_ID,
-        paint: { "raster-fade-duration": 0, "raster-opacity": shownOpacity() },
+        id: OUTLINE_ID,
+        type: "line",
+        source: OUTLINE_ID,
+        layout: {
+          "line-join": "round",
+          visibility: isSelected ? "visible" : "none",
+        },
+        paint: {
+          "line-color": SELECTION_COLOR,
+          "line-width": SELECTION_WIDTH_PX,
+        },
       });
     } catch {
       // the style is still loading; the next styledata comes back here
@@ -190,7 +251,7 @@ export const showPlan = (
     attach();
     placeAtSlot(
       map,
-      [LAYER_ID],
+      [LAYER_ID, OUTLINE_ID],
       findStyleSlot(map, SITE_PLAN_STYLE_SLOT)?.placeholderId
     );
   };
@@ -254,11 +315,16 @@ export const showPlan = (
     map
       .getSource<CanvasSource>(SOURCE_ID)
       ?.setCoordinates(mapCorners(placement, rect));
+    map
+      .getSource<GeoJSONSource>(OUTLINE_ID)
+      ?.setData(outlineOf(placement, rect));
     placeHandles();
   };
 
   /** ends the running drag of the plan itself, if there is one */
   let endMove: (() => void) | undefined;
+  /** where the last press hit the plan, locked or not */
+  let pressedAt: MapMouseEvent["point"] | null = null;
 
   const startMove = (event: MapMouseEvent | MapTouchEvent) => {
     const { originalEvent } = event;
@@ -268,14 +334,18 @@ export const showPlan = (
         : originalEvent.button === 0 && !originalEvent.ctrlKey;
     const from = toUtm(event.lngLat);
     endMove?.();
+    pressedAt = null;
     if (
       stopPicking ||
-      isLocked ||
       !isPlainPress ||
       // a handle or another marker lies above the plan
       originalEvent.target !== map.getCanvas() ||
       !contains(placement, rect, from)
     ) {
+      return;
+    }
+    pressedAt = event.point;
+    if (isLocked) {
       return;
     }
     // keeps the map from panning
@@ -303,10 +373,31 @@ export const showPlan = (
     window.addEventListener("touchcancel", end);
   };
 
+  /** by something of a layer above the plan, which then gets the click */
+  const isCoveredAt = (point: MapMouseEvent["point"]): boolean => {
+    const order = map.getLayersOrder();
+    const layers = order.slice(order.indexOf(OUTLINE_ID) + 1);
+    return map.queryRenderedFeatures(point, { layers }).some(isSelectableHit);
+  };
+
+  /** ahead of the map, which would answer with the feature below the plan */
+  const onClick = (event: MouseEvent) => {
+    if (
+      pressedAt &&
+      event.target === map.getCanvas() &&
+      !isCoveredAt(pressedAt)
+    ) {
+      claimClick(event);
+      onSelect();
+    }
+  };
+
   const handles = [...cornerHandles, rotateHandle];
   const showHandles = () =>
     handles.forEach((marker) =>
-      stopPicking || isLocked ? marker.remove() : marker.addTo(map)
+      isSelected && !stopPicking && !isLocked
+        ? marker.addTo(map)
+        : marker.remove()
     );
 
   const setLocked = (next: boolean) => {
@@ -316,6 +407,18 @@ export const showPlan = (
     endMove?.();
     isLocked = next;
     showHandles();
+  };
+
+  const setSelected = (next: boolean) => {
+    isSelected = next;
+    showHandles();
+    if (map.getLayer(OUTLINE_ID)) {
+      map.setLayoutProperty(
+        OUTLINE_ID,
+        "visibility",
+        isSelected ? "visible" : "none"
+      );
+    }
   };
 
   const setPlacement = (next: PlanPlacement) => {
@@ -365,7 +468,7 @@ export const showPlan = (
     showHandles();
   };
 
-  const startPicking = (onStep: (step: PickStep) => void) => {
+  const startPicking = (onStep: OnStep) => {
     endPicking();
     endMove?.();
     handles.forEach((marker) => marker.remove());
@@ -383,8 +486,8 @@ export const showPlan = (
         points = next;
         if (fitted) {
           update(fitted);
-          publish();
         }
+        publish();
         return true;
       },
       resize: (factor) => {
@@ -403,11 +506,15 @@ export const showPlan = (
   };
 
   const detach = () => {
-    if (map.getLayer(LAYER_ID)) {
-      map.removeLayer(LAYER_ID);
+    for (const id of [OUTLINE_ID, LAYER_ID]) {
+      if (map.getLayer(id)) {
+        map.removeLayer(id);
+      }
     }
-    if (map.getSource(SOURCE_ID)) {
-      map.removeSource(SOURCE_ID);
+    for (const id of [OUTLINE_ID, SOURCE_ID]) {
+      if (map.getSource(id)) {
+        map.removeSource(id);
+      }
     }
   };
 
@@ -433,13 +540,13 @@ export const showPlan = (
 
   attachInOrder();
   placeHandles();
-  showHandles();
   // a layer added, removed or moved in the app replaces the style, and the plan
   // with it
   map.on("styledata", attachInOrder);
   map.on("move", placeRotateHandle);
   map.on("mousedown", startMove);
   map.on("touchstart", startMove);
+  map.getCanvasContainer().addEventListener("click", onClick, true);
 
   const remove = () => {
     isRemoved = true;
@@ -449,6 +556,7 @@ export const showPlan = (
     map.off("move", placeRotateHandle);
     map.off("mousedown", startMove);
     map.off("touchstart", startMove);
+    map.getCanvasContainer().removeEventListener("click", onClick, true);
     handles.forEach((marker) => marker.remove());
     if (map.getStyle()) {
       detach();
@@ -460,6 +568,7 @@ export const showPlan = (
     setOpacity,
     setPlacement,
     setLocked,
+    setSelected,
     showPart,
     remove,
   };

@@ -1,5 +1,4 @@
 import maplibregl, { type Map as MaplibreMap } from "maplibre-gl";
-import { message } from "antd";
 import { SNAP_RADIUS_PX, startAlkisSnap } from "./alkis-snap";
 import type { Point } from "./crop-rect";
 import {
@@ -23,6 +22,16 @@ export type PickStep = "plan" | "resize" | "ground";
 const CLICK_TOLERANCE_PX = 3;
 /** one or two points always fit, their error says nothing below this */
 const VISIBLE_ERROR_M = 0.005;
+
+export const isVisibleError = (pointCount: number, error: number): boolean =>
+  pointCount > 2 || error >= VISIBLE_ERROR_M;
+
+export const formatMeters = (meters: number): string =>
+  `${meters.toLocaleString("de-DE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} m`;
+
 /** about 2 % per notch of a mouse wheel */
 const RESIZE_PER_WHEEL_PX = 0.0002;
 /** with Ctrl, about 0.2 % per notch */
@@ -50,13 +59,7 @@ const pointElement = (
   const label = document.createElement("button");
   label.type = "button";
   label.title = `Passpunkt ${number} entfernen`;
-  const errorText =
-    error === null
-      ? ""
-      : ` · ${error.toLocaleString("de-DE", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })} m`;
+  const errorText = error === null ? "" : ` · ${formatMeters(error)}`;
   label.textContent = `${number}${errorText} ✕`;
   label.setAttribute(
     "aria-label",
@@ -83,7 +86,8 @@ type PickOptions = {
   /** scales the plan around its only point */
   resize: (factor: number) => void;
   setFaded: (faded: boolean) => void;
-  onStep: (step: PickStep) => void;
+  /** `isPointRejected` when the last point was not taken */
+  onStep: (step: PickStep, isPointRejected: boolean) => void;
 };
 
 /**
@@ -122,7 +126,7 @@ export const pickControlPoints = (
       return new maplibregl.Marker({
         element: pointElement(
           index + 1,
-          points.length > 2 || error >= VISIBLE_ERROR_M ? error : null,
+          isVisibleError(points.length, error) ? error : null,
           () => {
             setPoints(getPoints().filter((other) => other !== point));
             // the plan has moved, and a point waiting for its partner with it
@@ -139,10 +143,13 @@ export const pickControlPoints = (
   /** from two points on they give the scale themselves */
   const canResize = () => !pending && getPoints().length === 1;
 
-  const announceStep = () =>
-    onStep(pending ? "ground" : canResize() ? "resize" : "plan");
+  const announceStep = (isPointRejected = false) =>
+    onStep(
+      pending ? "ground" : canResize() ? "resize" : "plan",
+      isPointRejected
+    );
 
-  const setPending = (plan: Point | null) => {
+  const setPending = (plan: Point | null, isPointRejected = false) => {
     pending?.marker.remove();
     pending = plan && {
       plan,
@@ -152,7 +159,7 @@ export const pickControlPoints = (
     };
     setFaded(pending !== null);
     showSnap(false);
-    announceStep();
+    announceStep(isPointRejected);
   };
 
   const screenAt = (event: MouseEvent): Point => {
@@ -242,12 +249,7 @@ export const pickControlPoints = (
           : groundAt(event),
       },
     ]);
-    if (!taken) {
-      void message.warning(
-        "Der Passpunkt liegt zu nah an einem anderen und wurde verworfen"
-      );
-    }
-    setPending(null);
+    setPending(null, !taken);
     drawPoints();
   };
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 
 import { AddonProvider } from "@carma-mapping/contexts";
 
@@ -84,19 +84,6 @@ it("locks the plan and ends the picking", () => {
   fireEvent.click(screen.getByLabelText("Plan fixieren"));
   expect(state?.isLocked).toBe(false);
   expect(rotationInput().disabled).toBe(false);
-});
-
-it("downloads the world file, also of a locked plan", () => {
-  const names: string[] = [];
-  const click = vi
-    .spyOn(HTMLAnchorElement.prototype, "click")
-    .mockImplementation(function (this: HTMLAnchorElement) {
-      names.push(this.download);
-    });
-  show({ ...plan, isLocked: true });
-  fireEvent.click(screen.getByLabelText("Georeferenz herunterladen"));
-  click.mockRestore();
-  expect(names).toEqual(["plan.jgw"]);
 });
 
 it("offers no scale for a scan without a resolution", () => {

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faChevronDown,
-  faDownload,
   faLock,
   faLockOpen,
 } from "@fortawesome/free-solid-svg-icons";
@@ -16,7 +15,6 @@ import {
 } from "./placement";
 import { ScaleInput } from "./ScaleInput";
 import type { SitePlanSelection } from "./SitePlanGeoref";
-import { downloadWorldFile } from "./world-file";
 
 const HEADING_CLASS =
   "mb-1 mt-0 text-xs font-medium uppercase tracking-wide text-gray-500";
@@ -25,8 +23,7 @@ const ICON_BUTTON_CLASS =
 
 /**
  * The ribbon under the site plan's row: how much of the map shows through and
- * whether the plan is locked, the download of its position, and behind the
- * chevron its scale and rotation.
+ * whether the plan is locked, and behind the chevron its scale and rotation.
  */
 export const SitePlanInteractionPanel = () => {
   const [selection, setSelection] = useAddonState("sitePlanGeoref");
@@ -34,8 +31,7 @@ export const SitePlanInteractionPanel = () => {
   if (!selection) {
     return null;
   }
-  const { dpi, file, isLocked, isPicking, opacity, placement, rect } =
-    selection;
+  const { dpi, isLocked, isPicking, opacity, placement } = selection;
   const patch = (change: Partial<SitePlanSelection>) =>
     setSelection((previous) => (previous ? { ...previous, ...change } : null));
   const place = (change: Partial<PlanPlacement>) =>
@@ -58,7 +54,7 @@ export const SitePlanInteractionPanel = () => {
       className="relative w-[100vw] sm:w-[86vw] sm:max-w-[680px] md:max-w-[760px] shrink-0 bg-white rounded-[10px] px-4 py-2 shadow-lg"
       data-test-id="site-plan-panel"
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_48px_auto_auto_auto] items-center gap-3 text-sm text-gray-700">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_48px_auto_auto] items-center gap-3 text-sm text-gray-700">
         <span>Deckkraft</span>
         <Slider
           // antd hands it on to rc-slider, its own types leave it out
@@ -85,19 +81,6 @@ export const SitePlanInteractionPanel = () => {
             }`}
           >
             <FontAwesomeIcon icon={isLocked ? faLock : faLockOpen} />
-          </button>
-        </Tooltip>
-        <Tooltip
-          title="Georeferenz herunterladen: World-Datei in EPSG:25832, neben den Original-Scan legen"
-          placement="top"
-        >
-          <button
-            type="button"
-            aria-label="Georeferenz herunterladen"
-            onClick={() => downloadWorldFile(file.name, placement, rect)}
-            className={`${ICON_BUTTON_CLASS} text-gray-600`}
-          >
-            <FontAwesomeIcon icon={faDownload} />
           </button>
         </Tooltip>
         <Tooltip title={expandLabel} placement="top">

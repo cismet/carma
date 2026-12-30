@@ -7,7 +7,7 @@ import {
   faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { LngLatBounds } from "maplibre-gl";
-import { Alert, Button, message, Modal, Pagination, Spin } from "antd";
+import { Alert, Button, Modal, Pagination, Spin } from "antd";
 import { useGazData } from "@carma-appframeworks/portals";
 import {
   LandParcelSearch,
@@ -38,13 +38,14 @@ import { metersPerScannedPixel, toUtm, type PlanPlacement } from "./placement";
 import {
   cropToCanvas,
   DEFAULT_PLAN_OPACITY,
-  mapCorners,
   showPlan,
   type PlacedPlan,
+  type PlanFit,
   type PlanOverlay,
   type PlanPart,
 } from "./plan-overlay";
 import { ScaleInput } from "./ScaleInput";
+import { zoomToPlan } from "./site-plan-info";
 
 export type SitePlanGeorefConfig = Record<string, never>;
 
@@ -70,6 +71,17 @@ export type SitePlanSelection = {
   isLocked?: boolean;
   /** the parcel map is still being added; the row waits, to end up above it */
   isAlkisPending?: boolean;
+  /** the parcel map could not be added */
+  isAlkisMissing?: boolean;
+  /** shown in the host's info box */
+  isSelected?: boolean;
+  /** only a part of the scan was marked, G switches to the whole of it */
+  isCropped?: boolean;
+  /** what the next click is for while `isPicking` */
+  pickStep?: PickStep;
+  /** the last control point lay too close to another one */
+  isPointRejected?: boolean;
+  fit?: PlanFit;
 };
 
 /** catalog ids of the ALKIS parcel maps; the first is the one added */
@@ -84,21 +96,11 @@ const ALKIS_LAYER_IDS = [
 /** close enough for a small parcel, with its neighbours still in view */
 const PARCEL_MAX_ZOOM = 19;
 const VIEW_PADDING_PX = 80;
-/** room for the header, the layer bar and the rotate handle above the plan */
-const PLAN_VIEW_PADDING = { top: 170, right: 80, bottom: 80, left: 80 };
 /** what site plans are usually printed in; set in the dialog */
 const DEFAULT_PLAN_SCALE = 500;
 
 /** switches between the marked part and the whole scan */
 const WHOLE_PLAN_KEY = "g";
-const PICK_MESSAGE_KEY = "site-plan-control-points";
-const PICK_HINTS: Record<PickStep, string> = {
-  plan: "Passpunkt auf dem Plan anklicken, etwa einen Grenzstein. Er springt zur nächsten Linienkreuzung oder Ecke (Alt: frei setzen)",
-  resize:
-    "Mausrad über dem Plan ändert die Größe um den Passpunkt (Strg: fein, Umschalt: grob). Für den nächsten Passpunkt auf den Plan klicken",
-  ground:
-    "Jetzt denselben Punkt in der Karte anklicken. Er springt zur nächsten Flurstücks- oder Gebäudeecke (Alt: frei setzen, Esc: verwerfen)",
-};
 
 /** for a scan without a resolution: as large as fits into the view */
 const metersPerPixelToFit = (
@@ -307,11 +309,14 @@ export const SitePlanGeoref = ({
     if (!libreMap || !placedPlan) {
       return undefined;
     }
-    const shown = showPlan(libreMap, placedPlan, (placement, rect) =>
+    const patch = (change: Partial<SitePlanSelection>) =>
       setSelection((previous) =>
-        previous ? { ...previous, placement, rect } : null
-      )
-    );
+        previous ? { ...previous, ...change } : null
+      );
+    const shown = showPlan(libreMap, placedPlan, {
+      onChange: (placement, rect, fit) => patch({ placement, rect, fit }),
+      onSelect: () => patch({ isSelected: true }),
+    });
     setOverlay(shown);
     return () => {
       setOverlay(null);
@@ -362,6 +367,9 @@ export const SitePlanGeoref = ({
   const isLocked = Boolean(selection?.isLocked);
   useEffect(() => overlay?.setLocked(isLocked), [overlay, isLocked]);
 
+  const isSelected = Boolean(selection?.isSelected);
+  useEffect(() => overlay?.setSelected(isSelected), [overlay, isSelected]);
+
   // removed with the ✕ in the layer bar
   const hasPlan = Boolean(selection);
   useEffect(() => {
@@ -378,22 +386,18 @@ export const SitePlanGeoref = ({
     if (!overlay || !isPicking) {
       return undefined;
     }
-    const stop = overlay.pickControlPoints((step) => {
-      void message.open({
-        key: PICK_MESSAGE_KEY,
-        type: "info",
-        content: PICK_HINTS[step],
-        duration: 0,
-      });
-    });
-    return () => {
-      stop();
-      message.destroy(PICK_MESSAGE_KEY);
-    };
+    return overlay.pickControlPoints((pickStep, isPointRejected) =>
+      setSelection((previous) =>
+        previous
+          ? { ...previous, pickStep, isPointRejected, isSelected: true }
+          : null
+      )
+    );
     // the points are counted from the middle of the part shown
-  }, [overlay, isPicking, isWhole]);
+  }, [overlay, isPicking, isWhole, setSelection]);
 
-  const showAlkis = async () => {
+  /** false when it could not be loaded */
+  const showAlkis = async (): Promise<boolean> => {
     const present = ALKIS_LAYER_IDS.filter((id) =>
       carma.mapping2D.hasLayer(id)
     );
@@ -401,14 +405,12 @@ export const SitePlanGeoref = ({
       if (!present.some((id) => carma.mapping2D.getLayerVisibility(id))) {
         carma.mapping2D.setLayerVisibility(present[0], true);
       }
-      return;
+      return true;
     }
     const added = await carma.mapping2D
       .addLayer(ALKIS_LAYER_IDS[0])
       .catch(() => false);
-    if (!added && !carma.mapping2D.hasLayer(ALKIS_LAYER_IDS[0])) {
-      void message.error("Die ALKIS-Karte konnte nicht geladen werden");
-    }
+    return Boolean(added) || carma.mapping2D.hasLayer(ALKIS_LAYER_IDS[0]);
   };
 
   const accept = () => {
@@ -462,19 +464,26 @@ export const SitePlanGeoref = ({
       dpi: image.dpi,
       opacity: DEFAULT_PLAN_OPACITY,
       isAlkisPending: Boolean(bounds),
+      isSelected: true,
+      isCropped: !isFullRect(rect, image),
     });
-    void message.success("Der Plan liegt auf der Karte");
     if (bounds) {
-      void showAlkis().finally(() =>
-        setSelection((previous) =>
-          previous ? { ...previous, isAlkisPending: false } : null
-        )
-      );
+      void showAlkis()
+        .catch(() => false)
+        .then((isShown) =>
+          setSelection((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  isAlkisPending: false,
+                  isAlkisMissing: !isShown,
+                }
+              : null
+          )
+        );
     }
     // the whole plan rather than the parcel, so that every handle is in reach
-    const planBounds = new LngLatBounds();
-    mapCorners(placement, rect).forEach((corner) => planBounds.extend(corner));
-    libreMap.fitBounds(planBounds, { padding: PLAN_VIEW_PADDING });
+    zoomToPlan(libreMap, { placement, rect });
     setSource(null);
   };
 

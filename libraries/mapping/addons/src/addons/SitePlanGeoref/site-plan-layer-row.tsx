@@ -5,6 +5,7 @@ import { faMapPin } from "@fortawesome/free-solid-svg-icons";
 import type { Layer } from "@carma-mapping/layers";
 
 import { useAddonState } from "../../lib/AddonStateContext";
+import { togglePicking } from "./site-plan-info";
 
 export const SITE_PLAN_LAYER_ID = "__sitePlan__";
 
@@ -94,18 +95,19 @@ export const useSitePlanLayerRow = ({
       opacity === undefined
         ? null
         : buildLayer(opacity, panelOpen, isPicking, () =>
-            setSelection((previous) =>
-              previous
-                ? {
-                    ...previous,
-                    isPicking: !previous.isPicking,
-                    isLocked: false,
-                  }
-                : null
-            )
+            setSelection(togglePicking)
           ),
     [opacity, panelOpen, isPicking, setSelection]
   );
+
+  // a click on the row opens the ribbon, and selects the plan with it
+  useEffect(() => {
+    if (panelOpen) {
+      setSelection((previous) =>
+        previous ? { ...previous, isSelected: true } : null
+      );
+    }
+  }, [panelOpen, setSelection]);
 
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;

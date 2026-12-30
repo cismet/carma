@@ -9,4 +9,5 @@ export {
   useSitePlanLayerRow,
   type UseSitePlanLayerRowOptions,
 } from "./site-plan-layer-row";
+export { useSitePlanActions, type SitePlanInfo } from "./site-plan-info";
 export type { CropRect } from "./crop-rect";
