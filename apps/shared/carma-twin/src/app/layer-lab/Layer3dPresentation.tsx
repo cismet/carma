@@ -22,6 +22,7 @@ import { getLayers, getSelectedLayer } from "../store/slices/mapping";
 import { areaLayerIds, layerIdOf } from "./areaLayers";
 import { LAB_FEED_METADATA_KEY, createAreaGlass } from "./areaGlass";
 import {
+  MAX_REACH_M,
   createFootprintPicture,
   isCatalogPictureLayer,
 } from "./footprintPicture";
@@ -274,6 +275,7 @@ export const Layer3dPresentation = () => {
               prepareLayer,
               slot: "footprintFar",
               maxReachM: LOD2_FAR_REACH_M,
+              beyondReachM: MAX_REACH_M,
               sizeCssPx: 4096,
               pixelRatio: 1,
               ignoreZoomRange: true,

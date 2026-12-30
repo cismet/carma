@@ -20,7 +20,8 @@ import { selectionLayers, type PolygonSelection } from "./polygonSelection";
 
 const PICTURE_CSS_PX = 2048;
 const PICTURE_PIXEL_RATIO = 2;
-const MAX_REACH_M = 2000;
+/** how far a picture reaches unless told otherwise */
+export const MAX_REACH_M = 2000;
 const MIN_SIDE_M = 400;
 // a foreground picture wider than this share of the whole view's one shows
 // hardly more detail and is not worth its tiles
@@ -117,6 +118,11 @@ export type FootprintPictureOptions = {
    * as fine (seen from far up). Another picture has to cover the rest.
    */
   foreground?: boolean;
+  /**
+   * The picture loads nothing while the view reaches no further than this;
+   * another picture with this reach then covers all of it.
+   */
+  beyondReachM?: number;
   /**
    * true: the picture draws its layers even where the mesh has hidden them
    * (visibility none in the map); the layer bar removes switched-off layers
@@ -288,6 +294,14 @@ const wantedBox = (map: MaplibreMap, maxReachM: number): Box | null => {
 };
 
 const sideOf = (box: Box) => box.maxX - box.minX;
+
+/** true: some ground in view lies further away than `reachM` */
+export const viewReachesBeyond = (map: MaplibreMap, reachM: number) => {
+  const near = wantedBox(map, reachM);
+  const all = wantedBox(map, Number.POSITIVE_INFINITY);
+  return !near || !all || sideOf(all) > sideOf(near) * 1.05;
+};
+
 const grow = (box: Box, factor: number): Box => {
   const half = (sideOf(box) * factor) / 2;
   const centerX = (box.minX + box.maxX) / 2;
@@ -393,9 +407,21 @@ export const createFootprintPicture = (
         ...selectionLayers(style.layers.filter(includeLayer), selection)
       );
     }
+    const key = JSON.stringify(style);
+    if (
+      options.beyondReachM !== undefined &&
+      !viewReachesBeyond(map, options.beyondReachM)
+    ) {
+      // the last picture still lies where it belongs; only its colours can
+      // be out of date
+      if (box && key !== styleKey) {
+        box = null;
+        if (publishToMesh) footprintHost()?.clear();
+      }
+      return;
+    }
     const fresh = !hidden;
     const picture = ensureHidden(style);
-    const key = JSON.stringify(style);
     const styleChanged = key !== styleKey;
     if (
       !fresh &&

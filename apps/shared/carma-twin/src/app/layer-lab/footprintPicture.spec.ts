@@ -11,7 +11,11 @@ vi.mock("maplibre-gl", () => ({
   MercatorCoordinate: { fromLngLat: (point: unknown) => point },
 }));
 
-import { buildPictureStyle, foregroundBox } from "./footprintPicture";
+import {
+  buildPictureStyle,
+  foregroundBox,
+  viewReachesBeyond,
+} from "./footprintPicture";
 
 const style = {
   version: 8,
@@ -90,5 +94,34 @@ describe("foregroundBox", () => {
     const box = foregroundBox(view((row) => 20000 * row ** 4));
     expect(side(box)).toBeLessThan(2 * 300 * 1.15 + 1);
     expect(box?.maxY).toBeGreaterThan(0);
+  });
+});
+
+describe("viewReachesBeyond", () => {
+  // The camera stands above 0/0; the screen's upper edge lies `depth` m north.
+  const view = (depth: number) =>
+    ({
+      transform: {
+        getCameraLngLat: () => ({
+          x: 0,
+          y: 0,
+          meterInMercatorCoordinateUnits: () => 1,
+        }),
+      },
+      getCanvas: () => ({ clientWidth: 1600, clientHeight: 1000 }),
+      unproject: ([x, y]: [number, number]) => ({
+        x: (x / 800 - 1) * 200,
+        y: -(1 - y / 1000) * depth,
+      }),
+    } as unknown as MaplibreMap);
+
+  it("needs no far picture while all ground in view is near", () => {
+    expect(viewReachesBeyond(view(700), 2000)).toBe(false);
+    expect(viewReachesBeyond(view(1900), 2000)).toBe(false);
+  });
+
+  it("needs one as soon as the view goes on behind it", () => {
+    expect(viewReachesBeyond(view(3000), 2000)).toBe(true);
+    expect(viewReachesBeyond(view(50000), 2000)).toBe(true);
   });
 });
