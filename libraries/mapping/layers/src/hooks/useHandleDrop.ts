@@ -239,6 +239,11 @@ export const useHandleDrop = ({
 
       const file = event?.dataTransfer?.files[0];
 
+      // no layer in an image from disk; it belongs to an addon, if to anyone
+      if (!url && file?.type.startsWith("image/")) {
+        return;
+      }
+
       if (
         (url && url.includes(TWININDICATOR)) ||
         (file && file.name.includes(TWININDICATOR))

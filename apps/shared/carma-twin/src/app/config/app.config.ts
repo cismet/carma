@@ -211,6 +211,10 @@ export const DEFAULT_ADDONS: AddonEntry[] = [
     availability: MEASUREMENT3D_AVAILABILITY,
   },
   {
+    addon: "sitePlanGeoref",
+    availability: { deployments: ["localDev", "dev", "pr"] },
+  },
+  {
     addon: "assistantBridge",
     availability: { deployments: ["localDev", "dev", "pr"] },
   },

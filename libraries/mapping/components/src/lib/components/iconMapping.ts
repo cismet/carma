@@ -5,6 +5,7 @@ import {
   faCar,
   faCircle,
   faClock,
+  faCompassDrafting,
   faGlobe,
   faHouseFloodWater,
   faImages,
@@ -39,6 +40,7 @@ export const iconMap = {
   "shadow-simulation": faSun,
   oblique: faImages,
   tiltShift: faCameraRetro,
+  sitePlan: faCompassDrafting,
   background: faLayerGroup,
   ortho: faGlobe,
 };

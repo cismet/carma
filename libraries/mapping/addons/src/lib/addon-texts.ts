@@ -239,6 +239,11 @@ export const ADDON_TEXTS: Record<AddonKind, AddonText> = {
     description:
       "Zeigt das Schrägluftbild zur Kartenmitte mit Vorschau; nur in der 3D-Ansicht sinnvoll.",
   },
+  sitePlanGeoref: {
+    name: "Lagepläne georeferenzieren",
+    description:
+      "Öffnet einen auf die Karte gezogenen Lageplan zur Auswahl des Kartenausschnitts und legt diesen beim Flurstück aus dem Dateinamen auf die Karte, einzupassen von Hand oder mit Passpunkten; Passpunkte, Deckkraft, Maßstab, Drehung, Fixieren und Entfernen über den Layer-Button; Hinweise, Download der Georeferenz und Speichern als JPEG, das beim nächsten Ablegen wieder an seinen Platz kommt, in der Infobox; nur in der 2D-Ansicht.",
+  },
   trafficAnimation: {
     name: "Verkehrs-Animation",
     description: "Animiert den Verkehr auf dem Straßennetz.",

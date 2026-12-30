@@ -8,7 +8,13 @@ import {
   type ReactNode,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { faRightFromBracket, faTrain } from "@fortawesome/free-solid-svg-icons";
+import {
+  faDownload,
+  faFloppyDisk,
+  faMapPin,
+  faRightFromBracket,
+  faTrain,
+} from "@fortawesome/free-solid-svg-icons";
 
 import {
   InfoBoxFotoPreview,
@@ -22,6 +28,7 @@ import {
   resolveInfoBoxImageUrl,
   useAddonState,
   useFlowFieldActions,
+  useSitePlanActions,
   useVehicleAnimationActions,
 } from "@carma-mapping/addons";
 
@@ -45,6 +52,7 @@ import { twin } from "../../twin";
 import { getLayers } from "../../store/slices/mapping";
 import { VEHICLE_FEATURE_ID } from "../../hooks/useVehicleAnimationInfoBox";
 import { FLOW_VOLUME_FEATURE_ID } from "../../hooks/useFlowFieldInfoBox";
+import { SITE_PLAN_FEATURE_ID } from "../../hooks/useSitePlanInfoBox";
 import { truncateString } from "./featureInfoHelper";
 
 import "../infoBox.css";
@@ -123,6 +131,8 @@ const FeatureInfoBox = ({
     setRiding: setRidingVehicle,
   } = useVehicleAnimationActions();
   const { requestVolumeZoom } = useFlowFieldActions();
+  const sitePlan = useSitePlanActions();
+  const isSitePlan = selectedFeature?.id === SITE_PLAN_FEATURE_ID;
   const previewOpacity = useMemo(
     () =>
       readPreviewOpacity(
@@ -320,6 +330,52 @@ const FeatureInfoBox = ({
     });
   }
 
+  if (isSitePlan) {
+    links = [
+      ...getActionLinksForFeature(selectedFeature, {
+        entityClassName: "Lageplan",
+        displayZoomToFeature: true,
+        zoomToFeature: () => {
+          if (libreMap) {
+            sitePlan.zoomTo(libreMap);
+          }
+        },
+      }),
+      <CarmaIconLink
+        key="site-plan-control-points"
+        tooltip={
+          sitePlan.isPicking
+            ? "Passpunkte beenden"
+            : "Plan mit Passpunkten einpassen"
+        }
+        onClick={sitePlan.togglePicking}
+        icon={faMapPin}
+        style={{
+          marginLeft: 4,
+          ...(sitePlan.isPicking && { color: "#1677ff" }),
+        }}
+      />,
+      <CarmaIconLink
+        key="site-plan-download"
+        tooltip="Georeferenz herunterladen: World-Datei in EPSG:25832, neben den Original-Scan legen"
+        onClick={sitePlan.download}
+        icon={faDownload}
+        style={{ marginLeft: 6 }}
+      />,
+    ];
+    if (sitePlan.canSave) {
+      links.push(
+        <CarmaIconLink
+          key="site-plan-save"
+          tooltip="Plan mit seiner Lage speichern: Auf die Karte gezogen, kommt diese Kopie wieder an ihren Platz"
+          onClick={sitePlan.save}
+          icon={faFloppyDisk}
+          style={{ marginLeft: 6 }}
+        />
+      );
+    }
+  }
+
   if (selectedFeature) {
     links.push(...getInfoBoxActionLinks(infoBoxActions));
   }
@@ -483,6 +539,8 @@ const FeatureInfoBox = ({
     !!selectedFeature.properties.foto
   );
 
+  const sitePlanImageSrc = isSitePlan ? sitePlan.imageSrc : undefined;
+
   const showsHighlightFoto =
     !!fotoHighlight && !!selectedFeature.properties.foto && !zoomImageUrl;
   const overlappingCycle =
@@ -503,7 +561,8 @@ const FeatureInfoBox = ({
     !photosInPanoramaPreview &&
     (selectedFeature.properties.foto ||
       selectedFeature.properties.fotos ||
-      zoomImageUrl)
+      zoomImageUrl ||
+      sitePlanImageSrc)
       ? [
           ...additionalSecondaryInfoBoxElements,
           ...featureHeaders,
@@ -517,6 +576,20 @@ const FeatureInfoBox = ({
               onOpenLightBox={openHighlightLightBox}
               // the configured opacity sits on the surrounding box alone
               {...(previewOpacity !== undefined ? { opacity: 1 } : {})}
+            />
+          ) : sitePlanImageSrc ? (
+            <InfoBoxFotoPreview
+              currentFeature={selectedFeature}
+              getPhotoUrl={() => sitePlanImageSrc}
+              openLightBox={() =>
+                lightBoxDispatchContext?.setAll({
+                  title: sitePlan.info?.title ?? "",
+                  photourls: [sitePlanImageSrc],
+                  // the default names the city as the author
+                  caption: "",
+                  index: 0,
+                })
+              }
             />
           ) : (
             <InfoBoxFotoPreview
@@ -560,6 +633,8 @@ const FeatureInfoBox = ({
             ? undefined
             : selectedFeature?.properties?.title
         }
+        // not in the store, see `useSitePlanInfoBox`
+        {...(isSitePlan ? sitePlan.info : {})}
         noCurrentFeatureTitle={
           infoText
             ? infoText

@@ -183,6 +183,23 @@ const buildDynamicStylingTransform = (
   return { transform, key };
 };
 
+/**
+ * Holds a row's place in the layer order for an addon that draws with layers of
+ * its own, see `style-slot.ts` in the addons.
+ */
+const styleSlotPlaceholder = (slot: string): StyleSpecification => ({
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: "slot",
+      type: "background",
+      layout: { visibility: "none" },
+      metadata: { carmaConf: { slot } },
+    },
+  ],
+});
+
 export type GeoportalLibreLayerOptions = {
   /** The 3D measurement addon draws saved 3D measurement sets; their flat style stays off the map. */
   skip3dMeasurementSets?: boolean;
@@ -201,6 +218,16 @@ export const geoportalLayersToLibreLayers = (
     const threeTilesLayer = parseThreeTilesLayer(layer);
     if (threeTilesLayer) {
       result.push(threeTilesLayer);
+      continue;
+    }
+    const styleSlot = layer.conf?.styleSlot;
+    if (typeof styleSlot === "string") {
+      result.push({
+        type: "vector",
+        name: layer.id,
+        carmaLayerId: layer.id,
+        style: styleSlotPlaceholder(styleSlot),
+      });
       continue;
     }
     if (!layer.props) {
