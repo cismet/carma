@@ -182,7 +182,7 @@ const bufferedBounds = (map: MaplibreMap, bufferPx: number): LngLatBox => {
 
 export const updateNonTiledSources = (
   map: MaplibreMap,
-  lastRequests: Map<string, string>
+  lastRequests: WeakMap<ImageSource, string>
 ): void => {
   let style: ReturnType<MaplibreMap["getStyle"]>;
   try {
@@ -220,10 +220,10 @@ export const updateNonTiledSources = (
       bbox,
       (canvas.clientWidth || canvas.width) + 2 * bufferPx
     );
-    if (lastRequests.get(sourceId) === url) {
+    if (lastRequests.get(source) === url) {
       continue;
     }
-    lastRequests.set(sourceId, url);
+    lastRequests.set(source, url);
 
     try {
       source.updateImage({ url, coordinates });
@@ -234,24 +234,20 @@ export const updateNonTiledSources = (
 };
 
 export const attachNonTiledWmsUpdater = (map: MaplibreMap): (() => void) => {
-  const lastRequests = new Map<string, string>();
+  // By source object, not by id: a new style creates new image sources and those
+  // need their image again. Any other `styledata` (a paint change, a light) keeps
+  // the source, and asking again would abort an image that takes seconds.
+  const lastRequests = new WeakMap<ImageSource, string>();
   const update = () => updateNonTiledSources(map, lastRequests);
-
-  const onStyleData = () => {
-    // A new style re-creates the image sources, so the cached urls are stale.
-    lastRequests.clear();
-    update();
-  };
 
   map.on("moveend", update);
   map.on("resize", update);
-  map.on("styledata", onStyleData);
+  map.on("styledata", update);
   update();
 
   return () => {
     map.off("moveend", update);
     map.off("resize", update);
-    map.off("styledata", onStyleData);
-    lastRequests.clear();
+    map.off("styledata", update);
   };
 };
