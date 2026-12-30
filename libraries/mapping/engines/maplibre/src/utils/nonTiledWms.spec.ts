@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   attachNonTiledWmsUpdater,
   createNonTiledMetadata,
+  isLoadedApartFromImages,
   nonTiledImageFor,
 } from "./nonTiledWms";
 
@@ -92,5 +93,39 @@ describe("attachNonTiledWmsUpdater", () => {
     rebuild();
     fire("styledata");
     expect(current().updateImage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("isLoadedApartFromImages", () => {
+  const map = (
+    sources: Array<[type: string, loaded: boolean]>,
+    parsed = true
+  ) =>
+    ({
+      style: {
+        tileManagers: Object.fromEntries(
+          sources.map(([type, loaded], index) => [
+            index,
+            { getSource: () => ({ type }), loaded: () => loaded },
+          ])
+        ),
+      },
+      getStyle: () => (parsed ? {} : undefined),
+    } as unknown as MaplibreMap);
+
+  it("does not wait for a single image", () => {
+    expect(
+      isLoadedApartFromImages(
+        map([
+          ["vector", true],
+          ["image", false],
+        ])
+      )
+    ).toBe(true);
+  });
+
+  it("waits for every other source and for the style itself", () => {
+    expect(isLoadedApartFromImages(map([["raster", false]]))).toBe(false);
+    expect(isLoadedApartFromImages(map([], false))).toBe(false);
   });
 });

@@ -43,6 +43,7 @@ import {
 import { slugifyUrl } from "../utils/styleComposer";
 import {
   attachNonTiledWmsUpdater,
+  isLoadedApartFromImages,
   createNonTiledImageSource,
   createNonTiledMetadata,
 } from "../utils/nonTiledWms";
@@ -509,8 +510,9 @@ const unhighlightAll3d = (map: maplibregl.Map) => {
 
 /**
  * Calls back once the current style is on screen: the map idles, or its
- * style and tiles report loaded. A repaint loop (animated layers) keeps the
- * map from idling, so a timeout bounds the wait.
+ * style and tiles report loaded (a single WMS image may still be on its way).
+ * A repaint loop (animated layers) keeps the map from idling, so a timeout
+ * bounds the wait.
  */
 const whenStyleShown = (mapInstance: maplibregl.Map, done: () => void) => {
   let settled = false;
@@ -520,7 +522,7 @@ const whenStyleShown = (mapInstance: maplibregl.Map, done: () => void) => {
     done();
   };
   const check = () => {
-    if (mapInstance.isStyleLoaded() && mapInstance.areTilesLoaded()) finish();
+    if (isLoadedApartFromImages(mapInstance)) finish();
   };
   const timer = setTimeout(finish, 5_000);
   const cancel = () => {

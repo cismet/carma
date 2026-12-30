@@ -233,6 +233,18 @@ export const updateNonTiledSources = (
   }
 };
 
+/**
+ * Whether the style and everything it draws is loaded, single images left out:
+ * one GetMap over the whole view takes seconds and is no reason to hold back
+ * what is ready.
+ */
+export const isLoadedApartFromImages = (map: MaplibreMap): boolean =>
+  Object.values(map.style?.tileManagers ?? {}).every(
+    (tiles) => tiles.getSource().type === "image" || tiles.loaded()
+  ) &&
+  // a style still being parsed has no sources yet
+  Boolean(map.getStyle());
+
 export const attachNonTiledWmsUpdater = (map: MaplibreMap): (() => void) => {
   // By source object, not by id: a new style creates new image sources and those
   // need their image again. Any other `styledata` (a paint change, a light) keeps
