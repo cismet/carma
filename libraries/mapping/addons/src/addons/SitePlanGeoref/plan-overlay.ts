@@ -9,7 +9,13 @@ import maplibregl, {
 } from "maplibre-gl";
 import { claimClick, isSelectableHit } from "@carma-mapping/engines/maplibre";
 import { findStyleSlot, placeAtSlot } from "../../lib/style-slot";
-import { ARROWS, type CropRect, type Point, type Size } from "./crop-rect";
+import {
+  ARROWS,
+  middleOffset,
+  type CropRect,
+  type Point,
+  type Size,
+} from "./crop-rect";
 import { pickControlPoints } from "./control-points";
 import {
   contains,
@@ -520,10 +526,7 @@ export const showPlan = (
 
   const showPart = (next: PlanPart) => {
     endMove?.();
-    const offset = {
-      x: next.rect.x + next.rect.width / 2 - (rect.x + rect.width / 2),
-      y: next.rect.y + next.rect.height / 2 - (rect.y + rect.height / 2),
-    };
+    const offset = middleOffset(rect, next.rect);
     ({ canvas, rect } = next);
     placement = recenterPlan(placement, offset);
     handPlacement = recenterPlan(handPlacement, offset);

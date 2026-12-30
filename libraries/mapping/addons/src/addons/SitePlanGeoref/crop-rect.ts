@@ -41,6 +41,12 @@ export const fullRect = ({ width, height }: Size): CropRect => ({
 export const isFullRect = (rect: CropRect, image: Size): boolean =>
   rect.width === image.width && rect.height === image.height;
 
+/** from the middle of one rectangle to that of another */
+export const middleOffset = (from: CropRect, to: CropRect): Point => ({
+  x: to.x + to.width / 2 - (from.x + from.width / 2),
+  y: to.y + to.height / 2 - (from.y + from.height / 2),
+});
+
 /** `rect` as it lies once the image is turned clockwise in quarter `turns` */
 export const turnRect = (
   rect: CropRect,

@@ -30,21 +30,28 @@ export const worldFile = (placement: PlanPlacement, rect: CropRect): string => {
     .join("");
 };
 
-/** hands the world file for the scan to the browser to save */
-export const downloadWorldFile = (
-  imageName: string,
-  placement: PlanPlacement,
-  rect: CropRect
-) => {
-  const url = URL.createObjectURL(
-    // a text type would make some browsers append .txt
-    new Blob([worldFile(placement, rect)], { type: "application/octet-stream" })
-  );
+/** hands a file to the browser to save */
+export const downloadBlob = (blob: Blob, name: string) => {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = worldFileName(imageName);
+  link.download = name;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+
+/** hands the world file for the scan to the browser to save */
+export const downloadWorldFile = (
+  imageName: string,
+  placement: PlanPlacement,
+  rect: CropRect
+) =>
+  downloadBlob(
+    // a text type would make some browsers append .txt
+    new Blob([worldFile(placement, rect)], {
+      type: "application/octet-stream",
+    }),
+    worldFileName(imageName)
+  );

@@ -3,7 +3,9 @@ import { LngLatBounds, type Map as MaplibreMap } from "maplibre-gl";
 
 import { useAddonState } from "../../lib/AddonStateContext";
 import { formatMeters, isVisibleError, type PickStep } from "./control-points";
-import { cornersOf, printedScale, toLngLat } from "./placement";
+import { middleOffset } from "./crop-rect";
+import { downloadWithGeoref, isJpeg } from "./jpeg-georef";
+import { cornersOf, printedScale, recenterPlan, toLngLat } from "./placement";
 import type { SitePlanSelection } from "./SitePlanGeoref";
 import { downloadWorldFile } from "./world-file";
 
@@ -27,7 +29,7 @@ export type SitePlanInfo = {
 };
 
 const hintOf = ({
-  isCropped,
+  markedRect,
   isLocked,
   isPicking,
   pickStep,
@@ -38,7 +40,7 @@ const hintOf = ({
   const hint = isLocked
     ? "Der Plan ist fixiert und lässt sich nicht verschieben."
     : "Am Plan ziehen verschiebt ihn, an den Ecken ändert sich die Größe, am Griff über der Oberkante dreht er sich.";
-  return isCropped
+  return markedRect
     ? `${hint} Taste G wechselt zwischen Ausschnitt und ganzem Plan.`
     : hint;
 };
@@ -67,6 +69,8 @@ export const sitePlanInfoOf = (plan: SitePlanSelection): SitePlanInfo => {
   }
   const notices = [
     isAlkisMissing && "Die ALKIS-Karte konnte nicht geladen werden.",
+    plan.isSaveFailed &&
+      "Der Plan konnte nicht gespeichert werden. Wurde die Datei verschoben oder geändert, legen Sie sie bitte neu auf die Karte.",
     isPicking &&
       isPointRejected &&
       "Der Passpunkt liegt zu nah an einem anderen und wurde verworfen.",
@@ -97,6 +101,22 @@ export const togglePicking = (
     ? { ...previous, isPicking: !previous.isPicking, isLocked: false }
     : null;
 
+/** always with the marked part, also while the whole scan is shown */
+const savePlan = ({
+  file,
+  imageSize,
+  markedRect,
+  placement,
+  rect,
+}: SitePlanSelection) => {
+  const saved = markedRect ?? rect;
+  return downloadWithGeoref(file, {
+    placement: recenterPlan(placement, middleOffset(rect, saved)),
+    rect: saved,
+    image: imageSize,
+  });
+};
+
 /** what the host's info box shows of the plan, and what its icons do */
 export const useSitePlanActions = () => {
   const [plan, setPlan] = useAddonState("sitePlanGeoref");
@@ -119,6 +139,21 @@ export const useSitePlanActions = () => {
       if (plan) {
         zoomToPlan(map, plan);
       }
+    },
+    /** only a JPEG can take its place along */
+    canSave: Boolean(plan && isJpeg(plan.file)),
+    save: async () => {
+      if (!plan) {
+        return;
+      }
+      let isSaveFailed = false;
+      try {
+        await savePlan(plan);
+      } catch (error) {
+        console.error("[SITE PLAN] the plan could not be saved", error);
+        isSaveFailed = true;
+      }
+      setPlan((previous) => (previous ? { ...previous, isSaveFailed } : null));
     },
     download: () => {
       if (plan) {

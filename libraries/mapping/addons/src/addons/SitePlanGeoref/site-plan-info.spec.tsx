@@ -4,6 +4,8 @@ import { expect, it, vi } from "vitest";
 import { AddonProvider } from "@carma-mapping/contexts";
 
 import { useAddonState } from "../../lib/AddonStateContext";
+import * as jpegGeoref from "./jpeg-georef";
+import { recenterPlan } from "./placement";
 import type { SitePlanSelection } from "./SitePlanGeoref";
 import { sitePlanInfoOf, useSitePlanActions } from "./site-plan-info";
 
@@ -46,7 +48,7 @@ it("says what to do next, after what went wrong", () => {
     sitePlanInfoOf({ ...plan, ...change }).subtitle.split("\n");
   expect(linesOf({})).toEqual([expect.stringMatching(/^Am Plan ziehen/)]);
   expect(linesOf({})[0]).not.toContain("Taste G");
-  expect(linesOf({ isCropped: true })[0]).toContain("Taste G");
+  expect(linesOf({ markedRect: plan.rect })[0]).toContain("Taste G");
   expect(linesOf({ isLocked: true })[0]).toContain("fixiert");
   const picking = { isPicking: true, isPointRejected: true } as const;
   expect(
@@ -82,4 +84,40 @@ it("downloads the world file, also of a locked plan", () => {
   result.current.actions.download();
   click.mockRestore();
   expect(names).toEqual(["plan.jgw"]);
+});
+
+it("saves the marked part while the whole scan is shown, and says when it fails", async () => {
+  const write = vi
+    .spyOn(jpegGeoref, "downloadWithGeoref")
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("gone"));
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { result } = renderHook(
+    () => ({
+      actions: useSitePlanActions(),
+      setPlan: useAddonState("sitePlanGeoref")[1],
+    }),
+    { wrapper: AddonProvider }
+  );
+  act(() => result.current.setPlan(plan));
+  // no JPEG
+  expect(result.current.actions.canSave).toBe(false);
+
+  const file = new File([], "plan.jpg", { type: "image/jpeg" });
+  const imageSize = { width: 400, height: 200 };
+  const markedRect = { x: 100, y: 20, width: 120, height: 80 };
+  act(() => result.current.setPlan({ ...plan, file, imageSize, markedRect }));
+  expect(result.current.actions.canSave).toBe(true);
+  await act(() => result.current.actions.save());
+  expect(write).toHaveBeenCalledWith(file, {
+    placement: recenterPlan(plan.placement, { x: -40, y: -40 }),
+    rect: markedRect,
+    image: imageSize,
+  });
+  expect(result.current.actions.info?.subtitle).not.toContain("gespeichert");
+
+  await act(() => result.current.actions.save());
+  expect(result.current.actions.info?.subtitle).toContain("nicht gespeichert");
+  write.mockRestore();
+  log.mockRestore();
 });

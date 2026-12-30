@@ -32,6 +32,7 @@ import {
   type CropRect,
   type Size,
 } from "./crop-rect";
+import { georefOf, isJpeg, type PlanGeoref } from "./jpeg-georef";
 import { loadPlanImage, type PlanImage } from "./load-plan-image";
 import { findParcel, parcelsOfFileName } from "./parcels";
 import { metersPerScannedPixel, toUtm, type PlanPlacement } from "./placement";
@@ -75,8 +76,12 @@ export type SitePlanSelection = {
   isAlkisMissing?: boolean;
   /** shown in the host's info box */
   isSelected?: boolean;
-  /** only a part of the scan was marked, G switches to the whole of it */
-  isCropped?: boolean;
+  /** of the whole scan, in pixels */
+  imageSize: Size;
+  /** set when only a part of the scan was marked, G switches to the whole of it */
+  markedRect?: CropRect;
+  /** the copy that knows its place could not be written */
+  isSaveFailed?: boolean;
   /** what the next click is for while `isPicking` */
   pickStep?: PickStep;
   /** the last control point lay too close to another one */
@@ -164,12 +169,33 @@ const imageOfDrop = (event: DragEvent): File | undefined =>
     file.type.startsWith("image/")
   );
 
+/** the place an earlier save has written into the file */
+const storedGeoref = async (file: File): Promise<PlanGeoref | undefined> => {
+  if (!isJpeg(file)) {
+    return undefined;
+  }
+  try {
+    return georefOf(new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    // opening the image fails as well then, and the dialog says so
+    return undefined;
+  }
+};
+
+type PlanSource = {
+  file: File;
+  page: number;
+  /** puts the plan on the map without the dialog */
+  georef?: PlanGeoref;
+};
+
 /**
  * First steps of georeferencing a scanned site plan: an image dropped on the
  * map opens a dialog to mark the part that holds the map and to say which parcel
  * the map is to show, by default the one in the file name. That part is then
  * laid over the parcel, to be moved, scaled and rotated there, by hand or with
- * control points. The scans name the owners, so the image never leaves the
+ * control points. A plan saved with its place goes back there without the dialog.
+ * The scans name the owners, so the image never leaves the
  * browser.
  */
 export const SitePlanGeoref = ({
@@ -177,9 +203,7 @@ export const SitePlanGeoref = ({
   libreMap,
 }: AddonComponentProps<"sitePlanGeoref">) => {
   const [selection, setSelection] = useAddonState("sitePlanGeoref");
-  const [source, setSource] = useState<{ file: File; page: number } | null>(
-    null
-  );
+  const [source, setSource] = useState<PlanSource | null>(null);
   const [image, setImage] = useState<PlanImage | null>(null);
   const [rect, setRect] = useState<CropRect | null>(null);
   const [placedPlan, setPlacedPlan] = useState<
@@ -257,7 +281,9 @@ export const SitePlanGeoref = ({
         setTypedParcel(undefined);
         setTurns(0);
         setScale(DEFAULT_PLAN_SCALE);
-        setSource({ file, page: 0 });
+        void storedGeoref(file).then((georef) =>
+          setSource({ file, page: 0, georef })
+        );
       }
     };
     target.addEventListener("dragover", onDragOver);
@@ -284,6 +310,15 @@ export const SitePlanGeoref = ({
           return;
         }
         src = loaded.src;
+        const { georef, ...unplaced } = source;
+        if (georef) {
+          const isPlaced =
+            georef.image.width === loaded.width &&
+            georef.image.height === loaded.height &&
+            place(loaded, georef.rect, georef.placement, true);
+          setSource(isPlaced ? null : unplaced);
+          return;
+        }
         setImage(loaded);
         setPageCount(loaded.pageCount);
         setRect(fullRect(loaded));
@@ -294,6 +329,10 @@ export const SitePlanGeoref = ({
         }
         console.error("[SITE PLAN] the image could not be opened", error);
         setError("Das Bild lässt sich nicht öffnen");
+        if (source.georef) {
+          // the dialog opens and tries again, to show the error
+          setSource({ file: source.file, page: source.page });
+        }
       });
     return () => {
       cancelled = true;
@@ -303,6 +342,8 @@ export const SitePlanGeoref = ({
         URL.revokeObjectURL(src);
       }
     };
+    // `place` is new in every render, the image is loaded once per source
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 
   useEffect(() => {
@@ -324,7 +365,7 @@ export const SitePlanGeoref = ({
     };
   }, [libreMap, placedPlan, setSelection]);
 
-  const isDialogOpen = source !== null;
+  const isDialogOpen = source !== null && !source.georef;
   useEffect(() => {
     const whole = placedPlan?.whole;
     if (!overlay || !whole || isDialogOpen) {
@@ -413,6 +454,65 @@ export const SitePlanGeoref = ({
     return Boolean(added) || carma.mapping2D.hasLayer(ALKIS_LAYER_IDS[0]);
   };
 
+  /** puts the plan on the map; false when that fails */
+  const place = (
+    image: PlanImage,
+    rect: CropRect,
+    placement: PlanPlacement,
+    withAlkis: boolean
+  ): boolean => {
+    if (!source || !libreMap) {
+      return false;
+    }
+    try {
+      setPlacedPlan({
+        part: { canvas: cropToCanvas(image.element, rect), rect },
+        whole: isFullRect(rect, image)
+          ? null
+          : {
+              canvas: cropToCanvas(image.element, fullRect(image)),
+              rect: fullRect(image),
+            },
+        placement,
+      });
+    } catch (error) {
+      console.error("[SITE PLAN] the plan could not be placed", error);
+      setError("Der Plan lässt sich nicht auf die Karte legen");
+      return false;
+    }
+    setIsWhole(false);
+    setSelection({
+      file: source.file,
+      page: source.page,
+      rect,
+      placement,
+      dpi: image.dpi,
+      opacity: DEFAULT_PLAN_OPACITY,
+      isAlkisPending: withAlkis,
+      isSelected: true,
+      imageSize: { width: image.width, height: image.height },
+      markedRect: isFullRect(rect, image) ? undefined : rect,
+    });
+    if (withAlkis) {
+      void showAlkis()
+        .catch(() => false)
+        .then((isShown) =>
+          setSelection((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  isAlkisPending: false,
+                  isAlkisMissing: !isShown,
+                }
+              : null
+          )
+        );
+    }
+    // the whole plan rather than the parcel, so that every handle is in reach
+    zoomToPlan(libreMap, { placement, rect });
+    return true;
+  };
+
   const accept = () => {
     if (!source || !image || !rect || !libreMap) {
       return;
@@ -440,51 +540,9 @@ export const SitePlanGeoref = ({
       // -90 rather than 270, the panel counts from -180 to 180
       rotation: turns === 3 ? -90 : turns * 90,
     };
-    try {
-      setPlacedPlan({
-        part: { canvas: cropToCanvas(image.element, rect), rect },
-        whole: isFullRect(rect, image)
-          ? null
-          : {
-              canvas: cropToCanvas(image.element, fullRect(image)),
-              rect: fullRect(image),
-            },
-        placement,
-      });
-    } catch (error) {
-      console.error("[SITE PLAN] the plan could not be placed", error);
-      setError("Der Plan lässt sich nicht auf die Karte legen");
-      return;
+    if (place(image, rect, placement, Boolean(bounds))) {
+      setSource(null);
     }
-    setIsWhole(false);
-    setSelection({
-      ...source,
-      rect,
-      placement,
-      dpi: image.dpi,
-      opacity: DEFAULT_PLAN_OPACITY,
-      isAlkisPending: Boolean(bounds),
-      isSelected: true,
-      isCropped: !isFullRect(rect, image),
-    });
-    if (bounds) {
-      void showAlkis()
-        .catch(() => false)
-        .then((isShown) =>
-          setSelection((previous) =>
-            previous
-              ? {
-                  ...previous,
-                  isAlkisPending: false,
-                  isAlkisMissing: !isShown,
-                }
-              : null
-          )
-        );
-    }
-    // the whole plan rather than the parcel, so that every handle is in reach
-    zoomToPlan(libreMap, { placement, rect });
-    setSource(null);
   };
 
   const canPlace =

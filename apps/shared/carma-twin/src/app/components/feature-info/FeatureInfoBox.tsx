@@ -10,6 +10,7 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import {
   faDownload,
+  faFloppyDisk,
   faMapPin,
   faRightFromBracket,
   faTrain,
@@ -362,6 +363,17 @@ const FeatureInfoBox = ({
         style={{ marginLeft: 6 }}
       />,
     ];
+    if (sitePlan.canSave) {
+      links.push(
+        <CarmaIconLink
+          key="site-plan-save"
+          tooltip="Plan mit seiner Lage speichern: Auf die Karte gezogen, kommt diese Kopie wieder an ihren Platz"
+          onClick={sitePlan.save}
+          icon={faFloppyDisk}
+          style={{ marginLeft: 6 }}
+        />
+      );
+    }
   }
 
   if (selectedFeature) {
