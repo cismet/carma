@@ -9,13 +9,15 @@
 // for them.
 //
 // Every vite config loads this helper, so it also brings the workspace-wide CSS
-// minifier setting (css-minify-esbuild.ts).
+// minifier setting (css-minify-esbuild.ts) and the dev server's log of errors
+// (dev-log.ts).
 
 import { existsSync } from "node:fs";
 import * as path from "node:path";
 import ts from "typescript";
 import type { Plugin } from "vite";
 import { cssMinifyEsbuild } from "./css-minify-esbuild";
+import { devLog } from "./dev-log";
 
 type PathRule = {
   prefix: string;
@@ -97,5 +99,5 @@ export function rootTsconfigPaths(): Plugin[] {
       return null;
     },
   };
-  return [paths, cssMinifyEsbuild()];
+  return [paths, cssMinifyEsbuild(), devLog()];
 }
