@@ -8,6 +8,7 @@ import {
   isShownByCondition,
   useAddonState,
   useMeasurement3dRuntimeServices,
+  useRouteNavigation,
 } from "@carma-mapping/addons";
 import type { LibreLayer } from "@carma-mapping/core";
 import {
@@ -46,6 +47,13 @@ import { handover2dBaseId, handoverCoverLayer } from "./libre3dBaseHandover";
 import { resolveBackground3dOpacity } from "./useBackground3dOpacity";
 import { useMeshGroundStyle } from "./useMeshGroundStyle";
 
+/** the LoD2 buildings while navigating: the route behind them stays visible */
+const NAVIGATION_BUILDINGS_OPACITY = 0.5;
+
+const lod2Option = backgroundConfig.categories
+  .flatMap((category) => category.libre3d ?? [])
+  .find((option) => option.semanticIdentifier === "lod2");
+
 export const useLibreLayers = (): LibreLayer[] => {
   const dispatch = useDispatch();
   const geoportalLayers = useSelector(getLayers);
@@ -60,6 +68,7 @@ export const useLibreLayers = (): LibreLayer[] => {
   const background3dMainOpacity = useSelector(getBackground3dMainOpacity);
   const { namedLayers } = backgroundConfig;
   const [shadowState] = useAddonState("shadowSimulation");
+  const navigating = useRouteNavigation()?.navigating === true;
   const { pathname, search } = useLocation();
   // Saved 3D measurement sets leave the flat map only while the 3D
   // measurement runtime draws them (a mesh is drawn); without it their flat
@@ -89,7 +98,10 @@ export const useLibreLayers = (): LibreLayer[] => {
     category3d,
     selected3dByCategory[backgroundLayer.id]
   );
-  const semantic3d = option3d?.semanticIdentifier;
+  // a navigation shows the LoD2 buildings in 2D too, over the 2D base map; a
+  // mesh in 3D stays as it is, both would stand in the same place
+  const modelsOption = option3d ?? (navigating ? lod2Option : undefined);
+  const semantic3d = modelsOption?.semanticIdentifier;
   // the base map under the models stays
   const covers =
     semantic3d === undefined
@@ -109,11 +121,11 @@ export const useLibreLayers = (): LibreLayer[] => {
   );
   const styles3d = modelsReplaced
     ? undefined
-    : (shadowState?.enabled === true && option3d?.shadowStyles) ||
-      option3d?.styles;
+    : (shadowState?.enabled === true && modelsOption?.shadowStyles) ||
+      modelsOption?.styles;
   // an option with a base map of its own has its ground already
   const meshGroundStyle = useMeshGroundStyle(
-    option3d?.base ? undefined : styles3d
+    modelsOption?.base ? undefined : styles3d
   );
 
   const computedLibreLayers = useMemo(() => {
@@ -167,7 +179,7 @@ export const useLibreLayers = (): LibreLayer[] => {
       : [...base2dInHandover(), handoverCoverLayer, ...toLibre(base3d)];
     const footprints = JSON.parse(footprintsKey) as string[];
     const modelTransforms = [
-      ...(option3d?.bakedLighting
+      ...(modelsOption?.bakedLighting
         ? [{ key: "baked-lighting-v1", apply: markBakedLightingStyle }]
         : []),
       ...(footprints.length > 0
@@ -179,7 +191,10 @@ export const useLibreLayers = (): LibreLayer[] => {
           ]
         : []),
     ];
-    const modelOpacity = (opacity3d?.opacity ?? 1) * main3d;
+    const modelOpacity =
+      (navigating && semantic3d === "lod2"
+        ? NAVIGATION_BUILDINGS_OPACITY
+        : opacity3d?.opacity ?? 1) * main3d;
     const background: LibreLayer[] = [
       ...baseMaps,
       ...(backgroundLayer.visible && meshGroundStyle
@@ -201,7 +216,9 @@ export const useLibreLayers = (): LibreLayer[] => {
       ...(backgroundLayer.visible ? styles3d ?? [] : []).map(
         (style, index): LibreLayer => ({
           type: "vector",
-          name: `bg3d-${index}`,
+          // under a name of their own the buildings of a 2D navigation are no
+          // background models to the click handler, a tap on them selects nothing
+          name: option3d ? `bg3d-${index}` : `navigation-bg3d-${index}`,
           carmaLayerId: backgroundLayer.id,
           style,
           // a style's tileset reads its opacity from here, see LibreMap
@@ -236,6 +253,9 @@ export const useLibreLayers = (): LibreLayer[] => {
     libre3d,
     hold2dBase,
     option3d,
+    modelsOption,
+    semantic3d,
+    navigating,
     styles3d,
     footprintsKey,
     meshGroundStyle,

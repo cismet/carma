@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   pathname: "/",
   search: "",
   shadow: undefined as Record<string, unknown> | undefined,
+  navigating: false,
   backgroundOptions: [] as Array<Record<string, unknown>>,
   layerOptions: [] as unknown[],
   measurement3dServices: null as object | null,
@@ -25,7 +26,7 @@ const state = vi.hoisted(() => ({
   groundAskedFor: [] as unknown[],
 }));
 
-const category3d = {
+const category3d = vi.hoisted(() => ({
   id: "background",
   libre3d: [
     {
@@ -39,7 +40,7 @@ const category3d = {
     { styles: ["models-c"] },
     { styles: ["models-mesh"], coversBase: true },
   ],
-};
+}));
 
 vi.mock("react-redux", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-redux")>()),
@@ -75,7 +76,7 @@ vi.mock("../../config/app.config", () => ({
   MAP_BACKGROUND_COLOR: "#d8dde3",
 }));
 vi.mock("../../config/backgroundConfig", () => ({
-  backgroundConfig: { namedLayers: {} },
+  backgroundConfig: { namedLayers: {}, categories: [category3d] },
   findBackgroundCategory: () => category3d,
   getLibre3dOption: (category: typeof category3d | undefined, index = 0) =>
     category?.libre3d[index] ?? category?.libre3d[0],
@@ -93,6 +94,7 @@ vi.mock("@carma-mapping/addons", async () => {
     isShownByCondition,
     useAddonState: () => [state.shadow],
     useMeasurement3dRuntimeServices: () => state.measurement3dServices,
+    useRouteNavigation: () => ({ navigating: state.navigating }),
   };
 });
 vi.mock(
@@ -196,6 +198,7 @@ describe("useLibreLayers with conditional layers", () => {
     state.pathname = "/";
     state.search = "";
     state.shadow = undefined;
+    state.navigating = false;
     state.backgroundOptions = [];
     state.layerOptions = [];
     state.measurement3dServices = null;
@@ -265,6 +268,31 @@ describe("useLibreLayers with conditional layers", () => {
       expect.objectContaining({ style: "models-a", opacity: 0.2 }),
     ]);
     expect(lastBaseOpacity()).toBe(0.5);
+  });
+
+  it("draws the LoD2 buildings half transparent over the 2D base map while navigating", () => {
+    state.baseMarkers = true;
+    expect(drawnNames()).toEqual(["base:2d"]);
+
+    state.navigating = true;
+    expect(drawnNames()).toEqual(["base:2d", "models-a"]);
+    expect(drawnLayers().at(-1)).toEqual(
+      expect.objectContaining({ name: "navigation-bg3d-0", opacity: 0.5 })
+    );
+  });
+
+  it("fades the LoD2 buildings of the 3D view while navigating, but no mesh", () => {
+    state.libre3d = true;
+    state.navigating = true;
+    state.background3dOpacityByCategory = { background: 0.8 };
+    expect(drawnLayers()).toEqual([
+      expect.objectContaining({ style: "models-a", opacity: 0.5 }),
+    ]);
+
+    state.selected3d = { background: 2 };
+    expect(drawnLayers()).toEqual([
+      expect.objectContaining({ style: "models-c", opacity: 0.8 }),
+    ]);
   });
 
   it("draws the 3D base map from the first frame of entering 3D", () => {
