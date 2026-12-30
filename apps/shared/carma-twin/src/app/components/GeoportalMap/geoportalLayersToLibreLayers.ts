@@ -204,15 +204,15 @@ const styleSlotPlaceholder = (slot: string): StyleSpecification => ({
 export type GeoportalLibreLayerOptions = {
   /** The 3D measurement addon draws saved 3D measurement sets; their flat style stays off the map. */
   skip3dMeasurementSets?: boolean;
-  /** The 3D view is on, where an untouched raster lets the ground show through. */
-  is3dView?: boolean;
+  /** The 3D view is on and shows the base map, which an untouched raster lets show through. */
+  on3dMap?: boolean;
 };
 
 export const geoportalLayersToLibreLayers = (
   layers: Layer[],
   {
     skip3dMeasurementSets = false,
-    is3dView = false,
+    on3dMap = false,
   }: GeoportalLibreLayerOptions = {}
 ): LibreLayer[] => {
   const result: LibreLayer[] = [];
@@ -249,7 +249,7 @@ export const geoportalLayersToLibreLayers = (
         type: "wmts",
         ...cacheableWms({ url, layers: name, transparent: true }),
         carmaLayerId: layer.id,
-        opacity: layerOpacityInView(layer, is3dView),
+        opacity: layerOpacityInView(layer, on3dMap),
         ...(layer.opacityTransition !== undefined
           ? { opacityTransition: layer.opacityTransition }
           : {}),

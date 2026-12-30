@@ -113,11 +113,15 @@ const LayerRow = ({
   const isSelectable =
     index !== -1 && entryHasInfoView(layer as LayerStackEntry);
   const is3dView = useIs3dView();
+  const background3d = useBackground3dOpacity();
   const opacity = skipSelection
     ? 1
     : isBackgroundLayer
     ? layer.opacity ?? 1
-    : layerOpacityInView(layer as LayerStackEntry, is3dView);
+    : layerOpacityInView(
+        layer as LayerStackEntry,
+        is3dView && !background3d?.coversBase
+      );
 
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
@@ -197,7 +201,6 @@ const LayerRow = ({
     }
   };
 
-  const background3d = useBackground3dOpacity();
   const models3d = isBackgroundLayer ? background3d : undefined;
   // a mesh covers its base map, so the one slider drives the mesh
   const modelsOnly = models3d?.coversBase === true;

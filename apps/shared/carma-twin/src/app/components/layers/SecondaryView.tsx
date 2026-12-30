@@ -166,7 +166,10 @@ const SecondaryView = forwardRef<Ref, SecondaryViewProps>(({}, _ref) => {
       : models3d.main
     : isBaseLayer
     ? entry.opacity ?? 1
-    : layerOpacityInView(entry as LayerStackEntry, is3dView);
+    : layerOpacityInView(
+        entry as LayerStackEntry,
+        is3dView && !background3d?.coversBase
+      );
   const secondaryViewAddon =
     !isBaseLayer && !group
       ? resolveSecondaryViewTargetAddon(layer as Layer)

@@ -18,7 +18,7 @@ const raster = (overrides: Partial<Layer> = {}): Layer =>
   } as unknown as Layer);
 
 describe("layerOpacityInView", () => {
-  it("lets the ground show through an untouched raster in 3D only", () => {
+  it("lets the map show through an untouched raster on the 3D map only", () => {
     expect(layerOpacityInView(raster(), true)).toBe(RASTER_3D_DEFAULT_OPACITY);
     expect(layerOpacityInView(raster({ opacity: undefined }), true)).toBe(
       RASTER_3D_DEFAULT_OPACITY

@@ -37,6 +37,7 @@ const category3d = {
     },
     { base: "base-b", styles: ["models-b"] },
     { styles: ["models-c"] },
+    { styles: ["models-mesh"], coversBase: true },
   ],
 };
 
@@ -130,7 +131,7 @@ vi.mock(
       ...actual,
       geoportalLayersToLibreLayers: (
         layers: Layer[],
-        options?: { skip3dMeasurementSets?: boolean; is3dView?: boolean }
+        options?: { skip3dMeasurementSets?: boolean; on3dMap?: boolean }
       ) => {
         state.layerOptions.push(options);
         return layers.map((layer) => ({ id: layer.id }));
@@ -389,12 +390,16 @@ describe("useLibreLayers with conditional layers", () => {
     expect(styles()).toEqual(["models-b"]);
   });
 
-  it("tells the layer conversion whether the 3D view is on", () => {
+  it("tells the layer conversion whether rasters lie on the 3D map", () => {
     drawnIds();
-    expect(state.layerOptions.at(-1)).toMatchObject({ is3dView: false });
+    expect(state.layerOptions.at(-1)).toMatchObject({ on3dMap: false });
     state.libre3d = true;
     drawnIds();
-    expect(state.layerOptions.at(-1)).toMatchObject({ is3dView: true });
+    expect(state.layerOptions.at(-1)).toMatchObject({ on3dMap: true });
+    // a mesh covers the map
+    state.selected3d = { background: 3 };
+    drawnIds();
+    expect(state.layerOptions.at(-1)).toMatchObject({ on3dMap: false });
   });
 
   it("leaves saved 3D measurement sets to the 3D measurement only while its runtime draws them", () => {
