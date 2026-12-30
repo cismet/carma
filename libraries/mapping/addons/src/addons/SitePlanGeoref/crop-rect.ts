@@ -41,6 +41,25 @@ export const fullRect = ({ width, height }: Size): CropRect => ({
 export const isFullRect = (rect: CropRect, image: Size): boolean =>
   rect.width === image.width && rect.height === image.height;
 
+/** `rect` as it lies once the image is turned clockwise in quarter `turns` */
+export const turnRect = (
+  rect: CropRect,
+  image: Size,
+  turns: number
+): CropRect =>
+  turns === 0
+    ? rect
+    : turnRect(
+        {
+          x: image.height - rect.y - rect.height,
+          y: rect.x,
+          width: rect.height,
+          height: rect.width,
+        },
+        { width: image.height, height: image.width },
+        turns - 1
+      );
+
 /**
  * The rectangle after a drag from `from` to `to`, always inside the image. A
  * side dragged past its opposite flips the rectangle; a result too small to be

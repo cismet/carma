@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragRect, fullRect, isFullRect } from "./crop-rect";
+import { dragRect, fullRect, isFullRect, turnRect } from "./crop-rect";
 
 const image = { width: 1000, height: 600 };
 const rect = { x: 100, y: 100, width: 200, height: 100 };
@@ -49,6 +49,27 @@ describe("dragRect", () => {
     const click = { x: 500, y: 500 };
     expect(dragRect(rect, "draw", click, click, image)).toBe(rect);
     expect(dragRect(rect, "e", origin, { x: -198, y: 0 }, image)).toBe(rect);
+  });
+});
+
+describe("turnRect", () => {
+  it("turns clockwise: the top left corner ends up at the top right", () => {
+    const corner = { x: 0, y: 0, width: 200, height: 100 };
+    expect(turnRect(corner, image, 1)).toEqual({
+      x: 500,
+      y: 0,
+      width: 100,
+      height: 200,
+    });
+  });
+
+  it("is undone by the turns missing to a full one", () => {
+    for (const turns of [0, 1, 2, 3]) {
+      const turnedImage = turnRect(fullRect(image), image, turns);
+      expect(
+        turnRect(turnRect(rect, image, turns), turnedImage, (4 - turns) % 4)
+      ).toEqual(rect);
+    }
   });
 });
 

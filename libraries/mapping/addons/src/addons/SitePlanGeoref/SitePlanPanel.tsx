@@ -6,7 +6,7 @@ import {
   faLock,
   faLockOpen,
 } from "@fortawesome/free-solid-svg-icons";
-import { InputNumber, Segmented, Slider, Tooltip } from "antd";
+import { InputNumber, Slider, Tooltip } from "antd";
 
 import { useAddonState } from "../../lib/AddonStateContext";
 import {
@@ -14,10 +14,10 @@ import {
   printedScale,
   type PlanPlacement,
 } from "./placement";
+import { ScaleInput } from "./ScaleInput";
 import type { SitePlanSelection } from "./SitePlanGeoref";
 import { downloadWorldFile } from "./world-file";
 
-const COMMON_SCALES = [250, 500, 1000];
 const HEADING_CLASS =
   "mb-1 mt-0 text-xs font-medium uppercase tracking-wide text-gray-500";
 const ICON_BUTTON_CLASS =
@@ -42,8 +42,8 @@ export const SitePlanInteractionPanel = () => {
     patch({ placement: { ...placement, ...change } });
 
   const scale = dpi && Math.round(printedScale(dpi, placement.metersPerPixel));
-  const setScale = (next: number | null) => {
-    if (dpi && next) {
+  const setScale = (next: number) => {
+    if (dpi) {
       place({ metersPerPixel: metersPerScannedPixel(dpi, next) });
     }
   };
@@ -128,35 +128,15 @@ export const SitePlanInteractionPanel = () => {
                 : "Während Passpunkte gesetzt werden, bestimmen sie die Lage"}
             </p>
           )}
-          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)]">
             <section>
               <h3 className={HEADING_CLASS}>Maßstab</h3>
               {scale ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Segmented
-                    // the app's own margin for labels makes it too tall
-                    className="[&_label]:mb-0"
-                    disabled={isFixed}
-                    // lights up none when the plan lies at another scale
-                    value={scale}
-                    options={COMMON_SCALES.map((value) => ({
-                      value,
-                      label: `1:${value}`,
-                    }))}
-                    onChange={setScale}
-                  />
-                  <InputNumber
-                    aria-label="Eigener Maßstab"
-                    className="w-[110px]"
-                    prefix="1:"
-                    disabled={isFixed}
-                    min={50}
-                    max={10000}
-                    precision={0}
-                    value={scale}
-                    onChange={setScale}
-                  />
-                </div>
+                <ScaleInput
+                  value={scale}
+                  disabled={isFixed}
+                  onChange={setScale}
+                />
               ) : (
                 <p className="m-0 text-gray-500">
                   Unbekannt, der Scan nennt keine Auflösung

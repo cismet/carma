@@ -1,6 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faExpand,
+  faRotateLeft,
+  faRotateRight,
+} from "@fortawesome/free-solid-svg-icons";
 import { LngLatBounds } from "maplibre-gl";
-import { message, Modal, Pagination, Spin } from "antd";
+import { Alert, Button, message, Modal, Pagination, Spin } from "antd";
 import { useGazData } from "@carma-appframeworks/portals";
 import {
   LandParcelSearch,
@@ -18,7 +25,13 @@ import type { AddonComponentProps } from "../../lib/registry";
 import { stageHostOf } from "../comparing/stage/stage-host";
 import { AreaSelector } from "./AreaSelector";
 import type { PickStep } from "./control-points";
-import { fullRect, isFullRect, type CropRect, type Size } from "./crop-rect";
+import {
+  fullRect,
+  isFullRect,
+  turnRect,
+  type CropRect,
+  type Size,
+} from "./crop-rect";
 import { loadPlanImage, type PlanImage } from "./load-plan-image";
 import { findParcel, parcelsOfFileName } from "./parcels";
 import { metersPerScannedPixel, toUtm, type PlanPlacement } from "./placement";
@@ -31,6 +44,7 @@ import {
   type PlanOverlay,
   type PlanPart,
 } from "./plan-overlay";
+import { ScaleInput } from "./ScaleInput";
 
 export type SitePlanGeorefConfig = Record<string, never>;
 
@@ -72,7 +86,7 @@ const PARCEL_MAX_ZOOM = 19;
 const VIEW_PADDING_PX = 80;
 /** room for the header, the layer bar and the rotate handle above the plan */
 const PLAN_VIEW_PADDING = { top: 170, right: 80, bottom: 80, left: 80 };
-/** what site plans are usually printed in; the user scales from there */
+/** what site plans are usually printed in; set in the dialog */
 const DEFAULT_PLAN_SCALE = 500;
 
 /** switches between the marked part and the whole scan */
@@ -100,6 +114,44 @@ const metersPerPixelToFit = (
   getPixelResolutionFromZoomAtLatitudeRad(zoom, degToRad(latitude as Degrees), {
     tileSize: DEFAULT_MAPLIBRE_TILESIZE,
   });
+
+/** a cutting mat, for the plan to lie on */
+const STAGE_STYLE: CSSProperties = {
+  backgroundColor: "#2f3b46",
+  backgroundImage:
+    "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
+  backgroundSize: "24px 24px",
+};
+
+const Setting = ({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children?: ReactNode;
+}) => (
+  <section role="group" aria-label={title}>
+    <h3 className="m-0 text-base font-semibold text-gray-900">{title}</h3>
+    <p role="status" className="mb-2 mt-0.5 text-sm text-gray-600">
+      {hint}
+    </p>
+    {children}
+  </section>
+);
+
+/** over the map while a scan is dragged across it */
+const DropHint = () => (
+  <div className="pointer-events-none absolute inset-0 z-[1000] flex items-center justify-center border-4 border-solid border-[#1677ff] bg-[#1677ff]/20">
+    <div className="rounded-lg bg-white px-8 py-5 text-center shadow-xl">
+      <div className="text-lg font-semibold text-gray-900">
+        Lageplan hier ablegen
+      </div>
+      <div className="text-sm text-gray-600">Bild oder TIFF</div>
+    </div>
+  </div>
+);
 
 const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -131,6 +183,10 @@ export const SitePlanGeoref = ({
   const [placedPlan, setPlacedPlan] = useState<
     (PlacedPlan & { whole: PlanPart | null }) | null
   >(null);
+  const [error, setError] = useState<string | null>(null);
+  const [turns, setTurns] = useState(0);
+  const [scale, setScale] = useState(DEFAULT_PLAN_SCALE);
+  const [isDraggedOver, setIsDraggedOver] = useState(false);
   const [isWhole, setIsWhole] = useState(false);
   const [overlay, setOverlay] = useState<PlanOverlay | null>(null);
   // outlives `image`: a pager unmounted while the next page loads drops the
@@ -177,26 +233,43 @@ export const SitePlanGeoref = ({
       if (event.dataTransfer?.types.includes("Files")) {
         event.preventDefault();
         event.dataTransfer.dropEffect = "copy";
+        // the files themselves can only be read once they are dropped
+        setIsDraggedOver(
+          Array.from(event.dataTransfer.items).some(({ type }) =>
+            type.startsWith("image/")
+          )
+        );
+      }
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (!target.contains(event.relatedTarget as Node | null)) {
+        setIsDraggedOver(false);
       }
     };
     const onDrop = (event: DragEvent) => {
+      setIsDraggedOver(false);
       const file = imageOfDrop(event);
       if (file) {
         event.preventDefault();
         setPageCount(1);
         setTypedParcel(undefined);
+        setTurns(0);
+        setScale(DEFAULT_PLAN_SCALE);
         setSource({ file, page: 0 });
       }
     };
     target.addEventListener("dragover", onDragOver);
+    target.addEventListener("dragleave", onDragLeave);
     target.addEventListener("drop", onDrop);
     return () => {
       target.removeEventListener("dragover", onDragOver);
+      target.removeEventListener("dragleave", onDragLeave);
       target.removeEventListener("drop", onDrop);
     };
   }, [libreMap]);
 
   useEffect(() => {
+    setError(null);
     if (!source) {
       return undefined;
     }
@@ -218,8 +291,7 @@ export const SitePlanGeoref = ({
           return;
         }
         console.error("[SITE PLAN] the image could not be opened", error);
-        void message.error("Das Bild lässt sich nicht öffnen");
-        setSource(null);
+        setError("Das Bild lässt sich nicht öffnen");
       });
     return () => {
       cancelled = true;
@@ -356,14 +428,15 @@ export const SitePlanGeoref = ({
     const placement: PlanPlacement = {
       center: toUtm(center),
       metersPerPixel: image.dpi
-        ? metersPerScannedPixel(image.dpi, DEFAULT_PLAN_SCALE)
+        ? metersPerScannedPixel(image.dpi, scale)
         : metersPerPixelToFit(
-            rect,
+            turnRect(rect, image, turns),
             libreMap.getCanvas(),
             center.lat,
             parcelZoom ?? libreMap.getZoom()
           ),
-      rotation: 0,
+      // -90 rather than 270, the panel counts from -180 to 180
+      rotation: turns === 3 ? -90 : turns * 90,
     };
     try {
       setPlacedPlan({
@@ -378,7 +451,7 @@ export const SitePlanGeoref = ({
       });
     } catch (error) {
       console.error("[SITE PLAN] the plan could not be placed", error);
-      void message.error("Der Plan lässt sich nicht auf die Karte legen");
+      setError("Der Plan lässt sich nicht auf die Karte legen");
       return;
     }
     setIsWhole(false);
@@ -405,66 +478,164 @@ export const SitePlanGeoref = ({
     setSource(null);
   };
 
+  const canPlace =
+    Boolean(rect && image) && !(parcelText !== "" && landParcelLoading);
+
   return (
-    <Modal
-      open={source !== null}
-      title="Kartenausschnitt wählen"
-      okText="Übernehmen"
-      cancelText="Abbrechen"
-      okButtonProps={{
-        disabled: !rect || (parcelText !== "" && landParcelLoading),
-      }}
-      onOk={accept}
-      onCancel={() => setSource(null)}
-      // a drag that ends beside the dialog must not throw the selection away
-      maskClosable={false}
-      centered
-      // the land parcel search remembers whether it started with a value
-      destroyOnClose
-      width="90vw"
-    >
-      <div
-        role="group"
-        aria-labelledby="site-plan-parcel"
-        className="mb-3 flex flex-wrap items-center gap-2 text-sm"
+    <>
+      {isDraggedOver &&
+        libreMap &&
+        createPortal(<DropHint />, stageHostOf(libreMap))}
+      <Modal
+        open={isDialogOpen}
+        title={
+          <div className="flex min-w-0 items-baseline gap-3 pr-8">
+            <span className="shrink-0">Lageplan auf die Karte legen</span>
+            <span
+              className="truncate text-sm font-normal text-gray-500"
+              title={source?.file.name}
+            >
+              {source?.file.name}
+            </span>
+          </div>
+        }
+        footer={null}
+        onCancel={() => setSource(null)}
+        // a drag that ends beside the dialog must not throw the selection away
+        maskClosable={false}
+        centered
+        // the land parcel search remembers whether it started with a value
+        destroyOnClose
+        width="96vw"
+        styles={{
+          content: { padding: 0, overflow: "hidden" },
+          header: { margin: 0, padding: "14px 20px" },
+        }}
       >
-        <span id="site-plan-parcel">Flurstück</span>
-        <LandParcelSearch
-          defaultValue={parcelText}
-          value={parcelText}
-          onValueChange={setTypedParcel}
-          transformOptions={withNamedParcels}
-          // the hint beside the input says it
-          onNotFound={() => undefined}
-          showDropdownBelow
-        />
-        {parcelIndex && parcelText !== "" && !parcel && (
-          <span role="status" className="text-gray-500">
-            Kein bekanntes Flurstück, der Plan kommt in die Kartenmitte
-          </span>
-        )}
-      </div>
-      <p className="text-sm text-gray-700">
-        Ziehen Sie ein Rechteck um den Teil des Plans, der die Karte zeigt.
-      </p>
-      <div className="flex min-h-[200px] items-center justify-center p-2">
-        {image && rect ? (
-          <AreaSelector image={image} rect={rect} onChange={setRect} />
-        ) : (
-          <Spin />
-        )}
-      </div>
-      {source && pageCount > 1 && (
-        <Pagination
-          align="center"
-          size="small"
-          pageSize={1}
-          showSizeChanger={false}
-          total={pageCount}
-          current={source.page + 1}
-          onChange={(page) => setSource({ ...source, page: page - 1 })}
-        />
-      )}
-    </Modal>
+        <div className="flex max-h-[86vh] flex-col overflow-y-auto md:h-[86vh] md:flex-row md:overflow-hidden">
+          <div
+            className="flex h-[50vh] shrink-0 flex-col gap-3 p-6 md:h-auto md:min-w-0 md:flex-1"
+            style={STAGE_STYLE}
+          >
+            <div
+              className="flex min-h-0 flex-1 items-center justify-center"
+              style={{ containerType: "size" }}
+            >
+              {image && rect ? (
+                <AreaSelector
+                  image={image}
+                  turns={turns}
+                  rect={rect}
+                  metersPerPixel={
+                    image.dpi && metersPerScannedPixel(image.dpi, scale)
+                  }
+                  onChange={setRect}
+                />
+              ) : (
+                !error && <Spin size="large" />
+              )}
+            </div>
+            {source && pageCount > 1 && (
+              <Pagination
+                className="self-center rounded bg-white px-2 py-1"
+                size="small"
+                pageSize={1}
+                showSizeChanger={false}
+                total={pageCount}
+                current={source.page + 1}
+                onChange={(page) => setSource({ ...source, page: page - 1 })}
+              />
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-col md:w-[420px]">
+            <div className="flex flex-1 flex-col gap-6 p-6 md:min-h-0 md:overflow-y-auto">
+              <Setting
+                title="Kartenausschnitt"
+                hint={
+                  image && rect && !isFullRect(rect, image)
+                    ? "Passt es nicht, ziehen Sie einfach ein neues Rechteck. Kleine Korrekturen gehen an den Ecken und Kanten."
+                    : "Ziehen Sie auf dem Plan ein Rechteck um die Karte, von einer Ecke zur anderen."
+                }
+              >
+                <Button
+                  icon={<FontAwesomeIcon icon={faExpand} />}
+                  disabled={!image || !rect || isFullRect(rect, image)}
+                  onClick={() => image && setRect(fullRect(image))}
+                >
+                  Ganzer Plan
+                </Button>
+              </Setting>
+              <Setting
+                title="Ausrichtung"
+                hint="Drehen Sie den Plan, bis Norden ungefähr oben liegt."
+              >
+                <div className="flex gap-2">
+                  <Button
+                    icon={<FontAwesomeIcon icon={faRotateLeft} />}
+                    onClick={() => setTurns((turns + 3) % 4)}
+                  >
+                    Nach links
+                  </Button>
+                  <Button
+                    icon={<FontAwesomeIcon icon={faRotateRight} />}
+                    onClick={() => setTurns((turns + 1) % 4)}
+                  >
+                    Nach rechts
+                  </Button>
+                </div>
+              </Setting>
+              <Setting
+                title="Maßstab"
+                hint={
+                  image && !image.dpi
+                    ? "Der Scan nennt keine Auflösung. Der Plan wird so groß, wie er in die Karte passt."
+                    : "Er steht meist im Schriftfeld des Plans."
+                }
+              >
+                {(!image || image.dpi) && (
+                  <ScaleInput value={scale} onChange={setScale} />
+                )}
+              </Setting>
+              <Setting
+                title="Flurstück"
+                hint={
+                  parcelText === ""
+                    ? "Ohne Flurstück kommt der Plan in die Kartenmitte."
+                    : parcelIndex && !parcel
+                    ? "Kein bekanntes Flurstück, der Plan kommt in die Kartenmitte."
+                    : "Hier kommt der Plan auf die Karte."
+                }
+              >
+                <LandParcelSearch
+                  pixelwidth="100%"
+                  defaultValue={parcelText}
+                  value={parcelText}
+                  onValueChange={setTypedParcel}
+                  transformOptions={withNamedParcels}
+                  // the hint above the input says it
+                  onNotFound={() => undefined}
+                  showDropdownBelow
+                />
+              </Setting>
+            </div>
+            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-0 border-t border-solid border-gray-200 bg-white p-4">
+              {error && (
+                <Alert
+                  className="w-full"
+                  type="error"
+                  showIcon
+                  message={error}
+                />
+              )}
+              <Button onClick={() => setSource(null)}>Abbrechen</Button>
+              <Button type="primary" disabled={!canPlace} onClick={accept}>
+                Auf die Karte legen
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 };
