@@ -271,10 +271,4 @@ export const namedLayers = {
     layers: "nw_hist_dop_2021",
     transparent: true,
   },
-  trueOrtho2024cismet: {
-    type: "wms",
-    url: "https://woodaigooweve0oonga7phai.cismet.de/geoserver/ows",
-    layers: "ortho:trueortho_vrt",
-    transparent: true,
-  },
 };
