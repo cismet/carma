@@ -38,12 +38,13 @@
     "prettier.config.cjs",
     "scripts/eslint",
     "scripts/tailwind",
+    "scripts/vite",
     "tailwind.preset.cjs",
     "tsconfig.base.json",
     "tsconfig.eslint.json",
     "tsconfig.legacy.base.json",
     "tsconfig.spec.base.json",
-    "vitest.workspace.ts"
+    "vitest.config.ts"
   ],
   "submodules": {
     "libraries/collaboration/carma-wuppertal-collab/wuppertal-collab-submodule": "include",
