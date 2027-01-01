@@ -5,7 +5,7 @@
 //   node libraries/mapping/engines/maplibre/probes/mesh-request-churn.mjs rest
 //   node libraries/mapping/engines/maplibre/probes/mesh-request-churn.mjs pan 4
 //
-// Exit code 1 on FAIL. Counts every b3dm request per URL and every abort, so a
+// Exit code 1 on FAIL. Counts every tile request per URL and every abort, so a
 // cancel/re-request loop shows as repeats of one URL instead of as throughput:
 // the aborted fetch is served from the HTTP cache and costs no bytes, which is
 // why bandwidth and tile statistics stay unremarkable while the view churns.
@@ -34,7 +34,7 @@ await context.addInitScript(() => {
   window.__carmaMeshRequests = { counts, starts: 0, aborted: 0, done: 0 };
   window.fetch = function (input, init) {
     const url = typeof input === "string" ? input : input?.url;
-    if (!url || !/\.b3dm/.test(url)) return original.apply(this, arguments);
+    if (!url || !/\.(glb|b3dm)(\?|$)/.test(url)) return original.apply(this, arguments);
     const key = url.split("/").slice(-2).join("/");
     const stats = window.__carmaMeshRequests;
     counts.set(key, (counts.get(key) ?? 0) + 1);

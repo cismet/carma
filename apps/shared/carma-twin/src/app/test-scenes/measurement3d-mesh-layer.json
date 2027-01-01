@@ -1,6 +1,6 @@
 {
   "title": "3D-Mesh 2024 (Cesium-Parität)",
-  "id": "custom:https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
+  "id": "custom:https://tiles.cismet.de/mesh2024_ktx2/style.json",
   "layerType": "vector",
   "opacity": 1,
   "description": "Inhalt: Das texturierte 3D-Stadtmodell von Wuppertal, Stand 2024. Es ist derselbe Kachelsatz, den die 3D-Ansicht des Geoportals schon zeichnet. Gelände, Gebäude und Bewuchs stecken darin in einem Stück; einzelne Objekte lassen sich nicht anklicken oder abfragen. Die Ebene zeichnet nichts in der zweidimensionalen Karte und wird erst in der 3D-Ansicht sichtbar. Weil das Modell absolute Höhen trägt, schaltet die Ebene das Gelände ein. Datengrundlage: 3D-Mesh 2024, © Stadt Wuppertal.",
@@ -14,7 +14,7 @@
     },
     "3d": {
       "renderMode": "tiles3d",
-      "tilesetUrl": "https://wupp-3d-data.cismet.de/mesh2024/tileset.json",
+      "tilesetUrl": "https://wupp-3d-data.cismet.de/mesh2024-ktx2/tileset.json",
       "providesTerrain": true,
       "basemap": "none",
       "errorTarget": 6,
@@ -30,47 +30,47 @@
           {
             "level": 0,
             "geometricError": 908.2,
-            "bytes": 17541680
+            "bytes": 4838160
           },
           {
             "level": 1,
             "geometricError": 453.9,
-            "bytes": 7572336
+            "bytes": 2207776
           },
           {
             "level": 2,
             "geometricError": 204.5,
-            "bytes": 12552584
+            "bytes": 3837295
           },
           {
             "level": 3,
             "geometricError": 97.3,
-            "bytes": 15919395
+            "bytes": 5059718
           },
           {
             "level": 4,
             "geometricError": 42.3,
-            "bytes": 21283590
+            "bytes": 6933491
           },
           {
             "level": 5,
             "geometricError": 20.3,
-            "bytes": 52100588
+            "bytes": 17041108
           },
           {
             "level": 6,
             "geometricError": 10.2,
-            "bytes": 219608433
+            "bytes": 71397131
           },
           {
             "level": 7,
             "geometricError": 5,
-            "bytes": 665994628
+            "bytes": 214097549
           },
           {
             "level": 8,
             "geometricError": 2.5,
-            "bytes": 7367654500
+            "bytes": 2330958169
           }
         ],
         "prefetch": [
@@ -89,20 +89,20 @@
         ]
       }
     },
-    "vectorStyle": "https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json"
+    "vectorStyle": "https://tiles.cismet.de/mesh2024_ktx2/style.json"
   },
   "queryable": false,
   "useInFeatureInfo": true,
   "visible": true,
   "props": {
-    "style": "https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
+    "style": "https://tiles.cismet.de/mesh2024_ktx2/style.json",
     "minZoom": 9,
     "maxZoom": 24
   },
   "other": {
     "serviceName": "custom",
     "keywords": [
-      "carmaConf://vectorStyle:https://raw.githubusercontent.com/cismet/carma/680fb9cb983939a3f4981e70b981bf5252be1278/playgrounds/stories/src/stories/mapping/maplibre/data/mesh2024-cesium-parity.style.json",
+      "carmaConf://vectorStyle:https://tiles.cismet.de/mesh2024_ktx2/style.json",
       "carmaconf://blockLegacyGetFeatureInfo"
     ],
     "tags": ["Basis", "3D", "Mesh"],

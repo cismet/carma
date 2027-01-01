@@ -144,7 +144,7 @@
       disposedInView:disposed.filter(e=>e.inView).length,
       probe:stats(samples.map(s=>s.probeMs)),coverage:state.hostHandle.loading.getCoverageStatus(),
       hierarchyBefore,hierarchyAfter:hierarchy?.getStats?.(),
-      network:performance.getEntriesByType('resource').filter(e=>e.startTime>=resourceStart && /b3dm|\.json/.test(e.name)).map(e=>({url:e.name,duration:e.duration,transfer:e.transferSize}))}};
+      network:performance.getEntriesByType('resource').filter(e=>e.startTime>=resourceStart && /b3dm|\.glb|\.json/.test(e.name)).map(e=>({url:e.name,duration:e.duration,transfer:e.transferSize}))}};
   window.__slowPanResults ??= [];window.__slowPanResults.push(result);
   return result;
 })();

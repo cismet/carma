@@ -72,6 +72,23 @@ describe("corridor stall reporting", () => {
     watchdog.pause();
   });
 
+  it.each(["b3dm", "glb"])(
+    "names the %s tile of a stalled corridor",
+    (type) => {
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "performance"],
+      });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const watchdog = new ShadowCorridorWatchdog();
+      const id = `["https://example.test/mesh/mesh_424760.${type}","east"]`;
+      watchdog.observe([{ ...page, id }], { activeId: id });
+      vi.advanceTimersByTime(20_000);
+      const report = JSON.parse(warn.mock.calls[0][1]);
+      expect(report.corridors[0].file).toBe(`mesh_424760.${type}`);
+      watchdog.pause();
+    }
+  );
+
   it("never repeats URLs or content keys in compute-stall reports", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

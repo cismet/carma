@@ -18,7 +18,7 @@ const LOD2_3D_HELL_STYLE =
 /** the light base map the LoD2 buildings stand on in the geoportal */
 const GRUNDKARTE_HELL_STYLE = "https://tiles.cismet.de/grundkarte_hell/style.json";
 /** the 3D mesh of the 03/2024 flight, the 3D variant of the geoportal's "Luftbild" */
-const MESH_2024_STYLE = "https://tiles.cismet.de/mesh2024/style.json";
+const MESH_2024_STYLE = "https://tiles.cismet.de/mesh2024_ktx2/style.json";
 
 /** the geoportal's opacity for the LoD2 option */
 const LOD2_OPACITY = 0.9;

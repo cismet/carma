@@ -111,7 +111,7 @@ export class ShadowCorridorWatchdog {
         stalled.push({
           ...entry.progress,
           id: this.labels.get(entry.progress.id),
-          file: entry.progress.id.match(/\/([^/"\\]+\.b3dm)/)?.[1],
+          file: entry.progress.id.match(/\/([^/"\\]+\.(?:b3dm|glb))/)?.[1],
           stalledMilliseconds: Math.round(now - entry.advancedAt),
           waitingForReadiness: !entry.progress.ready,
         });

@@ -144,10 +144,11 @@ topology is a small sidecar rather than another full mesh. See
 The bundled `mesh2024-cesium-parity.style.json` copies in the geoportal and the
 stories are the reference for the 2024 mesh. They declare only what differs
 from the defaults or carries data: the tuned base target of 12 px, the
-standalone basemap, the colour grading and the entry hint. Both copies use the
-primary `WUPP_MESH_2024` endpoint on `wupp-3d-data.cismet.de`, matching
-Cesium and its gzip delivery of B3DM responses. The alternate MeshX host
-serves the sampled payloads without HTTP compression.
+standalone basemap, the colour grading and the entry hint. The geoportal's copy
+uses the primary `WUPP_MESH_2024` endpoint on `wupp-3d-data.cismet.de`,
+the compressed tileset (glb, Draco geometry, KTX2 textures). Its tiles load only
+where a KTX2 loader is registered (`registerTilesetKtx2Loader`). The b3dm
+deliveries of the same mesh stay online as `WUPP_MESH_2024.alternateUrls`.
 
 ## Shared-canvas camera views
 The shared scene layer owns post-MapLibre screen passes. `createSharedThreeSceneCameraPreview` clips embedded CSS regions onto the existing drawing buffer with viewport and scissor, preserving DPR, camera projection, clipping planes and host render state. Embedded camera windows and panorama strips stay inside the map canvas. The shared strip presenter keeps pan, zoom, wrap and keyboard navigation without copying each frame through Canvas2D. Only visible strip segments render; repeated meridian views share tile demand. Optional image-plane textures stay on the GPU, while explicit pixel export remains available.

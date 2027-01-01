@@ -126,7 +126,12 @@ export type BackgroundConfigOverride = {
 
 const LOD2_3D_HELL_STYLE =
   "https://tiles.cismet.de/lod2_3d_hell/lod2-3d-hell.style.json";
-const MESH_2024_STYLE = "https://tiles.cismet.de/mesh2024/style.json";
+/**
+ * The 2024 mesh with Draco geometry and KTX2 textures. The uncompressed one
+ * stays online at tiles.cismet.de/mesh2024 (source: tiling pipeline
+ * `_in/mesh2024_ktx2`).
+ */
+const MESH_2024_STYLE = "https://tiles.cismet.de/mesh2024_ktx2/style.json";
 /**
  * The statewide NRW mesh, streamed live from the Geobasis NRW I3S service by
  * the caged reader (source: tiling pipeline `_in/nrw_mesh3d`).

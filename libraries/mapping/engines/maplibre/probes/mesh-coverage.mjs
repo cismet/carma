@@ -24,7 +24,7 @@ const cdp = await context.newCDPSession(page);
 await cdp.send("Network.enable");
 await cdp.send("Network.emulateNetworkConditions", NET);
 let requests = 0;
-cdp.on("Network.requestWillBeSent", (e) => { if (/mesh2024\/.*b3dm/.test(e.request.url)) requests += 1; });
+cdp.on("Network.requestWillBeSent", (e) => { if (/mesh2024(-ktx2)?\/.*\.(glb|b3dm)/.test(e.request.url)) requests += 1; });
 if (scenario === "zoom-out" && numbers[1]) {
   const basePx = numbers[1];
   await page.route("**/mesh2024-cesium-parity.style.json", async (route) => { const res = await route.fetch(); const json = await res.json(); json.metadata.carmaConf["3d"].baseErrorTarget = basePx; await route.fulfill({ response: res, json }); });

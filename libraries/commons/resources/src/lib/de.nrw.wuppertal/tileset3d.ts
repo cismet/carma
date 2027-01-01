@@ -11,14 +11,29 @@ export const WUPP_MESH_2020: TilesetConfig = {
   type: TilesetType.MESH,
 };
 
+/**
+ * The 2024 mesh as first published: b3dm tiles with JPEG textures. Stays online
+ * beside the compressed one for app versions that cannot read KTX2.
+ */
+const WUPP_MESH_2024_B3DM_URLS = [
+  "https://wupp-3d-data.cismet.de/mesh2024/tileset.json",
+  /** MeshX delivery of the same tiles */
+  "https://wupp-3d-datax.cismet.de/mesh2024/tileset.json",
+] as const;
+
+/**
+ * The 2024 mesh as glb tiles with Draco geometry and KTX2 textures: same tile
+ * tree, about a third of the bytes. Reading it needs the caged KTX2 loader,
+ * which `@carma-mapping/addons` registers.
+ */
 export const WUPP_MESH_2024: TilesetConfig & {
   colorCorrection: TextureColorCorrection;
   alternateUrls: readonly string[];
 } = {
-  url: "https://wupp-3d-data.cismet.de/mesh2024/tileset.json",
+  url: "https://wupp-3d-data.cismet.de/mesh2024-ktx2/tileset.json",
   key: "wupp-mesh-2024",
-  /** MeshX delivery used by the Geoportal's 2024 mesh style. */
-  alternateUrls: ["https://wupp-3d-datax.cismet.de/mesh2024/tileset.json"],
+  /** The uncompressed deliveries of the same mesh. */
+  alternateUrls: WUPP_MESH_2024_B3DM_URLS,
   /** Cesium UNLIT_ENHANCED_2024 calibration; tone correction, not de-lighting. */
   colorCorrection: {
     gamma: [1.25, 1.25, 1.23],
@@ -31,13 +46,14 @@ export const WUPP_MESH_2024: TilesetConfig & {
 
 /**
  * Published root snapshot for reproducible coordinate-reference diagnostics.
- * Both mesh2024 endpoints returned these values. The transform is column-major;
+ * Both b3dm endpoints returned these values; the compressed tileset carries the
+ * same transform and box (asset version 1.1). The transform is column-major;
  * the oriented bounding box is center plus three half-axis vectors, not an AABB.
  * WGS84/ECEF is an interpretation for diagnostics, not certified datum provenance.
  */
 export const WUPP_MESH_2024_ROOT_REFERENCE = {
-  source: WUPP_MESH_2024.url,
-  alternateSources: WUPP_MESH_2024.alternateUrls,
+  source: WUPP_MESH_2024_B3DM_URLS[0],
+  alternateSources: WUPP_MESH_2024_B3DM_URLS.slice(1),
   retrievedOn: "2026-09-14",
   assetVersion: "1.0",
   datumStatus: "horizontal and vertical datum not certified by root metadata",
